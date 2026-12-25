@@ -10,8 +10,9 @@
  */
 import { getPlatformFetch } from '@platform/network/platformFetch.ts'
 import { dshProcessAccess, ensureDshReady } from './dshProcessAccess.ts'
-import { createDshBotPost } from './dshDsBotPost.ts'
-import { startFreshPartViaPoster } from './dshFreshPartBeforeTask.ts'
+import { createDshBotPost, type DshBotPost } from './dshDsBotPost.ts'
+import { botTurnRunning } from './dshDsBotTurn.ts'
+import { startFreshPartViaPosterResult } from './dshFreshPartBeforeTask.ts'
 import { findDshBotIdByName } from './dshFreshPartStart.ts'
 import { readBotsForRoster } from './dshDsBotRosterInputs.ts'
 import { runInBotLane } from './dshBotLane.ts'
@@ -44,6 +45,14 @@ export type WakeBotDeps = Readonly<{
   retryDelaysMs?: readonly number[]
   /** 换段结果的具名日志出口（不传就不记，行为照旧）。 */
   log?: (event: string, fields: Record<string, unknown>) => void
+  /** 用例/运维：轮询宿主运行态的间隔与等待上限。 */
+  pollMs?: number
+  /** 发出后等这一轮真正开始的宽限（没看到 running 也按已结束处理）。 */
+  turnStartGraceMs?: number
+  /** 等这一轮结束的总上限；到点只记日志、不把已发出的叫醒判失败。 */
+  turnWaitTimeoutMs?: number
+  /** new-part 撞 busy 时等当前轮结束再换段的总上限；到点返回 new-part-busy、不退回旧段。 */
+  busyWaitTimeoutMs?: number
 }>
 
 export async function wakeDshBotByName(
@@ -68,8 +77,52 @@ export async function wakeDshBotByName(
   const log = deps.log ?? ((event: string, fields: Record<string, unknown>) => {
     console.log(JSON.stringify({ marker: event, ...fields }))
   })
+  const pollMs = deps.pollMs ?? 250
   const botId = findBotId(input.botName)
   if (botId === undefined) return { ok: false, code: 'bot-not-found', attempts: 1 }
+
+  /** 读宿主 state 里这只 bot 这一轮在不在跑（`true`/`false`/`null`＝这版宿主不报）。 */
+  const readTurnRunning = async (post: DshBotPost): Promise<boolean | null> => {
+    try {
+      const response = await post('state', {})
+      if (response === null || response.status !== 200) return null
+      const body = await response.json().catch(() => null) as { ok?: unknown; value?: unknown } | null
+      if (body === null || typeof body !== 'object' || body.ok !== true) return null
+      return botTurnRunning(body.value, botId)
+    } catch {
+      return null
+    }
+  }
+
+  /** 等这只 bot 当前这一轮结束（new-part 撞 busy 时用）；读不到运行态就一直等到上限。 */
+  const waitForBotIdle = async (post: DshBotPost): Promise<boolean> => {
+    const deadline = Date.now() + (deps.busyWaitTimeoutMs ?? 15 * 60_000)
+    for (;;) {
+      const running = await readTurnRunning(post)
+      if (running === false) return true
+      if (Date.now() >= deadline) return false
+      await sleep(pollMs)
+    }
+  }
+
+  /**
+   * 发出之后等这一轮真正结束再放车道（2026-12-25 罚：车道只锁 new-part+send 时，
+   * send 一返回车道就放了，下一单 wake 立刻撞上一单还在跑 → new-part busy → 退回旧段）。
+   */
+  const waitForTurnEnd = async (post: DshBotPost): Promise<'done' | 'timeout' | 'unknown'> => {
+    const startedAt = Date.now()
+    const deadline = startedAt + (deps.turnWaitTimeoutMs ?? 15 * 60_000)
+    const grace = deps.turnStartGraceMs ?? 1_500
+    let seenRunning = false
+    for (;;) {
+      const running = await readTurnRunning(post)
+      if (running === null) return 'unknown'
+      if (running) seenRunning = true
+      else if (seenRunning || Date.now() - startedAt >= grace) return 'done'
+      if (Date.now() >= deadline) return 'timeout'
+      await sleep(pollMs)
+    }
+  }
   // 每次叫醒（= 一次任务）开始前只换一次干净 part；重试沿用同一段，不重复切。
   let freshAttempted = false
   let freshSessionId: string | undefined
@@ -80,14 +133,36 @@ export async function wakeDshBotByName(
     if (!poster.ok) return { ok: false, code: poster.kind, detail: poster.detail, attempts: 0 }
     if (!freshAttempted) {
       freshAttempted = true
-      freshSessionId = await startFreshPartViaPoster({
-        post: poster.post, botId, runId: input.idempotencyKey, botName: input.botName,
-        log: (_level, event, fields) => log(event, fields)
-      })
+      const busyDeadline = Date.now() + (deps.busyWaitTimeoutMs ?? 15 * 60_000)
+      for (;;) {
+        const fresh = await startFreshPartViaPosterResult({
+          post: poster.post, botId, runId: input.idempotencyKey, botName: input.botName,
+          log: (_level, event, fields) => log(event, fields)
+        })
+        if (fresh.state === 'started') {
+          freshSessionId = fresh.sessionId
+          break
+        }
+        if (fresh.state === 'not-started' && fresh.busy === true) {
+          // 上一单还在跑：排队等它结束再换段，**绝不退回旧会话**把多单塞进同一段。
+          log('MI_DSH_WAKE_NEW_PART_BUSY', { runId: input.idempotencyKey, botId, state: 'waiting' })
+          const idle = await waitForBotIdle(poster.post)
+          if (!idle || Date.now() >= busyDeadline) return { ok: false, code: 'new-part-busy', attempts: 0 }
+          continue
+        }
+        // 非 busy 的换段失败（宿主不支持/HTTP 错误）：沿用原口径，只记日志、照常发。
+        break
+      }
     }
     const response = await poster.post('send', { sessionId: freshSessionId ?? botId, text: input.text, requestId: input.idempotencyKey })
     if (response === null) return { ok: false, code: 'send-unreachable', attempts: 0 }
     if (!response.ok) return { ok: false, code: `send-http-${String(response.status)}`, attempts: 0 }
+    const waited = await waitForTurnEnd(poster.post)
+    if (waited === 'timeout') {
+      log('MI_DSH_WAKE_TURN_WAIT_TIMEOUT', {
+        runId: input.idempotencyKey, botId, sessionId: freshSessionId ?? botId
+      })
+    }
     return { ok: true, botId, attempts: 0 }
   }
   return runInBotLane({

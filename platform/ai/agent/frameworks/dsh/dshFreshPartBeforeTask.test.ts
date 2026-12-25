@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { startFreshPartBeforeTask, startFreshPartViaPoster } from './dshFreshPartBeforeTask'
+import { startFreshPartBeforeTask, startFreshPartViaPoster, startFreshPartViaPosterResult } from './dshFreshPartBeforeTask'
 import {
   beginAnalysisRun,
   claimFreshPartForRun,
@@ -154,5 +154,31 @@ describe('startFreshPartViaPoster：只有 poster 的入口（兜底补投）走
       event: 'MI_DSH_FRESH_PART',
       fields: { runId: 'fallback-2', botId: 'session-chief', state: 'not-started', code: 'new-part-unreachable' }
     })
+  })
+
+  it('new-part 的忙碌信封识别成 busy（供 wake 排队重试）；其它拒绝保留具名码', async () => {
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const busy = await startFreshPartViaPosterResult({
+      post: async () => new Response(JSON.stringify({
+        ok: false, error: { code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part' }
+      }), { status: 200 }),
+      botId: 'session-snake', runId: 'wake-busy',
+      log: (_level, event, fields) => logs.push({ event, fields })
+    })
+    expect(busy).toEqual({ state: 'not-started', code: 'new-part-busy', busy: true })
+    expect(logs[0]).toEqual({
+      event: 'MI_DSH_FRESH_PART',
+      fields: { runId: 'wake-busy', botId: 'session-snake', state: 'not-started', code: 'new-part-busy' }
+    })
+
+    const refused = await startFreshPartViaPosterResult({
+      post: async () => new Response(JSON.stringify({ ok: false, error: { code: 'bot/not-found', message: 'Unknown Bot' } }), { status: 200 }),
+      botId: 'session-snake', runId: 'wake-refused'
+    })
+    expect(refused).toEqual({ state: 'not-started', code: 'new-part-refused:bot/not-found' })
+    expect(await startFreshPartViaPosterResult({
+      post: async () => new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-new' } }), { status: 200 }),
+      botId: 'session-snake', runId: 'wake-ok'
+    })).toEqual({ state: 'started', sessionId: 'session-new' })
   })
 })

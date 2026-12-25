@@ -114,6 +114,36 @@ export async function startFreshPartViaPoster(input: Readonly<{
   botName?: string
   log?: FreshPartTaskLog
 }>): Promise<string | undefined> {
+  const outcome = await startFreshPartViaPosterResult(input)
+  return outcome.state === 'started' ? outcome.sessionId : undefined
+}
+
+/** poster 换段的结构化结果：`busy` 让调用方排队等轮次结束再换，不退回旧 part。 */
+export type FreshPartPosterOutcome =
+  | Readonly<{ state: 'started'; sessionId: string }>
+  | Readonly<{ state: 'skipped'; code: 'context-preserving-role' | 'disabled' }>
+  | Readonly<{ state: 'not-started'; code: string; busy?: true }>
+
+/** ds-bot `recoverNewPart` 撞上忙碌/切换中的原话（`parts.js`）：这些不是「换段不支持」，是「排队等」。 */
+const FRESH_PART_BUSY_TEXT = Object.freeze([
+  'Wait for the current turn to finish before starting a new part',
+  'This conversation is already moving to a new part',
+  'Could not start a new part right now'
+])
+
+const busyNewPartOf = (body: Readonly<{ error?: { message?: unknown } } | null> | undefined): boolean => {
+  const message = typeof body?.error?.message === 'string' ? body.error.message : ''
+  return FRESH_PART_BUSY_TEXT.some((text) => message.includes(text))
+}
+
+export async function startFreshPartViaPosterResult(input: Readonly<{
+  post: FreshPartPost
+  botId: string
+  runId: string
+  roleId?: string
+  botName?: string
+  log?: FreshPartTaskLog
+}>): Promise<FreshPartPosterOutcome> {
   if (isContextPreservingIdentity({
     ...(input.roleId === undefined ? {} : { roleId: input.roleId }),
     ...(input.botName === undefined ? {} : { botName: input.botName })
@@ -121,25 +151,45 @@ export async function startFreshPartViaPoster(input: Readonly<{
     input.log?.('info', 'MI_DSH_FRESH_PART', {
       runId: input.runId, botId: input.botId, state: 'skipped', code: 'context-preserving-role'
     })
-    return undefined
+    return { state: 'skipped', code: 'context-preserving-role' }
   }
-  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return undefined
+  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return { state: 'skipped', code: 'disabled' }
   try {
     const response = await input.post('new-part', { botId: input.botId, manual: true, clean: true })
     if (response === null) {
       input.log?.('info', 'MI_DSH_FRESH_PART', {
         runId: input.runId, botId: input.botId, state: 'not-started', code: 'new-part-unreachable'
       })
-      return undefined
+      return { state: 'not-started', code: 'new-part-unreachable' }
+    }
+    const body = await response.json().catch(() => null) as
+      | {
+        ok?: unknown
+        sessionId?: unknown
+        value?: { sessionId?: unknown }
+        code?: unknown
+        error?: { code?: unknown; message?: unknown }
+      }
+      | null
+    if (busyNewPartOf(body)) {
+      input.log?.('info', 'MI_DSH_FRESH_PART', {
+        runId: input.runId, botId: input.botId, state: 'not-started', code: 'new-part-busy'
+      })
+      return { state: 'not-started', code: 'new-part-busy', busy: true }
     }
     if (!response.ok) {
       input.log?.('info', 'MI_DSH_FRESH_PART', {
         runId: input.runId, botId: input.botId, state: 'not-started', code: `new-part-http-${response.status}`
       })
-      return undefined
+      return { state: 'not-started', code: `new-part-http-${response.status}` }
     }
-    const body = await response.json().catch(() => null) as
-      { sessionId?: unknown; value?: { sessionId?: unknown } } | null
+    if (body?.ok === false) {
+      const code = typeof body.error?.code === 'string' ? body.error.code : (typeof body.code === 'string' ? body.code : 'bot/refused')
+      input.log?.('info', 'MI_DSH_FRESH_PART', {
+        runId: input.runId, botId: input.botId, state: 'not-started', code: `new-part-refused:${code}`
+      })
+      return { state: 'not-started', code: `new-part-refused:${code}` }
+    }
     const sessionId = typeof body?.sessionId === 'string' && body.sessionId !== ''
       ? body.sessionId
       : typeof body?.value?.sessionId === 'string' && body.value.sessionId !== ''
@@ -149,18 +199,18 @@ export async function startFreshPartViaPoster(input: Readonly<{
       input.log?.('info', 'MI_DSH_FRESH_PART', {
         runId: input.runId, botId: input.botId, state: 'not-started', code: 'new-part-invalid'
       })
-      return undefined
+      return { state: 'not-started', code: 'new-part-invalid' }
     }
     input.log?.('info', 'MI_DSH_FRESH_PART', {
       runId: input.runId, botId: input.botId, state: 'started', sessionId
     })
-    return sessionId
+    return { state: 'started', sessionId }
   } catch (error) {
     input.log?.('warn', 'MI_DSH_FRESH_PART', {
       runId: input.runId, botId: input.botId, state: 'not-started', code: 'fresh-part-threw',
       detail: error instanceof Error ? error.message : String(error)
     })
-    return undefined
+    return { state: 'not-started', code: 'fresh-part-threw' }
   }
 }
 

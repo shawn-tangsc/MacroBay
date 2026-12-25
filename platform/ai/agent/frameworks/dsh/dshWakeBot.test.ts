@@ -24,6 +24,7 @@ const depsOf = (responses: readonly (Response | null)[], sent: Array<Record<stri
         if (_endpoint === 'new-part') {
           return new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-fresh' } }), { status: 200 })
         }
+        if (_endpoint === 'state') return new Response('{}', { status: 200 })
         sent.push(payload)
         const next = responses[index] ?? responses[responses.length - 1] ?? null
         index += 1
@@ -78,6 +79,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
         posterOf: async () => ({
           ok: true,
           post: async (endpoint: string, payload: Record<string, unknown>) => {
+            if (endpoint === 'state') return new Response('{}', { status: 200 })
             calls.push({ endpoint, payload })
             if (endpoint === 'new-part') {
               return new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-fresh' } }), { status: 200 })
@@ -109,6 +111,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
           ok: true,
           post: async (endpoint: string, payload: Record<string, unknown>) => {
             if (endpoint === 'new-part') return new Response('bad', { status: 500 })
+            if (endpoint === 'state') return new Response('{}', { status: 200 })
             sent.push(payload)
             return okResponse()
           }
@@ -134,6 +137,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
         posterOf: async () => ({
           ok: true,
           post: async (endpoint: string, payload: Record<string, unknown>) => {
+            if (endpoint === 'state') return new Response('{}', { status: 200 })
             endpoints.push(endpoint)
             if (endpoint === 'send') sent.push(payload)
             return new Response('{}', { status: 200 })
@@ -164,6 +168,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
         posterOf: async () => ({
           ok: true,
           post: async (endpoint: string) => {
+            if (endpoint === 'state') return new Response('{}', { status: 200 })
             events.push(`wake:${endpoint}`)
             return endpoint === 'new-part'
               ? new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-fresh' } }), { status: 200 })
@@ -193,7 +198,9 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
             ok: true,
             post: async (endpoint: string) => endpoint === 'new-part'
               ? new Response('bad', { status: 500 })
-              : new Response('{}', { status: 200 })
+              : endpoint === 'state'
+                ? new Response('{}', { status: 200 })
+                : new Response('{}', { status: 200 })
           }) as never,
           retryDelaysMs: []
         }
@@ -204,5 +211,126 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('new-part 撞 busy：等到轮次结束再换段，不退回旧会话（2026-12-25 多单塞一段修复）', () => {
+  const busyBody = JSON.stringify({
+    ok: false,
+    error: { code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part' }
+  })
+  const stateBody = (running: boolean): string => JSON.stringify({
+    ok: true, value: { work: { bots: running ? { 'bot-1': { since: 1 } } : {} } }
+  })
+
+  it('第一次 new-part busy → 等宿主轮次结束再换段重试，send 带新 sessionId', async () => {
+    const endpoints: string[] = []
+    const sent: Array<Record<string, unknown>> = []
+    let newPartCalls = 0
+    let stateCalls = 0
+    const outcome = await wakeDshBotByName(
+      { botName: '巳蛇', text: '给这批候选打分', idempotencyKey: 'wake-busy' },
+      {
+        findBotId: () => 'bot-1',
+        readyUrl: async () => 'http://127.0.0.1:0/x',
+        posterOf: async () => ({
+          ok: true,
+          post: async (endpoint: string, payload: Record<string, unknown>) => {
+            endpoints.push(endpoint)
+            if (endpoint === 'new-part') {
+              newPartCalls += 1
+              return newPartCalls === 1
+                ? new Response(busyBody, { status: 200 })
+                : new Response(JSON.stringify({ ok: true, value: { sessionId: 'session-fresh' } }), { status: 200 })
+            }
+            if (endpoint === 'state') {
+              stateCalls += 1
+              return new Response(stateBody(stateCalls === 1 || stateCalls === 3), { status: 200 })
+            }
+            sent.push(payload)
+            return new Response('{}', { status: 200 })
+          }
+        }) as never,
+        retryDelaysMs: [],
+        pollMs: 0,
+        sleep: async () => { await Promise.resolve() }
+      }
+    )
+    expect(outcome).toMatchObject({ ok: true })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.sessionId).toBe('session-fresh')
+    const firstNewPart = endpoints.indexOf('new-part')
+    const secondNewPart = endpoints.indexOf('new-part', firstNewPart + 1)
+    expect(secondNewPart).toBeGreaterThan(firstNewPart)
+    expect(secondNewPart).toBeLessThan(endpoints.indexOf('send'))
+  })
+
+  it('new-part 一直 busy 到上限 → 返回 new-part-busy，绝不退回旧会话发送', async () => {
+    const sent: Array<Record<string, unknown>> = []
+    const outcome = await wakeDshBotByName(
+      { botName: '巳蛇', text: 't', idempotencyKey: 'wake-busy-timeout' },
+      {
+        findBotId: () => 'bot-1',
+        readyUrl: async () => 'http://127.0.0.1:0/x',
+        posterOf: async () => ({
+          ok: true,
+          post: async (endpoint: string, payload: Record<string, unknown>) => {
+            if (endpoint === 'new-part') return new Response(busyBody, { status: 200 })
+            if (endpoint === 'state') return new Response(stateBody(true), { status: 200 })
+            sent.push(payload)
+            return new Response('{}', { status: 200 })
+          }
+        }) as never,
+        retryDelaysMs: [],
+        pollMs: 0,
+        busyWaitTimeoutMs: 0,
+        sleep: async () => { await Promise.resolve() }
+      }
+    )
+    expect(outcome).toMatchObject({ ok: false, code: 'new-part-busy' })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('同一 bot 两单 wake 整段串行：上一单轮次未结束，下一单不换段也不发送', async () => {
+    const events: string[] = []
+    let running = true
+    let freshSeq = 0
+    const poster = {
+      ok: true as const,
+      post: async (endpoint: string, payload: Record<string, unknown>) => {
+        if (endpoint === 'new-part') {
+          freshSeq += 1
+          events.push(`new-part:${freshSeq}`)
+          return new Response(JSON.stringify({ ok: true, value: { sessionId: `session-fresh-${freshSeq}` } }), { status: 200 })
+        }
+        if (endpoint === 'state') return new Response(stateBody(running), { status: 200 })
+        events.push(`send:${String(payload.sessionId)}`)
+        return new Response('{}', { status: 200 })
+      }
+    }
+    const deps = (): WakeBotDeps => ({
+      findBotId: () => 'bot-1',
+      readyUrl: async () => 'http://127.0.0.1:0/x',
+      posterOf: async () => poster as never,
+      retryDelaysMs: [],
+      pollMs: 1,
+      sleep: async (ms) => { await new Promise((resolve) => { setTimeout(resolve, ms) }) },
+      turnStartGraceMs: 0
+    })
+    const first = wakeDshBotByName({ botName: '巳蛇', text: 'w1', idempotencyKey: 'wake-1' }, deps())
+    const waitUntil = async (condition: () => boolean): Promise<void> => {
+      for (let i = 0; i < 200 && !condition(); i += 1) {
+        await new Promise((resolve) => { setTimeout(resolve, 2) })
+      }
+    }
+    await waitUntil(() => events.includes('send:session-fresh-1'))
+    const second = wakeDshBotByName({ botName: '巳蛇', text: 'w2', idempotencyKey: 'wake-2' }, deps())
+    await new Promise((resolve) => { setTimeout(resolve, 20) })
+    // 第一单轮次还没结束：第二单排队，不能提前换段或发送。
+    expect(events).toEqual(['new-part:1', 'send:session-fresh-1'])
+    running = false
+    expect(await first).toMatchObject({ ok: true })
+    expect(await second).toMatchObject({ ok: true })
+    expect(events).toEqual(['new-part:1', 'send:session-fresh-1', 'new-part:2', 'send:session-fresh-2'])
   })
 })
