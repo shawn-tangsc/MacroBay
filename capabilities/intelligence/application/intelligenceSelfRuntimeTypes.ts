@@ -16,6 +16,7 @@ import type { MonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
 import type { NewsMaterialStore } from '../store/newsMaterialStore'
 import type { NewsInterestProfile } from '../contracts/newsInterestProfile'
 import type { MonkeyPostValueStore } from '../store/monkeyPostValueStore'
+import type { BloggerMetricsStore } from '../store/bloggerMetricsStore'
 
 export type IntelligenceSelfRuntime = Readonly<{
   pipeline: ReturnType<typeof createIntelligencePipeline>
@@ -56,6 +57,8 @@ export type IntelligenceSelfRuntime = Readonly<{
   leadJudgmentStore: MonkeyLeadJudgmentStore | undefined
   /** 博主帖「信息价值」判定库（r55 §十二）：读口/闸门/清理共用这一份；打不开时为 undefined。 */
   bloggerValueStore: MonkeyPostValueStore | undefined
+  /** 博主帖计数时间序列库（2026-12-25）：打不开时为 undefined，采样跳过、读口报 unavailable。 */
+  bloggerMetricsStore: BloggerMetricsStore | undefined
   readInterestProfile: () => NewsInterestProfile
   /** 供装配层注册缓存/保留期时复用的同一份实例（不新建第二份）。 */
   translationService: ReturnType<typeof createIntelligenceTranslationService>

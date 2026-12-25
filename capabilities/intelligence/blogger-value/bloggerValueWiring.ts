@@ -61,6 +61,7 @@ export function registerBloggerValueRuntime(input: Readonly<{
       derivedPurge: self.pipeline as unknown as BloggerValueDerivedPurgePort,
       leadJudgmentStore: self.leadJudgmentStore,
       handoffStore: self.monkeyHandoffStore,
+      ...(self.bloggerMetricsStore === undefined ? {} : { metricsStore: self.bloggerMetricsStore }),
       listRawRecords: () => self.rawRecordStore.listBySourceId(bloggerValueGatePolicy.rawSourceId),
       ask: tasks.ask,
       runTask: tasks.run,

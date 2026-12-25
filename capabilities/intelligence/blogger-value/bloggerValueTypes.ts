@@ -3,6 +3,7 @@ import type { RawIntelligenceRecord, RawRecordStore } from '@capabilities/data-s
 import type { MonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import type { MonkeyLeadJudgmentStore } from '../store/monkeyLeadJudgmentStore'
 import type { MonkeyPostValueStore } from '../store/monkeyPostValueStore'
+import type { BloggerMetricsStore } from '../store/bloggerMetricsStore'
 
 /**
  * 博主帖「信息价值」闸门的内部类型（r55 §十二 / 技术设计 §3–§5）。
@@ -64,6 +65,8 @@ export type BloggerValueCleanupDeps = Readonly<{
   derivedPurge: BloggerValueDerivedPurgePort
   leadJudgmentStore?: Pick<MonkeyLeadJudgmentStore, 'get' | 'deleteByKey'>
   handoffStore?: Pick<MonkeyHandoffStore, 'getByEventKey' | 'deleteLeadByEventKey'>
+  /** 计数时间序列库：drop 清理按 postKey 删样本+latest，读/删失败保持 pending。 */
+  metricsStore?: Pick<BloggerMetricsStore, 'latestByPostKeys' | 'samplesForPost' | 'deletePostMetrics'>
   log?: BloggerValueLog
 }>
 

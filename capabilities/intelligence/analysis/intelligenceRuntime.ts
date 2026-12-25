@@ -18,6 +18,7 @@ import { configureNewsSentimentProductId } from '../news-sentiment/newsSentiment
 import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
 import { createIntelligenceSelfRuntime, type IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntime'
 import { registerMarketRetention, registerTranslationRecordsCache } from '@capabilities/data-sources'
+import { setXBloggersMetricsPort } from '../x-bloggers/xBloggersMetricsSink'
 import { wireNewsWorkflow } from '../askbot/wireNewsWorkflow'
 import { setNewsSentimentLogSink } from '../news-sentiment/newsSentimentScoringLog'
 import { installIntelligenceReadPortForRuntime } from '../public-query/intelligenceReadPorts'
@@ -203,6 +204,7 @@ export function configureIntelligenceRuntime(
     setWorthyTopicsReader(undefined)
     setHotTopicBoardReader(undefined)
     setNewsMaterialsFeedReader(undefined)
+    setXBloggersMetricsPort(undefined)
     return
   }
   configuredPorts = ports

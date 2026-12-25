@@ -43,6 +43,14 @@ import { readNewHotTopicsAt } from '../square-hot-topics/newHotTopicsRead'
 import { readHotTopicBoardAt, readWorthyTopicsAt } from '../square-hot-topics/squareHotTopicsWorthy'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createMonkeyHandoffRetentionTarget } from '../store/monkeyHandoffStore'
+import { createBloggerMetricsRetentionTarget } from '../store/bloggerMetricsStore'
+import {
+  bloggerMetricsPolicy,
+  bloggerMetricsPostKey,
+  computeBloggerGrowth,
+  type BloggerPostMetricsQuery,
+  type BloggerPostMetricsQueryResult
+} from '../contracts/bloggerMetrics'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import {
   createIntelligenceReadPort,
@@ -94,6 +102,8 @@ export type IntelligenceReadPorts = Readonly<{
   postNewsReadPort: NewsPostReadPort
   /** 申猴 → 巳蛇 候选来源读口：热点 worthy + 白名单博主帖全量（不走交接单 / lead，E5）。 */
   postCandidateSourceReadPort: PostCandidateSourceReadPort
+  /** 博主帖计数最新值 + 样本 + 展示用浏览增速（只读，不新增 IPC）。 */
+  queryBloggerPostMetrics: (input: BloggerPostMetricsQuery) => Promise<BloggerPostMetricsQueryResult>
   /** 持久化条目读口（macro-research 经 `ports.readPorts.get('intelligence')` 晚取）；未装配时为 undefined。 */
   readonly readItem: PersistedNewsItemReader | undefined
   /**
@@ -201,6 +211,52 @@ export type PostCandidateSourceReadPortDeps = Readonly<{
   readBloggerPostValueStates?: (refs: readonly string[]) => BloggerPostValueStatesResult | Promise<BloggerPostValueStatesResult>
 }>
 
+async function queryBloggerPostMetricsImpl(input: BloggerPostMetricsQuery): Promise<BloggerPostMetricsQueryResult> {
+  const self = configuredIntelligenceSelfRuntime()
+  const store = self?.bloggerMetricsStore
+  if (store === undefined) return { state: 'unavailable', reason: 'blogger-metrics-store-unavailable' }
+  const statusId = input.statusId?.trim()
+  const postKey = input.postKey?.trim() !== undefined && input.postKey.trim() !== ''
+    ? (input.postKey.trim().startsWith('x-post:') || input.postKey.trim().startsWith('x:post:')
+        ? input.postKey.trim().replace(/^x:post:/, 'x-post:')
+        : bloggerMetricsPostKey(input.postKey.trim()))
+    : statusId === undefined || statusId === ''
+      ? undefined
+      : bloggerMetricsPostKey(statusId)
+  if (postKey === undefined) return { state: 'unavailable', reason: 'blogger-metrics-post-key-required' }
+  const rawAsOf = input.asOf?.trim() ?? ''
+  const asOf = rawAsOf === '' ? new Date().toISOString() : rawAsOf
+  const asOfMs = Date.parse(asOf)
+  if (!Number.isFinite(asOfMs)) return { state: 'unavailable', reason: 'invalid-as-of' }
+  const requestedWindow = input.seriesWindowMs
+  const seriesWindowMs = typeof requestedWindow === 'number' && Number.isFinite(requestedWindow) && requestedWindow > 0
+    ? requestedWindow
+    : bloggerMetricsPolicy.defaultSeriesWindowMs
+  try {
+    const latest = store.latestByPostKeys([postKey]).get(postKey)
+    if (latest === undefined) return { state: 'empty' }
+    const fromIso = new Date(asOfMs - seriesWindowMs).toISOString()
+    const samples = store.samplesForPost(postKey, {
+      fromIso,
+      toIso: new Date(asOfMs).toISOString(),
+      limit: bloggerMetricsPolicy.maxSeriesSamples
+    })
+    const growth = computeBloggerGrowth({ publishedAt: latest.postedAt, asOf, samples })
+    return {
+      state: 'available',
+      postKey,
+      publishedAt: latest.postedAt,
+      asOf,
+      latest: { observedAt: latest.observedAt, source: latest.source, counts: latest.counts },
+      samples,
+      growthState: growth.state,
+      ...(growth.state === 'available' ? { growth } : {})
+    }
+  } catch (error) {
+    return { state: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /**
  * 不传 limit = 要 7 天窗内全部白名单帖（「博主帖全量给巳蛇」）：用只读函数的硬上限
  * （material 上限），不是页面用的 30 条默认——那个口径到这里会漏帖。
@@ -292,6 +348,7 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   newsJudgementOf,
   decideItemTriggerSeverity,
   isNewsSeveritySource,
+  queryBloggerPostMetrics: queryBloggerPostMetricsImpl,
   postNewsReadPort,
   postCandidateSourceReadPort,
   get readItem() {
@@ -302,25 +359,26 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
     const newsTarget = store === undefined ? undefined : createNewsSentimentRetentionTarget(store)
     const handoffStore = configuredIntelligenceSelfRuntime()?.monkeyHandoffStore
     const handoffTarget = handoffStore === undefined ? undefined : createMonkeyHandoffRetentionTarget(handoffStore)
-    if (newsTarget !== undefined && handoffTarget === undefined) return newsTarget
-    if (newsTarget === undefined && handoffTarget !== undefined) return handoffTarget
-    if (newsTarget === undefined) return undefined
-    const news = newsTarget
-    const handoffs = handoffTarget!
+    const metricsStore = configuredIntelligenceSelfRuntime()?.bloggerMetricsStore
+    const metricsTarget = metricsStore === undefined ? undefined : createBloggerMetricsRetentionTarget(metricsStore)
+    const targets = [newsTarget, handoffTarget, metricsTarget].filter((target): target is RetainedStore => target !== undefined)
+    if (targets.length === 0) return undefined
+    if (targets.length === 1) return targets[0]
     return {
       retention: (input: Parameters<RetainedStore['retention']>[0]) => {
-        const left = news.retention(input)
-        const right = handoffs.retention(input)
-        return {
-          thinned: left.thinned + right.thinned,
-          deleted: left.deleted + right.deleted,
-          oldestKeptAtMs: null,
-          capped: left.capped || right.capped
+        let thinned = 0
+        let deleted = 0
+        let capped = false
+        for (const target of targets) {
+          const result = target.retention(input)
+          thinned += result.thinned
+          deleted += result.deleted
+          capped = capped || result.capped === true
         }
+        return { thinned, deleted, oldestKeptAtMs: null, capped }
       },
       note: (key: string, value: string) => {
-        news.note(key, value)
-        handoffs.note(key, value)
+        for (const target of targets) target.note(key, value)
       }
     }
   },

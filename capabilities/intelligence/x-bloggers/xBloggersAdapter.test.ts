@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import { createXBloggersAdapter } from './xBloggersAdapter'
+import { setXBloggersMetricsPort, type XBloggersMetricsObservation } from './xBloggersMetricsSink'
 
 const NOW = new Date('2026-12-24T05:00:00.000Z')
 
@@ -38,7 +39,7 @@ function configWith(accounts: readonly Record<string, unknown>[], overrides: Rec
   } as IntelligenceSourceConfig
 }
 
-function row(input: { id: string; handle?: string; createdAt: string; text?: string; media?: unknown }): Record<string, unknown> {
+function row(input: { id: string; handle?: string; createdAt: string; text?: string; media?: unknown; metrics?: Readonly<Record<string, unknown>> }): Record<string, unknown> {
   return {
     type: 'status',
     id: input.id,
@@ -50,7 +51,8 @@ function row(input: { id: string; handle?: string; createdAt: string; text?: str
     author: { id: '1', screen_name: input.handle ?? 'Cobie', name: input.handle ?? 'Cobie' },
     media: input.media ?? { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/a.jpg', width: 100, height: 100 }], photos: [{ type: 'photo', url: 'https://pbs.twimg.com/media/a.jpg', width: 100, height: 100 }] },
     replying_to: null,
-    reposted_by: null
+    reposted_by: null,
+    ...(input.metrics ?? {})
   }
 }
 
@@ -282,5 +284,97 @@ describe('xBloggersAdapter', () => {
     expect(adapter?.supportedSourceIds).toEqual(['x-bloggers'])
     expect(getIntelligenceAdapter('x-articles')?.supportedSourceIds).toEqual(['x-articles'])
     expect(getIntelligenceAdapter('x-accounts')).toBeUndefined()
+  })
+
+  it('records a metrics observation for every media post before dedupe/parser-version skip', async () => {
+    const recorded: XBloggersMetricsObservation[] = []
+    setXBloggersMetricsPort({
+      record: (observation) => { recorded.push(observation) },
+      rotationCandidates: () => []
+    })
+    try {
+      const accounts = [{ restId: '111' }]
+      const { fetchText } = fakeFetch(() => mediaBody([
+        row({ id: '1001', createdAt: 'Wed Dec 23 10:00:00 +0000 2026', metrics: { views: 19156, likes: 10 } }),
+        row({ id: '1002', createdAt: 'Wed Dec 23 09:00:00 +0000 2026', metrics: { views: 20 } })
+      ]))
+      const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+      const outcome = await adapter.collectDetailed!({
+        config: configWith(accounts),
+        runId: 'run-1',
+        fetchText,
+        isKnownDuplicate: () => true,
+        existingRecordParserVersion: (key) => key === 'x:post:1001' ? 'x-bloggers-v3' : undefined
+      })
+      expect(outcome.records).toEqual([])
+      expect(recorded.map((entry) => [entry.postId, entry.source, entry.postKey])).toEqual([
+        ['1001', 'media', 'x-post:1001'],
+        ['1002', 'media', 'x-post:1002']
+      ])
+      expect(recorded[0]?.observedAt).toBe(NOW.toISOString())
+      expect(recorded[0]?.counts).toEqual({ views: 19156, likes: 10 })
+    } finally {
+      setXBloggersMetricsPort(undefined)
+    }
+  })
+
+  it('rotation probe uses remaining budget, skips this round media ids, and writes status observations', async () => {
+    const recorded: XBloggersMetricsObservation[] = []
+    setXBloggersMetricsPort({
+      record: (observation) => { recorded.push(observation) },
+      rotationCandidates: () => [
+        { postKey: 'x-post:1001', postId: '1001' },
+        { postKey: 'x-post:1003', postId: '1003' }
+      ]
+    })
+    try {
+      const accounts = [{ restId: '111' }]
+      const { calls, fetchText } = fakeFetch((url) => {
+        if (url.endsWith('/profile/id:111/media')) {
+          return mediaBody([row({ id: '1001', createdAt: 'Wed Dec 23 10:00:00 +0000 2026', metrics: { views: 10 } })])
+        }
+        if (url.endsWith('/status/1003')) {
+          return JSON.stringify({ code: 200, status: row({ id: '1003', createdAt: 'Wed Dec 23 09:00:00 +0000 2026', metrics: { views: 33 } }) })
+        }
+        throw new Error(`unexpected ${url}`)
+      })
+      const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+      await adapter.collectDetailed!({
+        config: configWith(accounts, { maxRequestsPerRound: 2 }),
+        runId: 'run-1',
+        fetchText,
+        existingRecordParserVersion: () => 'x-bloggers-v3'
+      })
+      expect(calls).toEqual([
+        'https://api.fxtwitter.com/2/profile/id:111/media',
+        'https://api.fxtwitter.com/2/status/1003'
+      ])
+      expect(recorded.map((entry) => [entry.postId, entry.source])).toEqual([
+        ['1001', 'media'],
+        ['1003', 'status']
+      ])
+    } finally {
+      setXBloggersMetricsPort(undefined)
+    }
+  })
+
+  it('metrics write failure logs mi.x-bloggers.metrics and does not fail collection', async () => {
+    setXBloggersMetricsPort({
+      record: () => { throw new Error('metrics db locked') },
+      rotationCandidates: () => []
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { fetchText } = fakeFetch(() => mediaBody([
+        row({ id: '1001', createdAt: 'Wed Dec 23 10:00:00 +0000 2026', metrics: { views: 10 } })
+      ]))
+      const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+      const outcome = await adapter.collectDetailed!({ config: configWith([{ restId: '111' }]), runId: 'run-1', fetchText })
+      expect(outcome.records.map((record) => record.sourceDedupeKey)).toEqual(['x:post:1001'])
+      expect(warn.mock.calls.map((call) => String(call[0])).join('\n')).toContain('mi.x-bloggers.metrics')
+    } finally {
+      warn.mockRestore()
+      setXBloggersMetricsPort(undefined)
+    }
   })
 })

@@ -31,6 +31,13 @@ export async function cleanupBloggerValueDrop(
   const leadJudgment = deps.leadJudgmentStore?.get(postKey)
   const handoff = deps.handoffStore?.getByEventKey(eventKey)
   const handoffLead = handoff?.handoffKind === 'lead' ? handoff : undefined
+  const metricsStore = deps.metricsStore
+  const latestMetrics = metricsStore === undefined
+    ? undefined
+    : metricsStore.latestByPostKeys([postKey]).get(postKey)
+  const metricSamples = metricsStore === undefined
+    ? []
+    : metricsStore.samplesForPost(postKey, { limit: 200 })
   let removed = false
   try {
     if (currentRaw !== undefined && currentRaw.rawRecordId !== verdict.rawRecordId) {
@@ -59,6 +66,8 @@ export async function cleanupBloggerValueDrop(
           ...(payloadBody === undefined ? {} : { payloadBody }),
           ...(leadJudgment === undefined ? {} : { leadJudgment }),
           ...(handoffLead === undefined ? {} : { handoffLead }),
+          ...(metricSamples.length === 0 ? {} : { metricSamples }),
+          ...(latestMetrics === undefined ? {} : { latestMetrics }),
           audit: deps.valueStore.listAudit({ postKey }),
           backedUpAt: now
         }
@@ -165,13 +174,33 @@ export async function cleanupBloggerValueDrop(
       if (deleted !== undefined) removed = true
     }
 
+    if (metricsStore !== undefined) {
+      const deletedMetrics = metricsStore.deletePostMetrics(postKey)
+      if (!rescan || deletedMetrics.samples + deletedMetrics.latest > 0) {
+        deps.valueStore.appendAudit({
+          at: now,
+          postKey,
+          action: 'metrics-deleted',
+          detail: { samples: deletedMetrics.samples, latest: deletedMetrics.latest },
+          batchId: options.batchId
+        })
+      }
+      if (deletedMetrics.samples + deletedMetrics.latest > 0) removed = true
+    }
+
     if (!rescan) {
       deps.valueStore.setCleanupState(postKey, 'done', now)
       deps.valueStore.appendAudit({
         at: now,
         postKey,
         action: 'cleanup-completed',
-        detail: { batchId: options.batchId, removed, executor: 'intelligence.blogger-value-gate' },
+        detail: {
+          batchId: options.batchId,
+          removed,
+          metricsSamples: metricSamples.length,
+          metricsLatest: latestMetrics === undefined ? 0 : 1,
+          executor: 'intelligence.blogger-value-gate'
+        },
         batchId: options.batchId
       })
     }

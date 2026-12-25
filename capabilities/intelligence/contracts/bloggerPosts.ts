@@ -6,6 +6,7 @@
  */
 import type { BloggerMediaView } from './bloggerMediaView'
 export type { BloggerMediaView } from './bloggerMediaView'
+import type { BloggerPostMetricsView } from './bloggerMetrics'
 
 /**
  * 博主帖互动计数（X 接口每次返回的累计值）。缺/非法字段缺席，不补 0；0 是真实 0。
@@ -33,8 +34,8 @@ export type BloggerPostView = Readonly<{
   truncated?: boolean
   /** 规范化媒体清单（最多 4 条；缺/全坏时省略，不出现空数组）。旧 v1 payload 无此字段。 */
   media?: readonly BloggerMediaView[]
-  /** 采集时的互动计数快照；旧 payload / 字段全缺时省略。 */
-  metrics?: BloggerPostMetrics
+  /** 采集时的互动计数（读口取自 metrics 库 latest；没有观测时整个字段缺席）。 */
+  metrics?: BloggerPostMetricsView
 }>
 
 export type BloggerFeedCause = 'no-posts' | 'no-whitelist' | 'source-disabled'
@@ -45,6 +46,8 @@ export type BloggerFeedView =
     asOf: string
     generatedAt: string
     items: readonly BloggerPostView[]
+    /** 计数库未接/读失败为 unavailable（items 不带 metrics，其余照常）；读通为 available。 */
+    metricsState?: 'available' | 'unavailable'
     /** 游标分页：还有下一页时给（按 postedAt desc, id desc）；仅 available 时出现。 */
     nextCursor?: string
   }>

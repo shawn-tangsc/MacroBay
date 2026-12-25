@@ -6,6 +6,7 @@ import type { IntelligenceSourceDefinition, RawIntelligenceRecord } from '@capab
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT } from '../contracts/bloggerPosts'
 import { bloggerPostKeyOf, contentSigOfText } from '../contracts/bloggerValueVerdict'
 import { createBloggerFeedReader } from './bloggerFeedRead'
+import { createBloggerMetricsStore, type BloggerMetricsStore } from '../store/bloggerMetricsStore'
 import { xBloggerRawRecordOf, type XBloggerPost } from './xBloggersParser'
 
 const NOW = '2026-12-24T05:00:00.000Z'
@@ -59,6 +60,7 @@ function readerWith(options: {
   readiness?: 'live' | 'planned'
   rawRecordStore?: Parameters<typeof createBloggerFeedReader>[0]['rawRecordStore']
   readValueVerdicts?: Parameters<typeof createBloggerFeedReader>[0]['readValueVerdicts']
+  metricsStore?: BloggerMetricsStore
   now?: string
 } = {}) {
   const store = createRawRecordStore()
@@ -92,7 +94,8 @@ function readerWith(options: {
       postKey: bloggerPostKeyOf(entry.id),
       verdict: 'keep' as const,
       contentSig: contentSigOfText(entry.text)
-    })))
+    }))),
+    ...(options.metricsStore === undefined ? {} : { metricsStore: options.metricsStore })
   })
 }
 
@@ -279,15 +282,34 @@ describe('bloggerFeedRead', () => {
   })
 
   it('passes parsed counts through to feed items; old payloads without counts omit metrics', async () => {
-    const read = readerWith({ posts: [
-      post({ id: 'm1', metrics: { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0 } }),
-      post({ id: 'old' })
-    ] })
+    const metricsStore = createBloggerMetricsStore(':memory:')
+    metricsStore.recordObservation({
+      postKey: 'x-post:m1', postId: 'm1', handle: 'Cobie',
+      url: 'https://x.com/Cobie/status/m1', postedAt: '2026-12-23T21:00:00.000Z',
+      observedAt: '2026-12-23T22:00:00.000Z', source: 'media',
+      counts: { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0 }
+    })
+    const read = readerWith({ posts: [post({ id: 'm1' }), post({ id: 'old' })], metricsStore })
     const view = await read({})
     if (view.state !== 'available') throw new Error('expected available')
-    expect(view.items.find((item) => item.id === 'm1')?.metrics).toEqual({
-      views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0
+    expect(view.metricsState).toBe('available')
+    expect(view.items.find((item) => item.id === 'm1')?.metrics).toMatchObject({
+      postKey: 'x-post:m1',
+      latest: {
+        observedAt: '2026-12-23T22:00:00.000Z',
+        source: 'media',
+        counts: { views: 19156, replies: 9, reposts: 0, likes: 10, bookmarks: 2, quotes: 0 }
+      },
+      growthState: 'outside-6h'
     })
     expect(view.items.find((item) => item.id === 'old')).not.toHaveProperty('metrics')
+  })
+
+  it('metrics store not wired: metricsState unavailable, items stay readable without metrics', async () => {
+    const read = readerWith({ posts: [post({ id: 'm1' })] })
+    const view = await read({})
+    if (view.state !== 'available') throw new Error('expected available')
+    expect(view.metricsState).toBe('unavailable')
+    expect(view.items[0]).not.toHaveProperty('metrics')
   })
 })

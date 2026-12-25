@@ -24,6 +24,11 @@ import {
   type XBloggerPost
 } from './xBloggersParser'
 import { xArticlesAccountsOf, xArticlesApiBaseUrlOf } from '../x-articles/xArticlesParser'
+import { bloggerMetricsPolicy } from '../contracts/bloggerMetrics'
+import {
+  configuredXBloggersMetricsPort,
+  recordXBloggerObservation
+} from './xBloggersMetricsSink'
 
 type XBloggersLog = (line: string) => void
 
@@ -83,6 +88,8 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     const seenIds = new Set<string>()
     /** parserVersion 升级后需要原地刷新 payload 的已有帖子 id（同 x:post:<id> 去重键）。 */
     const staleIds = new Set<string>()
+    /** 本轮已经请求过 /status 的 status id，防止旧回填与增速补点重复请求同一帖。 */
+    const requestedStatusIds = new Set<string>()
     let succeededAccounts = 0
     let requests = 0
     let abortReason: string | undefined
@@ -100,6 +107,8 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
         const posts = parseXBloggersMediaResponse(body, collectedAt, maxAgeDays)
         succeededAccounts += 1
         for (const post of posts) {
+          // 每轮每帖都记一次观察：在去重/parserVersion 跳过之前（已有帖也要更新最新计数与样本）。
+          recordXBloggerObservation({ post, source: 'media', observedAt: collectedAt.toISOString() })
           seenIds.add(post.id)
           const key = xBloggerDedupeKey(post.id)
           const existingVersion = existingRecordParserVersion?.(key)
@@ -149,11 +158,13 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
         if (requests >= maxRequests) { budgetExhausted = true; break }
         const url = buildXBloggerStatusUrl(statusId, apiBaseUrl)
         if (url === undefined) continue
+        requestedStatusIds.add(statusId)
         try {
           requests += 1
           const body = await fetchText(url)
           const post = parseXBloggerSingleStatusResponse(body, collectedAt, maxAgeDays)
           if (post === undefined || post.id !== statusId) continue
+          recordXBloggerObservation({ post, source: 'status', observedAt: collectedAt.toISOString() })
           candidates.set(post.id, post)
           staleIds.add(post.id)
         } catch (error) {
@@ -164,6 +175,40 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
             break
           }
           logLine('mi.x-bloggers.refresh-failed', { statusId, reason: message })
+        }
+      }
+    }
+
+    // 增速补点轮转（§2.3 优先级 3）：发布 0–6h、本轮未被 /media 观察过的帖，按最久未观察优先
+    // 用剩余请求预算逐帖 /status 补一次；>6h 永不入选；缺 metrics 读口不花预算。
+    const metricsPort = configuredXBloggersMetricsPort()
+    if (abortReason === undefined && metricsPort !== undefined) {
+      const postedFromIso = new Date(collectedAt.getTime() - bloggerMetricsPolicy.maxPostAgeMs).toISOString()
+      const rotation = metricsPort.rotationCandidates({
+        postedFromIso,
+        postedToIso: collectedAt.toISOString(),
+        beforeObservedAt: collectedAt.toISOString()
+      })
+      for (const candidate of rotation) {
+        if (requests >= maxRequests) { budgetExhausted = true; break }
+        if (seenIds.has(candidate.postId) || requestedStatusIds.has(candidate.postId)) continue
+        const url = buildXBloggerStatusUrl(candidate.postId, apiBaseUrl)
+        if (url === undefined) continue
+        requestedStatusIds.add(candidate.postId)
+        requests += 1
+        try {
+          const body = await fetchText(url)
+          const post = parseXBloggerSingleStatusResponse(body, collectedAt, maxAgeDays)
+          if (post === undefined || post.id !== candidate.postId) continue
+          recordXBloggerObservation({ post, source: 'status', observedAt: collectedAt.toISOString() })
+        } catch (error) {
+          const message = errorMessage(error) || 'X blogger status probe failed.'
+          if (isRoundAbortError(message)) {
+            abortReason = message
+            logLine('mi.x-bloggers.round-aborted', { phase: 'rotation', statusId: candidate.postId, reason: message })
+            break
+          }
+          logLine('mi.x-bloggers.status-probe-failed', { statusId: candidate.postId, reason: message })
         }
       }
     }

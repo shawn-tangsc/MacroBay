@@ -18,7 +18,7 @@ import type { BloggerValueAttemptError, BloggerValueVerdict } from '../contracts
 
 export const monkeyPostValueStorePolicy = Object.freeze({
   fileName: 'intelligence-monkey-post-value.sqlite',
-  schemaVersion: 1
+  schemaVersion: 2
 })
 
 export type MonkeyPostValueCleanupState = 'none' | 'pending' | 'done'
@@ -53,12 +53,13 @@ export type MonkeyPostValueAuditAction =
   | 'pipeline-derived-deleted'
   | 'lead-judgment-deleted'
   | 'handoff-lead-deleted'
+  | 'metrics-deleted'
   | 'cleanup-completed'
   | 'pruned'
 
 const AUDIT_ACTIONS: readonly MonkeyPostValueAuditAction[] = Object.freeze([
   'verdict-recorded', 'verdict-replaced', 'backup-written', 'raw-deleted', 'payload-deleted',
-  'pipeline-derived-deleted', 'lead-judgment-deleted', 'handoff-lead-deleted', 'cleanup-completed', 'pruned'
+  'pipeline-derived-deleted', 'lead-judgment-deleted', 'handoff-lead-deleted', 'metrics-deleted', 'cleanup-completed', 'pruned'
 ])
 
 export type MonkeyPostValueAuditEntry = Readonly<{
@@ -98,7 +99,7 @@ const CREATE_TABLE_SQL = `
     post_key text not null,
     action text not null check (action in (
       'verdict-recorded', 'verdict-replaced', 'backup-written', 'raw-deleted', 'payload-deleted',
-      'pipeline-derived-deleted', 'lead-judgment-deleted', 'handoff-lead-deleted', 'cleanup-completed', 'pruned'
+      'pipeline-derived-deleted', 'lead-judgment-deleted', 'handoff-lead-deleted', 'metrics-deleted', 'cleanup-completed', 'pruned'
     )),
     detail_json text,
     batch_id text
@@ -175,7 +176,36 @@ export function createMonkeyPostValueStore(filePath: string) {
     throw new Error('monkey-post-value-store-schema-newer-than-supported')
   }
   db.exec(CREATE_TABLE_SQL)
-  if (currentVersion < monkeyPostValueStorePolicy.schemaVersion) {
+  if (currentVersion === 1) {
+    // v1 → v2：审计表 CHECK 需纳入 metrics-deleted（SQLite 不能改 CHECK，重建复制旧行）。
+    db.exec('begin immediate')
+    try {
+      db.exec(`
+        create table monkey_post_value_audit_v2 (
+          id integer primary key autoincrement,
+          at text not null,
+          post_key text not null,
+          action text not null check (action in (
+            'verdict-recorded', 'verdict-replaced', 'backup-written', 'raw-deleted', 'payload-deleted',
+            'pipeline-derived-deleted', 'lead-judgment-deleted', 'handoff-lead-deleted', 'metrics-deleted', 'cleanup-completed', 'pruned'
+          )),
+          detail_json text,
+          batch_id text
+        );
+        insert into monkey_post_value_audit_v2 (id, at, post_key, action, detail_json, batch_id)
+          select id, at, post_key, action, detail_json, batch_id from monkey_post_value_audit;
+        drop table monkey_post_value_audit;
+        alter table monkey_post_value_audit_v2 rename to monkey_post_value_audit;
+        create index if not exists monkey_post_value_audit_key on monkey_post_value_audit(post_key, at);
+        create index if not exists monkey_post_value_audit_at on monkey_post_value_audit(at);
+      `)
+      db.exec(`pragma user_version = ${monkeyPostValueStorePolicy.schemaVersion}`)
+      db.exec('commit')
+    } catch (error) {
+      db.exec('rollback')
+      throw error
+    }
+  } else if (currentVersion < monkeyPostValueStorePolicy.schemaVersion) {
     db.exec(`pragma user_version = ${monkeyPostValueStorePolicy.schemaVersion}`)
   }
 

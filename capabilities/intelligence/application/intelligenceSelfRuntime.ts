@@ -55,6 +55,7 @@ import { createTranslationFallbackModelReader } from './translationFallbackModel
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
 import { createBloggerRuntime } from './bloggerFeedRuntime'
+import { setXBloggersMetricsPort } from '../x-bloggers/xBloggersMetricsSink'
 import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
 import { createIntelligenceReadPort, type IntelligenceReadPort } from '../public-query/intelligenceReadPort'
 import { createIntelligenceService } from './intelligenceService'
@@ -160,7 +161,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     })
   })
   // 博主帖「信息价值」判定库（r55 §十二）+ feed 读口：打不开时 feed 报 unavailable。
-  const { valueStore: bloggerValueStore, readBloggerFeed } = createBloggerRuntime({
+  const { valueStore: bloggerValueStore, metricsStore: bloggerMetricsStore, readBloggerFeed } = createBloggerRuntime({
     dataDir,
     rawRecordStore,
     resolveProfile: async () => {
@@ -172,6 +173,10 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     },
     now: ports.now ?? (() => new Date().toISOString()),
     ...(ports.log === undefined ? {} : { log: ports.log })
+  })
+  setXBloggersMetricsPort(bloggerMetricsStore === undefined ? undefined : {
+    record: (observation) => { bloggerMetricsStore.recordObservation(observation) },
+    rotationCandidates: (input) => bloggerMetricsStore.rotationCandidates(input)
   })
   const credentialStore = createIntelligenceCredentialStore(
     createIntelligenceCredentialJsonStorage(join(dataDir, 'intelligence-credentials.json'))
@@ -493,6 +498,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     newsMaterialStore: () => pieces?.newsMaterialStore,
     leadJudgmentStore,
     bloggerValueStore,
+    bloggerMetricsStore,
     readInterestProfile: () => newsInterestProfileStore.read(),
     rawRecordStore,
     fetchText

@@ -10,6 +10,11 @@ import {
   type MonkeyPostValueStore
 } from '../store/monkeyPostValueStore'
 import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
+import {
+  BLOGGER_METRICS_FILE_NAME,
+  createBloggerMetricsStore,
+  type BloggerMetricsStore
+} from '../store/bloggerMetricsStore'
 
 /**
  * 博主帖 feed 的运行时构造（页面 IPC、`get_blogger_posts`、巳蛇读口、墨尾 lead 判定共用这一份）：
@@ -21,6 +26,7 @@ export function createBloggerFeedRuntime(input: Readonly<{
   resolveProfile: () => Promise<IntelligenceSourceProfile | undefined>
   now: () => string
   valueStore: () => MonkeyPostValueStore | undefined
+  metricsStore?: Pick<BloggerMetricsStore, 'latestByPostKeys' | 'samplesForPost'>
 }>): (query?: BloggerFeedQuery) => Promise<BloggerFeedView> {
   return createBloggerFeedReader({
     rawRecordStore: input.rawRecordStore,
@@ -31,7 +37,8 @@ export function createBloggerFeedRuntime(input: Readonly<{
       const store = input.valueStore()
       if (store === undefined) throw new Error('blogger-value-store-unavailable')
       return store.listVerdicts()
-    }
+    },
+    ...(input.metricsStore === undefined ? {} : { metricsStore: input.metricsStore })
   })
 }
 
@@ -47,17 +54,29 @@ export function createBloggerRuntime(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', message: string, fields?: Readonly<Record<string, unknown>>) => void
 }>): Readonly<{
   valueStore: MonkeyPostValueStore | undefined
+  metricsStore: BloggerMetricsStore | undefined
   readBloggerFeed: (query?: BloggerFeedQuery) => Promise<BloggerFeedView>
 }> {
   const valueStore = createMonkeyPostValueStoreOrUndefined(
     join(input.dataDir, monkeyPostValueStorePolicy.fileName),
     input.log
   )
+  let metricsStore: BloggerMetricsStore | undefined
+  try {
+    metricsStore = createBloggerMetricsStore(join(input.dataDir, BLOGGER_METRICS_FILE_NAME))
+  } catch (error) {
+    input.log?.('warn', 'Blogger metrics storage unavailable', {
+      marker: 'mi.x-bloggers.metrics',
+      reason: error instanceof Error ? error.message : String(error)
+    })
+    metricsStore = undefined
+  }
   const readBloggerFeed = createBloggerFeedRuntime({
     rawRecordStore: input.rawRecordStore,
     resolveProfile: input.resolveProfile,
     now: input.now,
-    valueStore: () => valueStore
+    valueStore: () => valueStore,
+    ...(metricsStore === undefined ? {} : { metricsStore })
   })
-  return { valueStore, readBloggerFeed }
+  return { valueStore, metricsStore, readBloggerFeed }
 }

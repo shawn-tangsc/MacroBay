@@ -10,6 +10,13 @@ import type {
   BloggerPostView
 } from '../contracts/bloggerPosts'
 import {
+  bloggerMetricsPolicy,
+  bloggerMetricsPostKey,
+  computeBloggerGrowth,
+  type BloggerPostMetricsView
+} from '../contracts/bloggerMetrics'
+import type { BloggerMetricsStore } from '../store/bloggerMetricsStore'
+import {
   BLOGGER_FEED_DEFAULT_LIMIT,
   BLOGGER_FEED_MATERIAL_MAX_LIMIT,
   BLOGGER_FEED_WINDOW_MS
@@ -32,6 +39,8 @@ export type BloggerFeedReaderDeps = Readonly<{
    * `drop`/未判/签名不一致一律不返回。读失败（抛错）→ 整个读口 `unavailable`，绝不退成 empty。
    */
   readValueVerdicts: () => readonly BloggerValueVerdictRecord[]
+  /** 计数时间序列库（可选）：读 latest/样本嵌进 feed；未接或读失败 → metricsState:'unavailable'。 */
+  metricsStore?: Pick<BloggerMetricsStore, 'latestByPostKeys' | 'samplesForPost'>
 }>
 
 function clampLimit(value: unknown): number {
@@ -142,8 +151,7 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
           text: post.text,
           textState: post.textState,
           ...(post.truncated ? { truncated: true } : {}),
-          ...(post.media === undefined ? {} : { media: post.media }),
-          ...(post.metrics === undefined ? {} : { metrics: post.metrics })
+          ...(post.media === undefined ? {} : { media: post.media })
         })
       }
       items.sort((left, right) => right.postedAt.localeCompare(left.postedAt) || right.id.localeCompare(left.id))
@@ -153,13 +161,47 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
           || (item.postedAt === cursor.postedAt && item.id < cursor.id))
       const limited = after.slice(0, limit)
       if (limited.length === 0) return { state: 'empty', asOf, generatedAt, cause: 'no-posts' }
+      let metricsState: 'available' | 'unavailable' = 'unavailable'
+      let withMetrics: BloggerPostView[] = limited
+      if (deps.metricsStore !== undefined) {
+        try {
+          const latestMap = deps.metricsStore.latestByPostKeys(limited.map((item) => bloggerMetricsPostKey(item.id)))
+          withMetrics = limited.map((item) => {
+            const postKey = bloggerMetricsPostKey(item.id)
+            const row = latestMap.get(postKey)
+            if (row === undefined) return item
+            const postedMs = Date.parse(item.postedAt)
+            const ageMs = asOfMs - postedMs
+            const samples = Number.isFinite(postedMs) && ageMs >= 0 && ageMs <= bloggerMetricsPolicy.maxPostAgeMs
+              ? deps.metricsStore!.samplesForPost(postKey, {
+                  fromIso: new Date(postedMs).toISOString(),
+                  toIso: asOf,
+                  limit: bloggerMetricsPolicy.maxSeriesSamples
+                })
+              : []
+            const growth = computeBloggerGrowth({ publishedAt: item.postedAt, asOf, samples })
+            const metrics: BloggerPostMetricsView = {
+              postKey,
+              latest: { observedAt: row.observedAt, source: row.source, counts: row.counts },
+              growthState: growth.state,
+              ...(growth.state === 'available' ? { growth } : {})
+            }
+            return { ...item, metrics }
+          })
+          metricsState = 'available'
+        } catch {
+          metricsState = 'unavailable'
+          withMetrics = limited
+        }
+      }
       const last = limited[limited.length - 1]!
       const hasMore = after.length > limited.length
       return {
         state: 'available',
         asOf,
         generatedAt,
-        items: limited,
+        metricsState,
+        items: withMetrics,
         ...(hasMore ? { nextCursor: encodeBloggerCursor({ postedAt: last.postedAt, id: last.id }) } : {})
       }
     } catch (error) {

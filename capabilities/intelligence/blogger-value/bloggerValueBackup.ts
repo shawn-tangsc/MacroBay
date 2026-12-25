@@ -24,6 +24,9 @@ export type BloggerValueBackup = Readonly<{
   payloadBody?: string
   leadJudgment?: unknown
   handoffLead?: unknown
+  /** drop 帖的计数样本与最新计数（与 raw 同批备份，便于审计恢复）。 */
+  metricSamples?: readonly unknown[]
+  latestMetrics?: unknown
   audit?: readonly unknown[]
   backedUpAt: string
 }>
