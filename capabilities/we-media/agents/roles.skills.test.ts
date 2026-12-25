@@ -273,6 +273,26 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(review).not.toContain('命中即 `wording-unsuitable` 退回')
   })
 
+  it('§9.32 9 棒单次终审：四本技能首行标记=9 棒、不再有三审旧标记与 11 棒', () => {
+    const markers = '`【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【标题】【终审】`'
+    for (const file of ['publish-review', 'publish-write', 'publish-material']) {
+      const text = readFileSync(resolve(here, `../skills/${file}/SKILL.md`), 'utf8')
+      expect(text, file).toContain(markers)
+      expect(text, file).not.toContain('【审卡】【正文】【审正文】【标题】【审标题】')
+    }
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('你（巳蛇）交的是**：`【初判】`、`【选观点】`、`【终审】` 三棒')
+    expect(review).not.toContain('先审大纲，再审正文')
+    expect(review).not.toContain('通篇读不出「凭什么叫人点开／转发」＝**没有爆点** → 退回重写')
+    expect(review).toContain('开工卡与大纲由写手按规则自查，不设审核棒')
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).not.toContain('11 棒')
+    expect(gate).toContain('9 棒首棒')
+    const playbook = readFileSync(resolve(here, '../skills/publish-playbook/SKILL.md'), 'utf8')
+    expect(playbook).toContain('终审只审对错，不按本册的风格/情绪/爆点规则退回')
+    expect(playbook).toContain('终审只取对错码')
+  })
+
   it('热点初判不因只有热榜标题就拒（用户 2026-12-25 口径）', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     for (const phrase of ['不因只有标题就拒', '经过市场检验的信号', '没有正文、没有署名来源或链接', '只有已过期/掉榜/已热透/同题重复才不收']) {
