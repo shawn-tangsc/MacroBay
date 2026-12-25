@@ -41,7 +41,6 @@ import {
   type GroupTaskMonitorMessage
 } from './dshGroupTaskMonitor.ts'
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './dshGroupTaskSubmissions.ts'
-
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
 
@@ -525,11 +524,7 @@ export async function runGroupTask(input: Readonly<{
         const byOrder = markedIndex < 0
         const target = byOrder ? stepIndexFor(actors.specs, cursor, speaker, assigned) : markedIndex
         if (target < 0) continue
-        // §9.28：无交付标记按顺序回落只填空槽；已交/已有内容忽略（要重交须带交付标记或 submit_delivery）。
-        if (byOrder && slots[target] !== undefined) {
-          deps.log?.('step-matched-by-order-skipped', { workKey, step: target, actor: speaker })
-          continue
-        }
+        if (byOrder && slots[target] !== undefined) { deps.log?.('step-matched-by-order-skipped', { workKey, step: target, actor: speaker }); continue }
         if (byOrder && workflow.markerStepOf !== undefined) deps.log?.('step-matched-by-order', { workKey, step: target, actor: speaker })
         if (target === specs.length - 1 && slots[target] !== undefined) round += 1
         // 回落也记一条历史（via:'group'），与显式提交同一份，详情能看出这一棒交了几次。
