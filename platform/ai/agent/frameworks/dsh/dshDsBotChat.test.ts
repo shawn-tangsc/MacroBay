@@ -577,4 +577,80 @@ describe('任务前换段：固定角色保留上下文，生肖角色默认换�
     expect(conversationsForSession('session-fresh')).toEqual(['tg:1'])
     expect(conversationsForSession('session-rat')).toEqual([])
   })
+
+  it('换段失败（非 busy）→ 频道任务具名失败，零 send、不落旧 part', async () => {
+    const endpoints: string[] = []
+    const chat = make({
+      readBots: async () => [{ id: 'session-rat', name: '子鼠 · 行情观察台' }],
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        endpoints.push(body.endpoint)
+        if (body.endpoint === 'new-part') return new Response('bad', { status: 500 })
+        return json({ ok: true })
+      }
+    })
+    const result = await chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', botId: 'session-rat' })
+    expect(result).toEqual({ ok: false, kind: 'send-failed', detail: 'fresh-part-failed:new-part-http-500' })
+    expect(endpoints).toEqual(['new-part'])
+  })
+
+  it('换段撞 busy → 等上一轮结束再换，send 带新 sessionId', async () => {
+    const endpoints: string[] = []
+    const sends: Array<Record<string, unknown>> = []
+    let newPartCalls = 0
+    let sent = false
+    const chat = make({
+      readBots: async () => [{ id: 'session-rat', name: '子鼠 · 行情观察台' }],
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+        endpoints.push(body.endpoint)
+        if (body.endpoint === 'new-part') {
+          newPartCalls += 1
+          return newPartCalls === 1
+            ? json({ ok: false, error: { code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part' } })
+            : json({ ok: true, value: { sessionId: 'session-fresh' } })
+        }
+        if (body.endpoint === 'send') { sends.push(body.payload); sent = true; return json({ ok: true }) }
+        return json({ items: sent ? [{ kind: 'bot', text: '在。' }] : [] })
+      }
+    })
+    const result = await chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', botId: 'session-rat' })
+    expect(result).toEqual({ ok: true, text: '在。' })
+    expect(newPartCalls).toBe(2)
+    expect(sends[0]?.sessionId).toBe('session-fresh')
+  })
+
+  it('换段持续 busy 到上限 → 具名失败、零 send', async () => {
+    const endpoints: string[] = []
+    const sends: Array<Record<string, unknown>> = []
+    let newPartCalls = 0
+    let clock = 0
+    const chat = make({
+      readBots: async () => [{ id: 'session-rat', name: '子鼠 · 行情观察台' }],
+      now: () => { clock += 60_000; return clock },
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+        endpoints.push(body.endpoint)
+        if (body.endpoint === 'new-part') {
+          newPartCalls += 1
+          return json({ ok: false, error: { code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part' } })
+        }
+        if (body.endpoint === 'send') sends.push(body.payload)
+        return json({ ok: true })
+      }
+    })
+    const result = await chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', botId: 'session-rat' })
+    expect(result).toEqual({ ok: false, kind: 'send-failed', detail: 'fresh-part-failed:new-part-busy' })
+    expect(newPartCalls).toBe(15)
+    expect(endpoints.every((endpoint) => endpoint === 'new-part')).toBe(true)
+    expect(sends).toEqual([])
+  })
 })

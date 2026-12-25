@@ -34,7 +34,7 @@
 import { shouldLogFeedFrame } from './dshFeedLogging.ts'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './dshDsBotRoster.ts'
 import { botTurnRunning, joinTurnBotTexts } from './dshDsBotTurn.ts'
-import { startFreshPartViaHttp } from './dshFreshPartBeforeTask.ts'
+import { startFreshPartViaHttpWaiting } from './dshFreshPartBeforeTask.ts'
 import { runInBotLane } from './dshBotLane.ts'
 import {
   createLateReplyWatcher,
@@ -304,15 +304,14 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         }
       }
 
-      /**
-       * 每次频道任务（一问一答）开始前换一段干净 part（用户 2026-12-24：所有智能体任务，
-       * 没有特例）。忙/不支持/失败/抛错只记日志，按旧 part 继续；2 秒上界不拖住回复。
-       * 回滚开关与其它入口共用 `MACROBAY_FRESH_PART_BEFORE_TASK`。
-       */
-      const freshSessionId = await startFreshPartViaHttp({
+      // 每次频道任务前换干净 part（用户 2026-12-24）；忙就等当前轮结束，失败不落旧 part（2026-12-25）。
+      const fresh = await startFreshPartViaHttpWaiting({
         base, cookie: headers ?? null, botId: bot.id, botName: bot.name, fetchImpl: deps.fetchImpl,
+        now, sleep,
         ...(deps.log === undefined ? {} : { log: (event, fields) => deps.log?.(event, fields) })
       })
+      if (fresh.state === 'not-started') return { ok: false, kind: 'send-failed', detail: `fresh-part-failed:${fresh.code}` }
+      const freshSessionId = fresh.state === 'started' ? fresh.sessionId : undefined
 
       // 3) 记下发送前的消息条数作为基线，然后发
       // **基线按身份，不按条数**：ds-bot 的 chat 是分页的（一页条数有上限），

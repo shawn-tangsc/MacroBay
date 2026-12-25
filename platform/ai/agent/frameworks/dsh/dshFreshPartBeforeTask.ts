@@ -228,9 +228,15 @@ export async function startFreshPartViaPosterResult(input: Readonly<{
   }
 }
 
+/** 频道应答入口换段的具名结果：与 poster 同形，`busy` 让调用方排队等轮次结束再换。 */
+export type FreshPartHttpOutcome =
+  | Readonly<{ state: 'started'; sessionId: string }>
+  | Readonly<{ state: 'skipped'; code: 'context-preserving-role' | 'disabled' }>
+  | Readonly<{ state: 'not-started'; code: string; busy?: true }>
+
 /**
- * 频道应答入口（只有 fetch + base/cookie，没有 port）走这里：与 `startFreshPartBeforeTask`
- * 同一口径（默认换段、回滚开关、失败只记具名日志不阻塞）；2 秒上界不拖住回复。
+ * 频道应答入口（只有 fetch + base/cookie，没有 port）换一次干净 part：
+ * 成功/跳过/失败都返回具名结构；`busy` 由 `startFreshPartViaHttpWaiting` 排队等。
  */
 export async function startFreshPartViaHttp(input: Readonly<{
   base: string
@@ -239,16 +245,16 @@ export async function startFreshPartViaHttp(input: Readonly<{
   botName?: string
   fetchImpl: typeof fetch
   log?: (event: string, fields: Record<string, unknown>) => void
-}>): Promise<string | undefined> {
+}>): Promise<FreshPartHttpOutcome> {
   if (isContextPreservingIdentity({
     ...(input.botName === undefined ? {} : { botName: input.botName })
   })) {
     input.log?.('dsh.channel-bridge.fresh-part', {
       botId: input.botId, state: 'skipped', code: 'context-preserving-role'
     })
-    return undefined
+    return { state: 'skipped', code: 'context-preserving-role' }
   }
-  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return undefined
+  if (!freshPartBeforeRunEnabled(globalThis.process.env)) return { state: 'skipped', code: 'disabled' }
   try {
     const response = await input.fetchImpl(`${input.base}/api/bot`, {
       method: 'POST',
@@ -256,14 +262,28 @@ export async function startFreshPartViaHttp(input: Readonly<{
       body: JSON.stringify({ endpoint: 'new-part', payload: { botId: input.botId, manual: true, clean: true } }),
       signal: AbortSignal.timeout(2_000)
     })
+    const body = await response.json().catch(() => null) as
+      | { ok?: unknown; sessionId?: unknown; value?: { sessionId?: unknown }; code?: unknown; error?: { code?: unknown; message?: unknown } }
+      | null
+    if (busyNewPartOf(body)) {
+      input.log?.('dsh.channel-bridge.fresh-part', {
+        botId: input.botId, state: 'not-started', code: 'new-part-busy'
+      })
+      return { state: 'not-started', code: 'new-part-busy', busy: true }
+    }
     if (!response.ok) {
       input.log?.('dsh.channel-bridge.fresh-part', {
         botId: input.botId, state: 'not-started', code: `new-part-http-${response.status}`
       })
-      return undefined
+      return { state: 'not-started', code: `new-part-http-${response.status}` }
     }
-    const body = await response.json().catch(() => null) as
-      { sessionId?: unknown; value?: { sessionId?: unknown } } | null
+    if (body?.ok === false) {
+      const code = typeof body.error?.code === 'string' ? body.error.code : (typeof body.code === 'string' ? body.code : 'bot/refused')
+      input.log?.('dsh.channel-bridge.fresh-part', {
+        botId: input.botId, state: 'not-started', code: `new-part-refused:${code}`
+      })
+      return { state: 'not-started', code: `new-part-refused:${code}` }
+    }
     const sessionId = typeof body?.sessionId === 'string' && body.sessionId !== ''
       ? body.sessionId
       : typeof body?.value?.sessionId === 'string' && body.value.sessionId !== ''
@@ -273,15 +293,51 @@ export async function startFreshPartViaHttp(input: Readonly<{
       input.log?.('dsh.channel-bridge.fresh-part', {
         botId: input.botId, state: 'not-started', code: 'new-part-invalid'
       })
-      return undefined
+      return { state: 'not-started', code: 'new-part-invalid' }
     }
     input.log?.('dsh.channel-bridge.fresh-part', { botId: input.botId, state: 'started', sessionId })
-    return sessionId
+    return { state: 'started', sessionId }
   } catch (error) {
     input.log?.('dsh.channel-bridge.fresh-part', {
       botId: input.botId, state: 'not-started', code: 'fresh-part-threw',
       detail: error instanceof Error ? error.message : String(error)
     })
-    return undefined
+    return { state: 'not-started', code: 'fresh-part-threw' }
+  }
+}
+
+/**
+ * 频道应答用：`new-part` 撞上宿主当前轮未结束（busy）就在同一任务里等它结束再试，
+ * 到等待上限仍未换成 → 返回 not-started（调用方具名失败、**不向旧 part 发 send**，用户 2026-12-25）。
+ * 时间上限与尝试次数上限都看：注入的 `now` 不走时（用例）也不会死循环。
+ */
+export async function startFreshPartViaHttpWaiting(input: Readonly<{
+  base: string
+  cookie: string | null
+  botId: string
+  botName?: string
+  fetchImpl: typeof fetch
+  log?: (event: string, fields: Record<string, unknown>) => void
+  busyWaitMs?: number
+  pollMs?: number
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+}>): Promise<FreshPartHttpOutcome> {
+  const now = input.now ?? (() => Date.now())
+  const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
+  const pollMs = input.pollMs ?? 1_000
+  const waitMs = input.busyWaitMs ?? 15 * 60_000
+  const deadline = now() + waitMs
+  const maxAttempts = Math.max(1, Math.ceil(waitMs / pollMs))
+  for (let attempt = 1; ; attempt += 1) {
+    const outcome = await startFreshPartViaHttp(input)
+    if (outcome.state !== 'not-started' || outcome.busy !== true) return outcome
+    if (attempt >= maxAttempts || now() >= deadline) return outcome
+    if (attempt === 1) {
+      input.log?.('dsh.channel-bridge.fresh-part', {
+        botId: input.botId, state: 'not-started', code: 'new-part-busy-wait', waitMs, pollMs
+      })
+    }
+    await sleep(pollMs)
   }
 }
