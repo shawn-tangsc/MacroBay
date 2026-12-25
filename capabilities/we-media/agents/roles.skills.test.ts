@@ -300,6 +300,14 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(gate).toContain('日线/盘中行情读数过了一天已经变的旧文')
   })
 
+  it('第一人称冒充指名反例：我收 49,530（写稿生成前 + 终审身份核对）', () => {
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    expect(write).toContain('我收 49,530')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('我收 49,530')
+    expect(review).toContain('终审要逐项看主体/视角/归属')
+  })
+
   it('普通素材默认有效期 12 小时（用户 2026-12-25：超过 12 小时基本没用，特殊情况除外）', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     expect(gate).toContain('其它默认 12 小时')
