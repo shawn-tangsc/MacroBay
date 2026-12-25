@@ -33,6 +33,8 @@ export type CandidateJobPort = Readonly<{
   activeScoreBatch: () => ActiveScoreBatch | undefined
   createScoreBatch: (input: Readonly<{ batchId: string; items: readonly ScoreBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardScoreBatch: (batchId: string) => void
+  /** 清理 TTL 已过的未用补评批次；没有可选方法时由 activeScoreBatch 过滤过期批次。 */
+  expireScoreBatches?: () => number
   /** §9.17 一次性时效复评：待复评候选（最老事件/来源/入池优先）。 */
   pendingTimelinessCandidates: (limit?: number, maxChars?: number) => readonly PendingTimelinessCandidate[]
   hasPendingTimelinessCandidates: () => boolean

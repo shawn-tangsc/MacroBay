@@ -58,6 +58,7 @@ import {
   activeScoreBatch,
   createScoreBatch,
   discardScoreBatch,
+  expireScoreBatches,
   hasUnscoredCandidates,
   pendingScoreCandidates,
   scoreCandidatesByBatch,
@@ -151,6 +152,7 @@ export type CandidateStorePort = Readonly<{
   activeScoreBatch: () => ActiveScoreBatch | undefined
   createScoreBatch: (input: Readonly<{ batchId: string; items: readonly ScoreBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardScoreBatch: (batchId: string) => void
+  expireScoreBatches: () => number
   /** 起单成功后关联候选到 picked_post_id（开单行由调用方另开）。 */
   attachPickedPost: (input: Readonly<{ postId: string; candidateIds: readonly string[] }>) => number
   /** 候选来源订单开单行：originKind='candidate'、originRef=主素材候选 id。 */
@@ -223,6 +225,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     activeScoreBatch: () => activeScoreBatch(database, now()),
     createScoreBatch: (input) => createScoreBatch(database, input),
     discardScoreBatch: (batchId) => discardScoreBatch(database, batchId, now()),
+    expireScoreBatches: () => expireScoreBatches(database, now()),
     attachPickedPost: (input) => attachPickedPost(database, input.postId, input.candidateIds, now()),
     openPostForCandidate: (input) => openPostRow(database, {
       id: input.id, at: now(), originRef: input.originRef, originKind: input.originKind ?? 'candidate'

@@ -396,4 +396,31 @@ describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () =>
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('§9.20 trim 等重评清空后继续收口：先等待 no-op，重评版本到齐后再裁到 30', async () => {
+    const { database, store } = seeded()
+    const ids = seedLegacyPool(database, 'material', 40)
+    database.prepare('update we_media_candidate set score_version = 1 where id = ?').run(ids[0]!)
+    const dir = mkdtempSync(join(tmpdir(), 'trim-job-after-score-'))
+    try {
+      const syncs: boolean[] = []
+      const { setCandidatePoolTrimScheduleSync } = await import('../candidates/candidateJobPorts')
+      setCandidatePoolTrimScheduleSync((has) => { syncs.push(has) })
+      const firstLog = fakeLog()
+      await runCandidatePoolTrimJob({ log: firstLog.log }, { port: trimPortOf(store, dir), now: () => NOW })
+      expect(store.hasPoolOverCap()).toBe(true)
+      expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(0)
+      // 重评完成（全部升到 version=2）后再跑 trim，应继续收口到 30。
+      database.prepare("update we_media_candidate set score_version = 2 where pool='material'").run()
+      const secondLog = fakeLog()
+      await runCandidatePoolTrimJob({ log: secondLog.log }, { port: trimPortOf(store, dir), now: () => NOW + 1 })
+      setCandidatePoolTrimScheduleSync(undefined)
+      expect(syncs).toEqual([true, false])
+      expect(store.candidateBoard().pools.material.items).toHaveLength(30)
+      expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(10)
+      expect(secondLog.entries.some((entry) => entry.message.includes('trimmed'))).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

@@ -27,6 +27,7 @@ function seeded() {
     activeScoreBatch: () => store.activeScoreBatch(),
     createScoreBatch: (value) => store.createScoreBatch(value),
     discardScoreBatch: (batchId) => store.discardScoreBatch(batchId),
+    expireScoreBatches: () => store.expireScoreBatches(),
     pendingTimelinessCandidates: (limit, maxChars) => store.pendingTimelinessCandidates(limit, maxChars),
     hasPendingTimelinessCandidates: () => store.hasPendingTimelinessCandidates(),
     activeTimelinessBatch: () => store.activeTimelinessBatch(),
@@ -142,6 +143,31 @@ describe('§9.13.5 现有池补评分 job（we-media.candidate-score）', () => 
     setCandidateScoreScheduleSync((has) => { syncs.push(has) })
     await runCandidateScoreJob({ log }, { wake: okWake as never, now: () => state.now })
     expect(syncs).toEqual([false])
+  })
+
+  it('§9.19 补评批次 TTL 过期 → 及时清理并自动重建下一批，不卡 30 分钟/永久', async () => {
+    const { database, store, state } = seeded()
+    pooledUnscored(database, store, state, 'expired')
+    const calls: Array<{ batchId: string }> = []
+    const wake = async (input: { text: string }) => {
+      calls.push({ batchId: /scoreBatchId：(.+)/u.exec(input.text)?.[1] ?? '' })
+      return { ok: true as const, botId: 'snake-bot', attempts: 1 }
+    }
+    const { log, entries } = fakeLog()
+    await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
+    const first = store.activeScoreBatch()!
+    expect(calls).toHaveLength(1)
+    // 还没过期：再跑仍 no-op，不重复叫醒。
+    await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
+    expect(calls).toHaveLength(1)
+    state.now += 30 * 60_000 + 1
+    await runCandidateScoreJob({ log }, { wake: wake as never, now: () => state.now })
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.batchId).not.toBe(first.batchId)
+    expect(entries.some((entry) => entry.level === 'info' && entry.message.includes('expired batches cleared'))).toBe(true)
+    const batchRows = database.prepare('select batch_id, used_at from we_media_candidate_score_batch order by created_at asc').all() as Array<Record<string, unknown>>
+    expect(batchRows.find((row) => row.batch_id === first.batchId)?.used_at).toBe(state.now)
+    expect(store.activeScoreBatch()?.batchId).toBe(calls[1]!.batchId)
   })
 
   it('正文≤6000 字：整条候选超出时至少先取第一条，不阻断推进', async () => {

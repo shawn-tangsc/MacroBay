@@ -66,6 +66,10 @@ export async function runCandidateScoreJob(context: JobLog, deps: CandidateScore
     await context.log({ level: 'warn', message: 'candidate score: port not wired' })
     return
   }
+  const expired = port.expireScoreBatches?.() ?? 0
+  if (expired > 0) {
+    await context.log({ level: 'info', message: 'candidate score: expired batches cleared', metadata: { expired } })
+  }
   if (port.activeScoreBatch() !== undefined) return
   const candidates = port.pendingScoreCandidates(CANDIDATE_SCORE_BATCH_MAX_ITEMS, CANDIDATE_SCORE_BATCH_MAX_CHARS)
   if (candidates.length === 0) {

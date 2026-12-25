@@ -260,6 +260,7 @@ export function wirePostBoard(input: Readonly<{
         activeScoreBatch: () => board.activeScoreBatch(),
         createScoreBatch: (value) => board.createScoreBatch(value),
         discardScoreBatch: (batchId) => board.discardScoreBatch(batchId),
+        expireScoreBatches: () => board.expireScoreBatches(),
         pendingTimelinessCandidates: (limit, maxChars) => board.pendingTimelinessCandidates(limit, maxChars),
         hasPendingTimelinessCandidates: () => board.hasPendingTimelinessCandidates(),
         activeTimelinessBatch: () => board.activeTimelinessBatch(),

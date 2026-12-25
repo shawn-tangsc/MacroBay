@@ -140,6 +140,14 @@ export function createScoreBatch(
   ).run(input.batchId, JSON.stringify(input.items), input.createdAt, input.expiresAt)
 }
 
+/** 清理已过期未用批次（used_at 置为当前时刻），让后续轮次及时建新批而不是留下悬空行。 */
+export function expireScoreBatches(database: DatabaseSync, nowMs: number): number {
+  const changed = database.prepare(
+    `update we_media_candidate_score_batch set used_at = ? where used_at is null and expires_at <= ?`
+  ).run(nowMs, nowMs)
+  return Number(changed.changes ?? 0)
+}
+
 export function discardScoreBatch(database: DatabaseSync, batchId: string, nowMs: number): void {
   database.prepare(
     `update we_media_candidate_score_batch set used_at = ? where batch_id = ? and used_at is null`
