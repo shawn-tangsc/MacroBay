@@ -14,7 +14,7 @@
  * `MACROBAY_TOOL_SCOPE=off` 时不写并把已有标记块撤掉（ready 侧再把 agentPreset 清回默认）。
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames.ts'
@@ -25,12 +25,9 @@ import { buildToolScopeRoleMap, readToolScopeBotState } from './dshToolScopeMapp
 import { computeToolScopePolicy, type ToolScopePolicy, type ToolScopeRoleInput, type ToolScopeUsage } from './dshToolScopePolicy.ts'
 import { computeToolScopeSkillPlans, namedSkillsInText, type ToolScopeSkillPlan, type ToolScopeSkillPlans } from './dshToolScopeSkills.ts'
 import { resolveSkillDir, runtimeKnownSkillNames, skillsDirsOfPreset } from './dshToolScopeKnownSkills.ts'
-import { scanToolScopeUsage } from './dshToolScopeUsage.ts'
 import {
   TOOL_SCOPE_USAGE_CACHE_FILE_NAME,
-  TOOL_SCOPE_USAGE_CACHE_TTL_MS,
   readToolScopeUsageCache,
-  writeToolScopeUsageCache
 } from './dshToolScopeUsageCache.ts'
 import { TOOL_SCOPE_FALLBACK_USAGE } from './dshToolScopeUsageSnapshot.ts'
 
@@ -79,8 +76,7 @@ export type ToolScopeProfilePlan = Readonly<{
   roleIds: readonly string[]
   presetIds: Readonly<Record<string, string>>
   customSkillDirs: Readonly<Record<string, readonly string[]>>
-  usageSource: 'scan' | 'cache' | 'fallback' | 'injected'
-  usageFiles: number
+  usageSource: 'cache' | 'fallback' | 'injected'
 }>
 
 export function planToolScopeProfile(input: {
@@ -109,9 +105,7 @@ export function planToolScopeProfile(input: {
     ...(preset.builtinTools === undefined ? {} : { builtinTools: preset.builtinTools })
   }))
   let usage: ToolScopeUsage
-  let usageSource: 'scan' | 'cache' | 'fallback' | 'injected'
-  let usageFiles = 0
-  const now = input.now ?? Date.now()
+  let usageSource: 'cache' | 'fallback' | 'injected'
   if (input.usage !== undefined) {
     usage = input.usage
     usageSource = 'injected'
@@ -119,26 +113,13 @@ export function planToolScopeProfile(input: {
     const cacheFile = input.usageCacheFile ??
       join(input.dshHome, 'profiles', 'web', TOOL_SCOPE_USAGE_CACHE_FILE_NAME)
     const cached = readToolScopeUsageCache(cacheFile)
-    const cacheFresh = cached !== undefined
-      && now - cached.scannedAt >= 0
-      && now - cached.scannedAt < TOOL_SCOPE_USAGE_CACHE_TTL_MS
-    if (cacheFresh) {
+    // 启动路径不扫会话：只用上一次 ready 后 worker 写下的缓存，没有才用冻结快照。
+    if (cached !== undefined) {
       usage = cached.usage
       usageSource = 'cache'
     } else {
-      const scan = scanToolScopeUsage({ dshHome: input.dshHome, root: input.root, now })
-      if (scan.ok) {
-        usage = scan.usage
-        usageSource = 'scan'
-        usageFiles = scan.files
-        writeToolScopeUsageCache(cacheFile, now, usage)
-      } else if (cached !== undefined) {
-        usage = cached.usage
-        usageSource = 'cache'
-      } else {
-        usage = TOOL_SCOPE_FALLBACK_USAGE
-        usageSource = 'fallback'
-      }
+      usage = TOOL_SCOPE_FALLBACK_USAGE
+      usageSource = 'fallback'
     }
   }
   const policy = computeToolScopePolicy({ roles: roleInputs, usage })
@@ -151,7 +132,7 @@ export function planToolScopeProfile(input: {
   }
   const known = input.knownSkills !== undefined
     ? [...input.knownSkills]
-    : runtimeKnownSkillNames({ state, dshHome: input.dshHome, presets: generated, env })
+    : runtimeKnownSkillNames({ dshHome: input.dshHome, env })
   const customSkillDirs: Record<string, readonly string[]> = {}
   for (const preset of generated) {
     const dirs: string[] = []
@@ -189,8 +170,7 @@ export function planToolScopeProfile(input: {
     roleIds: Object.freeze(roleIds),
     presetIds: Object.freeze(presetIds),
     customSkillDirs: Object.freeze(customSkillDirs),
-    usageSource,
-    usageFiles
+    usageSource
   })
 }
 
@@ -409,13 +389,29 @@ export function ensureToolScopeProfile(input: {
     return { status: `failed: read ${error instanceof Error ? error.message : String(error)}` }
   }
   if (env.MACROBAY_TOOL_SCOPE === 'off') {
-    if (!existingPatch.includes(TOOL_SCOPE_BLOCK_BEGIN)) return { status: 'disabled', reason: 'env-off' }
+    const cleanup = (): void => {
+      for (const file of [
+        paths.policyFile,
+        paths.pluginFile,
+        join(paths.profileDir, TOOL_SCOPE_USAGE_CACHE_FILE_NAME)
+      ]) {
+        try {
+          if (existsSync(file)) unlinkSync(file)
+        } catch {
+          // 残留清理失败不阻塞启动；env off 下插件不会被加载。
+        }
+      }
+    }
+    if (!existingPatch.includes(TOOL_SCOPE_BLOCK_BEGIN)) {
+      cleanup()
+      return { status: 'disabled', reason: 'env-off' }
+    }
     const next = removeBlock(existingPatch)
     try {
       writeFileSync(paths.patchFile, next, 'utf8')
-      return readFileSync(paths.patchFile, 'utf8') === next
-        ? { status: 'removed' }
-        : { status: 'failed: read-back-mismatch' }
+      const readBackOk = readFileSync(paths.patchFile, 'utf8') === next
+      if (readBackOk) cleanup()
+      return readBackOk ? { status: 'removed' } : { status: 'failed: read-back-mismatch' }
     } catch (error) {
       return { status: `failed: write ${error instanceof Error ? error.message : String(error)}` }
     }

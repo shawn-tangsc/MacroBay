@@ -264,6 +264,8 @@ export function apply(ctx, config = {}) {
         if (entry === undefined) return undefined
         const toolName = exec?.name
         if (typeof toolName !== 'string') return undefined
+        // run_code 是 DSH 保留的 PTC 程序入口：永远不进 deny；guard 也显式放行，防将来 PTC 误伤。
+        if (toolName === 'run_code') return undefined
         if (entry.keep.has(toolName)) return undefined
         return `Tool "${toolName}" is not allowed for this role.`
       })

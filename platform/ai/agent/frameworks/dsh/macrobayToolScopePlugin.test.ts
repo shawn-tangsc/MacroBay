@@ -201,6 +201,7 @@ describe('剪固定前缀 G4：profile 插件三层收窄', () => {
     expect(guard({ agent: snake, name: 'mcp__macrobay__get_news_material' })).toMatch(/not allowed/)
     expect(guard({ agent: snake, name: 'open_canvas' })).toBeUndefined()
     expect(guard({ agent: snake, name: 'mcp__macrobay__ask_bot' })).toBeUndefined()
+    expect(guard({ agent: snake, name: 'run_code' })).toBeUndefined()
     expect(guard({ agent: makeAgent('s-selfcheck', calls), name: 'request_secret' })).toBeUndefined()
   })
 

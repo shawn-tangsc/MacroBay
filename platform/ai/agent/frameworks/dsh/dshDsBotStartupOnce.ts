@@ -30,6 +30,7 @@ import { readRosterFile, writeRosterFile } from './dshDsBotState.ts'
 import { retireRemovedRoleBots } from './dshDsBotRetiredRoles.ts'
 import { createDshBotPost } from './dshDsBotPost.ts'
 import { ensureToolScopeBotPresetsOnReady } from './dshToolScopeReady.ts'
+import { startToolScopeUsageRefresh } from './dshToolScopeUsageRefresh.ts'
 
 export type DsBotStartupOnceDeps = {
   url: string
@@ -201,6 +202,15 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
       fetchImpl: deps.fetchImpl,
       env: globalThis.process.env,
       log: (event, fields) => deps.log(event, fields)
+    })
+    // 用量扫描放后台 worker（不阻塞 ready）；下次启动用新缓存。
+    void startToolScopeUsageRefresh({ dshHome: deps.dshHome, root: deps.root }).then((result) => {
+      if (result.skipped === true) return
+      if (result.ok) {
+        deps.log('tool-scope.usage-refreshed', { files: result.files, mapped: result.mapped, roles: result.roles })
+      } else {
+        deps.warn('tool-scope.usage-refresh-failed', { reason: result.reason })
+      }
     })
   } catch (error) {
     deps.warn('tool-scope.presets-failed', { message: error instanceof Error ? error.message : String(error) })

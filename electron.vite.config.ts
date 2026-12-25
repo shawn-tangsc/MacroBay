@@ -52,7 +52,8 @@ export default defineConfig({
         // `join(__dirname, 'dshDailyUsageWorker.js')` 起（同一 out/main 目录）。
         input: {
           index: resolve(__dirname, 'apps/desktop-shell/src/main.ts'),
-          dshDailyUsageWorker: resolve(__dirname, 'platform/ai/agent/frameworks/dsh/dshDailyUsageWorker.ts')
+          dshDailyUsageWorker: resolve(__dirname, 'platform/ai/agent/frameworks/dsh/dshDailyUsageWorker.ts'),
+          dshToolScopeUsageWorker: resolve(__dirname, 'platform/ai/agent/frameworks/dsh/dshToolScopeUsageWorker.ts')
         },
         // Optional runtime deps: resolved by Node at launch, not bundled by Vite.
         external: [
