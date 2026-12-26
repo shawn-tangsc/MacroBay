@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-26' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:231b37fbf9aca24baedff9a42e42ecb8fd8d99853528ebfc6922fbf242e6d13a' as const
+export const SIGNATURE = 'sha256:b5e36d92ead0fc5d6cd010f82669722c3eb56c606511714560b9ae5a034aeb83' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -36,6 +36,13 @@ export const SIGNATURE = 'sha256:231b37fbf9aca24baedff9a42e42ecb8fd8d99853528ebf
  * 申请侧只要 `channel`；签署人批 **`center` + `channel`（手机）**，不批桌面 / toast、
  * 不穿免打扰。`category='completed'` 不是可省 `center` 的提醒类，`center` 必在（平台装配期会拒
  * 省掉它的表）；一条 `(recordId, version)` 至多一条。值由签署人落，不是别人代加后再补签。
+ *
+ * **签署记录（2026-12-26，新增两条）**：`market-open.verdict.invalidated`（判断失效）与
+ * `market-open.intraday.alert`（盘中异动）——产品口径 §17.4 / §18.5（2026-12-26）定两者各自
+ * 独立事件、默认开、可单独关、失败不推；都只批 **`center` + `channel`（手机）**，不批桌面 / toast、
+ * 不穿免打扰。`category='reminder'` 虽可按平台规则省 `center`，但这两条是读者要留痕的判断事实，
+ * 批准表仍显式含 `center`（中心恒在，不可关）。判断失效一条判断至多一条；盘中异动一次成功复判
+ * 至多一条。值由签署人落，不是别人代加后再补签。
  */
 
 /**
@@ -270,6 +277,32 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 发布成功才推；失败不推；一条版本至多一条。
    */
   'market-intelligence.market-open.verdict.ready': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 酉鸡「判断失效」（2026-12-26，Agent 框架申请，签署人签）：product §17.4 的独立事件，
+   * 默认开、可单独关；只按已确认的 1 小时收盘 / 读数触发，盘中插针、未收线、未到点、读不到都不推；
+   * 一条 `(recordId, version, instrument, horizon)` 至多一条；不改写原判断、不重推原定调。
+   *
+   * 批 `center` + `channel`（手机）；不批 desktop / toast、不穿免打扰。
+   * 申请侧：`category='reminder'`、`requiresUserAction=false`、`dedupeUnit='occurrence'`、
+   * `dedupeKeyTemplate='market-open:invalidation:{recordId}:{version}:{instrument}:{horizon}'`。
+   */
+  'market-intelligence.market-open.verdict.invalidated': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 酉鸡「盘中异动」（2026-12-26，Agent 框架申请，签署人签）：product §18.5 的独立事件，
+   * 默认开、可单独关；只在一次盘中复判成功发布后推一条（复判没出来 / 失败 / 被规则筛掉不推；
+   * 命中失效只推判断失效，不混推）；一次复判合并多条异动 / 多只标的也只一条；不改原判断、不出新版。
+   *
+   * 批 `center` + `channel`（手机）；不批 desktop / toast、不穿免打扰。
+   * 申请侧：`category='reminder'`、`requiresUserAction=false`、`dedupeUnit='occurrence'`、
+   * `dedupeKeyTemplate='market-open:intraday:{recordId}:{version}:{reviewId}'`。
+   */
+  'market-intelligence.market-open.intraday.alert': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }
