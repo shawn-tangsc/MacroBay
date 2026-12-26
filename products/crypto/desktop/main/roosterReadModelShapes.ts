@@ -160,6 +160,7 @@ export type MarketOpenReadPortShape = Readonly<{
     | { state: 'unreadable'; reasonCode: string }
   >
   queryMarketOpenSlotStatus?: (input: Readonly<{ from: string; to: string }>) => Promise<
+    | readonly SlotShape[]
     | { state: 'available'; slots: readonly SlotShape[] }
     | { state: 'unreadable'; reasonCode: string }
   >

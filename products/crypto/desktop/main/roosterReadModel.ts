@@ -34,9 +34,11 @@ async function slotOf(
   const from = new Date(Date.parse(now) - 24 * 60 * 60 * 1000).toISOString()
   const to = new Date(Date.parse(now) + 24 * 60 * 60 * 1000).toISOString()
   const result = await port.queryMarketOpenSlotStatus({ from, to })
-  if (result.state !== 'available') return null
+  const slots: readonly SlotShape[] = Array.isArray(result)
+    ? result
+    : 'state' in result && result.state === 'available' ? result.slots : []
   const today = localDayKey(now, deps.timeZone)
-  return result.slots.find((slot) => localDayKey(slot.scheduledFor, deps.timeZone) === today) ?? null
+  return slots.find((slot) => localDayKey(slot.scheduledFor, deps.timeZone) === today) ?? null
 }
 
 export async function readRoosterToday(deps: RoosterReadDeps): Promise<RoosterTodayView> {
