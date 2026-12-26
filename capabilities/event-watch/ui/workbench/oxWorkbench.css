@@ -365,7 +365,6 @@
 .ox-workbench .evd-row .dot.o{background:var(--orange)}
 .ox-workbench .evd-row .k{color:var(--wb-muted);font-size:var(--font-body);text-align:right}
 .ox-workbench .evd-row .s{color:var(--wb-muted);font-size:var(--font-body);display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
-.ox-workbench .evd-row .spin{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(160,170,210,.35);border-top-color:var(--text-secondary);display:inline-block}
 .ox-workbench .evd-more{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-radius:10px;background:rgba(140,160,255,.08);border:1px solid rgba(140,160,255,.12);font-size:var(--font-card-title);font-weight:650}
 .ox-workbench .evd-more .r{color:var(--wb-muted);font-weight:500}
 .ox-workbench .evd-more .r i{font-style:normal;margin-left:8px}
@@ -546,10 +545,10 @@
 .ox-wb-land .main:has(#crew.show-log){grid-template-rows:344px minmax(0,1fr) 197px}
 .ox-wb-port .main:has(#crew.show-log){grid-template-rows:284px 420px minmax(0,1fr) 412px}
 .ox-wb-paused *,.ox-wb-paused *::before,.ox-wb-paused *::after{animation-play-state:paused !important}
-@media (prefers-reduced-motion: reduce){.ox-workbench, .ox-workbench *,.ox-workbench *::before,.ox-workbench *::after{animation:none !important;transition:none !important}}
+@media (prefers-reduced-motion: reduce){.ox-workbench, .ox-workbench *,.ox-workbench *::before,.ox-workbench *::after{animation: none !important; transition: none !important}}
 .ox-workbench[data-paused='true'] *, .ox-workbench[data-paused='true'] *::before, .ox-workbench[data-paused='true'] *::after{animation-play-state:paused !important}
 @media (prefers-reduced-motion: reduce){
-  .ox-workbench *, .ox-workbench *::before, .ox-workbench *::after{animation:none !important;transition:none !important}
+  .ox-workbench *, .ox-workbench *::before, .ox-workbench *::after{animation: none !important; transition: none !important}
 }
 
 /* 工作台根：填满宿主容器（页签页或抽屉正文），画布由组件按容器尺寸缩放 */

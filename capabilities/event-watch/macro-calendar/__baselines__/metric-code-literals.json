@@ -9,6 +9,10 @@
       "count": 6,
       "why": "产品定的四项核心指标 + 例外清单两条（其余全靠派生）"
     },
+    "capabilities/event-watch/macro-calendar/eventTradeExtendedReleases.ts": {
+      "count": 9,
+      "why": "辰龙事件交易扩展范围（用户 2026-12-26 定）：只纳入实测有 BTC 反应的重点二级发布，这里是资格判定的唯一指标码清单；码是身份事实，不在这里就得在消费者里再抄一份"
+    },
     "capabilities/event-watch/macro-calendar/fredIndicatorYoY.ts": {
       "count": 10,
       "why": "指标码 × FRED 序列与口径：外部序列号的落地位置（口径跟码走）"

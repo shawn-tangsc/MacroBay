@@ -392,7 +392,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     marketInstant(value.scheduledAt) && marketInstant(value.sourceObservedAt) && isMarketCalendarEventSource(value.source) &&
     (marketCalendarPublicPolicy.coverage as readonly unknown[]).includes(value.coverage) &&
     [value.consensus, value.providerPrevious, value.providerActual].every(display) &&
-    (value.eventType === 'economic-indicator' || [value.consensus, value.providerPrevious, value.providerActual].every(item => item === null)) &&
+    (value.eventType === 'economic-indicator' || value.eventType === 'central-bank-activity' || [value.consensus, value.providerPrevious, value.providerActual].every(item => item === null)) &&
     (!Object.hasOwn(value, 'officialLink') || value.eventType === 'economic-indicator' &&
       isMarketCalendarOfficialLink(value.officialLink, value.scheduledAt as string)) &&
     new TextEncoder().encode(JSON.stringify(value)).length <= marketCalendarPublicPolicy.eventBytes

@@ -55,6 +55,14 @@ describe('market calendar exact safe contracts', () => {
     expect(c.isMarketCalendarEvent({ ...event, officialLink: { ...officialLink, get evidenceHash() { reads++; return 'private' } } })).toBe(false)
     expect(reads).toBe(0)
   })
+  it('accepts FOMC decision values carried by a central-bank-activity event', async () => {
+    const c = await contracts()
+    const fomc = { ...event, eventType: 'central-bank-activity', consensus: null,
+      providerPrevious: { displayValue: '3.75%–4.00%' }, providerActual: { displayValue: '4.00%–4.25%' } }
+    expect(c.isMarketCalendarEvent(fomc)).toBe(true)
+    // financial-event 仍然结构性不带值，不能跟着放宽。
+    expect(c.isMarketCalendarEvent({ ...fomc, eventType: 'financial-event' })).toBe(false)
+  })
   it('admits the options venue as an event source (R46)', async () => {
     const c = await contracts()
     // 期权到期是 `financial-event`：三个发布值都必须为 null，来源是交易场所 feed。
