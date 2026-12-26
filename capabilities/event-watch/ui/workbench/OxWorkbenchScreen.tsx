@@ -131,7 +131,7 @@ export function OxWorkbenchScreen(): ReactElement {
             </div>
             <div className="ox-status"><span className="dot" /><span className="who-mini">{t.clock.name}</span><span id="oxStatus">{t.stage.status[statusIndex]}</span></div>
           </aside>
-          <OxWorkbenchCrew animate={animate} reducedMotion={reducedMotion} />
+          <OxWorkbenchCrew animate={animate} reducedMotion={reducedMotion} mode={mode} />
           <OxWorkbenchClock text={t.clock} nowIso={live.asOf} facts={cardFacts ?? EMPTY_CARD_FACTS} />
           <OxWorkbenchIndicatorCards facts={cardFacts ?? EMPTY_CARD_FACTS} unreadable={cardFactsUnreadable} nowIso={live.asOf} />
           <OxWorkbenchQueuePanel rows={queueRows} state={live.state} onOpen={() => openEvent()} />
