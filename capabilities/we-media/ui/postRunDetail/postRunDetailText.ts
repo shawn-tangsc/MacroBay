@@ -66,7 +66,9 @@ export const POST_RUN_TEXT = Object.freeze({
     sent: `${BASE}.deliverState.sent`,
     failed: `${BASE}.deliverState.failed`,
     unconfirmed: `${BASE}.deliverState.unconfirmed`,
-    nochannel: `${BASE}.deliverState.nochannel`
+    nochannel: `${BASE}.deliverState.nochannel`,
+    awaitingSend: `${BASE}.deliverState.awaitingSend`,
+    none: `${BASE}.deliverState.none`
   }),
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */

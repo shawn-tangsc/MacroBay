@@ -93,6 +93,8 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.deliverState.failed]: '未发出',
   [POST_RUN_TEXT.deliverState.unconfirmed]: '发出但没回执',
   [POST_RUN_TEXT.deliverState.nochannel]: '无可用频道',
+  [POST_RUN_TEXT.deliverState.awaitingSend]: '待发送',
+  [POST_RUN_TEXT.deliverState.none]: '未发送',
   // 2026-12-14 十一棒定稿规格新增的键（③④⑥⑦＋提示词）。
   [POST_RUN_TEXT.group.judgement]: '判断',
   [POST_RUN_TEXT.group.material]: '素材',
@@ -368,6 +370,24 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '无可用频道'])
     mount(item(withPost))
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功'])
+  })
+
+  it('⑥ 成稿待发送：状态条显示「成稿成功 · 待发送」，不出现无可用频道', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...withPost, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '待发送'])
+    expect(bar().textContent).not.toContain('无可用频道')
+    expect(bar().textContent).not.toContain('未发出')
+  })
+
+  it('⑦ none 按 reason 区分：no-channel 仍无可用频道，no-draft/缺 reason 显示未发送', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...withPost, delivery: { state: 'none', reason: 'no-channel', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '无可用频道'])
+    mount(item({ ...withPost, delivery: { state: 'none', reason: 'no-draft', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未发送'])
+    mount(item({ ...withPost, delivery: { state: 'none', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未发送'])
   })
 
   it('⑥ 秒数不进状态条，进发布组「用时」', () => {
@@ -922,6 +942,20 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
     mount(item({ ...base, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down', at: null } }, 'failed'))
     expect(rowValue('手机')).toBe('未发出（channel-down）')
     expect(rowValue('时刻')).toBe('未记录')
+  })
+
+  it('手机行与状态条同表：awaiting-send→待发送，none 无 reason/no-draft→未发送，none+no-channel→无可用频道', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' } }))
+    expect(rowValue('手机')).toBe('待发送')
+    expect(document.body.textContent ?? '').not.toContain('无可用频道')
+    expect(document.body.textContent ?? '').not.toContain('未发出')
+    mount(item({ ...base, delivery: { state: 'none', reason: 'no-channel', channel: 'phone' } }))
+    expect(rowValue('手机')).toBe('无可用频道')
+    mount(item({ ...base, delivery: { state: 'none', reason: 'no-draft', channel: 'phone' } }))
+    expect(rowValue('手机')).toBe('未发送')
+    mount(item({ ...base, delivery: { state: 'none', channel: 'phone' } }))
+    expect(rowValue('手机')).toBe('未发送')
   })
 })
 

@@ -23,7 +23,7 @@ import {
   type MissingMode,
   type Resolve
 } from './postGenerationDetailParts'
-import { postGenerationStatusSegmentsOf } from './postGenerationStatus'
+import { deliveryStateKeyOf, deliveryStateTextOf, postGenerationStatusSegmentsOf } from './postGenerationStatus'
 import { latestWorkLogItemOf } from '../../contracts/postRunOutcome'
 import '../postRunDetail/postRunDetail.css'
 
@@ -428,13 +428,11 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
             labelKey={POST_RUN_TEXT.statusPhone}
             resolveText={resolveText}
             value={(() => {
-              const state = delivery?.state
+              const key = deliveryStateKeyOf(delivery)
+              const text = deliveryStateTextOf(delivery, resolveText)
+              if (text === '' || key === undefined) return ''
               const reason = textOf(delivery?.reason)
-              if (state === 'sent') return resolveText(POST_RUN_TEXT.deliverState.sent)
-              if (state === 'failed') return `${resolveText(POST_RUN_TEXT.deliverState.failed)}${reason === '' ? '' : `（${reason}）`}`
-              if (state === 'unconfirmed') return resolveText(POST_RUN_TEXT.deliverState.unconfirmed)
-              if (state === 'no-channel' || state === 'none') return resolveText(POST_RUN_TEXT.deliverState.nochannel)
-              return ''
+              return key === 'failed' && reason !== '' ? `${text}（${reason}）` : text
             })()}
           />
         </div>

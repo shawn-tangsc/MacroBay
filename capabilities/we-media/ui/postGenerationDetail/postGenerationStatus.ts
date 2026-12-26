@@ -19,6 +19,37 @@ const TONE: Readonly<Record<string, StatusPillTone>> = Object.freeze({ ok: 'ok',
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
+export type DeliveryStateKey = keyof typeof POST_RUN_TEXT.deliverState
+
+/**
+ * 投递 state + reason → 文案键（唯一一处查表；状态条与 ⑨ 发布组「手机」共用）。
+ * 只认记录里的值与原因，不改写入语义；reason 缺失不猜，按中性「未发送」。
+ */
+export function deliveryStateKeyOf(
+  delivery: Readonly<{ state?: string; reason?: string }> | undefined
+): DeliveryStateKey | undefined {
+  const state = delivery?.state
+  const reason = typeof delivery?.reason === 'string' ? delivery.reason.trim() : ''
+  if (state === 'sent') return 'sent'
+  if (state === 'failed') return 'failed'
+  if (state === 'unconfirmed') return 'unconfirmed'
+  if (state === 'no-channel') return 'nochannel'
+  if (state === 'none') {
+    if (reason === 'awaiting-send') return 'awaitingSend'
+    if (reason === 'no-channel') return 'nochannel'
+    return 'none'
+  }
+  return undefined
+}
+
+export function deliveryStateTextOf(
+  delivery: Readonly<{ state?: string; reason?: string }> | undefined,
+  resolveText: StatusResolve
+): string {
+  const key = deliveryStateKeyOf(delivery)
+  return key === undefined ? '' : resolveText(POST_RUN_TEXT.deliverState[key])
+}
+
 export type StatusPayload = Readonly<{
   detail?: string
   seconds?: number
@@ -50,18 +81,12 @@ export function postGenerationStatusSegmentsOf(
         // 没成稿才是「成稿未成」；这里附上业务给的原因原话，不改写。
         : [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')
   const delivery = payload.delivery
-  const state = delivery?.state
   const sentAt = delivery === undefined ? '' : timeOf(textOf(delivery.at))
-  const delivered = state === 'sent'
-    ? [resolveText(POST_RUN_TEXT.deliverState.sent), sentAt].filter((part) => part !== '').join(' ')
-    : state === 'failed'
-      ? resolveText(POST_RUN_TEXT.deliverState.failed)
-      : state === 'unconfirmed'
-        ? resolveText(POST_RUN_TEXT.deliverState.unconfirmed)
-        // 契约里是 `no-channel`，旧写 `none` 也认。
-        : state === 'no-channel' || state === 'none'
-          ? resolveText(POST_RUN_TEXT.deliverState.nochannel)
-          : ''
+  const deliveryKey = deliveryStateKeyOf(delivery)
+  const deliveryText = deliveryStateTextOf(delivery, resolveText)
+  const delivered = deliveryKey === 'sent'
+    ? [deliveryText, sentAt].filter((part) => part !== '').join(' ')
+    : deliveryText
   const reasonSegment = conclusion === 'refused' ? detail : ''
   return {
     segments: [head, reasonSegment, delivered].filter((part) => part !== ''),
