@@ -155,7 +155,7 @@ export function createPostGenerationRunner(input: Readonly<{
     /** 写手五步固定同一只（用户 2026-12-14：观点评论专门给一个人写，不再按版面选人）。 */
     const writerSlot = stepActor(molin)
     /** §9.32 写手风格规则前移到生成前：每棒都提醒先看什么能写、什么不能写并自查。 */
-    const writerSelfCheck = '；**按常驻核心的「生成前先看：什么能写、什么不能写」逐条自查**（风格/AI 味/模板腔/对仗/改稿腔/固定感叹/金句结尾/假想读者/粗话/表情/口头禅/情绪都在写前守；终审只审对错）'
+    const writerSelfCheck = '；**按本条交接所附常驻核心的「生成前先看：什么能写、什么不能写」逐条自查**（风格/AI 味/模板腔/对仗/改稿腔/固定感叹/金句结尾/假想读者/粗话/表情/口头禅/情绪都在写前守；终审只审对错）'
     const recentPosts = recentPublishedForPrompt(input.recentPublished, input.log)
     /** 任务卡本体（暂不含「交付要求」那一项，见下面 workflow 的组装）。 */
     const card: GroupTaskWorkflow = {
@@ -183,9 +183,9 @@ export function createPostGenerationRunner(input: Readonly<{
           deliverable: prepDeliverable + writerSelfCheck + postgenRulesHintOf(4),
           minChars: 60
         },
-        { actor: writerSlot, deliverable: '逻辑大纲：**先 read 本棒规则文件（含 `plain-speech` 说人话规则）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实' + writerSelfCheck + postgenRulesHintOf(5), minChars: 30 },
-        { actor: writerSlot, deliverable: '正文：**先 read 本棒规则文件（含 `plain-speech` 说人话规则）**；照开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）' + writerSelfCheck + postgenRulesHintOf(6), minChars: MIN_DRAFT_CHARS },
-        { actor: writerSlot, deliverable: '标题：**先 read 本棒规则文件（含 `plain-speech` 说人话规则）**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、写清谁 + 做了什么 + 代价/冲突、给方向不把结论说死、不许问句口号；不强制情绪词/感叹）；再自选一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（必须是成品标题，不是交接/计划话、不是正文首句）' + writerSelfCheck + postgenRulesHintOf(7), minChars: 30 },
+        { actor: writerSlot, deliverable: '逻辑大纲：**按本条交接所附本棒规则（含 `plain-speech` 说人话规则）执行**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实' + writerSelfCheck + postgenRulesHintOf(5), minChars: 30 },
+        { actor: writerSlot, deliverable: '正文：**按本条交接所附本棒规则（含 `plain-speech` 说人话规则）执行**；照开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）' + writerSelfCheck + postgenRulesHintOf(6), minChars: MIN_DRAFT_CHARS },
+        { actor: writerSlot, deliverable: '标题：**按本条交接所附本棒规则（含 `plain-speech` 说人话规则）执行**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、写清谁 + 做了什么 + 代价/冲突、给方向不把结论说死、不许问句口号；不强制情绪词/感叹）；再自选一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（必须是成品标题，不是交接/计划话、不是正文首句）' + writerSelfCheck + postgenRulesHintOf(7), minChars: 30 },
         { actor: stepActor(snake), deliverable: FINAL_REVIEW_DELIVERABLE_TEXT + postgenRulesHintOf(8), minChars: 4 }
       ],
       wakeNextStep: postgenWakeNextStepHookOf({ material, judgement, originPool, recentPosts, now: nowDate, ...(request?.readerMessage === undefined ? {} : { readerMessage: request.readerMessage }), ...(request?.seedCandidates === undefined ? {} : { seedCandidates: request.seedCandidates }) }),

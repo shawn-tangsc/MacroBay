@@ -9,7 +9,7 @@ import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agen
 import type { PostGenerationJudgement } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
-import { postgenRulesReadLineOf, postgenToolUseLineOf } from './postgenStepRules'
+import { postgenRuleEmbedTextOf, postgenRulesReadLineOf, postgenToolUseLineOf } from './postgenStepRules'
 import {
   RECENT_PUBLISHED_PROMPT_LIMIT,
   type RecentPublishedPromptPost
@@ -77,10 +77,11 @@ export function goalOf(
     ...recentPostsBlockOf(recentPosts),
     `原文/读数：本单原文、引文与读数由 ${canglin} 在【素材单】一棒一次取齐，写进素材单的 sourcePack（同 ref 只取一次、不重试；取不到/超时/过期写 status 与固定 reason）；其它棒只以这份 sourcePack 为准，不再调取数工具、不重试、不另找来源；缺的照 status/reason 写缺口。旧单没有 sourcePack 时照旧用开场素材、素材单与申猴判读。`,
     postgenRulesReadLineOf(),
+    postgenRuleEmbedTextOf(0),
     postgenToolUseLineOf(),
     `本单建群时 ${canglin} 与 ${writerName} 已由平台拉齐；小道童一卦不参与本单 9 棒（只在平台升级/收口时按平台路径出现），不要通知它拉人、不要找它传话。`,
     `**9 棒全部由平台按步骤表叫醒**：每一棒用 \`submit_delivery\` 交完自己这一棒就停；不要自己 \`@\` 下一位、不要用 \`delegate_work\` 派下一棒。下一棒由平台换干净段并发送本棒交接包后叫醒（交完停，下一棒由平台叫醒）。`,
-    `平台会在下一棒叫醒消息里给本棒规则文件路径与交接包（初判结论、素材/原文包、已判步骤结果等）；只读本棒规则一次，不重读旧群消息/旧工具返回，交接包已给的不再调工具取。`,
+    `平台会在下一棒叫醒消息里给本棒规则全文、常驻核心全文与交接包（初判结论、素材/原文包、已判步骤结果等）；直接执行，不要 read 规则/核心文件、不要 find/ls/grep 找规则，不重读旧群消息/旧工具返回，交接包已给的不再调工具取。`,
     `顺序（平台按步骤表叫醒，别跳）：初判 → 素材单 → 三候选 → 选观点 → 开工卡＋逻辑大纲 → 正文 → 标题 → 终审；终审由 ${snake} 调 report_finished 报成功（成稿，待用户点发送；不调 publish_channel_post；终审不过/失败照旧报告）。`,
     `按步骤来：${snake} 先判能不能出帖（能 / 不能 + 一句为什么；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱，不能就写「不写：<原因>」）；` +
       `能就交给 ${canglin} 照初判点的那几方面交素材单（事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻）；` +

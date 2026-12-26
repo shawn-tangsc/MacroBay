@@ -9,6 +9,7 @@ import {
   POSTGEN_EDITOR_CORE_REF,
   POSTGEN_STEP_RULES,
   POSTGEN_WRITER_CORE_REF,
+  postgenRuleBundleOf,
   postgenRulesHintOf,
   postgenRulesReadLineOf,
   postgenToolUseLineOf
@@ -45,7 +46,13 @@ function stepText(stepIndex: number): string {
   if (rule === undefined) throw new Error(`step ${stepIndex} missing`)
   const stepDir = rule.rulesRef.slice(0, rule.rulesRef.lastIndexOf('/'))
   return filesUnder(resolve(repoRoot, stepDir))
-    .sort()
+    .sort((left, right) => {
+      const leftName = left.split('/').at(-1) ?? ''
+      const rightName = right.split('/').at(-1) ?? ''
+      if (leftName === 'SKILL.md') return -1
+      if (rightName === 'SKILL.md') return 1
+      return left.localeCompare(right)
+    })
     .map((abs) => readFileSync(abs, 'utf8'))
     .join('\n')
 }
@@ -106,17 +113,20 @@ describe('§9.38.1 R1：按棒规则文件生成与确定性', () => {
     expect(editorCore).toContain('只审对错')
   })
 
-  it('R2 换段后每棒重读核心：规则产物与核心不写「整单只读一次」，带核心的棒写本棒先 read 一次', () => {
+  it('规则产物不再让 bot 读文件或发群回声：无相对路径/read 指令/首行标记要求，全文随 seed 给出', () => {
     const all = Object.values(readGenerated()).join('\n')
-    for (const old of ['整单只读一次', '整单各 read 一次', '整单常驻']) {
+    for (const old of [
+      '整单只读一次', '整单各 read 一次', '整单常驻', '先 read', 'read 一次',
+      '首行标记', '群内交付行', '再在群里发', '同一条消息里写', '交接另起一句', '没带首行标记',
+      'capabilities/we-media/skills/postgen', 'capabilities/we-media/agents'
+    ]) {
       expect(all, old).not.toContain(old)
     }
-    for (const [index, rule] of POSTGEN_STEP_RULES.entries()) {
-      if (rule.coreRef !== undefined) {
-        expect(stepText(index)).toContain('本棒先 read 一次')
-      }
+    for (const rule of POSTGEN_STEP_RULES) {
+      const bundle = postgenRuleBundleOf(rule.index)
+      expect(stepText(rule.index)).toContain(bundle.ruleText)
+      if (bundle.coreText !== undefined) expect(bundle.coreText.length).toBeGreaterThan(0)
     }
-    expect(stepText(1)).not.toContain('常驻核心')
   })
 })
 
@@ -179,24 +189,26 @@ describe('§9.38.1 R1：规则覆盖锚点与 9 棒映射', () => {
 })
 
 describe('§9.38.1 R1：开场/各棒提示词注入规则路径、并行与去重口径', () => {
-  it('每棒规则提示带对应规则文件路径与「先 read 一次」，禁整本 skill，写手/编辑带各自核心', () => {
+  it('每棒规则提示写明规则/核心随交接全文给出、无 read 路径指令，禁整本 skill', () => {
     for (const rule of POSTGEN_STEP_RULES) {
       const hint = postgenRulesHintOf(rule.index)
-      expect(hint, rule.stepName).toContain(rule.rulesRef)
-      expect(hint, rule.stepName).toContain('先 read 一次')
+      expect(hint, rule.stepName).toContain('已随本条开场/交接消息给出，直接执行')
+      if (rule.coreRef === undefined) {
+        expect(hint, rule.stepName).not.toContain('常驻核心全文')
+      } else {
+        expect(hint, rule.stepName).toContain('本棒规则与常驻核心全文')
+      }
       expect(hint, rule.stepName).toContain('不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文')
-      if (rule.coreRef !== undefined) expect(hint, rule.stepName).toContain(rule.coreRef)
+      expect(hint, rule.stepName).not.toContain('先 read')
+      expect(hint, rule.stepName).not.toContain('capabilities/we-media/skills')
     }
-    expect(postgenRulesHintOf(1)).not.toContain(POSTGEN_WRITER_CORE_REF)
-    expect(postgenRulesHintOf(1)).not.toContain(POSTGEN_EDITOR_CORE_REF)
-    expect(postgenRulesHintOf(2)).toContain(POSTGEN_WRITER_CORE_REF)
-    expect(postgenRulesHintOf(8)).toContain(POSTGEN_EDITOR_CORE_REF)
   })
 
   it('开场词与工具提示含并行只读、不重读、一次 submit_delivery、≤3–4 轮与不通过 delegate_work 追问取数', () => {
     const readLine = postgenRulesReadLineOf()
-    expect(readLine).toContain(POSTGEN_WRITER_CORE_REF)
-    expect(readLine).toContain(POSTGEN_EDITOR_CORE_REF)
+    expect(readLine).toContain('不要 read 规则/核心文件')
+    expect(readLine).not.toContain('先 read')
+    expect(readLine).not.toContain('capabilities/we-media/skills/postgen')
     expect(readLine).toContain('不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文')
     const toolLine = postgenToolUseLineOf()
     for (const needle of ['并行', '不再调工具重取', 'submit_delivery', '≤3–4 轮', '≤60 次', 'delegate_work']) {
@@ -213,5 +225,9 @@ describe('§9.38.1 R1：开场/各棒提示词注入规则路径、并行与去�
     )
     expect(goal).toContain(readLine)
     expect(goal).toContain(toolLine)
+    const initial = postgenRuleBundleOf(0)
+    expect(goal).toContain(initial.ruleText)
+    expect(goal).toContain(initial.coreText!)
+    expect(goal).not.toContain('capabilities/we-media/skills/postgen')
   })
 })

@@ -14,7 +14,7 @@ import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { recentPostsBlockOf } from './postGenerationGoal'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
-import { postgenStepRuleOf, POSTGEN_NEVER_SKILL_READ } from './postgenStepRules'
+import { postgenRuleBundleOf, postgenStepRuleOf, POSTGEN_NEVER_SKILL_READ } from './postgenStepRules'
 import { RECEIPT_NAMES, receiptSnapshotOfStep } from './postGenerationTraceFields'
 import type { RecentPublishedPromptPost } from '../store/recentPublished'
 
@@ -37,11 +37,17 @@ export type PostStepHandoff = Readonly<{
   stepName: string
   rulesRef: string
   coreRef?: string
+  ruleText: string
+  coreText?: string
   text: string
+  textBytes: number
   explanation: string
   explanationBytes: number
   sections: readonly PostStepHandoffSection[]
 }>
+
+/** seed 体积记录与防失控上限：超限直接报错（不截断原文/规则/核心）。 */
+export const MAX_POST_STEP_HANDOFF_BYTES = 1024 * 1024
 
 const MAX_EXPLANATION_BYTES = 8192
 
@@ -159,8 +165,7 @@ function explanationFor(stepIndex: number): string {
   const lines = [
     `# 上一棒交接：请处理第 ${String(stepIndex)} 棒（${rule.stepName}）`,
     '',
-    `本棒规则文件：\`${rule.rulesRef}\`（先 read 一次再动笔；${POSTGEN_NEVER_SKILL_READ}）`,
-    ...(rule.coreRef === undefined ? [] : [`常驻核心：\`${rule.coreRef}\`（本棒先 read 一次；换段后不保留上一棒读过的核心）。`]),
+    `${rule.coreRef === undefined ? '本棒规则全文' : '本棒规则全文与常驻核心全文'}已随本条给出，直接执行；不要 read 规则/核心文件、不要 find/ls/grep 找规则；${POSTGEN_NEVER_SKILL_READ}。`,
     '本棒只处理这一棒：交接包已给的不再调工具重取，不重放旧群消息或旧工具返回；交接包里的必留原文完整不截断，缺项如实 null 不编；交完停，下一棒由平台叫醒。'
   ]
   if (stepIndex === 6) {
@@ -230,19 +235,29 @@ export function postStepHandoffOf(input: Readonly<{
 }>): PostStepHandoff {
   const rule = postgenStepRuleOf(input.stepIndex)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(input.stepIndex)}`)
+  const bundle = postgenRuleBundleOf(input.stepIndex)
   const explanation = explanationFor(input.stepIndex)
   const explanationBytes = Buffer.byteLength(explanation, 'utf8')
   if (explanationBytes > MAX_EXPLANATION_BYTES) {
     throw new Error(`post step handoff explanation exceeds 8KB: ${String(input.stepIndex)}`)
   }
   const sections = requiredSections(input.run, input.context, input.stepIndex)
-  const text = `${explanation}\n${sections.map((section) => section.text).join('\n')}`
+  const ruleBlock = `【本棒规则全文（${bundle.stepName}，随本条给出，直接执行）】\n${bundle.ruleText}`
+  const coreBlock = bundle.coreText === undefined ? '' : `【本角色常驻核心全文（随本条给出，直接执行）】\n${bundle.coreText}`
+  const text = [`${explanation}`, ruleBlock, ...(coreBlock === '' ? [] : [coreBlock]), ...sections.map((section) => section.text)].join('\n')
+  const textBytes = Buffer.byteLength(text, 'utf8')
+  if (textBytes > MAX_POST_STEP_HANDOFF_BYTES) {
+    throw new Error(`post-step handoff seed exceeds ${String(MAX_POST_STEP_HANDOFF_BYTES)} bytes (got ${String(textBytes)})`)
+  }
   return Object.freeze({
     stepIndex: input.stepIndex,
     stepName: rule.stepName,
     rulesRef: rule.rulesRef,
     ...(rule.coreRef === undefined ? {} : { coreRef: rule.coreRef }),
+    ruleText: bundle.ruleText,
+    ...(bundle.coreText === undefined ? {} : { coreText: bundle.coreText }),
     text,
+    textBytes,
     explanation,
     explanationBytes,
     sections: Object.freeze(sections)

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import type { PostGenerationSeedCandidate } from '@platform/ai/agent/capabilities/postGeneration'
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
-import { POSTGEN_STEP_RULES } from './postgenStepRules'
+import { POSTGEN_STEP_RULES, postgenRuleBundleOf } from './postgenStepRules'
 import {
   postgenWakeNextStepHookOf,
   postStepHandoffOf,
@@ -135,30 +135,43 @@ const handoffAt = (stepIndex: number, overrides?: Readonly<{ withoutSourcePack?:
   postStepHandoffOf({ stepIndex, run: runBefore(stepIndex, overrides), context: context() })
 
 describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () => {
-  it('1→8 每一棒都有对应规则路径、先 read 一次、说明 ≤8KB、text 含 rulesRef；第 8 棒后不调', () => {
+  it('1→8 每一棒的 seed 含本棒规则全文与常驻核心全文（逐字节）、无 read 路径指令、说明 ≤8KB；第 8 棒后不调', () => {
     for (let stepIndex = 1; stepIndex <= 8; stepIndex += 1) {
       const handoff = handoffAt(stepIndex)
       const rule = POSTGEN_STEP_RULES.find((entry) => entry.index === stepIndex)!
+      const bundle = postgenRuleBundleOf(stepIndex)
       expect(handoff.rulesRef, String(stepIndex)).toBe(rule.rulesRef)
-      expect(handoff.text, String(stepIndex)).toContain(rule.rulesRef)
-      expect(handoff.text, String(stepIndex)).toContain('先 read 一次')
+      expect(handoff.ruleText, String(stepIndex)).toBe(bundle.ruleText)
+      expect(handoff.text, String(stepIndex)).toContain(bundle.ruleText)
+      for (const file of bundle.ruleFiles) {
+        expect(handoff.text, `${stepIndex}:${file.ref}`).toContain(file.text)
+      }
+      expect(handoff.coreRef, String(stepIndex)).toBe(rule.coreRef)
+      expect(handoff.coreText, String(stepIndex)).toBe(bundle.coreText)
+      if (bundle.coreText !== undefined) expect(handoff.text, String(stepIndex)).toContain(bundle.coreText)
       expect(handoff.explanationBytes, String(stepIndex)).toBeLessThanOrEqual(8192)
+      expect(handoff.textBytes, String(stepIndex)).toBe(Buffer.byteLength(handoff.text, 'utf8'))
+      expect(handoff.textBytes, String(stepIndex)).toBeLessThanOrEqual(1024 * 1024)
       expect(handoff.explanation, String(stepIndex)).not.toContain('素材原文完整句子')
       expect(handoff.explanation, String(stepIndex)).not.toContain('sourcePack 原文完整不截断')
+      expect(handoff.explanation, String(stepIndex)).not.toContain('capabilities/we-media/skills')
+      expect(handoff.explanation, String(stepIndex)).not.toContain('先 read')
       expect(handoff.text, String(stepIndex)).not.toContain('整单只读一次')
-      expect(handoff.coreRef, String(stepIndex)).toBe(rule.coreRef)
       if (rule.coreRef === undefined) {
-        expect(handoff.text, String(stepIndex)).not.toContain('常驻核心')
+        expect(handoff.text, String(stepIndex)).not.toContain('常驻核心全文')
       } else {
-        expect(handoff.text, String(stepIndex)).toContain(`常驻核心：\`${rule.coreRef}\`（本棒先 read 一次`)
+        expect(handoff.text, String(stepIndex)).toContain('【本角色常驻核心全文（随本条给出，直接执行）】')
       }
+      expect(handoff.text, String(stepIndex)).toContain('不要 read 规则/核心文件')
+      expect(handoff.text, String(stepIndex)).not.toContain('capabilities/we-media/skills/postgen')
     }
     expect(postStepWakeOf({ stepIndex: 9, run: runBefore(1), context: context() })).toBeUndefined()
     expect(postStepWakeOf({ stepIndex: -1, run: runBefore(1), context: context() })).toBeUndefined()
     const wake = postStepWakeOf({ stepIndex: 6, run: runBefore(6), context: context() })
     expect(wake).toBeDefined()
     expect(Object.keys(wake!).sort()).toEqual(['text'])
-    expect(wake!.text).toContain('capabilities/we-media/skills/postgen/6-body/SKILL.md')
+    expect(wake!.text).toContain('【本棒规则全文（正文，随本条给出，直接执行）】')
+    expect(wake!.text).not.toContain('capabilities/we-media/skills')
   })
 
   it('0 初判 → 1 素材单：带初判结论、素材原文/链接/时间、读者原话、申猴判读与 gate 结论', () => {
@@ -166,7 +179,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     for (const needle of [
       STEP_TEXTS[0]!, 'BTC 算力创新高', MATERIAL_BODY, 'https://example.com/news-1',
       '2026-12-13T01:00:00.000Z', READER, JUDGEMENT_TEXT, '巳蛇初读结论', '总分 88',
-      '候选里的用户口头要求原话', 'capabilities/we-media/skills/postgen/1-material/SKILL.md'
+      '候选里的用户口头要求原话', '【本棒规则全文（素材单，随本条给出，直接执行）】'
     ]) {
       expect(handoff.text, needle).toContain(needle)
     }
@@ -176,7 +189,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     const handoff = handoffAt(2)
     for (const needle of [
       STEP_TEXTS[0]!, STEP_TEXTS[1]!, SOURCE_LONG, '"price":12345', 'news:n1',
-      'news:n2', 'failed', 'timeout', 'capabilities/we-media/skills/postgen/2-topics/SKILL.md'
+      'news:n2', 'failed', 'timeout', '【本棒规则全文（三候选，随本条给出，直接执行）】'
     ]) {
       expect(handoff.text, needle).toContain(needle)
     }
@@ -192,7 +205,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
 
   it('3 选观点 → 4 开工卡：带选中观点/角度、素材单、初判结论与规则', () => {
     const handoff = handoffAt(4)
-    for (const needle of [STEP_TEXTS[3]!, STEP_TEXTS[1]!, STEP_TEXTS[0]!, 'capabilities/we-media/skills/postgen/4-prep/SKILL.md']) {
+    for (const needle of [STEP_TEXTS[3]!, STEP_TEXTS[1]!, STEP_TEXTS[0]!, '【本棒规则全文（开工卡，随本条给出，直接执行）】']) {
       expect(handoff.text, needle).toContain(needle)
     }
   })
@@ -209,7 +222,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     for (const needle of [
       STEP_TEXTS[4]!, STEP_TEXTS[5]!, STEP_TEXTS[3]!, STEP_TEXTS[1]!, MATERIAL_BODY,
       READER, SOURCE_LONG, '【最近已发', '旧标题', '回执', 'fields.回执', '爆点', '身份',
-      'capabilities/we-media/skills/postgen/6-body/SKILL.md'
+      '【本棒规则全文（正文，随本条给出，直接执行）】'
     ]) {
       expect(handoff.text, needle).toContain(needle)
     }
@@ -222,7 +235,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     expect(handoff.text).toContain('【最近已发')
     expect(handoff.text).not.toContain('三候选：')
     expect(handoff.text).not.toContain('逻辑大纲：')
-    expect(handoff.text).toContain('capabilities/we-media/skills/postgen/7-title/SKILL.md')
+    expect(handoff.text).toContain('【本棒规则全文（标题，随本条给出，直接执行）】')
   })
 
   it('7 标题 → 8 终审：带正文全文、标题、素材单/必留原文、必要回执与终审规则；不重发已判步原文', () => {
@@ -230,7 +243,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     for (const needle of [
       BODY_TEXT, TITLE, STEP_TEXTS[1]!, STEP_TEXTS[0]!, MATERIAL_BODY, SOURCE_LONG,
       '爆点原句：9 点前再看一眼', '失效条件原句：算力跌破 800', '身份原句：做空的人',
-      'capabilities/we-media/skills/postgen/8-final-review/SKILL.md'
+      '【本棒规则全文（终审，随本条给出，直接执行）】'
     ]) {
       expect(handoff.text, needle).toContain(needle)
     }
@@ -257,7 +270,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     expect(old.text).toContain('sourcePack')
     expect(old.text).toContain('null')
     expect(old.text).toContain('素材单')
-    expect(old.text).toContain('capabilities/we-media/skills/postgen/6-body/SKILL.md')
+    expect(old.text).toContain('【本棒规则全文（正文，随本条给出，直接执行）】')
   })
 
   it('同执行者连续棒（正文→标题→终审）也各自构建；hook 形状只返回 { text }', () => {
@@ -302,31 +315,43 @@ describe('§9.38.2/R3 we-media 文案：交完停、平台叫醒、删旧派活�
     expect(goal).toContain('不参与本单 9 棒')
   })
 
-  it('9 棒交付要求提示都含平台叫醒与规则路径，不再靠旧 @ / delegate_work', async () => {
+  it('9 棒交付要求提示写明规则/核心随交接全文给出、无 read 路径指令，也不靠旧 @ / delegate_work', async () => {
     const hint = (await import('./postgenStepRules')).postgenRulesHintOf
     for (let index = 0; index <= 8; index += 1) {
       const text = hint(index)
       expect(text, String(index)).toContain('交完停，下一棒由平台叫醒')
-      expect(text, String(index)).toContain('本棒规则文件')
-      expect(text, String(index)).not.toContain('整单只读一次')
-      if (POSTGEN_STEP_RULES.find((entry) => entry.index === index)?.coreRef !== undefined) {
-        expect(text, String(index)).toContain('本棒先 read 一次')
+      expect(text, String(index)).toContain('已随本条开场/交接消息给出')
+      if (POSTGEN_STEP_RULES.find((entry) => entry.index === index)?.coreRef === undefined) {
+        expect(text, String(index)).not.toContain('常驻核心全文')
+      } else {
+        expect(text, String(index)).toContain('本棒规则与常驻核心全文')
       }
+      expect(text, String(index)).not.toContain('整单只读一次')
+      expect(text, String(index)).not.toContain('先 read')
+      expect(text, String(index)).not.toContain('capabilities/we-media/skills')
     }
     // 生成的 postgen 规则不得残留旧的下一棒派活文案
     for (const rule of POSTGEN_STEP_RULES) {
       for (const file of rule.rulesRef.includes('/') ? [rule.rulesRef] : []) {
         const text = readFileSync(resolve(repoRoot, file), 'utf8')
-        for (const old of ['交完就交棒', '调 `delegate_work` 填下一棒', '用 `delegate_work` 把下一棒', '@同一个完整名', '请 <下一棒的完整名>']) {
+        for (const old of [
+          '交完就交棒', '调 `delegate_work` 填下一棒', '用 `delegate_work` 把下一棒',
+          '@同一个完整名', '请 <下一棒的完整名>', '首行标记', '群内交付行', '先 read', 'read 一次'
+        ]) {
           expect(text, `${file} 残留 ${old}`).not.toContain(old)
         }
       }
     }
   })
 
-  it('开场规则读法不再写「整单各 read 一次」，改为每棒换段后重读本角色核心', () => {
+  it('开场词含第 0 棒规则全文与编辑核心全文，无仓库相对路径/read 指令', () => {
+    const initial = postgenRuleBundleOf(0)
+    expect(goal).toContain(initial.ruleText)
+    expect(goal).toContain(initial.coreText!)
+    expect(goal).toContain('不要 read 规则/核心文件')
     expect(goal).not.toContain('整单各 read 一次')
     expect(goal).not.toContain('整单只读一次')
-    expect(goal).toContain('每棒换段后先 read 一次本角色常驻核心')
+    expect(goal).not.toContain('capabilities/we-media/skills/postgen')
+    expect(goal).not.toContain('先 read 一次')
   })
 })

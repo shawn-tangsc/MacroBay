@@ -75,16 +75,16 @@ function writerCore(src: SourceReader): string {
     '# 写手常驻核心（postgen-writer-core）',
     '',
     '你是本单写手（墨鳞 · 观点评论），只写观点评论，一轮 9 棒：初判 → 素材单 → 三候选 → 选观点 → 开工卡 → 逻辑大纲 → 正文 → 标题 → 终审。',
-    '本棒要做什么以开场词、本棒交付要求和本棒规则文件为准；本文件是本单写手常驻核心；每棒换段后先 read 本文件一次再动笔（不依赖上一棒读过的上下文）。',
+    '本棒要做什么以随开场/交接消息给出的本棒规则全文和常驻核心为准；两者已随消息直接给出，直接执行。',
     '',
     '## 本单怎么读规则与用工具',
-    '- 每棒先 `read` 本棒规则文件一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文，也不重读旧整本技能；交接包/原文包/sourcePack 已给的原文、读数、上下文直接用。',
+    '- 本棒规则与常驻核心全文已随本条消息给出；直接执行，不要 read 规则/核心文件、不要 find/ls/grep 找规则，也不要使用 skill 读 publish-write / publish-playbook / publish-review 全文，不重读旧整本技能；交接包/原文包/sourcePack 已给的原文、读数、上下文直接用。',
     '- 同一轮把互不依赖的只读调用一次并行发出，需要看结果才能决定的下一步再开下一轮；本单已读过的不重复读；不通过 delegate_work 向别的角色追问取数；全棒目标 ≤3–4 轮工具往返、≤60 次调用。',
     '- 不编事实、不改数字、不改原文；读不到按 status/reason 写缺口，不拿别的来源顶、不写假 0；不做内容/措辞/字数门禁。',
     '',
     '## 交付与回执',
     '- 每棒先调一次 `submit_delivery`：`order` 可不填（工具会回本单单号），`room` 写本群名原样，`step` 用本棒标记，`content` 只放本棒交付物（逐字、不摘要、不改写、不截断），结构化字段放 `fields`。只发一句「做完了」不算交；工具回 `ok` 才算交上；每棒只调一次 `submit_delivery`。',
-    '- 交付物和交付话术分开：`content` 不夹首行标记 `【…】`、不夹「已交：…」、不夹改稿说明/小标题；群里那条带首行标记的消息另写。',
+    '- 交付物和交付话术分开：`content` 只放干净交付物（不夹「已交：…」、不夹改稿说明/小标题）；每棒只调一次 `submit_delivery`，群里如需说明可发简短一句（不带 `【…】` 标记、不靠它推进或留痕），不要重复交一遍。',
     '- 正文那一棒：`fields.正文` 放整篇干净正文（逐字），`fields.回执` 可选；回执六项（① 爆点 ② 判断 ③ 依据 ④ 反证 ⑤ 失效条件 ⑥ 身份）放 `fields.回执`，不进正文，缺任一项会被退。',
     '- 交完停，下一棒由平台换干净段并发送本棒交接包后叫醒；不要用 delegate_work 派下一棒、不要 @ 下一位；不自己另起结构、不改观点方向、不补判断。',
     '',
@@ -99,10 +99,10 @@ function editorCore(src: SourceReader): string {
     '# 编辑常驻核心（postgen-editor-core）',
     '',
     '你是本单编辑（巳蛇 · 新闻编辑部），本单 9 棒里你出三棒：初判（第 0 棒）、选观点（第 3 棒）、终审（第 8 棒）；其余棒交写手与苍鳞。',
-    '本棒要做什么以开场词、本棒交付要求和本棒规则文件为准；本文件是本单编辑常驻核心；每棒换段后先 read 本文件一次再动笔（不依赖上一棒读过的上下文）。',
+    '本棒要做什么以随开场/交接消息给出的本棒规则全文和常驻核心为准；两者已随消息直接给出，直接执行。',
     '',
     '## 本单怎么读规则与用工具',
-    '- 每棒先 `read` 本棒规则文件一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文，也不重读旧整本技能；交接包/原文包/sourcePack 已给的原文、读数、上下文直接用。',
+    '- 本棒规则与常驻核心全文已随本条消息给出；直接执行，不要 read 规则/核心文件、不要 find/ls/grep 找规则，也不要使用 skill 读 publish-write / publish-playbook / publish-review 全文，不重读旧整本技能；交接包/原文包/sourcePack 已给的原文、读数、上下文直接用。',
     '- 同一轮把互不依赖的只读调用一次并行发出，需要看结果才能决定的下一步再开下一轮；本单已读过的不重复读；不通过 delegate_work 向别的角色追问取数；全棒目标 ≤3–4 轮工具往返、≤60 次调用。',
     '- 不编事实、不改数字、不改原文；读不到按 status/reason 写缺口，不拿别的来源顶、不写假 0；不做内容/措辞/字数门禁。',
     '',
@@ -133,12 +133,76 @@ function rewritePlatformWakeWording(text: string): string {
   let out = text
   out = out.replace(
     /3\. \*\*再在群里发那条带首行标记的消息\*\*：[\s\S]*?   - \*\*判据\*\*：[^\n]*(?:\n|$)/u,
-    '3. **再在群里发那条带首行标记的消息**：`【初判】…` 之一写在**第一行**，写清 `已交：<交了什么>`（给人看，也当凭据）；**不要在群里 `@` 下一棒**（下一棒由平台换干净段后叫醒）。\n'
-      + '4. **交完停，下一棒由平台叫醒**：调完 `submit_delivery` 并在群里发出带首行标记的交付消息后，本棒就停；平台按步骤表给下一棒换干净段并发送本棒交接包；不要用 `delegate_work` 派下一棒、不要自己 `@` 下一位。\n'
+    '3. **不用在群里发交付消息**：本棒推进、留痕与叫下一棒只认一次 `submit_delivery`；群里如需说明可发简短一句，不带 `【…】` 标记、不靠它推进或留痕，也不要 `@` 下一棒（下一棒由平台换段后叫醒）。\n'
+      + '4. **交完停，下一棒由平台叫醒**：调完一次 `submit_delivery` 交齐本棒交付物与 `fields` 后，本棒就停；平台按步骤表给下一棒换干净段并发送本棒规则、核心与交接包；不要用 `delegate_work` 派下一棒、不要自己 `@` 下一位。\n'
   )
   out = out.replace(
     /- \*\*交完就交棒\*\*：[^\n]*(?:\n|$)/gu,
-    '- **交完停，下一棒由平台叫醒**：本棒交完就停；平台按步骤表给下一棒换干净段并发送本棒交接包，不要用 `delegate_work` 派下一棒、不要 `@` 下一位（避免双叫醒）。\n'
+    '- **交完停，下一棒由平台叫醒**：本棒交完就停；平台按步骤表给下一棒换干净段并发送本棒规则、核心与交接包，不要用 `delegate_work` 派下一棒、不要 `@` 下一位（避免双叫醒）。\n'
+  )
+  out = out.replace(
+    /- \*\*群里那条\*\*带首行标记＋「已交：…」的消息是\*\*给人看的，另写\*\*，\*\*不抄进 `content`\*\*；/gu,
+    '- **群里不用再发交付消息**：群消息只作聊天说明，不靠它推进或留痕，不要重复交一遍；'
+  )
+  out = out.replace(
+    /- \*\*群里那条\*\*（带首行标记＋「已交：…」）是给人看的，\*\*另写\*\*，不抄进 `content`；/gu,
+    '- **群里如需说明**可发简短一句（不带标记、不靠它推进或留痕），不抄进 `content`；'
+  )
+  out = out.replace(/\*\*不带\*\*首行标记 `【正文】`/gu, '**不带** `【正文】` 这类标记')
+  out = out.replace(
+    /\*\*回落还在，但那是兜底\*\*：没调工具、群里又有标记时，系统才按标记认那一棒；\*\*主路径必须先调工具\*\*。/gu,
+    '**本棒只认显式提交**：没调 `submit_delivery` 时群里说什么都不填槽、不推进、不叫下一棒；**主路径必须先调工具**。'
+  )
+  out = out.replace(/、没带首行标记/gu, '')
+  out = out.replace(
+    /四步里少哪一步，这一棒就等于没交。/gu,
+    '没调 `submit_delivery`（或没拿到 `ok`），这一棒就等于没交；群里那句说明不作数。'
+  )
+  out = out.replace(
+    /- \*\*没有标记的发言不落步\*\*：[^\n]*(?:\n|$)/gu,
+    '- **没调 `submit_delivery` 的发言不落步**：群里多聊几轮**不影响任何一棒**，那些消息只当群聊记录；本棒推进、留痕与叫下一棒只认显式 `submit_delivery`。\n'
+  )
+  out = out.replace(/\*\*按标记认步，不按步号\*\*/gu, '**按步名认步，不按步号**')
+  out = out.replace(
+    /- \*\*交付要有据\*\*：台账记「谁交的、什么时候、哪一轮、内容指纹」；群里那条消息是给人看的凭据。/gu,
+    '- **交付要有据**：台账记「谁交的、什么时候、哪一轮、内容指纹」；以 `submit_delivery` 回执与记录为准，群消息只作聊天。'
+  )
+  out = out.replace(
+    /^> 工作流会从群里抄留痕：[^\n]*$/mu,
+    '> 交付内容写进 `submit_delivery` 的 `content`；下面的格式建议照写（不是内容门禁）。群里如需说明可发简短一句，不带标记、不靠它推进或留痕。'
+  )
+  out = out.replace(
+    /^## 群内交付行（建议格式，不是交付条件）$/mu,
+    '## 交付内容格式（建议，不是内容门禁）'
+  )
+  out = out.replace(
+    /^> 审稿结论是\*\*发不发的那一道\*\*[^\n]*$/mu,
+    '> 审稿结论写进 `submit_delivery` 的 `content`（必写，只有三个值：过 / 不过 / 读不到）；其余留痕是建议格式。群里如需说明可发简短一句，不带标记、不靠它推进或留痕。'
+  )
+  out = out.replace(
+    /^## 群内交付行（结论必写；留痕是建议格式）$/mu,
+    '## 结论与交付格式（必写的是结论）'
+  )
+  out = out.replace(
+    /- \*\*交的是自己那份数据，不是一句「已交」\*\*：[^\n]*(?:\n|$)/gu,
+    '- **交的是自己那份数据，不是一句「已交」**：三条候选原句就是交付物，写进 `submit_delivery` 的 `content`（三条各一行）；只写「已交」「已完成」不算交（规范 §12.3）。\n'
+  )
+  out = out.replace(
+    /- \*\*交的是自己那份结论，不是一句「已交」\*\*：[^\n]*(?:\n|$)/gu,
+    '- **交的是自己那份结论，不是一句「已交」**：`结论：过／不过：改第几处` 本身就是交付物，写进 `submit_delivery` 的 `content`；只写「已交」「审完了」不算交（规范 §12.3）。\n'
+  )
+  out = out.replace(/、群消息另写（交付物与交付话术分开）/gu, '（交付物与交付话术分开；群消息只作简短说明，不作推进凭据）')
+  out = out.replace(
+    /写进回执或群里那条，不进正文/gu,
+    '写进回执（群里如需说明发简短一句），不进正文'
+  )
+  out = out.replace(
+    /把它原样带进群里交给巳蛇，下游只读这份包/gu,
+    '把它原样放进本棒交付，平台交接会把这份包带给下一棒，下游只读这份包'
+  )
+  out = out.replace(
+    /`capabilities\/we-media\/agents\/writerStyles\.ts` 的 `POST_WRITER_ID_BY_STYLE`/gu,
+    '能力包 writerStyles 的 `POST_WRITER_ID_BY_STYLE`'
   )
   out = out.replace(/，请 <下一棒的完整名> <要什么>/gu, '')
   out = out.replace(/，请 <下一棒完整名> <做什么>/gu, '')
@@ -146,7 +210,8 @@ function rewritePlatformWakeWording(text: string): string {
   out = out.replace(/、没叫下一棒/gu, '')
   for (const forbidden of [
     '交完就交棒', '调 `delegate_work` 填下一棒', '用 `delegate_work` 把下一棒',
-    '@同一个完整名', '请 <下一棒的完整名>'
+    '@同一个完整名', '请 <下一棒的完整名>', '首行标记', '群内交付行', '按固定开头写的那一段才抄得到',
+    '交接另起一句', '没有标记的发言不落步', '先 read', 'read 一次'
   ]) {
     const at = out.indexOf(forbidden)
     if (at >= 0) throw new Error(`legacy dispatch wording remained: ${forbidden} @ ${out.slice(Math.max(0, at - 80), at + 120)}`)
@@ -266,16 +331,15 @@ function stepGroups(src: SourceReader, stepIndex: number): readonly Group[] {
 function stepHeader(stepIndex: number): string {
   const rule = POSTGEN_STEP_RULES.find((entry) => entry.index === stepIndex)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
-  const core = rule.coreRef === undefined
-    ? ''
-    : `\n常驻核心：\`${rule.coreRef}\`（本棒先 read 一次；换段后不保留上一棒读过的核心）。`
   return [
     '# 生成帖子本棒规则（' + rule.stepName + '）',
     '',
     '> 本文件由 `scripts/generate-postgen-step-rules.mts` 从既有技能唯一内容源生成；请勿手改。',
-    `> 本棒规则文件：\`${rule.rulesRef}\`；先 read 一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。${core}`,
+    rule.coreRef === undefined
+      ? '> 本棒规则全文由平台随开场/交接消息直接给出；直接执行，不要 read 规则/核心文件、不要 find/ls/grep 找规则、不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。'
+      : '> 本棒规则全文与常驻核心全文由平台随开场/交接消息直接给出；直接执行，不要 read 规则/核心文件、不要 find/ls/grep 找规则、不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。',
     '',
-    `本棒只读本棒规则${rule.coreRef === undefined ? '' : '与常驻核心'}；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。`,
+    '本棒只处理这一棒：交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。',
     '交完停，下一棒由平台叫醒；不要用 `delegate_work` 派下一棒、不要 `@` 下一位。',
     ''
   ].join('\n')
@@ -327,9 +391,7 @@ function renderStep(stepIndex: number, groups: readonly Group[]): Readonly<Recor
   }
   const index = [
     header,
-    '本棒规则较多，已按小节分成以下文件；按顺序逐个 `read` 一次：',
-    '',
-    ...parts.map((part) => `- \`${part.file}\``),
+    '本棒规则较多，按小节分份完整随平台交接消息给出（不需要读取文件）。',
     ''
   ].join('\n')
   if (Buffer.byteLength(index, 'utf8') > limit) throw new Error(`${rule.rulesRef} index exceeds limit`)

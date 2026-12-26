@@ -70,7 +70,9 @@ describe('续单闭环（2026-12-15 真机：写手改完只贴在群里，读�
     expect(outcome.ok).toBe(true)
     expect(h.woken).toHaveLength(1)
     expect(h.woken[0]).toContain('@巳蛇 · 新闻编辑部')
-    expect(h.woken[0]).toContain('capabilities/we-media/skills/postgen/8-final-review/SKILL.md')
+    expect(h.woken[0]).toContain('终审规则全文')
+    expect(h.woken[0]).toContain('只审对错')
+    expect(h.woken[0]).not.toContain('先 read')
     // 同一版只叫一次，不刷屏。
     expect(h.woken.filter((text) => text.includes('@巳蛇'))).toHaveLength(1)
   })

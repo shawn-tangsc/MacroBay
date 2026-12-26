@@ -1,10 +1,9 @@
 # 生成帖子本棒规则（三候选）
 
 > 本文件由 `scripts/generate-postgen-step-rules.mts` 从既有技能唯一内容源生成；请勿手改。
-> 本棒规则文件：`capabilities/we-media/skills/postgen/2-topics/SKILL.md`；先 read 一次再动笔；不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。
-常驻核心：`capabilities/we-media/skills/postgen/postgen-writer-core.md`（本棒先 read 一次；换段后不保留上一棒读过的核心）。
+> 本棒规则全文与常驻核心全文由平台随开场/交接消息直接给出；直接执行，不要 read 规则/核心文件、不要 find/ls/grep 找规则、不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文。
 
-本棒只读本棒规则与常驻核心；交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。
+本棒只处理这一棒：交接包/原文包/sourcePack 已给的不再调工具重取，同轮独立只读一次并行发出，每棒只调一次 submit_delivery。
 交完停，下一棒由平台叫醒；不要用 `delegate_work` 派下一棒、不要 `@` 下一位。
 
 ### 观点评论：一只写手、六段骨架（2026-12-14 用户定，取代旧的三套版面）
@@ -25,7 +24,7 @@
 
 **记录**：版本里记写手**真名**与 `form: 'opinion-comment'`（不再有版面这个概念，也不记「为什么点这个版面」）；
 **初判原文暂不结构化**（2026-12-14 拍）：详情按那一处原文读，等 schema 下一版再加字段，别为它单独开单。
-`style → 写手 id` 的对应**只在能力包 `capabilities/we-media/agents/writerStyles.ts` 的 `POST_WRITER_ID_BY_STYLE` 定义一处**
+`style → 写手 id` 的对应**只在能力包 能力包 writerStyles 的 `POST_WRITER_ID_BY_STYLE` 定义一处**
 （白鳞不在表里：它对应候选那一步）；写手名不进结构化字段名、不进 `actor_key`。
 
 ## 1. 什么时候写它
