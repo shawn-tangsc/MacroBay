@@ -151,6 +151,12 @@ configureSessionProfiles({
       { prefix: EVENT_TRADE_TRIGGER_KEYS.plan, profileId: null },
       { prefix: EVENT_TRADE_TRIGGER_KEYS.conclusion, profileId: null },
       { prefix: EVENT_TRADE_TRIGGER_KEYS.expiryReview, profileId: null },
+      // 酉鸡新档（2026-12-26）：08:00 定调 daily-strategy 与盘中复判 intraday-review 都是单次
+      // 结构化档（不走多轮对话）；不带模块的手动刷新同样落新档，不能按 scheduledOpen 生肖键
+      // 回落到旧 session-open 对话档（带 moduleId 的仍先匹配自己的模块映射）。
+      { prefix: 'schedule.daily.open', profileId: null },
+      { prefix: 'market-open.intraday-review', profileId: null },
+      { prefix: 'manual.refresh', moduleId: null, profileId: null },
       ...collectedDialogueMappings.triggerKeyProfilePrefixes
     ],
     zodiacProfile: [

@@ -78,7 +78,7 @@ export const DAILY_BRIEFING_ENTRY_TRIGGER_KEY = 'briefing.entry'
 export const CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY = 'broadcast.entry'
 
 /** 盘口定时的键形：`schedule.<slot>.open`（与服务的 `triggerKeyForSlot` 同一个形状）。 */
-const SCHEDULE_KEY = /^schedule\.(asia|europe|us)\.open$/u
+const SCHEDULE_KEY = /^schedule\.(asia|europe|us|daily)\.open$/u
 /** 模块信号的键形：`signal.<moduleId>.<ruleId>`；模块段只用于**确认**这是信号键，分类看 `moduleId`。 */
 const SIGNAL_KEY = /^signal\.[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/u
 
@@ -146,7 +146,12 @@ export function triggerOriginOf(input: Readonly<{
 
   // ① 触发方式：定时盘口、读者自己那一路、日历刷新。
   const schedule = SCHEDULE_KEY.exec(triggerKey)
-  if (schedule) return { kind: 'schedule', category: 'scheduledOpen', detail: SCHEDULE_DETAIL[schedule[1]!] }
+  if (schedule) {
+    const detail = SCHEDULE_DETAIL[schedule[1]!]
+    return detail === undefined
+      ? { kind: 'schedule', category: 'scheduledOpen' }
+      : { kind: 'schedule', category: 'scheduledOpen', detail }
+  }
   /**
    * 手动入口的落款（用户 2026-12-07 09:5x：「立即分析」加了链路下拉）。
    *

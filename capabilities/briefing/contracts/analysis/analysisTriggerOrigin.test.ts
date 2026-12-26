@@ -60,6 +60,9 @@ describe('triggerOriginOf', () => {
       .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-europe' })
     expect(triggerOriginOf({ triggerKey: 'schedule.us.open' }))
       .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-us' })
+    // 27 新档 08:00 定调：定时盘口类，不认旧 slot 细节；不落 unknown。
+    expect(triggerOriginOf({ triggerKey: 'schedule.daily.open' }))
+      .toEqual({ kind: 'schedule', category: 'scheduledOpen' })
   })
 
   it('shows the panel "run now" as the open it is', () => {

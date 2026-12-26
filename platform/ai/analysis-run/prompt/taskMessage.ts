@@ -10,6 +10,11 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 export type AnalysisTask = Readonly<{
   /** 哪一档（与 agentRoles 的 zodiacKey 同一套）。 */
   role: string
+  /**
+   * 新档 profile id（如 `daily-strategy` / `intraday-review` / 旧 `session-open`）：
+   * 由 hooks.buildPrompt 的 `AnalysisPromptSpec.profileId` 透传，任务消息按它分派契约正文。
+   */
+  profileId?: string
   /** 盘口是哪个开盘（asia/europe/us）；别的档没有。 */
   slot?: string
   asOf: string
@@ -26,6 +31,10 @@ export type AnalysisTaskMessageInput = Readonly<{
   facts: readonly unknown[]
   evidenceRefs: readonly unknown[]
   taskRules?: readonly string[]
+  /** hooks.buildPrompt 返回的完整 JSON 形状与字段规则正文（新 profile 用）。 */
+  outputContract?: string
+  /** hooks.buildPrompt 返回的分段写作/口径说明（新 profile 用；每段 text 非空）。 */
+  sections?: readonly Readonly<{ id: string; text: string }>[]
   factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
   newsBodyText?: string
   previousSession?: Readonly<{

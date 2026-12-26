@@ -2,6 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import type { EvidenceSnapshot } from '../contracts/analysisEvidence'
 import type { AnalysisRun } from '../contracts/analysisRun'
+import type { AnalysisPromptSpec } from '../contracts/hooks'
 import type { AnalysisAuthorRole } from './role'
 
 /**
@@ -19,6 +20,11 @@ export type AnalysisAuthorMessagesInput = Readonly<{
     newsRule?: Readonly<{ rule: string }> | undefined
     isSessionOpenRun: boolean
   }>
+  /**
+   * 该档的提示词材料（`hooks.buildPrompt` 的结果）：把 `profileId` / `outputContract` / `sections`
+   * 透传给 DSH 作者任务消息（新 profile 的契约正文由能力给出，平台不 import 能力）。
+   */
+  promptSpec?: AnalysisPromptSpec | undefined
   deps: Readonly<{
     repository: Readonly<{
       listRuns?: () => readonly AnalysisRun[]
@@ -49,6 +55,7 @@ export function buildAuthorMessages(
   return dshMessages({
     task: {
       role: role?.zodiacKey ?? 'unknown',
+      ...(input.promptSpec?.profileId === undefined ? {} : { profileId: input.promptSpec.profileId }),
       ...(slot === undefined ? {} : { slot }),
       asOf: withChange.asOf,
       ...(withChange.dataCutoff === undefined ? {} : { dataCutoff: withChange.dataCutoff }),
@@ -59,6 +66,8 @@ export function buildAuthorMessages(
     facts: withChange.facts ?? [],
     evidenceRefs: withChange.evidenceRefs ?? [],
     ...(context.newsRule === undefined ? {} : { taskRules: [context.newsRule.rule] }),
+    ...(input.promptSpec?.outputContract === undefined ? {} : { outputContract: input.promptSpec.outputContract }),
+    ...(input.promptSpec?.sections === undefined ? {} : { sections: input.promptSpec.sections }),
     ...(context.isSessionOpenRun && deps.repository.listRuns !== undefined && deps.repository.getSnapshot !== undefined
       && input.previousSessionOf !== undefined
       ? (() => {

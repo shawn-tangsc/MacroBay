@@ -26,6 +26,14 @@ describe('多问档位选择：带 moduleId 的手动宏观解读落 ust-rates �
       .toBe('ust-rates')
   })
 
+  it('酉鸡新档非多轮对话：schedule.daily.open / 盘中复判 / 无模块手动刷新都不落旧 session-open 档', () => {
+    expect(sessionProfileIdForRun({ triggerKey: 'schedule.daily.open', zodiacKey: 'scheduledOpen', moduleId: null })).toBeUndefined()
+    expect(sessionProfileIdForRun({ triggerKey: 'market-open.intraday-review', zodiacKey: 'scheduledOpen', moduleId: null })).toBeUndefined()
+    expect(sessionProfileIdForRun({ triggerKey: 'manual.refresh', zodiacKey: 'scheduledOpen', moduleId: null })).toBeUndefined()
+    // 带 moduleId 的手动刷新仍先匹配自己的模块映射
+    expect(sessionProfileIdForRun({ triggerKey: 'manual.refresh', zodiacKey: 'macro-calendar', moduleId: 'ust-rates' })).toBe('ust-rates')
+  })
+
   it('辰龙事件交易三档不走多轮对话（否则落到日历发布解读档，输出没有 eventTradePlan）', () => {
     for (const triggerKey of ['event-trade.plan', 'event-trade.conclusion', 'event-trade.expiry-review']) {
       expect(sessionProfileIdForRun({ triggerKey, zodiacKey: 'macro-calendar', moduleId: 'ust-rates' })).toBeUndefined()

@@ -59,6 +59,7 @@ import {
   validationResultForLine
 } from './analysisHooksAssembly'
 import { buildAuthorMessages } from '@platform/ai/analysis-run/run/authorMessages'
+import { promptSpecOfRun } from './analysisPromptSpecOfRun'
 
 export { createProductAnalysisHookRegistry }
 
@@ -93,6 +94,7 @@ export function createAnalysisRuntime(
 ): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisRuntimeResult> }> {
   const runActivity = createRunActivity(workLogActorForTrigger)
   const runtimeIo = createAnalysisRuntimeIo(deps.repository.analysisIo)
+  const hookRegistry = options.hookRegistry ?? createProductAnalysisHookRegistry()
   const ports: AnalysisRunEnginePorts = {
     repository: deps.repository,
     authorFor: (run) => deps.authorInvocationFor?.(run) ?? analysisAuthorFor(run),
@@ -166,7 +168,8 @@ export function createAnalysisRuntime(
       const newsAnchor = anchorResolution.anchor
       const triggeredNews = newsAnchor?.state === 'anchor' ? deps.readTriggeredNews?.(newsAnchor.itemId) : undefined
       const dshRole = analysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
-      const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
+      // 只认旧三场（schedule.asia/europe/us.open）：新档同属 scheduledOpen 角色但单次调用、不走第二轮。
+      const isSessionOpenRun = /^schedule\.(asia|europe|us)\.open$/u.test(runRecord.triggerKey)
       const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar' || dshRole?.zodiacKey === 'calendarBroadcast'
       const sessionProfileId = sessionProfileIdForRun({
         triggerKey: runRecord.triggerKey,
@@ -202,10 +205,15 @@ export function createAnalysisRuntime(
     async buildMessages(input) {
       const runRecord = input.run as AnalysisRun
       const { frozen, context, authorInvocation } = input
+      const promptSpec = await promptSpecOfRun(hookRegistry, runRecord, {
+        now: deps.now(), timeZone: deps.timeZone(),
+        ...(deps.getLanguage === undefined ? {} : { getLanguage: deps.getLanguage })
+      })
       const dshMessages = buildAuthorMessages({
         runRecord, frozen, context, deps,
         authorInvocation: authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined,
-        roleForTrigger: analysisRoleForTrigger, previousSessionOf
+        roleForTrigger: analysisRoleForTrigger, previousSessionOf,
+        ...(promptSpec === undefined ? {} : { promptSpec })
       })
       if (dshMessages === undefined) {
         throw new Error(`analysis-runtime-summary-request-unmatched:${runRecord.analysisKind}:${runRecord.triggerKey}`)
@@ -465,7 +473,6 @@ export function createAnalysisRuntime(
     }
   }
 
-  const hookRegistry = options.hookRegistry ?? createProductAnalysisHookRegistry()
   const driver: ProductRuntimeDriver = createSwitchedHooksRunDriver({
     registry: hookRegistry,
     switchedIdentities: capabilityAnalysisHooksSwitches,

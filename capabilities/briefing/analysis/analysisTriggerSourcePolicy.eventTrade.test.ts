@@ -36,3 +36,22 @@ describe('event-trade 三档自动触发登记（辰龙事件交易 2026-12-25�
     expect(moduleGateFor('event-trade.unknown')).toBeUndefined()
   })
 })
+
+describe('酉鸡新档与盘中复判触发登记（2026-12-26 技术契约 §2.6）', () => {
+  it('schedule.daily.open 走定时线、已登记，不进显著性闸', () => {
+    const key = 'schedule.daily.open'
+    expect(isRegisteredTriggerKey(key), `${key} 应已登记`).toBe(true)
+    expect(analysisRunLineOf(key)).toBe('scheduled')
+    expect(isGateEligible(key)).toBe(false)
+    expect(isSignalTriggerKey(key)).toBe(false)
+    expect(automaticTriggerKeyRules.some(rule => rule.matches(key))).toBe(true)
+  })
+
+  it('market-open.intraday-review 走 event 线、已登记、不过闸', () => {
+    const key = 'market-open.intraday-review'
+    expect(isRegisteredTriggerKey(key), `${key} 应已登记`).toBe(true)
+    expect(analysisRunLineOf(key)).toBe('event')
+    expect(isGateEligible(key)).toBe(false)
+    expect(isSignalTriggerKey(key)).toBe(false)
+  })
+})

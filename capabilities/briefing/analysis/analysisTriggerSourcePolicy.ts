@@ -5,6 +5,7 @@ import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
 import { EVENT_TRADE_TRIGGER_KEYS, macroResearchAnalysisHookContributions } from '@capabilities/macro-research'
+import { MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY, MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY } from '@capabilities/market-open/browser'
 import { eventWatchAnalysisHookContributions } from '@capabilities/event-watch'
 import {
   configureAnalysisTriggerSourcePolicy,
@@ -52,6 +53,9 @@ const eventTradeTriggerKeys = Object.freeze([
   EVENT_TRADE_TRIGGER_KEYS.expiryReview
 ] as const)
 
+/** 酉鸡新档与盘中复判的精确触发键（2026-12-26）：08:00 定调走定时线，盘中复判走 event 线。 */
+const marketOpenIntradayReviewTriggerKey = MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY
+
 configureAnalysisTriggerSourcePolicy({
   base: sharedAnalysisTriggerSourcePolicy as AnalysisTriggerSourcePolicyBase,
   weeklyRegimeTriggerKeyPrefix: weeklyTriggerKeyPrefix,
@@ -59,10 +63,12 @@ configureAnalysisTriggerSourcePolicy({
   signalModuleIds: moduleSignalPolicy.modules,
   signalRulePhases,
   calendarLineModuleId,
-  eventLineTriggerKeys: eventTradeTriggerKeys,
+  eventLineTriggerKeys: [...eventTradeTriggerKeys, marketOpenIntradayReviewTriggerKey],
   // 结算点定期快评是定时档：登记进 scheduled 线，但不进显著性闸（category 精确键，闸门对非合格键直接放行）。
   isScheduledSlotTriggerKey: (triggerKey: string) =>
-    isScheduledSlotTriggerKey(triggerKey) || triggerKey === positioningSettlementTriggerKey
+    isScheduledSlotTriggerKey(triggerKey)
+    || triggerKey === positioningSettlementTriggerKey
+    || triggerKey === MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY
 })
 const bound = configuredAnalysisTriggerSourcePolicy()
 
