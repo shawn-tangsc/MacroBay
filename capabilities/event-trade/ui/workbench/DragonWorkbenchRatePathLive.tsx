@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellTimeOfDay } from '@platform/ui/time/shellTimeFormat'
 
@@ -159,7 +160,7 @@ export function DragonWorkbenchRatePathLive({ reading, readAt, locale }: Readonl
       <div className="pc-kv"><span>{text.range}</span><span>{range}</span></div>
       <div className="pc-kv"><span>{text.sepMedian}</span><span>{sepMedian}</span></div>
       <div className="pc-kv"><span>{text.deskLastVote}</span><span>{vote}</span></div>
-      <div className="pc-note">{text.deskNote}</div>
+      <div className="pc-note">{helpTrigger({ text: text.deskNote })}</div>
     </section>
   )
 }

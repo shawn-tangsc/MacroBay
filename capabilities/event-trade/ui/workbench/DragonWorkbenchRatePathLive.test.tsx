@@ -101,7 +101,7 @@ describe('辰龙工作台利率路径卡（设计稿）', () => {
     expect(legend[2]).toContain('加息 50bp 以上')
   })
 
-  it('四条事实与底部口径说明按设计稿排版', () => {
+  it('四条事实与底部口径说明按设计稿排版（说明收进 ⓘ，正文不铺开）', async () => {
     const dom = mount()
     const facts = [...dom.querySelectorAll('.pc-kv')].map((node) => node.textContent)
     expect(facts[0]).toContain('下次会议')
@@ -110,6 +110,11 @@ describe('辰龙工作台利率路径卡（设计稿）', () => {
     expect(facts[2]).toContain('SEP 中位')
     expect(facts[2]).toContain('4.1%')
     expect(facts[3]).toBe('上次投票维持 · 10–2')
-    expect(dom.querySelector('.pc-note')?.textContent).toContain('分段概率合计 = 100%')
+    const note = dom.querySelector('.pc-note')
+    expect(note?.textContent).not.toContain('分段概率合计 = 100%')
+    const help = note?.querySelector<HTMLButtonElement>('button[aria-label="查看说明"]')
+    expect(help).not.toBeNull()
+    await act(async () => { help!.click(); await Promise.resolve() })
+    expect(document.body.textContent).toContain('分段概率合计 = 100%')
   })
 })

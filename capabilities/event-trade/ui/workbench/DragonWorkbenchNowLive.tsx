@@ -2,9 +2,8 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Info } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { Popover } from '@platform/ui/components/popover'
+import { helpTrigger, Popover } from '@platform/ui/components/popover'
 import { LoadingState } from '@platform/ui/components/loading'
-import { Tooltip } from '@platform/ui/components/tooltip'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import type { CurrentEventTradeItem, CurrentEventTradesView, EventTradeDetailView } from '../../contracts/eventTradeRecords'
@@ -22,15 +21,11 @@ export type DragonWorkbenchNowLiveProps = Readonly<{
 }>
 
 const INFO_TEXT = Object.freeze({
-  investHint: 'dragonWorkbench.info.investHint',
-  investAria: 'dragonWorkbench.info.investAria',
   probAria: 'dragonWorkbench.info.probAria',
   confAria: 'dragonWorkbench.info.confAria'
 })
 
 function resolveInfoText(key: string): string {
-  if (key === INFO_TEXT.investHint) return '相对你平时仓位'
-  if (key === INFO_TEXT.investAria) return '建议投入的相对仓位说明'
   if (key === INFO_TEXT.probAria) return '方向概率的依据'
   if (key === INFO_TEXT.confAria) return '置信度的依据'
   return key
@@ -150,16 +145,7 @@ export function DragonWorkbenchNowLive({ openDetail, countHost }: DragonWorkbenc
               <div>
                 <span>
                   建议投入
-                  <Tooltip resolveText={resolveInfoText} labelKey={INFO_TEXT.investHint}>
-                    <IconButton
-                      ariaLabelKey={INFO_TEXT.investAria}
-                      icon={Info}
-                      size="sm"
-                      variant="plain"
-                      resolveText={resolveInfoText}
-                      onSelect={() => undefined}
-                    />
-                  </Tooltip>
+                  {helpTrigger({ text: '相对你平时仓位' })}
                 </span>
                 <b>{allocationLabel(item.allocation)}</b>
               </div>

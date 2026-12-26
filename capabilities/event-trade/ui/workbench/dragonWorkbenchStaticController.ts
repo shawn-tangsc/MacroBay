@@ -229,13 +229,13 @@ export function mountDragonWorkbenchStaticController(root: HTMLElement, host: Dr
 
   // 轮播（手动切换，不自动播放）
   const scenSlides = qa<HTMLElement>('#scen .scen-slide')
-  const scenTabs = qa<HTMLElement>('#scen .scen-tab')
+  const scenTabs = qa<HTMLElement>('#scen .tabs__tab')
   let scenAt = 0
   function showScen(index: number): void {
     if (scenSlides.length === 0) return
     scenAt = (index + scenSlides.length) % scenSlides.length
     scenSlides.forEach((s, k) => { s.hidden = k !== scenAt })
-    scenTabs.forEach((t, k) => { t.classList.toggle('on', k === scenAt); t.setAttribute('aria-selected', String(k === scenAt)) })
+    scenTabs.forEach((t, k) => { t.classList.toggle('tabs__tab--selected', k === scenAt); t.setAttribute('aria-selected', String(k === scenAt)) })
     const idx = q('#scenIdx')
     if (idx) idx.textContent = `${scenAt + 1} / ${scenSlides.length}`
   }

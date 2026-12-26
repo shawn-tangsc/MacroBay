@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { Tabs } from '@platform/ui/components/tabs'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { MacroReleaseFactValueState, MacroReleaseRow } from '@capabilities/event-watch/browser'
 import { policyPathReadingClient, usePolicyPathReading } from '@capabilities/macro-research/ui'
@@ -194,23 +195,18 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
       ) : null}
       {plans !== undefined && visibleEvents.length === 0 ? <DragonWorkbenchEmpty message="现在没有可展示的预案" /> : null}
       {visibleEvents.length > 0 ? (
-        <>
-          <div aria-label="接下来事件" className="scen-rail" role="tablist">
-            {visibleEvents.map((row, position) => (
-              <button
-                key={row.releaseKey}
-                aria-selected={position === at}
-                className={`scen-tab${position === at ? ' on' : ''}`}
-                data-scen-to={position}
-                role="tab"
-                type="button"
-                onClick={() => setIndex(position)}
-              >{tabLabel(row, formatTime)}</button>
-            ))}
-          </div>
-          <div className="scen-body" id="scenBody">
-            {current === undefined ? null : (
-              <div className="scen-slide" data-slide={at}>
+        <Tabs
+          ariaLabelKey="接下来事件"
+          items={visibleEvents.map((row) => ({ value: row.releaseKey, labelKey: tabLabel(row, formatTime) }))}
+          onChange={(value) => {
+            const next = visibleEvents.findIndex((row) => row.releaseKey === value)
+            if (next >= 0) setIndex(next)
+          }}
+          panels={Object.fromEntries(visibleEvents.map((row) => [
+            row.releaseKey,
+            current?.releaseKey === row.releaseKey ? (
+              <div className="scen-body" id="scenBody">
+                <div className="scen-slide" data-slide={at}>
                 <div className="scen-head">
                   <div className="scen-title">
                     <b>{current.title}</b>
@@ -274,10 +270,13 @@ export function DragonWorkbenchScenariosLive(): ReactElement {
                     })}
                   </div>
                 ) : null}
+                </div>
               </div>
-            )}
-          </div>
-        </>
+            ) : null
+          ] as const))}
+          resolveText={(key) => key}
+          value={current?.releaseKey ?? ''}
+        />
       ) : null}
     </>
   )

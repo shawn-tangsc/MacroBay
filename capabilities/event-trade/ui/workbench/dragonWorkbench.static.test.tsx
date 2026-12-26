@@ -226,7 +226,7 @@ describe('辰龙工作台静态页', () => {
     await act(async () => { nowTab!.click(); await Promise.resolve() })
     expect(dom.querySelector<HTMLElement>('#now')?.hidden).toBe(false)
 
-    const tabs = [...dom.querySelectorAll<HTMLElement>('#scen .scen-tab')]
+    const tabs = [...dom.querySelectorAll<HTMLElement>('#scen .tabs__tab')]
     expect(tabs.length).toBeGreaterThan(1)
     expect(dom.querySelector('#scenIdx')?.textContent).toBe(`1 / ${tabs.length}`)
     await act(async () => { dom.querySelector<HTMLButtonElement>('[data-scen-next]')!.click(); await Promise.resolve() })
@@ -515,7 +515,7 @@ describe('辰龙工作台静态页', () => {
     expect(branches[2]?.textContent).toContain('买入开多 · ETH')
     // 两场都查了预案；第二场没有预案，不进轮播、不写「预案未写」。
     expect(queryPlan).toHaveBeenCalledWith(expect.objectContaining({ eventKey: 'bull:e2' }))
-    expect(scen?.querySelectorAll('.scen-tab')).toHaveLength(1)
+    expect(scen?.querySelectorAll('.tabs__tab')).toHaveLength(1)
     expect(scen?.textContent).not.toContain('预案未写')
     expect(scen?.querySelector('.scen-idx')?.textContent).toBe('1 / 1')
     // 全部场次都没有预案时卡片保留页头 0 / 0，不写「预案未写」，也不改网格（情景与队列仍并排）。
