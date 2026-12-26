@@ -244,14 +244,15 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
     expect(zhLines[zhLines.length - 1]).toBe('仅供参考，不构成投资建议')
     expect(rendered['en-US']!.title).toContain('🐔 Rooster · Opening Call')
     expect(rendered['en-US']!.body).toContain('For reference only; not investment advice.')
-    // 失败不推：不在这里走到（publish 抛错不会调用 submit）——用缺价场景钉住。
+    // 缺价不再整跑失败：该只 no-call、另一只照常，发布成功仍是一条推送。
     const before = submitted.length
     const missingPrice = snapshotOf().facts.filter((f: AgentFact) => !(f.subject === 'BTC' && f.metric === 'start-price'))
-    await expect(publishDailyStrategyVerdict({
+    const published = await publishDailyStrategyVerdict({
       run: { id: 'run-2', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-27T00:00:05.000Z' },
       output: strategyOutput, snapshot: { ...snapshotOf(), facts: missingPrice }, now: '2026-12-27T00:01:00.000Z', timeZone: 'Asia/Shanghai'
-    })).rejects.toThrow('market-open-publish-core-price-missing:btc')
-    expect(submitted).toHaveLength(before)
+    })
+    expect(published.revision.instruments.find((entry) => entry.instrument === 'btc')!.horizons[0]!.direction).toBe('no-call')
+    expect(submitted).toHaveLength(before + 1)
   })
 
   it('冻结图表序列：BTC/ETH 24h·7d、10Y、DXY、黄金取真实读口；纳指/读不到显式标缺不画假线', async () => {
@@ -314,5 +315,115 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
       state: 'available', sourceId: 'binance-futures-positioning', resolution: '1h', flags: { proxy: true }
     })
     expect(series.find((entry) => entry.key === 'ndx-7d')?.points.map((point) => point.value)).toEqual([510.2, 511.4])
+  })
+
+  it('缺核心价单只 no-call：BTC 缺 start-price 不给 startPrice、三周期 no-call、ETH 照常发布；通知同口径', async () => {
+    const submitted: Array<Record<string, unknown>> = []
+    setup('Asia/Shanghai', NOW, {
+      submit: async (request) => { submitted.push(request as Record<string, unknown>); return { kind: 'accepted' } }
+    })
+    const base = snapshotOf()
+    const filtered = {
+      ...base,
+      facts: base.facts.filter((entry) => !(entry.subject === 'BTC' && entry.metric === 'start-price'))
+    } as EvidenceSnapshot
+    const published = await publishDailyStrategyVerdict({
+      run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
+      output: strategyOutput, snapshot: filtered, now: NOW, timeZone: 'Asia/Shanghai'
+    })
+    const btc = published.revision.instruments.find((entry) => entry.instrument === 'btc')!
+    expect('startPrice' in btc).toBe(false)
+    expect(btc.horizons.map((horizon) => horizon.direction)).toEqual(['no-call', 'no-call', 'no-call'])
+    expect(btc.horizons[0]!.noCallReason).toEqual({ by: 'code', codes: ['price-unavailable'] })
+    expect(btc.horizons[0]!.allocation).toBeNull()
+    expect(btc.horizons[0]!.invalidation).toEqual([])
+    expect(btc.keyLevels).toEqual({ above: null, below: null })
+    expect(btc.confidence).toBeNull()
+    const eth = published.revision.instruments.find((entry) => entry.instrument === 'eth')!
+    expect(eth).toMatchObject({ startPrice: 3000 })
+    expect(eth.horizons[0]!.direction).toBe('range')
+
+    // 读口与页面读模型照常读到；缺价不补 0、不拿别的资产顶
+    const revisionOutcome = await marketOpenReadPorts.queryMarketOpenRevision({ recordId: RECORD_ID, version: 1 })
+    expect(revisionOutcome.state).toBe('available')
+    if (revisionOutcome.state === 'available') {
+      const storedBtc = revisionOutcome.revision.instruments.find((entry) => entry.instrument === 'btc')!
+      expect('startPrice' in storedBtc).toBe(false)
+    }
+    const view = await readRoosterRevision(readDeps(), { recordId: RECORD_ID, version: 1 })
+    expect(view).not.toBeNull()
+    const viewBtc = view!.calls.find((call) => call.instrument === 'btc')!
+    expect(viewBtc.direction24h).toBe('no-call')
+    expect(viewBtc.noCallReason24hCode).toBe('price-unavailable')
+    expect(viewBtc.allocation24h).toBeNull()
+    expect(viewBtc.invalidation).toEqual([])
+
+    const rendered = submitted[0]!.rendered as Record<string, { body: string }>
+    const lines = rendered['zh-CN']!.body.split('\n')
+    expect(lines).toContain('BTC 今天不判断 · 原因：同源价读不到')
+    expect(lines.some((line) => line.startsWith('上方 ') && line.includes('93,000'))).toBe(false)
+    expect(lines).toContain('ETH 震荡 · 投入照常 · 1 小时收在 3,100 以上就不算数')
+  })
+
+  it('缺历史高低：BTC 仍给 startPrice、关键位 null、三周期 no-call(price-history-unavailable)', async () => {
+    setup()
+    const base = snapshotOf()
+    const filtered = {
+      ...base,
+      facts: base.facts.filter((entry) => !(entry.subject === 'BTC' && ['24h-high', '24h-low', '7d-high', '7d-low'].includes(entry.metric)))
+    } as EvidenceSnapshot
+    const published = await publishDailyStrategyVerdict({
+      run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
+      output: strategyOutput, snapshot: filtered, now: NOW, timeZone: 'Asia/Shanghai'
+    })
+    const btc = published.revision.instruments.find((entry) => entry.instrument === 'btc')!
+    expect(btc.startPrice).toBe(90000)
+    expect(btc.keyLevels).toEqual({ above: null, below: null })
+    expect(btc.horizons.map((horizon) => horizon.direction)).toEqual(['no-call', 'no-call', 'no-call'])
+    expect(btc.horizons[0]!.noCallReason).toEqual({ by: 'code', codes: ['price-history-unavailable'] })
+    expect(published.revision.instruments.find((entry) => entry.instrument === 'eth')!.horizons[0]!.direction).toBe('range')
+  })
+
+  it('缺 σ 给 missing-reason（不补 0）；三周期 no-call(sigma-unavailable)，另一只照常', async () => {
+    setup()
+    const base = snapshotOf()
+    const filtered = {
+      ...base,
+      facts: base.facts.filter((entry) => !(entry.subject === 'BTC' && entry.metric.startsWith('sigma20d')))
+    } as EvidenceSnapshot
+    const published = await publishDailyStrategyVerdict({
+      run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
+      output: strategyOutput, snapshot: filtered, now: NOW, timeZone: 'Asia/Shanghai'
+    })
+    const btc = published.revision.instruments.find((entry) => entry.instrument === 'btc')!
+    expect(btc.sigma20d.value).toBeNull()
+    expect(btc.sigma20d.missingReason).toBe('sigma-unavailable')
+    expect(btc.neutralReturnBand).toBeNull()
+    expect(btc.horizons.map((horizon) => horizon.direction)).toEqual(['no-call', 'no-call', 'no-call'])
+    expect(btc.horizons[0]!.noCallReason).toEqual({ by: 'code', codes: ['sigma-unavailable'] })
+    expect(btc.startPrice).toBe(90000)
+    expect(published.revision.instruments.find((entry) => entry.instrument === 'eth')!.horizons[0]!.direction).toBe('range')
+  })
+
+  it('三样都缺：codes 按 price-unavailable / price-history-unavailable / sigma-unavailable，仍照出 ETH', async () => {
+    setup()
+    const base = snapshotOf()
+    const filtered = {
+      ...base,
+      facts: base.facts.filter((entry) => !(entry.subject === 'BTC' && (
+        entry.metric === 'start-price' || entry.metric.startsWith('sigma20d')
+        || ['24h-high', '24h-low', '7d-high', '7d-low'].includes(entry.metric)
+      )))
+    } as EvidenceSnapshot
+    const published = await publishDailyStrategyVerdict({
+      run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
+      output: strategyOutput, snapshot: filtered, now: NOW, timeZone: 'Asia/Shanghai'
+    })
+    const btc = published.revision.instruments.find((entry) => entry.instrument === 'btc')!
+    expect('startPrice' in btc).toBe(false)
+    expect(btc.horizons[0]!.noCallReason).toEqual({
+      by: 'code', codes: ['price-unavailable', 'price-history-unavailable', 'sigma-unavailable']
+    })
+    expect(published.revision.instruments.find((entry) => entry.instrument === 'eth')!.horizons[0]!.direction).toBe('range')
   })
 })

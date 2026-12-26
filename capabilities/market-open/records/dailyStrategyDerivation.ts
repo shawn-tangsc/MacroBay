@@ -109,7 +109,8 @@ function readingFactOf(facts: readonly AgentFact[], reading: Readonly<{ capabili
 }
 
 type LevelFacts = Readonly<{
-  startPrice: number
+  /** 核心价缺（price-unavailable）时按「缺价不给 start-price」省略；不补 0。 */
+  startPrice?: number
   high24h?: Readonly<{ value: number; fact: AgentFact }>
   low24h?: Readonly<{ value: number; fact: AgentFact }>
   high7d?: Readonly<{ value: number; fact: AgentFact }>
@@ -119,10 +120,8 @@ type LevelFacts = Readonly<{
 
 function levelFactsOf(facts: readonly AgentFact[], instrument: VerdictInstrument, asOf: string): LevelFacts {
   const subject = instrument.toUpperCase()
-  const startPrice = numberOf(factOf(facts, subject, 'start-price'))
-  if (startPrice === undefined || startPrice <= 0) {
-    throw new Error(`market-open-publish-core-price-missing:${instrument}`)
-  }
+  const rawStart = numberOf(factOf(facts, subject, 'start-price'))
+  const startPrice = rawStart !== undefined && rawStart > 0 ? rawStart : undefined
   const read = (metric: string): Readonly<{ value: number; fact: AgentFact }> | undefined => {
     const fact = factOf(facts, subject, metric)
     const value = numberOf(fact)
@@ -133,18 +132,25 @@ function levelFactsOf(facts: readonly AgentFact[], instrument: VerdictInstrument
   const high7d = read('7d-high')
   const low7d = read('7d-low')
   void asOf
-  return { startPrice, high24h, low24h, high7d, low7d, anyHistory: high24h !== undefined || low24h !== undefined || high7d !== undefined || low7d !== undefined }
+  return {
+    ...(startPrice === undefined ? {} : { startPrice }),
+    high24h, low24h, high7d, low7d,
+    anyHistory: high24h !== undefined || low24h !== undefined || high7d !== undefined || low7d !== undefined
+  }
 }
 
 function keyLevelsOf(levels: LevelFacts, asOf: string): Readonly<{ above: KeyLevel | null; below: KeyLevel | null }> {
+  // 缺核心价时无法相对起点价定上下方（不给假价位）；历史高低仍在快照 facts 里。
+  if (levels.startPrice === undefined) return { above: null, below: null }
+  const startPrice = levels.startPrice
   const candidates = [
     ...(levels.high24h === undefined ? [] : [{ price: levels.high24h.value, basis: '24h-high' as const, observedAt: levels.high24h.fact.observedAt ?? asOf }]),
     ...(levels.high7d === undefined ? [] : [{ price: levels.high7d.value, basis: '7d-high' as const, observedAt: levels.high7d.fact.observedAt ?? asOf }])
-  ].filter((entry) => entry.price > levels.startPrice).sort((left, right) => left.price - right.price)
+  ].filter((entry) => entry.price > startPrice).sort((left, right) => left.price - right.price)
   const lower = [
     ...(levels.low24h === undefined ? [] : [{ price: levels.low24h.value, basis: '24h-low' as const, observedAt: levels.low24h.fact.observedAt ?? asOf }]),
     ...(levels.low7d === undefined ? [] : [{ price: levels.low7d.value, basis: '7d-low' as const, observedAt: levels.low7d.fact.observedAt ?? asOf }])
-  ].filter((entry) => entry.price < levels.startPrice).sort((left, right) => right.price - left.price)
+  ].filter((entry) => entry.price < startPrice).sort((left, right) => right.price - left.price)
   return { above: candidates[0] ?? null, below: lower[0] ?? null }
 }
 
@@ -363,6 +369,7 @@ export function deriveDailyStrategyRevision(input: Readonly<{
     const levels = levelFactsOf(facts, instrument, asOf)
     const sigma = sigmaOf(facts, subject)
     const codes: NoCallCode[] = []
+    if (levels.startPrice === undefined) codes.push('price-unavailable')
     if (!levels.anyHistory) codes.push('price-history-unavailable')
     if (sigma.value === null) codes.push('sigma-unavailable')
     const resolvedInvalidation = resolveInvalidations(call.invalidation24h, levels, facts, asOf)
@@ -378,12 +385,14 @@ export function deriveDailyStrategyRevision(input: Readonly<{
       opposeDomains: balance.oppose
     })
     const sigma20d: Sigma20d = sigma
+    // 核心价缺失（price-unavailable）：按 Chief 2026-12-26 口径省略 `startPrice` 字段（不补 0），
+    // 记录其余字段照出、该只三周期 no-call；契约类型暂仍写 number，读侧 format 遇 undefined 显示「—」。
     return {
       instrument,
       priceBasis: priceBasisOf(instrument),
-      startPrice: levels.startPrice,
+      ...(levels.startPrice === undefined ? {} : { startPrice: levels.startPrice }),
       sigma20d,
-      neutralReturnBand: sigma.value === null ? null : { upper: 0.5 * sigma.value, lower: -0.5 * sigma.value },
+      neutralReturnBand: sigma.value === null || levels.startPrice === undefined ? null : { upper: 0.5 * sigma.value, lower: -0.5 * sigma.value },
       keyLevels: keyLevelsOf(levels, asOf),
       confidence: confidence.confidence,
       confidenceReasons: confidence.confidenceReasons,
@@ -396,7 +405,7 @@ export function deriveDailyStrategyRevision(input: Readonly<{
         text: condition.text, toDirection: condition.toDirection, readingRefs: condition.readingRefs
       })),
       changeSinceLast: changeSinceLastOf(call, facts, subject)
-    }
+    } as InstrumentVerdict
   })
   const revision: RecordRevision = {
     recordId,

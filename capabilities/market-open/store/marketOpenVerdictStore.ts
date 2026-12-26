@@ -58,8 +58,16 @@ function revisionProblem(value: unknown): string | undefined {
     if (instrument === null || typeof instrument !== 'object') return 'instrument'
     if (instrument.instrument !== 'btc' && instrument.instrument !== 'eth') return 'instrument'
     if (instrument.priceBasis === undefined || typeof instrument.priceBasis !== 'object') return 'priceBasis'
-    if (typeof instrument.startPrice !== 'number' || !Number.isFinite(instrument.startPrice)) return 'startPrice'
     if (!Array.isArray(instrument.horizons) || instrument.horizons.length === 0) return 'horizons'
+    // 缺核心价的 no-call 标的按「缺价不给 start-price」省略该字段（不补 0）；其余标的仍必须有有限起点价。
+    if (instrument.startPrice === undefined) {
+      const horizons = instrument.horizons as readonly { noCallReason?: { by?: string; codes?: readonly string[] } | null }[]
+      const priceUnavailable = horizons.some((horizon) =>
+        horizon.noCallReason?.by === 'code' && (horizon.noCallReason.codes ?? []).includes('price-unavailable'))
+      if (!priceUnavailable) return 'startPrice'
+    } else if (typeof instrument.startPrice !== 'number' || !Number.isFinite(instrument.startPrice)) {
+      return 'startPrice'
+    }
   }
   return undefined
 }

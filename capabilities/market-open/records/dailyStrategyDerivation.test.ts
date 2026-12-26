@@ -167,11 +167,16 @@ describe('08:00 新档发布派生：strategyCall + 冻结快照 → RecordRevis
     expect(btc.horizons[0]!.invalidation).toEqual([])
   })
 
-  it('核心价格缺失 fail-closed（不写 0 价）；10:00 截止后自动档拒绝发布；手动刷新不受截止', () => {
+  it('核心价格缺失：该只三周期 no-call、不给 startPrice（不补 0 价）；10:00 截止后自动档拒绝发布；手动刷新不受截止', () => {
     const missingPrice = baseFacts().filter((f) => !(f.subject === 'BTC' && f.metric === 'start-price'))
-    expect(() => deriveDailyStrategyRevision({
+    const derived = deriveDailyStrategyRevision({
       run, strategyCall: strategyCall(), snapshot: snapshotOf(missingPrice), now: NOW, timeZone: 'Asia/Shanghai', version: 1
-    })).toThrow('market-open-publish-core-price-missing:btc')
+    })
+    const missing = derived.revision.instruments.find((instrument) => instrument.instrument === 'btc')!
+    expect('startPrice' in missing).toBe(false)
+    expect(missing.horizons.map((horizon) => horizon.direction)).toEqual(['no-call', 'no-call', 'no-call'])
+    expect(missing.horizons[0]!.noCallReason).toEqual({ by: 'code', codes: ['price-unavailable'] })
+    expect(derived.revision.instruments.find((instrument) => instrument.instrument === 'eth')!.horizons[0]!.direction).toBe('bullish')
 
     expect(() => deriveDailyStrategyRevision({
       run, strategyCall: strategyCall(), snapshot: snapshotOf(baseFacts()),
