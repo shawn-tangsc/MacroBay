@@ -96,11 +96,11 @@ describe('发布后解读 → 观点池候选（§9.45.3）', () => {
       text: h.text,
       sourceKind: 'analysis',
       sourceRef: `calendar-interpretation:${eventKey}:${row.data_key}:zh-CN`,
-      sourceLabel: '丑牛 · 日历播报',
+      sourceLabel: '丑牛 · 事件监听台',
       sourcePublishedAt: Date.parse(row.generated_at),
       providerKind: 'agent',
       providerId: 'zodiac-ox',
-      providerLabel: '丑牛 · 日历播报',
+      providerLabel: '丑牛 · 事件监听台',
       eventAt: Date.parse(scheduledAt),
       idempotencyKey: `calendar-interpretation:${eventKey}:${row.data_key}:zh-CN`
     })

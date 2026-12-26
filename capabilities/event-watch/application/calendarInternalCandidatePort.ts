@@ -1,4 +1,4 @@
-import { calendarBroadcastBadge } from '@platform/agent-hall/desktop/calendarBroadcastBadge'
+import { eventWatchAgentRoles } from '../agents/roles'
 
 /**
  * 丑牛内部分析产出 → 候选写口（观点池 / 素材池）的进程内回调口（技术方案 §9.45.2/§9.45.3）。
@@ -44,12 +44,13 @@ export type CalendarInternalCandidateLog = (
   fields?: Readonly<Record<string, unknown>>
 ) => void
 
-/** 丑牛的分析署名（本名 + 栏目）：从殿上的唯一一份徽记取，不另写一套字面量。 */
-export const calendarInternalAnalysisSourceLabel =
-  `${calendarBroadcastBadge['zh-CN'].stem} · ${calendarBroadcastBadge['zh-CN'].source}` as const
-
 /** 丑牛角色 id（`zodiac-ox`）：观点/素材卡不挂申猴渠道小标，也不冒充别的分析师。 */
 export const calendarInternalAnalysisProviderId = 'zodiac-ox' as const
+
+/** 丑牛的分析署名（本名 + 栏目）：取角色表 title（`丑牛 · 事件监听台`），不拿播报徽记顶。 */
+export const calendarInternalAnalysisSourceLabel =
+  eventWatchAgentRoles.find((role) => role.agentId === calendarInternalAnalysisProviderId)?.title
+  ?? calendarInternalAnalysisProviderId
 
 let writer: CalendarInternalCandidateWriter | undefined
 

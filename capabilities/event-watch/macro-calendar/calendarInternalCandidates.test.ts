@@ -91,7 +91,7 @@ describe('发布前播报 → 素材池（§9.45.3）', () => {
       sourceKind: 'analysis',
       sourceRef: 'calendar-broadcast:US|US.CPI.SA.YOY|2026-M10|2026-11-13:2026-11-07T13:00:00.000Z',
       idempotencyKey: 'calendar-broadcast:US|US.CPI.SA.YOY|2026-M10|2026-11-13:2026-11-07T13:00:00.000Z',
-      sourceLabel: '丑牛 · 日历播报', providerLabel: '丑牛 · 日历播报',
+      sourceLabel: '丑牛 · 事件监听台', providerLabel: '丑牛 · 事件监听台',
       providerKind: 'agent', providerId: 'zodiac-ox',
       sourcePublishedAt: Date.parse('2026-11-07T13:00:00.000Z'),
       eventAt: Date.parse('2026-11-07T13:00:00.000Z')
