@@ -15,6 +15,7 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { postGenerationNotificationOf } from './postGenerationNotifier'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { deliveryPayloadOf, type DeliveryShape } from './postGenerationRunFields'
+import type { ReadyPush } from './postGenerationReadyPush'
 import { lastPostPublishOutcomeOf, persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 type Final = Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
@@ -26,6 +27,8 @@ export async function recordAfterRunOf(input: Readonly<{
   pushState: Readonly<Record<string, unknown>> | undefined
   /** §9.34：成稿（ready）收口，不推读者通道、不写 delivery sent。 */
   postReady?: boolean
+  /** §9.40：成稿即推手机的结果（只写 payload.readyPush，不写 delivery）。 */
+  readyPush?: ReadyPush
   /** complete 路径被暂存的终态版：发布结果确定后由这里写唯一终态版（§9.15）。 */
   terminal?: Readonly<{ revision: number; object: string; summary: string; monitor?: unknown }>
   material: PostGenerationMaterial
@@ -63,15 +66,17 @@ export async function recordAfterRunOf(input: Readonly<{
   const writeFinal = (delivery: DeliveryShape): void => {
     const detailPatch = input.postReady === true ? { detail: final.summary } : {}
     const authority = input.postReady === true ? 'ready' as const : undefined
+    const readyPushPatch = input.readyPush === undefined ? {} : { readyPush: input.readyPush }
     if (input.terminal !== undefined) {
       input.append(recordedRun, input.terminal.revision, final.status, input.terminal.object, {
         ...(input.terminal.monitor === undefined ? {} : { monitor: input.terminal.monitor }),
         delivery: deliveryPayloadOf(delivery),
+        ...readyPushPatch,
         ...detailPatch
       }, final.summary, authority)
       return
     }
-    if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery), ...detailPatch }, final.summary, authority)
+    if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery), ...readyPushPatch, ...detailPatch }, final.summary, authority)
   }
   // §9.34：成功收口默认是成稿（ready），不自动推读者通道；已发布仍是最高优先（跳过、不重复发）。
   if (final.status === 'succeeded') {

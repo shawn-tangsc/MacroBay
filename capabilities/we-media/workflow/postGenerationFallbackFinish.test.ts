@@ -17,7 +17,7 @@ import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/w
 import {
   BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf,
   postGenerationFallbackFinishPortOf, postGenerationFinishStateOf,
-  registerPostAgentDirectory, registerPostKickoffCopy, registerPostNewsReadPort, weMediaRoleRows
+  registerPostAgentDirectory, registerPostKickoffCopy, registerPostNewsReadPort, setPostReadyWriter, weMediaRoleRows
 } from '@capabilities/we-media'
 import { postNewsReadPort } from '@capabilities/intelligence'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
@@ -335,5 +335,48 @@ describe('兜底收口也写 token（成功行不能两个字段都不写）', (
     const rows = db.prepare(`select work_key, revision, status from ${workLogPolicy.table} order by seq`).all() as Array<{ work_key: string; revision: number; status: string }>
     expect(rows).toHaveLength(1)
     expect(rows[0]).toEqual({ work_key: expectedKey, revision: 1, status: 'succeeded' })
+  })
+})
+
+describe('§9.40 兜底成稿即推手机', () => {
+  it('兜底写 ready 后推一次成品并写 readyPush；delivery 仍 awaiting-send', async () => {
+    const { db, store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    setPostReadyWriter(() => 'ready')
+    try {
+      const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => {
+        pushed.push(request as Record<string, unknown>)
+      })
+      const result = port({ roomName: room, status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-14T14:22:00.000Z') })
+      expect(result.ok).toBe(true)
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+      expect(pushed).toHaveLength(1)
+      const rendered = pushed[0]!.rendered as Record<string, { body: string }>
+      expect(rendered['zh-CN']!.body).toContain('休眠了六年多的钱包')
+      const rows = db.prepare(`select payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ payload_json: string }>
+      const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(payload.readyPush).toMatchObject({ state: 'sent', channel: 'phone' })
+      expect(payload.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    } finally {
+      setPostReadyWriter(undefined)
+    }
+  })
+
+  it('兜底推送失败：readyPush 记 failed+原因，成稿记录仍 succeeded/awaiting-send', async () => {
+    const { db, store } = storeOf()
+    setPostReadyWriter(() => 'ready')
+    try {
+      const port = postGenerationFallbackFinishPortOf(store, () => { throw new Error('channel-down') })
+      const result = port({ roomName: room, status: 'succeeded', detail: '稿已定稿', body, at: Date.parse('2026-12-14T14:22:00.000Z') })
+      expect(result.ok).toBe(true)
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+      const rows = db.prepare(`select status, payload_json from ${workLogPolicy.table} order by seq`).all() as Array<{ status: string; payload_json: string }>
+      const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(rows.at(-1)!.status).toBe('succeeded')
+      expect(payload.readyPush).toMatchObject({ state: 'failed', channel: 'phone', reason: 'channel-down' })
+      expect(payload.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    } finally {
+      setPostReadyWriter(undefined)
+    }
   })
 })

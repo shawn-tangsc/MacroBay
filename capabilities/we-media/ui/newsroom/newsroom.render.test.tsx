@@ -2039,7 +2039,7 @@ describe('§9.34 成稿与已发：列表/详情/发送按钮', () => {
     const updated = row({ postId: 'post-ready-ui', boardState: 'published', title: '成稿标题', bodyChars: 220, updatedAt: '2026-12-22T15:00:00.000Z', createdAt: '2026-12-22T13:00:00.000Z' })
     rows.splice(0, rows.length, updated, pubRow)
     details.set(readyRow.postId, sourceOf(updated, { bodyText: '成稿正文' }))
-    act(() => { resolveSend({ ok: true, state: 'published', status: 'sent' }) })
+    act(() => { resolveSend({ ok: true, state: 'published', confirmed: true }) })
     await settle()
     const after = [...el.querySelectorAll('#pubList .news-item')]
     expect(after[0]!.querySelector('.badge-pol.published')?.textContent).toBe('已发')
@@ -2048,7 +2048,7 @@ describe('§9.34 成稿与已发：列表/详情/发送按钮', () => {
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('发帖库 · 0 在编 / 0 成稿 / 2 已发')
   })
 
-  it('发送失败/无通道：保持成稿、按钮恢复、行内一行 role=status 错误，再点可重试', async () => {
+  it('发送本地失败：保持成稿、按钮恢复、行内一行 role=status 错误，再点可重试', async () => {
     const readyRow = row({ postId: 'post-send-fail-ui', boardState: 'ready', title: '失败重试标题', bodyChars: 220, updatedAt: '2026-12-22T14:00:00.000Z' })
     const details = new Map<string, PostRunSource>([[readyRow.postId, sourceOf(readyRow, { bodyText: '正文' })]])
     let fail = true
@@ -2058,8 +2058,8 @@ describe('§9.34 成稿与已发：列表/详情/发送按钮', () => {
       sendPost: async (postId) => {
         calls.push(postId)
         return fail
-          ? ({ ok: false, code: 'no-channel', state: 'ready', status: 'no-channel' } as never)
-          : ({ ok: true, state: 'published', status: 'sent' } as never)
+          ? ({ ok: false, code: 'failed', state: 'ready' } as never)
+          : ({ ok: true, state: 'published', confirmed: true } as never)
       }
     })
     const el = renderPage(client)
@@ -2070,7 +2070,7 @@ describe('§9.34 成稿与已发：列表/详情/发送按钮', () => {
     expect(calls).toEqual(['post-send-fail-ui'])
     expect(el.querySelector('#pubList .badge-pol.ready')?.textContent).toBe('成稿')
     expect(el.querySelector('#pubList .news-send-error')?.getAttribute('role')).toBe('status')
-    expect(el.querySelector('#pubList .news-send-error')?.textContent).toBe('没发出去：没有启用的通道')
+    expect(el.querySelector('#pubList .news-send-error')?.textContent).toBe('没发出去：通道没发出去')
     expect((el.querySelector('#pubList .news-send') as HTMLButtonElement).disabled).toBe(false)
     fail = false
     act(() => { (el.querySelector('#pubList .news-send') as HTMLButtonElement).click() })

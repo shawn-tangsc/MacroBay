@@ -12,7 +12,7 @@ export function createPostSendClient(): Readonly<{ send: (postId: string) => Pro
         if (raw !== null && typeof raw === 'object' && typeof (raw as { ok?: unknown }).ok === 'boolean') {
           return raw as SendPostResult
         }
-        return { ok: false, code: 'failed', state: 'ready', status: 'failed' }
+        return { ok: false, code: 'failed', state: 'ready' }
       } catch {
         return { ok: false, code: 'not-wired' }
       }

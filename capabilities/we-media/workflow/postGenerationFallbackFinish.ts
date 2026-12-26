@@ -28,6 +28,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
 import { appendMergedVersion } from '../contracts/versionedAppend'
+import { pushReadyPhoneOf } from './postGenerationReadyPush'
 import { writePostReadyOf } from './postGenerationReadyPort'
 import { roomIdOfRecord, tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
 
@@ -180,6 +181,7 @@ export function postGenerationFallbackFinishPortOf(
     const pushConfigured = pushKind !== 'none' && submitNotification !== undefined
     const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
       ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
+    let writtenPayload: Record<string, unknown> | undefined
     try {
       // 真实记录里 detailRef 是独立列，不在 payload 里（架构 2026-12-25 阻断）：
       // 从 `workLog.detail(existingKey)` 最新一版的 detailRef 取 roomId，不能用 basePayload.detailRef。
@@ -207,7 +209,7 @@ export function postGenerationFallbackFinishPortOf(
         }
       } as never, (latest: Readonly<Record<string, unknown>> | undefined) => {
         const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined, tokenStepsOf(latest) ?? tokenStepsOf(basePayload))
-        return {
+        const merged = {
           // 先继承这一单最新一版（schema／steps／plan／materialSheet／outline／reviews／judgement 全在），
           // 只覆盖终态与投递相关字段；绝不新建空壳（真机 1970 那一版就是这么丢的）。
           ...basePayload,
@@ -231,12 +233,58 @@ export function postGenerationFallbackFinishPortOf(
               : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
           detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`
         }
+        writtenPayload = merged
+        return merged
       }, { fallbackRevision: 1, throwOnFailure: true })
       if (written === undefined) throw new Error('work-log-append-failed')
       // §9.34：兜底收口成功且有稿 → 同样落成稿（ready），不自动发布；写口未接线/标题不成品如实记日志。
       if (status === 'succeeded' && hasBody) {
         const ready = writePostReadyOf({ workKey, title: object, body: postBodyOfStep(bodyText), at: Date.parse(at) })
         log?.('post-generation-fallback-ready', { order: workKey, result: ready })
+        if (ready === 'ready') {
+          const latestPayloadForPush = (latestItem?.payload ?? basePayload) as Record<string, unknown>
+          void pushReadyPhoneOf({
+            workKey,
+            notification: { kind: 'post', title: object, body: postBodyOfStep(bodyText) },
+            ...(submitNotification === undefined ? {} : { push: submitNotification }),
+            latestPayload: latestPayloadForPush,
+            ...(log === undefined ? {} : {
+              log: (_level, event, fields) => log(event, fields)
+            })
+          }).then((readyPush) => {
+            if (readyPush === undefined) return
+            appendMergedVersion(workLog, {
+              workKey,
+              revision: 1,
+              actorKey: SNAKE_ACTOR_KEY,
+              eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+              streamLine: false,
+              status: unifiedWriteStatusOf(status),
+              occurredAt: at,
+              recordedAt: at,
+              titleKey,
+              titleParams: { object },
+              detailRef: {
+                groupName: request.roomName,
+                fallback: true,
+                reportedBy: 'chief',
+                ...(roomId === undefined ? {} : { roomId })
+              }
+            } as never, (latest) => {
+              const base = (latest ?? writtenPayload ?? basePayload) as Record<string, unknown>
+              if (base.readyPush !== undefined) return base
+              return { ...base, readyPush }
+            }, {
+              fallbackRevision: 2,
+              ...(log === undefined ? {} : { log: (event, fields) => log(event, fields) })
+            })
+          }).catch((error) => {
+            log?.('post-ready-push-record-failed', {
+              order: workKey,
+              message: error instanceof Error ? error.message : String(error)
+            })
+          })
+        }
       }
       // 有正文才推（推送就是把成品发出去）；没有正文只收口、不假装有稿。
       if (pushConfigured) {

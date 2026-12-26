@@ -31,7 +31,7 @@ import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/update
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
 import { findStaleWorkRows, staleWorkGoalOf } from '../records/staleWorkSweep'
 import { writeAskBotWorkLog } from '../records/askBotWorkLogSink'
-import { writeBackPublishedPost } from '../records/postPublishWriteBack'
+import { writeBackPublishedPost, writeConfirmedPublishedPost } from '../records/postPublishWriteBack'
 import { setPostReadyWriter } from '../workflow/postGenerationReadyPort'
 import { setPostSendHandler } from '../contracts/postSend'
 import { createPostSendHandler } from './postSendService'
@@ -117,7 +117,20 @@ export function wirePostBoard(input: Readonly<{
   }))
   setPostSendHandler(board === undefined ? undefined : createPostSendHandler({
     board,
-    onSent: ({ postId }) => {
+    onSent: ({ postId, title, at }) => {
+      if (!writeConfirmedPublishedPost(input.workLog, { postId, at })) {
+        input.log?.('warn', 'post-send-record-failed', { postId })
+      }
+      try {
+        appendWeMediaStreamLine({
+          actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'published',
+          resultParams: { title: shortTitleOf(title) }
+        })
+      } catch (error) {
+        input.log?.('warn', 'post-send-stream-failed', {
+          postId, message: error instanceof Error ? error.message : String(error)
+        })
+      }
       const post = board.getPost(postId)
       const groupName = post?.groupName ?? groupNameOfPostId(postId) ?? ''
       void runPostGroupDissolve({

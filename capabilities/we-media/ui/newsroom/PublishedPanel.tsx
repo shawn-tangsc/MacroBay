@@ -19,7 +19,7 @@ export type PublishedPanelProps = Readonly<{
   counts: PostBoardListCounts
   selectedId?: string
   sendingIds: ReadonlySet<string>
-  sendErrors: Readonly<Record<string, 'failed' | 'no-channel'>>
+  sendErrors: Readonly<Record<string, 'failed'>>
   onSelect: (row: NewsroomBoardRow) => void
   onSend: (row: NewsroomBoardRow) => void
   onRetry: () => void
@@ -134,7 +134,7 @@ export function PublishedPanel(props: PublishedPanelProps): ReactElement {
                   ) : null}
                   {error === undefined ? null : (
                     <div className="news-send-error" role="status">
-                      {t(newsroomKey(error === 'no-channel' ? 'published.sendNoChannel' : 'published.sendFailed'))}
+                      {t(newsroomKey('published.sendFailed'))}
                     </div>
                   )}
                 </div>

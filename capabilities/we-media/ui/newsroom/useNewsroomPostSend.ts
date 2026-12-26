@@ -6,15 +6,15 @@ import type { NewsroomBoardRow } from './newsroomModel'
 export type NewsroomPostSend = Readonly<{
   /** §9.34 正在发送的帖子 id 集合（按行独立，防连点）。 */
   sendingIds: ReadonlySet<string>
-  /** §9.34 发送失败的行内错误（只留 failed / no-channel；成功/重试清除）。 */
-  sendErrors: Readonly<Record<string, 'failed' | 'no-channel'>>
+  /** §9.40 发送失败只可能是本地失败（成功/重试清除）。 */
+  sendErrors: Readonly<Record<string, 'failed'>>
   sendPost: (row: NewsroomBoardRow) => void
 }>
 
 /** §9.34 列表行尾发送：按行单飞防连点，成功静默刷新；失败留成稿并记录行内错误。 */
 export function useNewsroomPostSend(client: NewsroomReadClient, startSilentRefresh: () => void): NewsroomPostSend {
   const [sendingIds, setSendingIds] = useState<ReadonlySet<string>>(() => new Set<string>())
-  const [sendErrors, setSendErrors] = useState<Readonly<Record<string, 'failed' | 'no-channel'>>>({})
+  const [sendErrors, setSendErrors] = useState<Readonly<Record<string, 'failed'>>>({})
   const sendingRef = useRef(new Set<string>())
 
   const sendPost = useCallback((row: NewsroomBoardRow): void => {
@@ -43,7 +43,7 @@ export function useNewsroomPostSend(client: NewsroomReadClient, startSilentRefre
         return
       }
       if (result.code === 'already-sending') return
-      setSendErrors((previous) => ({ ...previous, [postId]: result.code === 'no-channel' ? 'no-channel' : 'failed' }))
+      setSendErrors((previous) => ({ ...previous, [postId]: 'failed' }))
     }).catch(() => {
       setSendErrors((previous) => ({ ...previous, [postId]: 'failed' }))
     }).finally(() => {

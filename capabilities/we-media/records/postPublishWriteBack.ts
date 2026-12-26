@@ -96,3 +96,54 @@ export function writeBackPublishedPost(
     return false
   }
 }
+
+/**
+ * §9.40 用户点「发送」＝确认已发：发帖库已 published 后，在工作记录追加确认版。
+ * 只改 `delivery`（sent / confirm / user-confirmed-send）并留 `confirmedAt`/`sentConfirmedBy`；
+ * 继承最新 payload/post/tokens/readyPush，不动 post、不写 postAuthority、不写 sent attempt。
+ */
+export function writeConfirmedPublishedPost(
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog' | 'detail'>,
+  input: Readonly<{ postId: string; at: number }>
+): boolean {
+  const workKey = input.postId.trim()
+  if (!workKey.startsWith('postgen:')) return false
+  let latest: ReturnType<PostWorkLogStorePort['detail']>['items'][number] | undefined
+  try {
+    latest = workLog.detail(workKey).items.at(-1)
+  } catch {
+    return false
+  }
+  if (latest === undefined) return false
+  const base = (latest.payload ?? {}) as Record<string, unknown>
+  const at = new Date(input.at).toISOString()
+  const delivery = { state: 'sent', channel: 'confirm', at, reason: 'user-confirmed-send' }
+  const previous = base.delivery
+  if (previous !== null && typeof previous === 'object'
+    && (previous as Record<string, unknown>).state === 'sent'
+    && (previous as Record<string, unknown>).channel === 'confirm') return false
+  try {
+    appendNextVersion(workLog, {
+      workKey,
+      revision: latest.revision + 1,
+      actorKey: latest.actorKey,
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      streamLine: false,
+      status: unifiedWriteStatusOf('succeeded'),
+      occurredAt: at,
+      recordedAt: at,
+      titleKey: latest.titleKey,
+      titleParams: latest.titleParams as Readonly<Record<string, string | number | boolean | null>>,
+      detailRef: latest.detailRef as Readonly<Record<string, unknown>>,
+      payload: {
+        ...base,
+        delivery,
+        confirmedAt: at,
+        sentConfirmedBy: 'user'
+      }
+    }, { throwOnFailure: true })
+    return true
+  } catch {
+    return false
+  }
+}

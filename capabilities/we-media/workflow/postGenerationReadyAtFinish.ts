@@ -5,21 +5,28 @@
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import { postTitleOf } from '../contracts/postGenerationPost'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { finalNotReadyFailureOf } from './postGenerationFailure'
+import type { PostGenerationMaterial } from './postGenerationMaterial'
+import type { PostNotificationDraft } from './postGenerationNotifier'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { publishedOutcomeOf } from './postGenerationPublished'
+import { latestPostPayloadOf, pushReadyPhoneOf, type ReadyPush } from './postGenerationReadyPush'
 import { writePostReadyOf } from './postGenerationReadyPort'
 import { finalReadyOf } from './postGenerationReview'
 
 type FinalConclusion = Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
-export function readyAtFinishOf(input: Readonly<{
+export async function readyAtFinishOf(input: Readonly<{
   run: GroupTaskRun
   final: FinalConclusion
   snake: string
+  material: PostGenerationMaterial
+  push?: (draft: PostNotificationDraft) => Promise<unknown> | unknown
+  workLog?: Partial<Pick<PostWorkLogStorePort, 'detail'>>
   log?: LogFn
-}>): Readonly<{ readyNow: boolean; final: FinalConclusion }> {
+}>): Promise<Readonly<{ readyNow: boolean; final: FinalConclusion; readyPush?: ReadyPush }>> {
   const { run, final } = input
   const readyNow = final.status === 'succeeded' && finalReadyOf(run) && !publishedOutcomeOf(run)
   if (!readyNow) return { readyNow: false, final }
@@ -38,5 +45,19 @@ export function readyAtFinishOf(input: Readonly<{
   } else {
     input.log?.('info', 'post-generation-ready', { order: run.workKey, result: written })
   }
-  return { readyNow: true, final: { ...final, summary: '已完成 · 成稿（待发送）' } }
+  let readyPush: ReadyPush | undefined
+  if (written === 'ready') {
+    readyPush = await pushReadyPhoneOf({
+      workKey: run.workKey,
+      notification: { kind: 'run', run, material: input.material },
+      ...(input.push === undefined ? {} : { push: input.push }),
+      latestPayload: latestPostPayloadOf(input.workLog, run.workKey),
+      ...(input.log === undefined ? {} : { log: input.log })
+    })
+  }
+  return {
+    readyNow: true,
+    final: { ...final, summary: '已完成 · 成稿（待发送）' },
+    ...(readyPush === undefined ? {} : { readyPush })
+  }
 }

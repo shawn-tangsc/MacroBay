@@ -1,13 +1,28 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup } from '@platform/channels/channelPostDeliveryOnce'
-import { setPublishChannelPostPorts, setPublishChannelPostRecordHook } from '@platform/channels/publishChannelPostCore'
+import {
+  forgetPostDeliveryOnceForTest, setPersistedPostPublishedLookup
+} from '@platform/channels/channelPostDeliveryOnce'
+import { forgetGroupTaskRoomsForTest } from '@platform/ai/agent/capabilities/groupTask'
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 
-import { createPublishBoardStore } from '../store/publishBoardStore'
-import { createPublishChannelPostRecordHook } from './publishChannelPostRecordHook'
+import { currentPostSendHandler, setPostSendHandler } from '../contracts/postSend'
+import { writeConfirmedPublishedPost } from '../records/postPublishWriteBack'
+import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
+import { wirePostBoard } from './wirePostBoard'
 import { createPostSendHandler, forgetPostSendInFlightForTest } from './postSendService'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
 
 const NOW = 50_000_000_000
 const title = '成稿标题：谁做了什么，代价是什么'
@@ -16,20 +31,10 @@ const body = '稿'.repeat(220)
 function setup() {
   const db = new DatabaseSync(':memory:')
   const store = createPublishBoardStore(db, () => NOW)
-  const workRecord = {
-    workKey: '', revision: 1, status: 'running', actorKey: 'zodiac-snake',
-    titleKey: 'k', titleParams: {}, detailRef: {}, payload: { kind: 'post-generation' }
-  }
-  const workLog = {
-    detail: () => ({ workKey: workRecord.workKey, items: [workRecord], bodyState: 'ok' as const }),
-    appendWorkLog: (entry: unknown) => entry as never
-  }
-  setPublishChannelPostRecordHook(createPublishChannelPostRecordHook({ board: store, workLog: workLog as never }))
-  return { db, store, workLog, workRecord }
+  return { db, store }
 }
 
-function readyPost(store: ReturnType<typeof createPublishBoardStore>, id: string, workRecord: { workKey: string }): void {
-  workRecord.workKey = id
+function readyPost(store: PublishBoardStore, id: string): void {
   store.openPost({ id, at: NOW - 60_000 })
   expect(store.markPostReadyOf({ postId: id, title, body, at: NOW - 30_000 })).toBe('ready')
 }
@@ -37,113 +42,179 @@ function readyPost(store: ReturnType<typeof createPublishBoardStore>, id: string
 afterEach(() => {
   forgetPostSendInFlightForTest()
   forgetPostDeliveryOnceForTest()
-  setPublishChannelPostRecordHook(null)
-  setPublishChannelPostPorts(null as never)
+  forgetGroupTaskRoomsForTest()
+  setPostSendHandler(undefined)
+  setPersistedPostPublishedLookup(undefined)
 })
 
-describe('§9.34 发送动作 sendPostToChannels', () => {
-  it('成功：同一发布核心发送 → published + attempt sent；重复点击/已发再点 already-published 不重发不增 attempt', async () => {
-    const { store, workRecord } = setup()
+describe('§9.40 发送动作 sendPostToChannels：只确认已发 + 删群', () => {
+  it('成功：ready→published，不投递、不写 attempt、不过发布核心；onSent 一次；重复/已发再点 already-published 不重做', async () => {
+    const { store } = setup()
     const id = 'postgen:send-ok@2026-12-26T00:00:00.000Z'
-    readyPost(store, id, workRecord)
-    const delivered: string[] = []
-    setPublishChannelPostPorts({ deliver: async ({ text }) => { delivered.push(text); return { status: 'sent' as const, at: NOW } } })
-    const sentCallbacks: string[] = []
-    const send = createPostSendHandler({ board: store, onSent: ({ postId }) => { sentCallbacks.push(postId) } })
-    expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', status: 'sent' })
+    readyPost(store, id)
+    const sent: Array<Record<string, unknown>> = []
+    const send = createPostSendHandler({
+      board: store,
+      now: () => NOW,
+      onSent: (input) => { sent.push(input as unknown as Record<string, unknown>) }
+    })
+    expect(await send({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true })
     expect(store.getPost(id)?.state).toBe('published')
-    expect(store.attemptsOf(id)).toMatchObject([{ result: 'sent', attemptNo: 1 }])
-    expect(delivered).toHaveLength(1)
-    expect(delivered[0]).toBe(`${title}\n\n${body}`)
-    expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', code: 'already-published' })
-    expect(delivered).toHaveLength(1)
-    expect(store.attemptsOf(id)).toHaveLength(1)
-    expect(sentCallbacks).toEqual([id])
+    expect(store.attemptsOf(id)).toHaveLength(0)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ postId: id, title, body, at: NOW, version: 1 })
+    expect(await send({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true, code: 'already-published' })
+    expect(sent).toHaveLength(1)
+    expect(store.attemptsOf(id)).toHaveLength(0)
   })
 
-  it('失败/无通道：保持 ready、追加 failed attempt，可重试成功且不新增行', async () => {
-    const { store, workRecord } = setup()
-    const id = 'postgen:send-retry@2026-12-26T00:00:00.000Z'
-    readyPost(store, id, workRecord)
-    const statuses: Array<'failed' | 'no-channel' | 'sent'> = ['failed', 'no-channel', 'sent']
-    setPublishChannelPostPorts({ deliver: async () => {
-      const status = statuses.shift()!
-      return { status, at: NOW }
-    } })
-    const send = createPostSendHandler({ board: store })
-    expect(await send({ postId: id })).toMatchObject({ ok: false, code: 'failed', state: 'ready' })
-    expect(store.getPost(id)?.state).toBe('ready')
-    expect(store.attemptsOf(id).map((attempt) => attempt.result)).toEqual(['failed'])
-    expect(await send({ postId: id })).toMatchObject({ ok: false, code: 'no-channel', state: 'ready' })
-    expect(store.attemptsOf(id).map((attempt) => [attempt.result, attempt.failureCode])).toEqual([['failed', 'failed'], ['failed', 'no-channel']])
-    expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', status: 'sent' })
-    expect(store.getPost(id)?.state).toBe('published')
-    expect(store.attemptsOf(id).map((attempt) => attempt.result)).toEqual(['failed', 'failed', 'sent'])
-    expect(store.listBoardPosts().counts).toEqual({ drafting: 0, ready: 0, published: 1 })
-  })
-
-  it('单飞锁：同一 postId 并发第二击 already-sending，只投递一次；unconfirmed 按已发', async () => {
-    const { store, workRecord } = setup()
-    const id = 'postgen:send-lock@2026-12-26T00:00:00.000Z'
-    readyPost(store, id, workRecord)
-    let release!: (value: { status: 'unconfirmed'; at: number }) => void
-    let calls = 0
-    setPublishChannelPostPorts({ deliver: async () => { calls += 1; return await new Promise((resolve) => { release = resolve }) } })
-    const send = createPostSendHandler({ board: store })
-    const first = send({ postId: id })
-    expect(await send({ postId: id })).toMatchObject({ ok: false, code: 'already-sending' })
-    release({ status: 'unconfirmed', at: NOW })
-    expect(await first).toMatchObject({ ok: true, state: 'published', status: 'unconfirmed' })
-    expect(calls).toBe(1)
-    expect(store.getPost(id)?.state).toBe('published')
-    // 已发（unconfirmed）再点：不重发、不增 attempt，并原样带回 unconfirmed 不冒充 sent。
-    expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', status: 'unconfirmed', code: 'already-published' })
-    expect(calls).toBe(1)
-    expect(store.attemptsOf(id)).toHaveLength(1)
-  })
-
-  it('发帖库 ready 但持久已发布命中：already-published、0 投递，发帖库补成 published 且 attempt 只补一条', async () => {
-    for (const persistedStatus of ['sent', 'unconfirmed'] as const) {
-      const { store, workRecord } = setup()
-      const id = `postgen:persisted-${persistedStatus}@2026-12-26T00:00:00.000Z`
-      readyPost(store, id, workRecord)
-      setPersistedPostPublishedLookup(() => ({ status: persistedStatus, at: NOW }))
-      let delivered = 0
-      setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: NOW } } })
-      const send = createPostSendHandler({ board: store })
-      expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', status: persistedStatus, code: 'already-published' })
-      expect(delivered).toBe(0)
-      expect(store.getPost(id)?.state).toBe('published')
-      expect(store.attemptsOf(id).map((attempt) => [attempt.result, attempt.attemptNo])).toEqual([[persistedStatus, 1]])
-      // 已补成 published 后再点：仍 already-published，不重发、不新增 attempt。
-      expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', status: persistedStatus, code: 'already-published' })
-      expect(delivered).toBe(0)
-      expect(store.attemptsOf(id)).toHaveLength(1)
-      setPersistedPostPublishedLookup(undefined)
-      forgetPostDeliveryOnceForTest()
-    }
-  })
-
-  it('发布成功但记账抛错（recordFailed）：发帖库补成 published + sent attempt，不重复投递', async () => {
-    const { store, workRecord } = setup()
-    const id = 'postgen:record-failed@2026-12-26T00:00:00.000Z'
-    readyPost(store, id, workRecord)
-    let delivered = 0
-    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: NOW } } })
-    setPublishChannelPostRecordHook(() => { throw new Error('write-failed') })
-    const send = createPostSendHandler({ board: store })
-    expect(await send({ postId: id })).toMatchObject({ ok: true, state: 'published', status: 'sent' })
-    expect(delivered).toBe(1)
-    expect(store.getPost(id)?.state).toBe('published')
-    expect(store.attemptsOf(id).map((attempt) => attempt.result)).toEqual(['sent'])
-  })
-
-  it('非 ready/无此单具名拒绝；发布核心未配置也不假成功', async () => {
+  it('非 ready / 无此单具名拒绝；不写状态、不调 onSent', async () => {
     const { store } = setup()
     const id = 'postgen:not-ready@2026-12-26T00:00:00.000Z'
     store.openPost({ id, at: NOW })
-    const send = createPostSendHandler({ board: store })
-    expect(await send({ postId: id })).toMatchObject({ ok: false, code: 'not-ready' })
-    expect(await send({ postId: 'postgen:missing' })).toMatchObject({ ok: false, code: 'not-found' })
+    const sent: unknown[] = []
+    const send = createPostSendHandler({ board: store, onSent: (input) => { sent.push(input) } })
+    expect(await send({ postId: id })).toEqual({ ok: false, code: 'not-ready' })
+    expect(await send({ postId: 'postgen:missing' })).toEqual({ ok: false, code: 'not-found' })
+    expect(sent).toHaveLength(0)
+    expect(store.getPost(id)?.state).toBe('writing')
+  })
+
+  it('单飞锁：同一 postId 并发第二击 already-sending；首个确认成功后已发再点 already-published，onSent 仅一次', async () => {
+    const { store } = setup()
+    const id = 'postgen:send-lock@2026-12-26T00:00:00.000Z'
+    readyPost(store, id)
+    let release!: () => void
+    let calls = 0
+    const send = createPostSendHandler({
+      board: store,
+      onSent: async () => {
+        calls += 1
+        await new Promise<void>((resolve) => { release = resolve })
+      }
+    })
+    const first = send({ postId: id })
+    expect(await send({ postId: id })).toEqual({ ok: false, code: 'already-sending' })
+    release()
+    expect(await first).toEqual({ ok: true, state: 'published', confirmed: true })
+    expect(calls).toBe(1)
+    expect(store.getPost(id)?.state).toBe('published')
+    expect(await send({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true, code: 'already-published' })
+    expect(calls).toBe(1)
+  })
+
+  it('本地 board 写失败：failed + 保持 ready、不调 onSent；可重试成功', async () => {
+    const { store } = setup()
+    const id = 'postgen:send-fail@2026-12-26T00:00:00.000Z'
+    readyPost(store, id)
+    const sent: unknown[] = []
+    let fail = true
+    const send = createPostSendHandler({
+      board: {
+        getPost: (postId) => store.getPost(postId),
+        setPostState: (postId, state, at) => {
+          if (fail) throw new Error('db-locked')
+          return store.setPostState(postId, state, at)
+        }
+      },
+      onSent: (input) => { sent.push(input) }
+    })
+    expect(await send({ postId: id })).toEqual({ ok: false, code: 'failed', state: 'ready' })
+    expect(store.getPost(id)?.state).toBe('ready')
+    expect(sent).toHaveLength(0)
+    fail = false
+    expect(await send({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true })
+    expect(store.getPost(id)?.state).toBe('published')
+    expect(sent).toHaveLength(1)
+    expect(store.attemptsOf(id)).toHaveLength(0)
+  })
+
+  it('持久已发布命中：already-published，不写状态、不调 onSent、不新增 attempt', async () => {
+    const { store } = setup()
+    const id = 'postgen:persisted@2026-12-26T00:00:00.000Z'
+    readyPost(store, id)
+    setPersistedPostPublishedLookup(() => ({ status: 'sent' as const, at: NOW }))
+    const sent: unknown[] = []
+    const send = createPostSendHandler({ board: store, onSent: (input) => { sent.push(input) } })
+    expect(await send({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true, code: 'already-published' })
+    expect(sent).toHaveLength(0)
+    expect(store.getPost(id)?.state).toBe('ready')
+    expect(store.attemptsOf(id)).toHaveLength(0)
+  })
+
+  it('确认写回：继承 post/tokens/readyPush，只写 delivery=confirm + confirmedAt/sentConfirmedBy，不写 postAuthority', () => {
+    const appended: Array<Record<string, unknown>> = []
+    const payload = {
+      kind: 'post-generation', schema: 3,
+      post: { title, body },
+      tokens: { input: 10, output: 2, calls: 1 },
+      readyPush: { state: 'sent', channel: 'phone', at: '2026-12-26T00:00:00.000Z' },
+      delivery: { state: 'none', channel: 'phone', at: null, reason: 'awaiting-send' }
+    }
+    const workLog = {
+      detail: () => ({
+        workKey: 'postgen:confirm@t', bodyState: 'ok' as const,
+        items: [{
+          revision: 1, actorKey: 'zodiac-snake', titleKey: 'k', titleParams: {},
+          detailRef: { groupName: '群' }, payload
+        }] as never
+      }),
+      appendWorkLog: (entry: unknown) => { appended.push(entry as Record<string, unknown>); return entry as never }
+    }
+    expect(writeConfirmedPublishedPost(workLog as never, { postId: 'postgen:confirm@t', at: NOW })).toBe(true)
+    expect(appended).toHaveLength(1)
+    const entry = appended[0]!
+    expect(entry.status).toBe('succeeded')
+    expect(entry.postAuthority).toBeUndefined()
+    const next = entry.payload as Record<string, unknown>
+    expect(next.post).toEqual({ title, body })
+    expect(next.tokens).toEqual({ input: 10, output: 2, calls: 1 })
+    expect(next.readyPush).toEqual({ state: 'sent', channel: 'phone', at: '2026-12-26T00:00:00.000Z' })
+    expect(next.delivery).toEqual({
+      state: 'sent', channel: 'confirm',
+      at: new Date(NOW).toISOString(), reason: 'user-confirmed-send'
+    })
+    expect(next.confirmedAt).toBe(new Date(NOW).toISOString())
+    expect(next.sentConfirmedBy).toBe('user')
+  })
+
+  it('装配接线：确认成功写回记录、触发一次删群；不写 attempt、不再调发布核心', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'we-media-send-wire-'))
+    const db = new DatabaseSync(':memory:')
+    const workLog = createWorkLogStoreCore(db)
+    const id = `postgen:测试群@${new Date(NOW).toISOString()}`
+    workLog.appendWorkLog({
+      workKey: id, revision: 1, actorKey: 'zodiac-snake', eventKind: 'work', status: 'succeeded',
+      occurredAt: new Date(NOW - 1_000).toISOString(), recordedAt: new Date(NOW - 1_000).toISOString(),
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: {}, detailRef: { groupName: '测试群' },
+      payload: {
+        kind: 'post-generation', post: { title, body },
+        readyPush: { state: 'sent', channel: 'phone', at: new Date(NOW - 500).toISOString() },
+        delivery: { state: 'none', channel: 'phone', at: null, reason: 'awaiting-send' }
+      }
+    })
+    const askGoals: string[] = []
+    wirePostBoard({
+      workLog, dataDir,
+      askOtherBot: async ({ goal }) => { askGoals.push(goal); return { ok: true, status: 'ok', text: 'DISSOLVE: ok' } }
+    })
+    const board = createPublishBoardStore(openSqliteDatabase(join(dataDir, 'publish-board.sqlite')), () => NOW)
+    board.openPost({ id, at: NOW - 1_000 })
+    board.setGroupName(id, '测试群', NOW - 1_000)
+    expect(board.markPostReadyOf({ postId: id, title, body, at: NOW - 500 })).toBe('ready')
+    const handler = currentPostSendHandler()
+    expect(handler).toBeDefined()
+    expect(await handler!({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true })
+    expect(board.getPost(id)?.state).toBe('published')
+    expect(board.attemptsOf(id)).toHaveLength(0)
+    for (let i = 0; i < 6; i += 1) await Promise.resolve()
+    const rows = db.prepare('select payload_json from agent_hall_work_log order by seq').all() as Array<{ payload_json: string }>
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.delivery).toMatchObject({ state: 'sent', channel: 'confirm', reason: 'user-confirmed-send' })
+    expect(payload.confirmedAt).toBe((payload.delivery as Record<string, unknown>).at)
+    expect(payload.readyPush).toMatchObject({ state: 'sent' })
+    expect(askGoals).toHaveLength(1)
+    rmSync(dataDir, { recursive: true, force: true })
   })
 })

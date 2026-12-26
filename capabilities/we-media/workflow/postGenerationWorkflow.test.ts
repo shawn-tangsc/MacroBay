@@ -1553,6 +1553,132 @@ describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话
 
 
 describe('§9.34 成稿写口', () => {
+  const explicitStepNames = ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审'] as const
+  const explicitSubmitRooms = () => {
+    const submitted = new Set<string>()
+    let roomName = ''
+    const client: HostRoomClient = {
+      createRoom: async (input) => {
+        roomName = input.name
+        return { ok: true, value: { roomId: 'room-explicit', name: input.name } }
+      },
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
+      progress: async () => {
+        const order = runningGroupTaskOrders().find((entry) => entry.workKey.startsWith('postgen:') && entry.workKey.includes(roomName))
+        if (order !== undefined) {
+          const index = explicitStepNames.indexOf(order.currentStep as (typeof explicitStepNames)[number])
+          const token = `${order.workKey}:${order.currentStep}`
+          if (index >= 0 && !submitted.has(token)) {
+            submitted.add(token)
+            const result = submitGroupTaskDelivery({
+              workKey: order.workKey, step: order.currentStep, content: DEFAULT_STEP_TEXTS[index]!
+            })
+            expect(result.ok, JSON.stringify(result)).toBe(true)
+          }
+        }
+        return { ok: true, value: [{ callId: 'c1', replies: [], speaking: [] }] }
+      }
+    }
+    return { client }
+  }
+
+  it('§9.40 成稿即推手机：ready 写成后推一次成品；记录写 readyPush，delivery 仍 awaiting-send', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(explicitSubmitRooms().client)
+    const sent: Array<Record<string, unknown>> = []
+    setPostReadyWriter(() => 'ready')
+    try {
+      const runner = createPostGenerationRunner({
+        workLog: store, dataDir: '/tmp/never-read', material, pollMs: 20,
+        submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+      })
+      const result = await runner()
+      expect(result.ok, result.detail).toBe(true)
+      expect(sent).toHaveLength(1)
+      const rendered = sent[0]!.rendered as Record<string, { body: string }>
+      expect(rendered['zh-CN']!.body).toContain('算力新高不是利好，是成本线在抬')
+      expect(rendered['zh-CN']!.body).toContain('稿'.repeat(20))
+      const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(last.readyPush).toMatchObject({ state: 'sent', channel: 'phone' })
+      expect(last.delivery).toMatchObject({ state: 'none', channel: 'phone', reason: 'awaiting-send' })
+    } finally {
+      setPostReadyWriter(undefined)
+    }
+  })
+
+  it('§9.40 成稿推手机失败不改成稿：记录 failed+原因，仍 succeeded/awaiting-send，不重试', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(explicitSubmitRooms().client)
+    let calls = 0
+    setPostReadyWriter(() => 'ready')
+    try {
+      const runner = createPostGenerationRunner({
+        workLog: store, dataDir: '/tmp/never-read', material, pollMs: 20,
+        submitNotification: async () => { calls += 1; throw new Error('channel-down') }
+      })
+      const result = await runner()
+      expect(result.ok, result.detail).toBe(true)
+      expect(calls).toBe(1)
+      const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(rows.at(-1)!.status).toBe('succeeded')
+      expect(last.readyPush).toMatchObject({ state: 'failed', channel: 'phone', reason: 'channel-down' })
+      expect(last.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    } finally {
+      setPostReadyWriter(undefined)
+    }
+  })
+
+  it('§9.40 无推送配置记 no-channel；已有 readyPush 的成稿不重复推', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(explicitSubmitRooms().client)
+    setPostReadyWriter(() => 'ready')
+    try {
+      const noChannel = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, pollMs: 20 })
+      const first = await noChannel()
+      expect(first.ok, first.detail).toBe(true)
+      const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(last.readyPush).toMatchObject({ state: 'no-channel', channel: 'phone' })
+      expect(last.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+
+      const sent: unknown[] = []
+      const second = seededStore()
+      setGroupTaskRooms(explicitSubmitRooms().client)
+      const replay = createPostGenerationRunner({
+        workLog: second.store, dataDir: '/tmp/never-read', material, pollMs: 20,
+        submitNotification: async (request) => { sent.push(request) }
+      })
+      const result = await replay({
+        title: material.title, body: material.body,
+        onStart: (workKey) => {
+          appendRunVersion({
+            workLog: second.store,
+            run: { workKey, roomId: '', roomName: '旧群', steps: [] } as never,
+            revision: 1, status: 'succeeded', object: '已有成稿', newsItemId: '',
+            actorKey: 'zodiac-snake', titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+            payload: {
+              kind: 'post-generation', post: { title: '已有标题：谁做了什么，代价是什么', body: '旧'.repeat(220) },
+              readyPush: { state: 'sent', channel: 'phone', at: '2026-12-26T00:00:00.000Z' },
+              delivery: { state: 'none', channel: 'phone', at: null, reason: 'awaiting-send' }
+            }
+          })
+        }
+      })
+      expect(result.ok, result.detail).toBe(true)
+      expect(sent).toHaveLength(0)
+      const secondRows = second.db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      const secondLast = JSON.parse(String(secondRows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(secondLast.readyPush).toMatchObject({ state: 'sent' })
+    } finally {
+      setPostReadyWriter(undefined)
+    }
+  })
+
   it('终审过收口：成稿写口收到 workKey/成品标题/正文；不自动发布、不推读者；终态 detail 成稿', async () => {
     const { db, store } = seededStore()
     setGroupTaskRooms(fakeRooms(1).client)

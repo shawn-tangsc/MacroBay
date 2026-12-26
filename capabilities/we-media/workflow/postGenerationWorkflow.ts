@@ -462,7 +462,7 @@ export function createPostGenerationRunner(input: Readonly<{
     // 终态以收口那一刻的结论为准（early-exit 才回落自动判据），理由见 postGenerationFinish。
     const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
     /** §9.34：终审过、有效成品且尚未发布 → 成稿（ready），不自动发；候选同一步标 used。 */
-    const settledReady = readyAtFinishOf({ run, final, snake, ...(input.log === undefined ? {} : { log: input.log }) })
+    const settledReady = await readyAtFinishOf({ run, final, snake, material, ...(input.submitNotification === undefined ? {} : { push: input.submitNotification }), workLog: input.workLog, ...(input.log === undefined ? {} : { log: input.log }) })
     const readyNow = settledReady.readyNow
     const readyFinal = settledReady.final
     // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
@@ -479,7 +479,8 @@ export function createPostGenerationRunner(input: Readonly<{
       lastRevision,
       ...(input.submitNotification === undefined ? {} : { pushNotification: input.submitNotification }),
       postMessage: async (message) => await rooms.postMessage(message),
-      ...(input.log === undefined ? {} : { log: input.log })
+      ...(input.log === undefined ? {} : { log: input.log }),
+      ...(settledReady.readyPush === undefined ? {} : { readyPush: settledReady.readyPush })
     })
     appendPostOutcomeStreamLineOf({
       title: postSnapshotOfRunStepsOf(run.steps).title || material.title,

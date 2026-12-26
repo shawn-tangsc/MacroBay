@@ -1,7 +1,7 @@
-/** §9.34 发送动作契约：用户点列表行尾「发送」才发布；同单单飞、幂等、失败留在成稿可重试。 */
+/** §9.40 发送动作契约：用户点列表行尾「发送」＝确认已发并删生成群；同单单飞、幂等、失败留在成稿可重试。 */
 export type SendPostResult =
-  | Readonly<{ ok: true; state: 'published'; status: 'sent' | 'unconfirmed'; code?: 'already-published'; skipped?: 'already-published' }>
-  | Readonly<{ ok: false; code: 'not-found' | 'not-ready' | 'already-sending' | 'not-wired' | 'failed' | 'no-channel'; state?: 'ready'; status?: 'failed' | 'no-channel' }>
+  | Readonly<{ ok: true; state: 'published'; confirmed: true; code?: 'already-published' }>
+  | Readonly<{ ok: false; code: 'not-found' | 'not-ready' | 'already-sending' | 'not-wired' | 'failed'; state?: 'ready' }>
 
 export type PostSendHandler = (input: Readonly<{ postId: string }>) => Promise<SendPostResult>
 
