@@ -16,6 +16,7 @@ import {
 
 import { agentRoles, analysisRoleForTrigger, registerMarketAnalysisRuntime, type AnalysisRun, type AnalysisSummary, type MarketAnalysisRuntime } from '@capabilities/briefing'
 import { submitInternalCandidate } from '@capabilities/we-media'
+import { configureCalendarInternalCandidateWriter } from '@capabilities/event-watch'
 import { analysisModelVocabulary } from '../../catalogs/analysisModelVocabulary'
 import { marketAnalysisInitialRequestIdentity } from '../../catalogs/analysisRunRequestIdentity'
 import { marketAnalysisSignalWiring } from '../../catalogs/analysisSignalPolicy'
@@ -51,6 +52,32 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
    * 署名/providerId 统一取角色表（PRD v72：title 作 sourceLabel/providerLabel，agentId 作 providerId）。
    * 写入失败只记日志，钩子由运行时段捕获，不改分析成功。
    */
+  /**
+   * §9.45：丑牛（event-watch）内部候选写口的生产装配。event-watch 只留回调口，这里把它接到
+   * we-media 内部候选写口；署名/providerId 统一取角色表（丑牛 · 事件监听台 / zodiac-ox）。
+   * 写失败只回结果让 event-watch 记日志，不抛不阻断解读/播报。
+   */
+  configureCalendarInternalCandidateWriter((candidate) => {
+    try {
+      const row = agentRoles.find((item) => item.agentId === candidate.providerId)
+      if (row === undefined) return { ok: false as const, reason: 'role-not-found' }
+      const result = submitInternalCandidate({
+        pool: candidate.pool,
+        text: candidate.text,
+        ...(candidate.title === undefined ? {} : { title: candidate.title }),
+        sourceRef: candidate.sourceRef,
+        sourceLabel: row.title,
+        providerId: row.agentId,
+        providerLabel: row.title,
+        sourcePublishedAt: candidate.sourcePublishedAt,
+        eventAt: candidate.eventAt
+      })
+      if (!result.ok) return { ok: false as const, reason: result.reason, ...('detail' in result && typeof result.detail === 'string' ? { detail: result.detail } : {}) }
+      return { ok: true as const, candidate: { id: result.candidate.id, status: result.candidate.status }, idempotent: result.idempotent }
+    } catch (error) {
+      return { ok: false as const, reason: 'threw', detail: error instanceof Error ? error.message : String(error) }
+    }
+  })
   const recordAnalysisPostCard = ({ run, summary }: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>): void => {
     const card = summary.postCard
     if (card === undefined || typeof card.text !== 'string' || card.text.trim() === '') return

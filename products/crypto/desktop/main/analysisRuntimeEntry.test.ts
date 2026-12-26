@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import './analysisRuntimeEntry'
 
 /**
  * 回归守卫（2026-12-22 推送事故）：`analysisRuntimeEntry` 建出 AR 运行时后必须挂上新闻线的
@@ -13,10 +14,13 @@ const mocks = vi.hoisted(() => ({
   registerRuntime: vi.fn(),
   submitInternalCandidate: vi.fn(),
   analysisRoleForTrigger: vi.fn(),
+  configureCalendarInternalCandidateWriter: vi.fn(),
+  calendarWriter: undefined as undefined | ((candidate: Record<string, unknown>) => unknown),
   agentRoles: [
     { agentId: 'zodiac-dragon', title: '辰龙 · 宏观研究所' },
     { agentId: 'zodiac-dog', title: '戌狗 · 合约赌坊' },
-    { agentId: 'zodiac-rooster', title: '酉鸡 · 跨资产策略师' }
+    { agentId: 'zodiac-rooster', title: '酉鸡 · 跨资产策略师' },
+    { agentId: 'zodiac-ox', title: '丑牛 · 事件监听台' }
   ],
   captured: { factory: undefined as undefined | ((ports: Record<string, unknown>) => unknown) },
   dispatch: { queryNewsSentiment: async () => ({ state: 'unavailable' }) }
@@ -62,6 +66,13 @@ vi.mock('@capabilities/we-media', () => ({
   submitInternalCandidate: mocks.submitInternalCandidate
 }))
 
+vi.mock('@capabilities/event-watch', () => ({
+  configureCalendarInternalCandidateWriter: (writer: (candidate: Record<string, unknown>) => unknown) => {
+    mocks.calendarWriter = writer
+    mocks.configureCalendarInternalCandidateWriter(writer)
+  }
+}))
+
 vi.mock('@platform/ai/analysis-run/query/capabilityQueryDispatch', () => ({
   currentCapabilityQueryDispatch: () => mocks.dispatch
 }))
@@ -98,11 +109,11 @@ afterEach(() => {
   mocks.registerRuntime.mockClear()
   mocks.submitInternalCandidate.mockReset()
   mocks.analysisRoleForTrigger.mockReset()
+  mocks.configureCalendarInternalCandidateWriter.mockReset()
 })
 
 describe('analysisRuntimeEntry late bindings', () => {
   it('建出 AR 运行时后把 repository/requestSignalAnalysis/baseline/log 交给新闻晚绑定入口', async () => {
-    await import('./analysisRuntimeEntry')
     const factory = mocks.captured.factory
     expect(factory).toBeTypeOf('function')
 
@@ -146,7 +157,6 @@ describe('analysisRuntimeEntry late bindings', () => {
   })
 
   it('§9.45 把 recordAnalysisPostCard 接到 submitInternalCandidate：角色表署名/providerId、sourceRef、时间；写失败只日志', async () => {
-    await import('./analysisRuntimeEntry')
     const factory = mocks.captured.factory
     expect(factory).toBeTypeOf('function')
     const runtime = {
@@ -199,5 +209,52 @@ describe('analysisRuntimeEntry late bindings', () => {
     options.recordAnalysisPostCard!({ run: { id: 'mi-ar-role-missing', triggerKey: 'unknown', moduleId: null }, summary: { postCard: { text: '卡' }, createdAt: '2026-12-26T08:00:00.000Z' } })
     expect(mocks.submitInternalCandidate).not.toHaveBeenCalled()
     expect(log).toHaveBeenCalledWith('warn', 'analysis-post-card-skipped', expect.objectContaining({ runId: 'mi-ar-role-missing', reason: 'role-not-found' }))
+  })
+
+  it('§9.45 丑牛候选写口生产装配：configureCalendarInternalCandidateWriter 已注入并映射到 submitInternalCandidate（署名取角色表）', () => {
+    const factory = mocks.captured.factory
+    expect(factory).toBeTypeOf('function')
+    mocks.registerRuntime.mockReturnValue({ repository: {}, requestSignalAnalysis: vi.fn(), requestInitialAnalysis: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(), sendConclusion: vi.fn(), dispose: vi.fn() })
+    factory!({
+      dataDir: '/tmp/intel-analysis-entry-test', jobRuntime: {}, now: () => '2026-12-26T00:00:00.000Z',
+      getTimeZone: () => 'Asia/Shanghai', getAppLanguage: async () => 'zh-CN', structuredModelInvocation: {},
+      notifications: { submit: vi.fn() }, getProviderState: async () => ({}), platformFetch: vi.fn(), log: vi.fn(), readPorts: { get: () => undefined }
+    })
+    expect(mocks.configureCalendarInternalCandidateWriter).toHaveBeenCalledTimes(1)
+    const writer = mocks.calendarWriter
+    expect(writer).toBeTypeOf('function')
+    mocks.submitInternalCandidate.mockReturnValue({ ok: true, idempotent: false, candidate: { id: 'cand-ox-1', status: 'pending_gate' } })
+    const interpretation = writer!({
+      pool: 'view', contentKind: 'text', text: '丑牛解读观点卡', sourceKind: 'analysis',
+      sourceRef: 'calendar-interpretation:evt-1:cpi:zh-CN', sourceLabel: '丑牛 · 日历播报',
+      sourcePublishedAt: 1000, providerKind: 'agent', providerId: 'zodiac-ox', providerLabel: '丑牛 · 日历播报',
+      eventAt: 900, idempotencyKey: 'calendar-interpretation:evt-1:cpi:zh-CN'
+    })
+    expect(interpretation).toEqual({ ok: true, candidate: { id: 'cand-ox-1', status: 'pending_gate' }, idempotent: false })
+    expect(mocks.submitInternalCandidate).toHaveBeenLastCalledWith({
+      pool: 'view', text: '丑牛解读观点卡', sourceRef: 'calendar-interpretation:evt-1:cpi:zh-CN',
+      sourceLabel: '丑牛 · 事件监听台', providerId: 'zodiac-ox', providerLabel: '丑牛 · 事件监听台',
+      sourcePublishedAt: 1000, eventAt: 900
+    })
+    // 播报素材：pool=material + title 原样透传；署名仍取角色表（不采用输入里的旧「日历播报」）。
+    mocks.submitInternalCandidate.mockReturnValue({ ok: true, idempotent: true, candidate: { id: 'cand-ox-2', status: 'pending_gate' } })
+    const broadcast = writer!({
+      pool: 'material', contentKind: 'text', text: '发布前播报素材', title: 'CPI · 美国', sourceKind: 'analysis',
+      sourceRef: 'calendar-broadcast:evt-1:2026-12-26T13:30:00.000Z', sourceLabel: '丑牛 · 日历播报',
+      sourcePublishedAt: 2000, providerKind: 'agent', providerId: 'zodiac-ox', providerLabel: '丑牛 · 日历播报',
+      eventAt: 2000, idempotencyKey: 'calendar-broadcast:evt-1:2026-12-26T13:30:00.000Z'
+    })
+    expect(broadcast).toEqual({ ok: true, candidate: { id: 'cand-ox-2', status: 'pending_gate' }, idempotent: true })
+    expect(mocks.submitInternalCandidate).toHaveBeenLastCalledWith({
+      pool: 'material', text: '发布前播报素材', title: 'CPI · 美国',
+      sourceRef: 'calendar-broadcast:evt-1:2026-12-26T13:30:00.000Z',
+      sourceLabel: '丑牛 · 事件监听台', providerId: 'zodiac-ox', providerLabel: '丑牛 · 事件监听台',
+      sourcePublishedAt: 2000, eventAt: 2000
+    })
+    // 写失败/抛错只回结果不抛，由 event-watch 记日志。
+    mocks.submitInternalCandidate.mockReturnValue({ ok: false, reason: 'invalid-shape', detail: 'text' })
+    expect(writer!({ pool: 'view', contentKind: 'text', text: '', sourceKind: 'analysis', sourceRef: 'calendar-interpretation:evt-1:cpi:zh-CN', sourceLabel: 'x', sourcePublishedAt: 1000, providerKind: 'agent', providerId: 'zodiac-ox', providerLabel: 'x', eventAt: 900, idempotencyKey: 'k' })).toEqual({ ok: false, reason: 'invalid-shape', detail: 'text' })
+    mocks.submitInternalCandidate.mockImplementation(() => { throw new Error('store-down') })
+    expect(writer!({ pool: 'view', contentKind: 'text', text: '卡', sourceKind: 'analysis', sourceRef: 'r', sourceLabel: 'x', sourcePublishedAt: 1000, providerKind: 'agent', providerId: 'zodiac-ox', providerLabel: 'x', eventAt: 900, idempotencyKey: 'k' })).toEqual({ ok: false, reason: 'threw', detail: 'store-down' })
   })
 })
