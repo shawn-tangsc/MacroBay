@@ -249,7 +249,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
  * 重启孤儿收口（工作记录已标失败之后）：把 publish_post 在编行移出 drafting（discarded → not-published），
  * 并把 picked 候选按当前有效期回 pooled/expired（留痕）；非候选单/非 picked 一律不动。
  */
-export function settleOrphanedCandidateOrders(workKeys: readonly string[]): number {
+function settleCandidateOrdersOf(workKeys: readonly string[]): number {
   const port = currentPort
   if (port === undefined) return 0
   let released = 0
@@ -262,4 +262,14 @@ export function settleOrphanedCandidateOrders(workKeys: readonly string[]): numb
     }
   }
   return released
+}
+
+/** §9.42 自动 failed 终态的副作用（幂等）：关闭未成稿的在编行，并按现有规则释放 picked 候选。 */
+export function settleFailedPostOrderEffects(workKey: string): number {
+  return settleCandidateOrdersOf([workKey])
+}
+
+/** 重启孤儿收口：与普通 failed 共用同一份幂等副作用。 */
+export function settleOrphanedCandidateOrders(workKeys: readonly string[]): number {
+  return settleCandidateOrdersOf(workKeys)
 }

@@ -40,6 +40,7 @@ import { seedCandidatesPayloadOf } from './postGenerationSeeds'
 import { originSetupOf, postgenStepDeliverablesOf } from './postGenerationOriginSteps'
 import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
 import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from './postGenerationStepStream'
+import { settleFailedPostOrderEffects } from '../candidates/candidateToolPorts'
 import { PUBLISH_VERDICT_PATTERN, finalReadyOf, finalReviewRedoTargetOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
@@ -484,6 +485,7 @@ export function createPostGenerationRunner(input: Readonly<{
       status: recordedFinal.status,
       ready: readyNow && readyFinal.status === 'succeeded'
     })
+    if (recordedFinal.status === 'failed') settleFailedPostOrderEffects(run.workKey)
     // 驳回也是合格决定：不算失败（ok=true），detail 给业务那句；真失败才 ok=false。
     input.log?.('info', 'post-generation-finished', { ok: recordedFinal.status !== 'failed', status: recordedFinal.status, roomName: run.roomName, seconds: run.seconds })
     return {

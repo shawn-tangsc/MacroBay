@@ -31,6 +31,7 @@ import { appendMergedVersion } from '../contracts/versionedAppend'
 import { pushReadyPhoneOf } from './postGenerationReadyPush'
 import { writePostReadyOf } from './postGenerationReadyPort'
 import { roomIdOfRecord, tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
+import { settleFailedPostOrderEffects } from '../candidates/candidateToolPorts'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
@@ -237,6 +238,7 @@ export function postGenerationFallbackFinishPortOf(
         return merged
       }, { fallbackRevision: 1, throwOnFailure: true })
       if (written === undefined) throw new Error('work-log-append-failed')
+      if (status === 'failed') settleFailedPostOrderEffects(workKey)
       // §9.34：兜底收口成功且有稿 → 同样落成稿（ready），不自动发布；写口未接线/标题不成品如实记日志。
       if (status === 'succeeded' && hasBody) {
         const ready = writePostReadyOf({ workKey, title: object, body: postBodyOfStep(bodyText), at: Date.parse(at) })
