@@ -24,258 +24,32 @@ import type {
   ReadingsBlock,
   RecordRevision
 } from '../contracts/verdictRecord'
-import { INTRADAY_CHECK_CATEGORIES } from '../contracts/verdictRecord'
+import {
+  anomalyProblem,
+  chartBlockProblem,
+  checkProblem,
+  intradayWatchStatusProblem,
+  invalidationEventProblem,
+  migrate,
+  readingsBlockProblem,
+  reviewProblem,
+  revisionProblem
+} from './marketOpenVerdictStoreSchema'
+import {
+  createStoreReads,
+  type ReadBlockOutcome,
+  type ReadRevisionsOutcome,
+  type ReadRevisionOutcome,
+  type ReadVersionListOutcome
+} from './marketOpenVerdictStoreReads'
+import { marketOpenVerdictStorePolicy } from './marketOpenVerdictStorePolicy'
 
-export const marketOpenVerdictStorePolicy = Object.freeze({
-  fileName: 'market-open.sqlite',
-  schemaVersion: 2
-})
+export { marketOpenVerdictStorePolicy }
 
 export type MarketOpenWriteOutcome = 'inserted' | 'existing' | 'unavailable'
 export type MarketOpenReviewUpdateOutcome = 'updated' | 'missing' | 'unavailable'
 export type MarketOpenListOutcome<T> = Readonly<{ state: 'available'; rows: readonly T[] }> | Readonly<{ state: 'unreadable' }>
 export type MarketOpenVerdictStore = ReturnType<typeof createMarketOpenVerdictStore>
-
-const CANONICAL_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-function isCanonicalUtc(value: unknown): value is string {
-  return typeof value === 'string' && CANONICAL_UTC.test(value)
-    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
-
-function revisionProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const r = value as Partial<RecordRevision>
-  if (!isNonEmptyString(r.recordId)) return 'recordId'
-  if (!isNonEmptyString(r.slotKey)) return 'slotKey'
-  if (typeof r.version !== 'number' || !Number.isInteger(r.version) || r.version < 1) return 'version'
-  if (!isCanonicalUtc(r.publishedAt) || !isCanonicalUtc(r.scheduledFor) || !isCanonicalUtc(r.dataCutoff)) return 'timestamps'
-  if (!isNonEmptyString(r.runId)) return 'runId'
-  if (r.snapshot === undefined || typeof r.snapshot !== 'object'
-    || !isNonEmptyString(r.snapshot.id) || !isNonEmptyString(r.snapshot.sha256)) return 'snapshot'
-  if (!Array.isArray(r.instruments) || r.instruments.length === 0) return 'instruments'
-  for (const instrument of r.instruments) {
-    if (instrument === null || typeof instrument !== 'object') return 'instrument'
-    if (instrument.instrument !== 'btc' && instrument.instrument !== 'eth') return 'instrument'
-    if (instrument.priceBasis === undefined || typeof instrument.priceBasis !== 'object') return 'priceBasis'
-    if (!Array.isArray(instrument.horizons) || instrument.horizons.length === 0) return 'horizons'
-    // 缺核心价的 no-call 标的按「缺价不给 start-price」省略该字段（不补 0）；其余标的仍必须有有限起点价。
-    if (instrument.startPrice === undefined) {
-      const horizons = instrument.horizons as readonly { noCallReason?: { by?: string; codes?: readonly string[] } | null }[]
-      const priceUnavailable = horizons.some((horizon) =>
-        horizon.noCallReason?.by === 'code' && (horizon.noCallReason.codes ?? []).includes('price-unavailable'))
-      if (!priceUnavailable) return 'startPrice'
-    } else if (typeof instrument.startPrice !== 'number' || !Number.isFinite(instrument.startPrice)) {
-      return 'startPrice'
-    }
-  }
-  return undefined
-}
-
-function readingsBlockProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const b = value as Partial<ReadingsBlock>
-  if (b.schemaVersion !== 1) return 'schemaVersion'
-  if (!isCanonicalUtc(b.asOf)) return 'asOf'
-  if (!Array.isArray(b.domains)) return 'domains'
-  if (b.facts !== undefined) {
-    if (!Array.isArray(b.facts)) return 'facts'
-    for (const entry of b.facts) {
-      if (entry === null || typeof entry !== 'object') return 'facts'
-      const s = entry as unknown as Record<string, unknown>
-      if (!isNonEmptyString(s.factRef) || !isNonEmptyString(s.metric) || !isNonEmptyString(s.subject)
-        || !isNonEmptyString(s.sourceId) || !isNonEmptyString(s.group)) return 'facts'
-    }
-  }
-  return undefined
-}
-
-function chartBlockProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const b = value as Partial<ChartSeriesBlock>
-  if (b.schemaVersion !== 1) return 'schemaVersion'
-  if (!isCanonicalUtc(b.asOf)) return 'asOf'
-  if (!Array.isArray(b.series)) return 'series'
-  return undefined
-}
-
-function invalidationEventProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const e = value as Partial<InvalidationEvent>
-  if (!isNonEmptyString(e.recordId)) return 'recordId'
-  if (typeof e.version !== 'number' || !Number.isInteger(e.version) || e.version < 1) return 'version'
-  if (e.instrument !== 'btc' && e.instrument !== 'eth') return 'instrument'
-  if (e.horizon !== '24h') return 'horizon'
-  if (typeof e.conditionIndex !== 'number' || !Number.isInteger(e.conditionIndex) || e.conditionIndex < 0) return 'conditionIndex'
-  if (!isCanonicalUtc(e.triggeredAt) || !isCanonicalUtc(e.observedAt)) return 'timestamps'
-  if (e.confirmation !== 'quote' && e.confirmation !== '1h-close' && e.confirmation !== 'utc-day-close' && e.confirmation !== 'reading') return 'confirmation'
-  if (typeof e.observedValue !== 'number' || !Number.isFinite(e.observedValue)) return 'observedValue'
-  if (!isNonEmptyString(e.sourceId)) return 'sourceId'
-  return undefined
-}
-
-function checkProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const c = value as Partial<InvalidationCheck>
-  if (!isNonEmptyString(c.recordId)) return 'recordId'
-  if (typeof c.version !== 'number' || !Number.isInteger(c.version) || c.version < 1) return 'version'
-  if (c.instrument !== 'btc' && c.instrument !== 'eth') return 'instrument'
-  if (c.horizon !== '24h') return 'horizon'
-  if (typeof c.conditionIndex !== 'number' || !Number.isInteger(c.conditionIndex) || c.conditionIndex < 0) return 'conditionIndex'
-  if (c.state !== 'met' && c.state !== 'not-met' && c.state !== 'undetermined') return 'state'
-  if (!isCanonicalUtc(c.checkedAt)) return 'checkedAt'
-  return undefined
-}
-
-function intradayWatchStatusProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const s = value as Partial<IntradayWatchStatus>
-  if (!isNonEmptyString(s.recordId)) return 'recordId'
-  if (typeof s.version !== 'number' || !Number.isInteger(s.version) || s.version < 1) return 'version'
-  if (!isCanonicalUtc(s.checkedAt)) return 'checkedAt'
-  if (!Array.isArray(s.uncheckedCategories)) return 'uncheckedCategories'
-  const allowed: readonly string[] = INTRADAY_CHECK_CATEGORIES
-  if (!s.uncheckedCategories.every((category) => typeof category === 'string' && allowed.includes(category))) {
-    return 'uncheckedCategories'
-  }
-  return undefined
-}
-
-function anomalyProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const a = value as Partial<IntradayAnomaly>
-  if (!isNonEmptyString(a.anomalyId)) return 'anomalyId'
-  if (!isNonEmptyString(a.recordId)) return 'recordId'
-  if (typeof a.version !== 'number' || !Number.isInteger(a.version) || a.version < 1) return 'version'
-  if (!isNonEmptyString(a.ruleId) || !isNonEmptyString(a.ruleVersion)) return 'rule'
-  if (a.asset !== 'btc' && a.asset !== 'eth' && a.asset !== 'market') return 'asset'
-  if (!isNonEmptyString(a.triggerKey) || !isNonEmptyString(a.dedupeKey)) return 'keys'
-  if (!isCanonicalUtc(a.createdAt)) return 'createdAt'
-  return undefined
-}
-
-function reviewProblem(value: unknown): string | undefined {
-  if (value === null || typeof value !== 'object') return 'not-object'
-  const r = value as Partial<IntradayReview>
-  if (!isNonEmptyString(r.reviewId)) return 'reviewId'
-  if (!isNonEmptyString(r.recordId)) return 'recordId'
-  if (typeof r.version !== 'number' || !Number.isInteger(r.version) || r.version < 1) return 'version'
-  if (!isNonEmptyString(r.triggerKey)) return 'triggerKey'
-  if (r.assetScope !== 'btc' && r.assetScope !== 'eth' && r.assetScope !== 'market') return 'assetScope'
-  if (r.status !== 'pending' && r.status !== 'running' && r.status !== 'succeeded' && r.status !== 'failed') return 'status'
-  if (!isCanonicalUtc(r.createdAt)) return 'createdAt'
-  if (!Array.isArray(r.anomalyIds)) return 'anomalyIds'
-  return undefined
-}
-
-function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
-  const row = database.prepare('pragma user_version').get() as { user_version?: number } | undefined
-  const current = typeof row?.user_version === 'number' ? row.user_version : 0
-  if (current > marketOpenVerdictStorePolicy.schemaVersion) throw new Error('market-open-store-schema-newer-than-supported')
-  if (current >= marketOpenVerdictStorePolicy.schemaVersion) return
-  database.exec('begin immediate')
-  try {
-    if (current < 1) {
-      database.exec(`
-        create table if not exists market_open_revisions (
-          record_id text not null,
-          version integer not null,
-          slot_key text not null,
-          scheduled_for text not null,
-          published_at text not null,
-          data_cutoff text not null,
-          payload_json text not null,
-          primary key (record_id, version)
-        );
-        create table if not exists market_open_revision_blocks (
-          record_id text not null,
-          version integer not null,
-          kind text not null,
-          payload_json text not null,
-          primary key (record_id, version, kind)
-        );
-        create table if not exists market_open_invalidation_events (
-          record_id text not null,
-          version integer not null,
-          instrument text not null,
-          horizon text not null,
-          condition_index integer not null,
-          payload_json text not null,
-          primary key (record_id, version, instrument, horizon, condition_index)
-        );
-        create unique index if not exists market_open_invalidation_one_per_verdict
-          on market_open_invalidation_events (record_id, version, instrument, horizon);
-        create table if not exists market_open_invalidation_checks (
-          record_id text not null,
-          version integer not null,
-          instrument text not null,
-          horizon text not null,
-          condition_index integer not null,
-          checked_at text not null,
-          payload_json text not null,
-          primary key (record_id, version, instrument, horizon, condition_index)
-        );
-        create table if not exists market_open_intraday_anomalies (
-          anomaly_id text not null primary key,
-          record_id text not null,
-          version integer not null,
-          rule_id text not null,
-          rule_version text not null,
-          asset text not null,
-          trigger_key text not null,
-          dedupe_key text not null unique,
-          created_at text not null,
-          review_id text,
-          payload_json text not null
-        );
-        create table if not exists market_open_intraday_reviews (
-          review_id text not null primary key,
-          record_id text not null,
-          version integer not null,
-          trigger_key text not null,
-          asset_scope text not null,
-          created_at text not null,
-          payload_json text not null
-        );
-        create unique index if not exists market_open_intraday_review_per_trigger
-          on market_open_intraday_reviews (record_id, version, trigger_key, asset_scope);
-      `)
-    }
-    if (current < 2) {
-      database.exec(`
-        create table if not exists market_open_intraday_watch_status (
-          record_id text not null,
-          version integer not null,
-          checked_at text not null,
-          payload_json text not null,
-          primary key (record_id, version)
-        );
-      `)
-    }
-    database.exec(`pragma user_version = ${marketOpenVerdictStorePolicy.schemaVersion}`)
-    database.exec('commit')
-  } catch (error) {
-    try { database.exec('rollback') } catch { /* 回滚失败让原错误抛出去 */ }
-    throw error
-  }
-}
-
-function parseRows<TPayload>(rows: unknown, check: (value: unknown) => string | undefined): TPayload[] | undefined {
-  if (!Array.isArray(rows)) return undefined
-  const out: TPayload[] = []
-  for (const row of rows) {
-    const raw = (row as { payload_json?: unknown }).payload_json
-    if (typeof raw !== 'string') return undefined
-    let parsed: unknown
-    try { parsed = JSON.parse(raw) } catch { return undefined }
-    if (check(parsed) !== undefined) return undefined
-    out.push(parsed as TPayload)
-  }
-  return out
-}
 
 export function createMarketOpenVerdictStore(filePath: string) {
   mkdirSync(dirname(filePath), { recursive: true })
@@ -283,130 +57,15 @@ export function createMarketOpenVerdictStore(filePath: string) {
   database.exec('pragma synchronous = full;')
   migrate(database)
 
-  type ReadRevisionOutcome =
-    | { state: 'available'; revision: RecordRevision }
-    | { state: 'missing' }
-    | { state: 'unreadable' }
-  type ReadRevisionsOutcome =
-    | { state: 'available'; revisions: readonly RecordRevision[] }
-    | { state: 'unreadable' }
-  type ReadBlockOutcome<T> =
-    | { state: 'available'; block: T }
-    | { state: 'missing' }
-    | { state: 'unreadable' }
-  type ReadVersionListOutcome =
-    | { state: 'available'; versions: readonly Readonly<{ version: number; slotKey: string; publishedAt: string; scheduledFor: string; manualRefresh: boolean }>[] }
-    | { state: 'unreadable' }
-
-  function listRevisionsOutcomeImpl(input?: Readonly<{ from?: string; to?: string; recordId?: string }>): ReadRevisionsOutcome {
-    try {
-      const clauses: string[] = []
-      const params: string[] = []
-      if (input?.recordId !== undefined) { clauses.push('record_id = ?'); params.push(input.recordId) }
-      if (input?.from !== undefined) { clauses.push('scheduled_for >= ?'); params.push(input.from) }
-      if (input?.to !== undefined) { clauses.push('scheduled_for < ?'); params.push(input.to) }
-      const where = clauses.length === 0 ? '' : ` where ${clauses.join(' and ')}`
-      const rows = database.prepare(
-        `select payload_json from market_open_revisions${where} order by scheduled_for asc, record_id asc, version asc`
-      ).all(...params)
-      const parsed = parseRows<RecordRevision>(rows, revisionProblem)
-      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', revisions: parsed }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
-
-  function versionsOfOutcome(recordId: string): ReadVersionListOutcome {
-    try {
-      const rows = database.prepare(
-        'select payload_json from market_open_revisions where record_id = ? order by version asc'
-      ).all(recordId) as Array<{ payload_json?: unknown }>
-      const versions: Array<Readonly<{ version: number; slotKey: string; publishedAt: string; scheduledFor: string; manualRefresh: boolean }>> = []
-      for (const row of rows) {
-        if (typeof row.payload_json !== 'string') return { state: 'unreadable' }
-        const parsed: unknown = JSON.parse(row.payload_json)
-        if (revisionProblem(parsed) !== undefined) return { state: 'unreadable' }
-        const revision = parsed as RecordRevision
-        versions.push({
-          version: revision.version,
-          slotKey: revision.slotKey,
-          publishedAt: revision.publishedAt,
-          scheduledFor: revision.scheduledFor,
-          manualRefresh: revision.manualRefresh === true
-        })
-      }
-      return { state: 'available', versions }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
-
-  function readBlockOutcome<T>(
-    recordId: string,
-    version: number,
-    kind: 'readings' | 'charts',
-    check: (value: unknown) => string | undefined
-  ): ReadBlockOutcome<T> {
-    try {
-      const row = database.prepare(
-        'select payload_json from market_open_revision_blocks where record_id = ? and version = ? and kind = ?'
-      ).get(recordId, version, kind) as { payload_json?: unknown } | undefined
-      if (row === undefined) return { state: 'missing' }
-      if (typeof row.payload_json !== 'string') return { state: 'unreadable' }
-      const parsed: unknown = JSON.parse(row.payload_json)
-      return check(parsed) === undefined ? { state: 'available', block: parsed as T } : { state: 'unreadable' }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
-
-  function listInvalidationEventsOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<InvalidationEvent> {
-    try {
-      const rows = database.prepare(
-        'select payload_json from market_open_invalidation_events where record_id = ? and version = ? order by instrument asc, horizon asc'
-      ).all(recordId, version)
-      const parsed = parseRows<InvalidationEvent>(rows, invalidationEventProblem)
-      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
-
-  function listInvalidationChecksOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<InvalidationCheck> {
-    try {
-      const rows = database.prepare(
-        'select payload_json from market_open_invalidation_checks where record_id = ? and version = ? order by instrument asc, horizon asc, condition_index asc'
-      ).all(recordId, version)
-      const parsed = parseRows<InvalidationCheck>(rows, checkProblem)
-      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
-
-  function listIntradayAnomaliesOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<IntradayAnomaly> {
-    try {
-      const rows = database.prepare(
-        'select payload_json from market_open_intraday_anomalies where record_id = ? and version = ? order by created_at asc, anomaly_id asc'
-      ).all(recordId, version)
-      const parsed = parseRows<IntradayAnomaly>(rows, anomalyProblem)
-      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
-
-  function listIntradayReviewsOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<IntradayReview> {
-    try {
-      const rows = database.prepare(
-        'select payload_json from market_open_intraday_reviews where record_id = ? and version = ? order by created_at asc, review_id asc'
-      ).all(recordId, version)
-      const parsed = parseRows<IntradayReview>(rows, reviewProblem)
-      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
-    } catch {
-      return { state: 'unreadable' }
-    }
-  }
+  const {
+    listRevisionsOutcomeImpl,
+    versionsOfOutcome,
+    readBlockOutcome,
+    listInvalidationEventsOutcomeImpl,
+    listInvalidationChecksOutcomeImpl,
+    listIntradayAnomaliesOutcomeImpl,
+    listIntradayReviewsOutcomeImpl
+  } = createStoreReads(database)
 
   return {
     close(): void {
