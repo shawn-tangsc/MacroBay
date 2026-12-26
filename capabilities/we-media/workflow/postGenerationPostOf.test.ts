@@ -118,4 +118,26 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     expect(post.body).toContain('收盘49,364.30美元。')
     expect(post.title).not.toBe(bodyFirst)
   })
+
+  it('⑨ A107/12-26 真机：标题步有有效【标题】、终审 fields.title 空且原文写「标题：<原题>（38 字符）→ 过…」→ 取标题步成品，不取终审评语', () => {
+    const clean = 'ETH 多头平仓离场，强平带 1465.2–1565 距现价只有 0.12%'
+    const draftStep = step('正文', '【正文】\n正文。', { 正文: '正文。' })
+    const titleStep = step('标题', `候选1：${clean}\n候选2：费率贴到 0.001%\n\n【标题】${clean}`, { title: null })
+    const reviewStep = step('终审', `结论：过\n\n审稿八条（逐条）：\n1 逻辑连贯：过\n\n标题：${clean}（38 字符）→ 过。是成品标题；与正文同一件事；未编造主体、日期、原因。`, { verdict: '过', title: null })
+    const post = postSnapshotOfRunStepsOf([draftStep, titleStep, reviewStep])
+    expect(post.title).toBe(clean)
+    expect(post.title).not.toContain('38 字符')
+    expect(post.title).not.toContain('→ 过')
+  })
+
+  it('⑨b 终审原文只认明确标注「最终标题：…」；「标题：」评语不当标题', () => {
+    const draftStep = step('正文', '【正文】\n正文。', { 正文: '正文。' })
+    const titleStep = step('标题', '【标题】标题步成品', { title: '标题步成品' })
+    const commentary = step('终审', '结论：过\n标题：标题步成品（38 字符）→ 过。评语', { verdict: '过', title: null })
+    expect(postSnapshotOfRunStepsOf([draftStep, titleStep, commentary]).title).toBe('标题步成品')
+    const explicit = step('终审', '结论：过\n最终标题：终审明确标注的成品标题', { verdict: '过', title: null })
+    expect(postSnapshotOfRunStepsOf([draftStep, titleStep, explicit]).title).toBe('终审明确标注的成品标题')
+    const noStepTitle = step('标题', '【标题】')
+    expect(postSnapshotOfRunStepsOf([draftStep, noStepTitle, commentary] as never).title).toBe('')
+  })
 })

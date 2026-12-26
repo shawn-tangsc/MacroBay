@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { postBodyOfStep, postOf, postTitleOf, splitPostOf, titleOfReviewStep } from './postGenerationPost'
+import { finalReviewTitleOf, postBodyOfStep, postOf, postTitleOf, splitPostOf, titleOfReviewStep } from './postGenerationPost'
 
 /**
  * 标题流程（用户 2026-12-13 定）：正文写完，**单独**起一句标题；标题挂在审稿那一棒。
@@ -79,6 +79,12 @@ describe('标题：真机三种写法（2026-12-14 复核四笔时补的）', ()
   it('「审标题：」不是「标题：」：审稿那一棒的开头不许被当成标题原文', () => {
     expect(titleOfReviewStep('【审标题】\n结论：过\n\n本单完成：离谱！A7 的 104 亿美元 USDT，该怕的不是币价，已交稿。')).toBe('')
     expect(titleOfReviewStep('审标题：过，选候选 2「防了半天设备，2.82 亿丢在「官方」两个字上」')).toBe('')
+  })
+
+  it('A107 终审原文只认明确标注「最终标题：…」；「标题：<原题>（…）→ 过」是评语不是成品标题', () => {
+    expect(finalReviewTitleOf('结论：过\n\n标题：ETH 多头平仓离场，强平带 1465.2–1565 距现价只有 0.12%（38 字符）→ 过。是成品标题；与正文同一件事；未编造主体、日期、原因。')).toBeUndefined()
+    expect(finalReviewTitleOf('结论：过\n最终标题：终审明确标注的成品标题')).toBe('终审明确标注的成品标题')
+    expect(finalReviewTitleOf('最终标题：收到，这一棒交【标题】：我会先按正文拟出三个候选。')).toBeUndefined()
   })
 
   it('「我选的是候选2」这种写法也要认（写的是候选号、还带加粗）', () => {

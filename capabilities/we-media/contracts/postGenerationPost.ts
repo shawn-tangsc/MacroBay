@@ -146,6 +146,21 @@ export function postTitleOf(raw: string | null | undefined): string | undefined 
 const cleanPostTitleOf = (value: string): string => postTitleOf(value) ?? ''
 
 /**
+ * A107 终审原文里只认明确标注「最终标题：…」的这一行作为标题来源；「标题：<原题>（38 字符）→ 过…」
+ * 是审稿评语，不是成品标题。仍须过 postTitleOf（交接/计划话/占位拒收）。
+ */
+export function finalReviewTitleOf(text: string): string | undefined {
+  const cleaned = plainPostText(text)
+  for (const line of cleaned.split('\n').map((raw) => raw.trim())) {
+    const matched = /(?:^|[^一-龥])最终标题\s*[：:]\s*(.+)$/u.exec(line)
+    if (matched === null) continue
+    const value = cleanPostTitleOf(matched[1] ?? '')
+    if (value !== '') return value
+  }
+  return undefined
+}
+
+/**
  * §9.31 单点「标题步交付」判据：从标题棒/审标题棒原文取最终标题并过 postTitleOf；
  * 交接/计划话、没有成品标题的候选表一律 undefined（不拿正文首句顶替）。
  */

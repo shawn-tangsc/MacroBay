@@ -74,6 +74,18 @@ describe('§9.32 finalReadyOf：终审通过的成稿才算 ready', () => {
     ]
     expect(finalReadyOf(runOf(steps))).toBe(true)
   })
+
+  it('A107：终审 fields.title 空时标题取标题步有效标题；终审「标题：」评语不当标题，也不拿它救活无效标题', () => {
+    expect(finalReadyOf(readyRun({
+      finalReview: '结论：过\n\n标题：算力新高不是利好，是成本线在抬（38 字符）→ 过。是成品标题；评语'
+    }))).toBe(true)
+    expect(finalReadyOf(readyRun({
+      title: '【标题】', finalReview: '结论：过\n标题：评语里的标题'
+    }))).toBe(false)
+    expect(finalReadyOf(readyRun({
+      title: '【标题】', finalReview: '结论：过\n最终标题：最终审定的成品标题'
+    }))).toBe(true)
+  })
 })
 
 describe('§9.32 终审不过的退回目标', () => {

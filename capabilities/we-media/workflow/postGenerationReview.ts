@@ -1,6 +1,6 @@
 import { REVIEW_REVISION_WORDS, naturalReviewVerdictOf, reviewWordOf } from '../contracts/postGenerationItems'
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { deliveredTitleOf, MIN_DRAFT_FOR_READY, postBodyMeetsMinOf, postBodyOfStep, postTitleOf, titleOfReviewStep, validPostProductOf } from '../contracts/postGenerationPost'
+import { deliveredTitleOf, finalReviewTitleOf, MIN_DRAFT_FOR_READY, postBodyMeetsMinOf, postBodyOfStep, postTitleOf, validPostProductOf } from '../contracts/postGenerationPost'
 
 export { MIN_DRAFT_FOR_READY }
 
@@ -63,10 +63,10 @@ export function finalReadyOf(run: GroupTaskRun): boolean {
   const finalStep = stepAt(8)
   const bodyData = bodyStep?.data ?? ''
   const reviewFieldTitle = postTitleOf(typeof finalStep?.fields?.title === 'string' ? finalStep.fields.title : undefined)
-  const reviewRawTitle = finalStep === undefined ? undefined : postTitleOf(titleOfReviewStep(finalStep.data, { allowCandidateFallback: false }))
+  const reviewRawTitle = finalStep === undefined ? undefined : postTitleOf(finalReviewTitleOf(finalStep.data))
   const titleFieldTitle = postTitleOf(typeof titleStep?.fields?.title === 'string' ? titleStep.fields.title : undefined)
   const titleRawTitle = deliveredTitleOf(titleStep?.data ?? '')
-  // 与 postSnapshotOfRunStepsOf 同序：终审 fields → 终审原文 → 标题 fields → 标题原文。
+  // 与 postSnapshotOfRunStepsOf 同序（A107）：终审 fields → 终审明确「最终标题：」→ 标题 fields → 标题原文。
   const title = reviewFieldTitle ?? reviewRawTitle ?? titleFieldTitle ?? titleRawTitle
   if (title === undefined) return false
   if (!postBodyMeetsMinOf(bodyData) || !validPostProductOf({ title, body: bodyData })) return false
