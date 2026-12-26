@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   MARKET_KLINE_SOURCE_ID,
   configureMarketWatchRuntime,
-  createMarketCandlesStore
+  createMarketCandlesStore,
+  createMarketKlineRuntime
 } from '@capabilities/market-watch'
 
 vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
@@ -114,6 +115,29 @@ describe('K 线两条 IPC：query 与 drawings', () => {
     const deleted = await drawings({ action: 'delete', id: savedList[0]!.id }) as Record<string, unknown>
     expect(deleted['state']).toBe('available')
     expect((deleted['drawings'] as unknown[]).length).toBe(0)
+    // 插件 kind：2 点 fib 与 3 点 parallel-channel 都能存；旧 horizontal 仍可读
+    const fib = await drawings({
+      action: 'save',
+      drawing: {
+        symbol: 'BTCUSDT', kind: 'fib-retracement',
+        anchors: [{ timeMs: 1, price: '50000' }, { timeMs: 2, price: '51000' }]
+      }
+    }) as Record<string, unknown>
+    expect(fib['saved']).toMatchObject({ kind: 'fib-retracement' })
+    expect((fib['saved'] as { anchors: unknown[] }).anchors).toHaveLength(2)
+    const channel = await drawings({
+      action: 'save',
+      drawing: {
+        symbol: 'ETHUSDT', kind: 'parallel-channel',
+        anchors: [
+          { timeMs: 1, price: '3000' }, { timeMs: 2, price: '3100' }, { timeMs: 3, price: '3200' }
+        ]
+      }
+    }) as Record<string, unknown>
+    expect(channel['saved']).toMatchObject({ kind: 'parallel-channel' })
+    expect((channel['saved'] as { anchors: unknown[] }).anchors).toHaveLength(3)
+    const listedEth = await drawings({ action: 'list', symbol: 'ETHUSDT' }) as Record<string, unknown>
+    expect((listedEth['drawings'] as unknown[]).length).toBe(1)
     // AI 来源不能从用户库写入
     const ai = await drawings({
       action: 'save',
@@ -123,5 +147,58 @@ describe('K 线两条 IPC：query 与 drawings', () => {
     // 非法 action 具名失败
     const bad = await drawings({ action: 'purge-all' }) as Record<string, unknown>
     expect(bad).toMatchObject({ state: 'unavailable', failureCode: 'invalid-request' })
+  })
+
+  it('运行时 wiring：forming 与 quote 同源返回；源关掉时零外呼、closed bars 仍可读', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-kline-runtime-'))
+    dirs.push(dataDir)
+    const store = createMarketCandlesStore(join(dataDir, 'market-candles.sqlite'))
+    const openMs = Date.parse('2026-12-26T12:30:00Z')
+    store.appendClosed([{
+      symbol: 'BTCUSDT', interval: '5m', openMs, sourceId: MARKET_KLINE_SOURCE_ID,
+      open: 100, high: 101, low: 99, close: 100.5, volume: 10, observedAtMs: NOW - 1000
+    }], NOW)
+    store.close()
+    const payload = { symbol: 'BTCUSDT', interval: '5m', fromMs: Date.parse('2026-12-26T12:00:00Z'), toMs: NOW }
+    const formingOpen = Date.parse('2026-12-26T12:35:00Z')
+    const fetchImpl: typeof fetch = async (raw) => {
+      const url = new URL(String(raw))
+      if (url.pathname.endsWith('/ticker/price')) {
+        return new Response(JSON.stringify({ symbol: 'BTCUSDT', price: '100.7', time: NOW - 1000 }), { status: 200 })
+      }
+      const intervalMs = 300_000
+      const closeTime = formingOpen + intervalMs - 1
+      return new Response(JSON.stringify([[formingOpen, '100.5', '101', '100', '100.7', '5', closeTime]]), { status: 200 })
+    }
+    const enabled = createMarketKlineRuntime({
+      dataDir: () => dataDir,
+      resolveProfile: async () => ({ enabled: true }),
+      fetch: fetchImpl,
+      now: () => NOW
+    })
+    const result = await enabled.query(payload)
+    expect(result.state).toBe('available')
+    expect(result.forming).toMatchObject({
+      openMs: formingOpen, closeMs: formingOpen + 300_000, close: 100.7,
+      sourceId: MARKET_KLINE_SOURCE_ID, observedAtMs: NOW
+    })
+    expect(result.bars.map(bar => bar.openMs)).toEqual([openMs])
+    expect(result.quote).toMatchObject({ state: 'available', price: 100.7, atMs: NOW - 1000 })
+    enabled.dispose()
+
+    let calls = 0
+    const disabled = createMarketKlineRuntime({
+      dataDir: () => dataDir,
+      resolveProfile: async () => ({ enabled: false }),
+      fetch: async () => { calls += 1; return new Response('[]', { status: 200 }) },
+      now: () => NOW
+    })
+    const blocked = await disabled.query(payload)
+    expect(calls).toBe(0)
+    expect(blocked.state).toBe('available')
+    expect(blocked.bars).toHaveLength(1)
+    expect(blocked.forming).toBeUndefined()
+    expect(blocked.quote).toMatchObject({ state: 'unavailable', failureCode: 'source-disabled' })
+    disabled.dispose()
   })
 })

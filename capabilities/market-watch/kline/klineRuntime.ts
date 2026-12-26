@@ -64,6 +64,7 @@ export function createMarketKlineRuntime(input: Readonly<{
 }>): MarketKlineRuntime {
   let store: MarketCandlesStore | undefined
   let drawingsStore: ChartDrawingsStore | undefined
+  let queryService: ReturnType<typeof createMarketKlineQueryService> | undefined
   const storeOf = (): MarketCandlesStore =>
     (store ??= createMarketCandlesStore(join(input.dataDir(), marketCandlesStoragePolicy.fileName)))
   const drawingsOf = (): ChartDrawingsStore =>
@@ -102,6 +103,20 @@ export function createMarketKlineRuntime(input: Readonly<{
       sourceId: MARKET_KLINE_SOURCE_ID
     })
   }
+  const formingReader = async (symbol: string, interval: string) => {
+    let profile: Profile
+    try {
+      profile = await resolveProfile(MARKET_KLINE_SOURCE_ID)
+    } catch {
+      return undefined
+    }
+    if (profile.enabled !== true) return undefined
+    const outcome = await client.fetchFormingBar({
+      symbol: symbol as never,
+      interval: interval as never
+    })
+    return outcome.ok ? outcome.forming : undefined
+  }
   const collector = createMarketKlineCollector({
     store: {
       appendClosed: (...args) => storeOf().appendClosed(...args),
@@ -122,7 +137,13 @@ export function createMarketKlineRuntime(input: Readonly<{
     } catch {
       return unavailableKlineResult(payload, 'storage-unavailable', input.now())
     }
-    return createMarketKlineQueryService({ store: opened, now: input.now, quoteReader }).query(payload)
+    queryService ??= createMarketKlineQueryService({
+      store: opened,
+      now: input.now,
+      quoteReader,
+      formingReader
+    })
+    return queryService.query(payload)
   }
 
   async function handleDrawings(payload: unknown): Promise<KlineDrawingsResult> {
@@ -179,6 +200,7 @@ export function createMarketKlineRuntime(input: Readonly<{
       try { drawingsStore?.close() } catch { /* already closed */ }
       store = undefined
       drawingsStore = undefined
+      queryService = undefined
     }
   })
 }

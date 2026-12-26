@@ -5,6 +5,7 @@ import type { MarketCandle } from '../market-candles/marketCandlesStore'
 import {
   MARKET_KLINE_INTERVAL_MS,
   MARKET_KLINE_SOURCE_ID,
+  type KlineForming,
   type MarketKlineInterval,
   type MarketKlineSymbol
 } from './klineContracts'
@@ -37,6 +38,10 @@ export type ClosedBarsOutcome =
 
 export type KlineQuoteOutcome =
   | Readonly<{ ok: true; price: number; atMs: number }>
+  | Readonly<{ ok: false; code: KlineFetchFailureCode; retryAt?: string }>
+
+export type FormingBarOutcome =
+  | Readonly<{ ok: true; forming?: KlineForming }>
   | Readonly<{ ok: false; code: KlineFetchFailureCode; retryAt?: string }>
 
 type QueueLike = Readonly<{
@@ -177,7 +182,48 @@ export function createFapiKlineClient(input: Readonly<{
     return { ok: true, price, atMs: time }
   }
 
-  return Object.freeze({ fetchClosedBars, fetchQuote })
+  async function fetchFormingBar(prepared: Readonly<{
+    symbol: MarketKlineSymbol
+    interval: MarketKlineInterval
+  }>): Promise<FormingBarOutcome> {
+    const intervalMs = MARKET_KLINE_INTERVAL_MS[prepared.interval]
+    const query = new URLSearchParams({ symbol: prepared.symbol, interval: prepared.interval, limit: '1' })
+    const outcome = await requestJson(`${BASE_URL}${KLINES_PATH}?${query.toString()}`, 'user')
+    if (!outcome.ok) return outcome
+    if (!Array.isArray(outcome.body) || outcome.body.length > 1) return fail('response-invalid')
+    if (outcome.body.length === 0) return { ok: true }
+    const raw = outcome.body[0]
+    if (!Array.isArray(raw) || raw.length < 7) return fail('response-invalid')
+    const openMs = Number(raw[0])
+    const open = Number(raw[1])
+    const high = Number(raw[2])
+    const low = Number(raw[3])
+    const close = Number(raw[4])
+    const volume = Number(raw[5])
+    const closeTime = Number(raw[6])
+    if (!Number.isSafeInteger(openMs) || openMs < 0 || openMs % intervalMs !== 0 ||
+      closeTime !== openMs + intervalMs - 1 ||
+      !Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) ||
+      !Number.isFinite(close) || !Number.isFinite(volume) || volume < 0 ||
+      low > Math.min(open, close) || high < Math.max(open, close)) {
+      return fail('response-invalid')
+    }
+    const nowMs = now()
+    // 已收盘的 bar 不冒充 forming；只有 closeTime 还在未来才是当前未收盘那根。
+    if (closeTime <= nowMs) return { ok: true }
+    return {
+      ok: true,
+      forming: Object.freeze({
+        openMs,
+        closeMs: openMs + intervalMs,
+        open, high, low, close, volume,
+        sourceId: MARKET_KLINE_SOURCE_ID,
+        observedAtMs: nowMs
+      })
+    }
+  }
+
+  return Object.freeze({ fetchClosedBars, fetchQuote, fetchFormingBar })
 }
 
 export type FapiKlineClient = ReturnType<typeof createFapiKlineClient>

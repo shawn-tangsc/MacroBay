@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  USER_DRAWING_KINDS,
   chartDrawingsStoragePolicy,
   createChartDrawingsStore
 } from '@capabilities/market-watch'
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -90,6 +92,82 @@ describe('用户画线库：独立 SQLite、schemaVersion、CRUD 与持久化', 
       expect(store.save(input)).toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
     }
     expect(store.list()).toEqual([])
+    store.close()
+  })
+
+  it('插件画线 kind 按锚点数映射：fib-retracement 2 点、parallel-channel 3 点、旧 horizontal 1 点仍可存可读', () => {
+    const store = createChartDrawingsStore(fileAt())
+    expect(USER_DRAWING_KINDS).toMatchObject({
+      'horizontal': 1, 'horizontal-line': 1, 'horizontal-ray': 1, 'vertical-line': 1, 'cross-line': 1,
+      'trend-line': 2, 'ray': 2, 'extended-line': 2, 'arrow': 2, 'rectangle': 2, 'circle': 2,
+      'fib-retracement': 2, 'price-range': 2, 'date-range': 2, 'date-and-price-range': 2,
+      'parallel-channel': 3, 'triangle': 3, 'pitchfork': 3
+    })
+    const one = { timeMs: 1000, price: '50000' }
+    const two = [{ timeMs: 1000, price: '50000' }, { timeMs: 2000, price: '51000' }]
+    const three = [
+      { timeMs: 1000, price: '50000' },
+      { timeMs: 2000, price: '51000' },
+      { timeMs: 3000, price: '52000' }
+    ]
+    const cases: { kind: keyof typeof USER_DRAWING_KINDS; anchors: unknown[] }[] = [
+      { kind: 'horizontal', anchors: [one] },
+      { kind: 'horizontal-ray', anchors: [one] },
+      { kind: 'cross-line', anchors: [one] },
+      { kind: 'fib-retracement', anchors: two },
+      { kind: 'date-and-price-range', anchors: two },
+      { kind: 'parallel-channel', anchors: three },
+      { kind: 'triangle', anchors: three },
+      { kind: 'pitchfork', anchors: three }
+    ]
+    for (const item of cases) {
+      const saved = store.save({ symbol: 'BTCUSDT', kind: item.kind, anchors: item.anchors })
+      expect(saved.ok, item.kind).toBe(true)
+      if (!saved.ok) continue
+      expect(saved.drawing).toMatchObject({ kind: item.kind, anchors: item.anchors })
+    }
+    // 锚点数不对仍拒绝：2 点工具只给 1 点、3 点工具只给 2 点、旧 horizontal 给 2 点
+    expect(store.save({ symbol: 'BTCUSDT', kind: 'fib-retracement', anchors: [one] }))
+      .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+    expect(store.save({ symbol: 'BTCUSDT', kind: 'parallel-channel', anchors: two }))
+      .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+    expect(store.save({ symbol: 'BTCUSDT', kind: 'horizontal', anchors: two }))
+      .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+    expect(store.save({ origin: 'ai', symbol: 'BTCUSDT', kind: 'parallel-channel', anchors: three }))
+      .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+    expect(store.list()).toHaveLength(cases.length)
+    store.close()
+  })
+
+  it('旧表 kind CHECK 迁移不 bump user_version，保留旧行并允许新 kind', () => {
+    const file = fileAt()
+    const db = openSqliteDatabase(file)
+    db.exec(`create table chart_user_drawings (
+      id text primary key,
+      origin text not null check(origin = 'user'),
+      symbol text not null,
+      kind text not null check(kind in ('horizontal','trend-line')),
+      anchors_json text not null,
+      created_at_ms integer not null,
+      updated_at_ms integer not null)`)
+    db.exec(`insert into chart_user_drawings
+      (id, origin, symbol, kind, anchors_json, created_at_ms, updated_at_ms)
+      values('old-1', 'user', 'BTCUSDT', 'horizontal',
+      '[{"timeMs":1,"price":"50000"}]', 1, 1)`)
+    db.exec('pragma user_version = 1')
+    db.close()
+
+    const store = createChartDrawingsStore(file)
+    expect(store.schemaVersion()).toBe(1)
+    expect(store.list()).toHaveLength(1)
+    expect(store.list()[0]).toMatchObject({ id: 'old-1', kind: 'horizontal' })
+    const saved = store.save({
+      symbol: 'BTCUSDT', kind: 'parallel-channel',
+      anchors: [{ timeMs: 1, price: '1' }, { timeMs: 2, price: '2' }, { timeMs: 3, price: '3' }]
+    })
+    expect(saved.ok).toBe(true)
+    expect(store.schemaVersion()).toBe(1)
+    expect(store.list()).toHaveLength(2)
     store.close()
   })
 })

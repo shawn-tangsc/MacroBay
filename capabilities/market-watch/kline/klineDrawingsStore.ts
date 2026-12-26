@@ -6,6 +6,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import {
   KLINE_INVALID_DRAWING,
   MARKET_KLINE_SYMBOLS,
+  USER_DRAWING_KINDS,
   type MarketKlineSymbol,
   type UserDrawing,
   type UserDrawingAnchor,
@@ -26,7 +27,6 @@ export const chartDrawingsStoragePolicy = Object.freeze({
 
 const DECIMAL = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
 const MAX_PRICE_LENGTH = 64
-const KINDS: readonly UserDrawingKind[] = Object.freeze(['horizontal', 'trend-line'])
 
 type Row = Readonly<{
   id: string
@@ -51,7 +51,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function anchorsOf(kind: UserDrawingKind, value: unknown): readonly UserDrawingAnchor[] | undefined {
   if (!Array.isArray(value)) return undefined
-  const expected = kind === 'horizontal' ? 1 : 2
+  const expected = Object.prototype.hasOwnProperty.call(USER_DRAWING_KINDS, kind)
+    ? USER_DRAWING_KINDS[kind as keyof typeof USER_DRAWING_KINDS]
+    : undefined
+  if (expected === undefined) return undefined
   if (value.length !== expected) return undefined
   const anchors: UserDrawingAnchor[] = []
   for (const raw of value) {
@@ -76,7 +79,7 @@ function normalizeInput(value: unknown): Readonly<{
   const symbol = value['symbol']
   if (typeof symbol !== 'string' || !(MARKET_KLINE_SYMBOLS as readonly string[]).includes(symbol)) return undefined
   const kind = value['kind']
-  if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) return undefined
+  if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(USER_DRAWING_KINDS, kind)) return undefined
   const anchors = anchorsOf(kind as UserDrawingKind, value['anchors'])
   if (anchors === undefined) return undefined
   const rawId = value['id']
@@ -181,24 +184,52 @@ export type ChartDrawingsStore = ReturnType<typeof createChartDrawingsStore>
 function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
   const row = database.prepare('pragma user_version').get() as { user_version?: number } | undefined
   const current = Number(row?.user_version ?? 0)
-  if (current >= chartDrawingsStoragePolicy.schemaVersion) {
-    if (current > chartDrawingsStoragePolicy.schemaVersion) throw new Error('chart-drawings-schema-newer')
-    return
-  }
-  database.exec('begin')
-  try {
-    database.exec(`create table if not exists chart_user_drawings (
+  if (current > chartDrawingsStoragePolicy.schemaVersion) throw new Error('chart-drawings-schema-newer')
+  const table = database.prepare(
+    `select sql from sqlite_master where type = 'table' and name = 'chart_user_drawings'`
+  ).get() as { sql?: string } | undefined
+  if (table === undefined) {
+    database.exec('begin')
+    try {
+      database.exec(`create table if not exists chart_user_drawings (
       id text primary key,
       origin text not null check(origin = 'user'),
       symbol text not null,
-      kind text not null check(kind in ('horizontal','trend-line')),
+      kind text not null,
       anchors_json text not null,
       created_at_ms integer not null,
       updated_at_ms integer not null)`)
-    database.exec(`pragma user_version = ${chartDrawingsStoragePolicy.schemaVersion}`)
-    database.exec('commit')
-  } catch (error) {
-    database.exec('rollback')
-    throw error
+      database.exec(`pragma user_version = ${chartDrawingsStoragePolicy.schemaVersion}`)
+      database.exec('commit')
+    } catch (error) {
+      database.exec('rollback')
+      throw error
+    }
+    return
+  }
+  // 旧版（schemaVersion 1 的首版）表上有 kind CHECK，只允许 horizontal/trend-line；
+  // 放开插件 kind 时不 bump user_version，做一次幂等重建并保留全部行。
+  if (/check\s*\(\s*kind\s+in/i.test(table.sql ?? '')) {
+    database.exec('begin')
+    try {
+      database.exec(`create table chart_user_drawings_next (
+        id text primary key,
+        origin text not null check(origin = 'user'),
+        symbol text not null,
+        kind text not null,
+        anchors_json text not null,
+        created_at_ms integer not null,
+        updated_at_ms integer not null)`)
+      database.exec(`insert into chart_user_drawings_next
+        (id, origin, symbol, kind, anchors_json, created_at_ms, updated_at_ms)
+        select id, origin, symbol, kind, anchors_json, created_at_ms, updated_at_ms
+        from chart_user_drawings`)
+      database.exec('drop table chart_user_drawings')
+      database.exec('alter table chart_user_drawings_next rename to chart_user_drawings')
+      database.exec('commit')
+    } catch (error) {
+      database.exec('rollback')
+      throw error
+    }
   }
 }

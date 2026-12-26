@@ -157,9 +157,14 @@ crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只
   `lastClosed`、`nextCloseMs`、`coverage`、`gaps`、`retentionDays`、`asOfMs` 与同源 fapi
   `quote`；整段早于保留期 `empty+before-retention`，部分跨保留期给可画部分 + `retention-clipped`，
   断档只算中间缺的已收盘 bar；quote 失败只影响 quote。
+- **实时未收盘柱**：`intelligence.kline.query` 可选 `forming`（同一 fapi `limit=1` 的当前未收盘 bar；
+  `closeTime > now` 才返回，不落库、不进 `bars`/断档/保留期；取不到或源关则省略）。quote 与 forming
+  共用 8 秒短缓存，5 秒轮询下外呼 ≤14 次/分钟；加采集边界最坏 13 次/分钟仍 < 本源 30 次/分钟。
 - **画线 IPC**：`intelligence.kline.drawings`（`list` / `save` / `delete`）；用户画线存独立
   `market-chart-drawings.sqlite`（`PRAGMA user_version=1` 幂等迁移，只有 `origin='user'` 的
   `chart_user_drawings`）；`aiLines` 恒为 `{state:'not-integrated'}`，P0 不接 `mi_trade_lines`。
+  画线工具集合见 `USER_DRAWING_KINDS`（kind → 锚点数：1/2/3 点，旧 `horizontal` 别名保留）；
+  旧表的 kind CHECK 在不 bump `user_version` 的前提下幂等重建放宽，保留全部旧行。
 - **作业**：`collect-market-kline`（每分钟）与 `retain-market-kline-candles`（每日）挂在
   `binance-futures-klines` 源下，源关掉 `removeSchedule`；源关时 handler 先查 profile，不外呼。
 - **边界**：不改 `get_price_candles` 的美股路径；不碰 UI 文件；AI 分析与日报仍 `exclude`。

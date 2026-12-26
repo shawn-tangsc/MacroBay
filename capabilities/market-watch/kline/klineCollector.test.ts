@@ -42,6 +42,11 @@ function fakeFapi(input: { clock: () => number }) {
     const intervalMs = MARKET_KLINE_INTERVAL_MS[interval as keyof typeof MARKET_KLINE_INTERVAL_MS]
     const now = input.clock()
     const lastClosed = Math.floor(now / intervalMs) * intervalMs - intervalMs
+    const limit = Number(url.searchParams.get('limit') ?? '100')
+    if (limit === 1) {
+      // forming：当前未收盘那根（closeTime 还在未来）
+      return jsonResponse([row(lastClosed + intervalMs, intervalMs, '999')])
+    }
     return jsonResponse([
       row(lastClosed, intervalMs, '100.5'),
       // 当前未收盘这一根：collector 必须丢掉
@@ -157,5 +162,37 @@ describe('BTC/ETH fapi 六档采集：只写已收盘、增量按收盘时刻', 
       now: () => NOW
     })
     expect(await failed.fetchQuote('BTCUSDT')).toMatchObject({ ok: false, code: 'provider-rate-limited' })
+  })
+
+  it('forming 读口：只有 closeTime > now 的未收盘 bar 才返回；已收盘不冒充 forming', async () => {
+    const fapi = fakeFapi({ clock: () => NOW })
+    const client = createFapiKlineClient({ fetch: fapi.fetchImpl, now: () => NOW })
+    const outcome = await client.fetchFormingBar({ symbol: 'BTCUSDT', interval: '5m' })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    const openMs = Date.parse('2026-12-26T12:35:00Z')
+    expect(outcome.forming).toMatchObject({
+      openMs,
+      closeMs: openMs + MARKET_KLINE_INTERVAL_MS['5m'],
+      close: 999,
+      sourceId: MARKET_KLINE_SOURCE_ID,
+      observedAtMs: NOW
+    })
+    expect(fapi.urls[0]).toContain('/fapi/v1/klines')
+    expect(fapi.urls[0]).toContain('limit=1')
+
+    // closeTime 已过：ok 但省略 forming
+    const closed = createFapiKlineClient({
+      fetch: async () => jsonResponse([row(Date.parse('2026-12-26T12:30:00Z'), 300_000, '100')]),
+      now: () => NOW
+    })
+    expect(await closed.fetchFormingBar({ symbol: 'BTCUSDT', interval: '5m' })).toEqual({ ok: true })
+
+    const limited = createFapiKlineClient({
+      fetch: async () => jsonResponse({ code: -1003 }, 429),
+      now: () => NOW
+    })
+    expect(await limited.fetchFormingBar({ symbol: 'BTCUSDT', interval: '5m' }))
+      .toMatchObject({ ok: false, code: 'provider-rate-limited' })
   })
 })

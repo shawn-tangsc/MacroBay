@@ -83,6 +83,18 @@ export type KlineQuote = Readonly<{
   failureCode?: string
 }>
 
+export type KlineForming = Readonly<{
+  openMs: number
+  closeMs: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  sourceId: string
+  observedAtMs: number
+}>
+
 export type KlineQueryResult = Readonly<{
   state: 'available' | 'empty' | 'unavailable'
   symbol: string
@@ -90,6 +102,8 @@ export type KlineQueryResult = Readonly<{
   retentionDays: number | null
   asOfMs: number
   bars: readonly KlineBar[]
+  /** 当前未收盘那一根（只在内存返回，不落库、不参与断档/保留期/已收盘 bars）。 */
+  forming?: KlineForming
   lastClosed?: KlineLastClosed
   nextCloseMs?: number
   coverage: KlineCoverage
@@ -100,7 +114,34 @@ export type KlineQueryResult = Readonly<{
 }>
 
 export type UserDrawingAnchor = Readonly<{ timeMs: number; price: string }>
-export type UserDrawingKind = 'horizontal' | 'trend-line'
+/** 用户画线工具：kind → 需要的锚点数（插件 kind 名；旧 `horizontal` 别名继续兼容）。 */
+export const USER_DRAWING_KINDS = Object.freeze({
+  'horizontal': 1,
+  'horizontal-line': 1,
+  'horizontal-ray': 1,
+  'vertical-line': 1,
+  'cross-line': 1,
+  'trend-line': 2,
+  'ray': 2,
+  'extended-line': 2,
+  'arrow': 2,
+  'rectangle': 2,
+  'circle': 2,
+  'fib-retracement': 2,
+  'price-range': 2,
+  'date-range': 2,
+  'date-and-price-range': 2,
+  'parallel-channel': 3,
+  'triangle': 3,
+  'pitchfork': 3
+} as const)
+
+/**
+ * 画线插件返回的是原始 kind 字符串；合法集合由 `USER_DRAWING_KINDS` 在存储写入时校验，
+ * 类型保持 `string` 以承接插件侧未收窄的 kind（`UserDrawingKindName` 是已知集合）。
+ */
+export type UserDrawingKindName = keyof typeof USER_DRAWING_KINDS
+export type UserDrawingKind = string
 export type UserDrawing = Readonly<{
   id: string
   origin: 'user'

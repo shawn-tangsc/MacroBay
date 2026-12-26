@@ -34,11 +34,19 @@ const bar = (openMs: number, close: number, interval = '5m', symbol = 'BTCUSDT')
 
 const quoteOk: KlineQuote = { state: 'available', price: 50123.45, atMs: NOW - 1000, sourceId: MARKET_KLINE_SOURCE_ID }
 
-function queryWith(store: ReturnType<typeof createMarketCandlesStore>, quote: KlineQuote = quoteOk) {
+function queryWith(
+  store: ReturnType<typeof createMarketCandlesStore>,
+  quote: KlineQuote = quoteOk,
+  extra: {
+    formingReader?: (symbol: string, interval: string) => Promise<import('@capabilities/market-watch').KlineForming | undefined>
+    now?: () => number
+  } = {}
+) {
   return createMarketKlineQueryService({
     store,
-    now: () => NOW,
-    quoteReader: async () => quote
+    now: extra.now ?? (() => NOW),
+    quoteReader: async () => quote,
+    ...(extra.formingReader === undefined ? {} : { formingReader: extra.formingReader })
   })
 }
 
@@ -164,6 +172,84 @@ describe('K 线读口：本地已收盘六档、覆盖、断档与截止', () =>
       expect(result.retentionDays).toBe(retentionDays)
       expect(result.state).toBe('empty')
     }
+    store.close()
+  })
+
+  it('forming 只在 forming 字段出现、不进 bars；未收盘那根不参与断档与已收盘统计', async () => {
+    const store = storeAt()
+    store.appendClosed([bar(aligned5 - I5, 99), bar(aligned5, 100)], NOW)
+    const forming = {
+      openMs: aligned5 + I5,
+      closeMs: aligned5 + 2 * I5,
+      open: 100, high: 101, low: 99, close: 100.5, volume: 42,
+      sourceId: MARKET_KLINE_SOURCE_ID,
+      observedAtMs: NOW
+    }
+    const result = await queryWith(store, quoteOk, {
+      formingReader: async () => forming
+    }).query({ symbol: 'BTCUSDT', interval: '5m', fromMs: aligned5 - 2 * I5, toMs: NOW })
+    expect(result.state).toBe('available')
+    expect(result.forming).toEqual(forming)
+    expect(result.bars.map(item => item.openMs)).not.toContain(forming.openMs)
+    expect(result.bars.map(item => item.openMs)).toEqual([aligned5 - I5, aligned5])
+    expect(result.coverage.presentBars).toBe(2)
+    expect(result.gaps).toEqual([])
+    expect(result.lastClosed?.openMs).toBe(aligned5)
+    store.close()
+  })
+
+  it('forming 取不到/抛错/已收盘时省略，不影响 bars 与 quote；源关闭时也不外呼', async () => {
+    const store = storeAt()
+    store.appendClosed([bar(aligned5, 100)], NOW)
+    const closedForming = {
+      openMs: aligned5 - I5, closeMs: aligned5,
+      open: 1, high: 1, low: 1, close: 1, volume: 1,
+      sourceId: MARKET_KLINE_SOURCE_ID, observedAtMs: NOW
+    }
+    for (const formingReader of [
+      async () => undefined,
+      async () => { throw new Error('forming-unavailable') },
+      async () => closedForming
+    ]) {
+      const result = await queryWith(store, quoteOk, { formingReader }).query({
+        symbol: 'BTCUSDT', interval: '5m', fromMs: aligned5 - I5, toMs: NOW
+      })
+      expect(result.state).toBe('available')
+      expect(result.forming).toBeUndefined()
+      expect(result.bars).toHaveLength(1)
+      expect(result.quote).toMatchObject({ state: 'available' })
+    }
+    store.close()
+  })
+
+  it('quote+forming 共用 8 秒短缓存：窗口内重复 query 不重复外呼，过了再取', async () => {
+    const store = storeAt()
+    store.appendClosed([bar(aligned5, 100)], NOW)
+    let clock = NOW
+    let quoteCalls = 0
+    let formingCalls = 0
+    const service = createMarketKlineQueryService({
+      store,
+      now: () => clock,
+      quoteReader: async () => { quoteCalls += 1; return quoteOk },
+      formingReader: async () => {
+        formingCalls += 1
+        return {
+          openMs: aligned5 + I5, closeMs: aligned5 + 2 * I5,
+          open: 100, high: 101, low: 99, close: 100.5, volume: 42,
+          sourceId: MARKET_KLINE_SOURCE_ID, observedAtMs: clock
+        }
+      }
+    })
+    const payload = { symbol: 'BTCUSDT', interval: '5m', fromMs: aligned5 - I5, toMs: NOW + 30_000 }
+    await service.query(payload)
+    await service.query(payload)
+    expect(quoteCalls).toBe(1)
+    expect(formingCalls).toBe(1)
+    clock = NOW + 9_000
+    await service.query(payload)
+    expect(quoteCalls).toBe(2)
+    expect(formingCalls).toBe(2)
     store.close()
   })
 })
