@@ -101,6 +101,7 @@ describe('option skew runtime', () => {
       store: {
         load: async () => undefined,
         readLatest: () => undefined,
+        readSeries: () => [],
         recordSnapshot: async (snapshot: { readings: readonly { index: string }[] }) => { written.push(...snapshot.readings.map(reading => reading.index)) },
         recordFailure: async () => { written.push('failed') },
         readState: () => ({ schemaVersion: 1 as const, points: [], consecutiveFailures: 0 })
@@ -131,7 +132,7 @@ describe('option skew runtime', () => {
       isEnabled: async () => true,
       dvol: {
         client: { fetchDvol: async () => { throw new Error('boom') } },
-        store: { load: async () => undefined, readLatest: () => undefined, recordSnapshot: async () => undefined, recordFailure: async () => undefined, readState: () => ({ schemaVersion: 1 as const, points: [], consecutiveFailures: 0 }) }
+        store: { load: async () => undefined, readLatest: () => undefined, readSeries: () => [], recordSnapshot: async () => undefined, recordFailure: async () => undefined, readState: () => ({ schemaVersion: 1 as const, points: [], consecutiveFailures: 0 }) }
       }
     })
     expect(await runtime.run(NOW_MS)).toMatchObject({ state: 'recorded' })
