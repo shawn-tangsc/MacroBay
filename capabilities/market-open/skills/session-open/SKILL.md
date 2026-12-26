@@ -6,7 +6,7 @@
 ## 1 数据纪律（先读）
 
 - **只用本次冻结快照**给你的读数与证据引用。不要自己另取、不要拿上一次运行或「最新」的值顶这一次，不要重算起点价、σ、中性带、关键位、到期时刻、置信档——那些由代码冻结/派生，你只写判断与引用。
-- 引用读数时挂本次快照给的证据引用 id（`evidenceRefIds`；其他读数字段里的 `readingRefs` 用同一套 id）。没有引用的判断是空的。
+- 引用读数时一律写 `readingRefs`：值是**本次题面给你的事实句柄 / 快照里的 evidence id**（题面会列可选事实，也接受内部 id）。没有引用的判断是空的；引用的键必须在本次可选集合里，不要编。
 - 缺口分四态写：**读不到 / 确实没有 / 休市 / 未启用**，不合并成「数据不足」，不编、不补 0、不拿别的资产或旧值顶。
 - **核心读数拿不到**（该标的同源价、算关键位与 σ 的历史 K 线、σ 任一）→ 这只标的三个周期都写 `no-call`，并写一句具名原因（缺什么）；其余标的照常判断。**模型看不清** → 该周期写 `no-call` + 具体原因。
 - 不写：数字概率 / 置信 % / 目标价 / 点位预测 / 收益率承诺 / 仓位百分比 / 下单或止损指令。概率、置信档由代码按规则算，你不自报。
@@ -24,9 +24,9 @@
 3. **逐只标的给判断**，顺序固定：先 24 小时主判断（方向 + 建议投入），再 1 周 / 1 月方向，再依据、反证与权衡、失效条件、改口条件、观察点、和上次比：
    - **方向**：`bullish` 看涨 / `bearish` 看跌 / `range` 震荡 / `no-call` 今天不判断（只看闭集）。
    - **建议投入**：`less` 少 / `normal` 照常 / `more` 多——是**相对读者平时仓位的建议**，不写百分比；`24h` 方向为 `no-call` 时 `allocation24h` 必须是 `null`。1 周 / 1 月只给方向，不给投入。
-   - **为什么这么看 `why`**：1–2 个关键驱动的人话（推送会直接用它作「为什么这么看」那行，所以只写关键驱动，不写整段、不带出处明细/读数引用）；同时挂 `evidenceRefIds`。有判断的标的必须有，缺数据就写明缺了什么，不编。
+   - **为什么这么看 `why`**：`{ text, readingRefs }`——`text` 写 1–2 个关键驱动的人话（推送会直接用它作「为什么这么看」那行，所以只写关键驱动，不写整段、不带出处明细）；`readingRefs` 挂本次快照的事实句柄。有判断的标的必须有，缺数据就写明缺了什么，不编。
    - **最有力的反证** `counterEvidence: { text, readingRefs[] }`：每只有判断的标的必写 1 条，至少引 1 条快照读数，说清它为什么反对主判断；找不到明确的反向读数，就写「没有找到明确的反向读数（已核对的域都支持或中性）」并写明核对过哪些域，不许编、不许留空。**为什么仍然这么看** `weighBack`：主判断为什么仍成立、在哪让步（对投入的影响）。
-   - **什么情况下不算数**（只写 24 小时主判断）`invalidation24h[]`：1–3 条可计算的结构化条件；不写整句人话（逐条读者句由读侧按条件生成）。三种 kind：
+   - **什么情况下不算数**（只写 24 小时主判断）`invalidation24h[]`：有 24 小时方向时写 1–3 条可计算的结构化条件；**今天不判断（no-call）时写空数组 `[]`**。不写整句人话（逐条读者句由读侧按条件生成）。三种 kind：
      - `price`：`{ kind: 'price', instrument, confirmation, comparator, levelRef, windowEnd }`
        - `comparator`：`above`（≥）/ `below`（≤），**含边界**。
        - `levelRef` 只能从本次题面给你的可选价位引用里选（`start-price` / `24h-high` / `24h-low` / `7d-high` / `7d-low`；`prior-*` 算法未定前不开放）。**不写价格数字**，代码从冻结快照解析。
@@ -36,15 +36,17 @@
        - 读数类条件**只用本次题面列出的可监听读数键**（带确认周期的注册表）；未列出的不要选。未收线 / 没有发布后新确认读数时判不了，不是失效。
        - `windowEnd` 是 UTC ISO 时间：必须晚于发布时间、且不晚于 24 小时到期；对 `1h-close` 要保证窗口里至少有一根可确认的 1 小时收线（`windowEnd` 晚于发布后第一根收线），否则算不合法。
        - 表达不了的不做（放到观察点）：连续 N 日、跨读数「且」、事件是否发生、区间内峰值。
-       - 若输出契约仍含 `whatWouldChangeIt` 字段，只作底稿备注，不当作上屏/推送句（那两句由读侧生成）；不逐条写失效人话。
+       - 不要写失效整句或逐条失效人话（输出形状里没有 `whatWouldChangeIt`；读者句由读侧按条件生成）。
    - **反过来会怎样（改口条件，与失效分开）** `flipConditions[]`：每只 1–2 条 `{ text, toDirection, readingRefs[] }`。`toDirection` 与当前 24 小时方向不同（看涨 / 看跌 / 震荡 任一）；具体到读数 / 价位 + 阈值 + 方向；条件里的读数键要和「接下来盯什么」对得上。它**只是下次定调的输入**：不改今天这条、不监听、不推送、不触发模型；不要把它写进失效条件，也不要把失效条件写成「下次改看…」。
-   - **接下来盯什么** `watchpoints[]`：三个周期分别写 `{ horizon: '24h' | '7d' | '30d', text }`（题面若给 `windowEnd` 字段就一并填）；只写盯哪几个数 / 什么窗口，不预测点位、不重复原因。
-   - **和上次比** `changeSinceLast`：对比对象是**同一标的上一条已发布的 24 小时判断**（即使后来已不算数或已到期），不是 1 周 / 1 月，也不是上上次。写 `{ verdict, changed[], why, readingRefs[] }`：
-     - `verdict` 五选一：`flipped`（改口：24 小时方向变了）/ `held`（维持）/ `held-allocation-changed`（维持（投入调了））/ `first`（第一次定调：没有上一条）/ `previous-unreadable`（上一次没读到：有但读不到，不猜）。
-     - `changed[]` 写变了什么（方向 / 投入 / 关键位 / 主要依据）；`why` 写为什么（读数从上次的什么变成这次的什么，或新发生了什么）；没变也要写为什么维持。引用上一次读数时用快照给出的冻结值。没有上一条就写 `first`，读不到写 `previous-unreadable`；不许编历史。
+   - **接下来盯什么** `watchpoints[]`：三个周期**各恰好一条** `{ horizon: '24h' | '7d' | '30d', text }`（三条都要、不能缺也不能重复）；只写盯哪几个数 / 什么窗口，不预测点位、不重复原因。
+   - **和上次比** `changeSinceLast`：对比对象是**同一标的上一条已发布的 24 小时判断**（即使后来已不算数或已到期），不是 1 周 / 1 月，也不是上上次。**只有上一条可用时才写** `{ verdict, changed[], why, readingRefs[] }`：
+     - `verdict` 二选一：`changed`（改口：24 小时方向与上次不同）/ `maintain`（维持：方向与上次相同）。必须与上次方向一致——上次可读时代码会核这个一致性。
+     - `changed[]` 里写变了什么，闭集：`direction`（方向）/ `allocation`（投入）/ `keyLevels`（关键位）/ `evidence`（主要依据）；方向没变但投入或关键位变了，也写 `maintain` 并在 `changed` 里点名。
+     - `why` 写为什么（读数从上次的什么变成这次的什么，或新发生了什么）；没变也要写为什么维持。引用上一次读数时用快照给出的冻结值。
+     - **第一次定调（没有上一条）或上一次没读到**：**省略 `changeSinceLast` 这个字段**（不要编历史、不要写假 verdict）；读者面的「第一次定调 / 上一次没读到 / 改口 / 维持 / 维持（投入调了）」由代码/界面按当时状态派生。
    - **有多确定**不归你写：由代码按六域覆盖 + 三周期方向 + 依据 / 反证各自落在哪些域（支持域数 / 反对域数）计算。你只要把 `why` 的引用与 `counterEvidence` 的引用挂对域即可，不要写置信档、不要写概率。
 4. **三周期冲突压档**：24 小时方向与 1 周或 1 月方向相反时，24 小时建议投入必须是 `less`（少）；代码发现反向而投入不是「少」会回问一次，仍不符照发加注，不自动改、不拦发布。
-5. **检查形状再交**：配置标的每只一条、多出或少掉都不行；枚举在闭集内；`no-call` 必带原因且 24h 投入为 `null`；失效条件 1–3 条、`windowEnd` 合法、引用的 `levelRef` / 读数键 / `evidenceRefIds` 都在本次可选集合里。只查形状与事实，不查措辞；某句写长是表达问题，不是格式失败。
+5. **检查形状再交**：配置标的每只一条、多出或少掉都不行；枚举在闭集内；`no-call` 必带原因且 24h 投入为 `null`、失效条件为空数组；有方向时失效条件 1–3 条、`windowEnd` 合法、引用的 `levelRef` / 读数键 / `readingRefs` 都在本次可选集合里；三个周期各一条观察点；顶层只有 `schemaVersion` / `transmission` / `calls`。只查形状与事实，不查措辞；某句写长是表达问题，不是格式失败。
 
 ## 3 输出（唯一）
 
@@ -54,8 +56,8 @@
 {
   "schemaVersion": 1,
   "transmission": {
-    "links": [{ "text": "一环传导（人话）", "readingRefs": ["evidenceRefId"] }],
-    "dominantDriver": { "text": "主导今天的那一个 + 为什么", "readingRefs": ["evidenceRefId"] }
+    "links": [{ "text": "一环传导（人话）", "readingRefs": ["f1"] }],
+    "dominantDriver": { "text": "主导今天的那一个 + 为什么", "readingRefs": ["f1"] }
   },
   "calls": [{
     "instrument": "btc",
@@ -64,9 +66,8 @@
     "allocation24h": "normal",
     "direction7d": "range",
     "direction30d": "bullish",
-    "why": "1–2 个关键驱动的人话",
-    "evidenceRefIds": ["evidenceRefId"],
-    "counterEvidence": { "text": "最强的反向证据", "readingRefs": ["evidenceRefId"] },
+    "why": { "text": "1–2 个关键驱动的人话", "readingRefs": ["f1"] },
+    "counterEvidence": { "text": "最强的反向证据", "readingRefs": ["f2"] },
     "weighBack": "为什么主判断仍成立、在哪让步",
     "invalidation24h": [{
       "kind": "price",
@@ -76,19 +77,20 @@
       "levelRef": "24h-high",
       "windowEnd": "2026-12-23T08:00:00.000Z"
     }],
-    "flipConditions": [{ "text": "什么读数出现会改成相反看法", "toDirection": "bullish", "readingRefs": ["evidenceRefId"] }],
+    "flipConditions": [{ "text": "什么读数出现会改成相反看法", "toDirection": "bullish", "readingRefs": ["f2"] }],
     "watchpoints": [
       { "horizon": "24h", "text": "盯什么、窗口到哪一刻" },
       { "horizon": "7d", "text": "……" },
       { "horizon": "30d", "text": "……" }
     ],
-    "changeSinceLast": { "verdict": "held", "changed": [], "why": "为什么维持", "readingRefs": ["evidenceRefId"] }
+    "changeSinceLast": { "verdict": "maintain", "changed": [], "why": "为什么维持", "readingRefs": ["f3"] }
   }]
 }
 ```
 
+- 顶层只允许 `schemaVersion`、`transmission`、`calls`（不要加额外顶层键 / `conclusion` 等旧字段）。
 - 配置里有几只标的就写几条 `calls`，`instrument` 与配置一一对应（当前只有 `btc` / `eth`）；未配置的标的不写。
-- `no-call` 的周期：`noCallReason24h` / `noCallReason7d` / `noCallReason30d` 必填（具名原因）；24h 为 `no-call` 时 `allocation24h` 必须是 `null`。
+- `no-call` 的周期：`noCallReason24h` / `noCallReason7d` / `noCallReason30d` 必填（具名原因）；24h 为 `no-call` 时 `allocation24h` 必须是 `null`，且 `invalidation24h` 为空数组。
 - 语言跟题面给的语言（中 / 英）；读者面文案一律大白话，行话只留在底稿说明。
 
 ## 4 硬边界（不许做）

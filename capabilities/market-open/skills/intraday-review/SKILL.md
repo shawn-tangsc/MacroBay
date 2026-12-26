@@ -34,22 +34,25 @@
 
 ## 4 输出（唯一）
 
-只交一个顶层结构化对象（字段名以本次题面附的输出契约为准），语义形状：
+只交一个顶层 `intradayReview` 对象（顶层只允许这一个键，不要加正文段落或别的键）：
 
 ```json
 {
-  "schemaVersion": 1,
-  "happened": "发生了什么（1–2 句）",
-  "implication": "对今天这条判断意味着什么（1–2 句）",
-  "standing": [
-    { "instrument": "btc", "status": "holds" },
-    { "instrument": "eth", "status": "unclear" }
-  ],
-  "watchNext": "接下来盯什么（1–2 句）"
+  "intradayReview": {
+    "schemaVersion": 1,
+    "happened": { "text": "发生了什么（1–2 句）", "readingRefs": ["f1"] },
+    "implication": { "text": "对今天这条判断意味着什么（1–2 句）", "readingRefs": ["f2"] },
+    "standing": [
+      { "instrument": "btc", "value": "holds" },
+      { "instrument": "eth", "value": "unclear" }
+    ],
+    "watchNext": { "text": "接下来盯什么（1–2 句）" }
+  }
 }
 ```
 
-- `standing` 只列这版有 24 小时判断的标的；`status` 只能是 `holds` / `not-holds` / `unclear`，且每只恰好一项；今天不判断的标的**不出现**，不要为它补一条。
+- `readingRefs` 是你这一节所引用的快照事实句柄（题面给的事实句柄 / 内部 id），只能填本次复判快照里真实存在的；`happened` 与 `implication` 的 `readingRefs` 都**至少一条**（不能空），`watchNext` 只写 `text`。
+- `standing` 只列这版有 24 小时判断的标的，且**每只恰好一项**（与题面给的有判断标的集合一致）；`value` 只能是 `holds` / `not-holds` / `unclear`；今天不判断的标的**不出现**，不要为它补一条。
 - 不写解释性额外顶层键、不写正文之外的段落。
 
 ## 5 校验与失败（由代码执行，你不用管措辞）
