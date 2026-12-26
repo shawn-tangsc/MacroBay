@@ -22,6 +22,7 @@
  */
 import type { McpServerTool } from '../../../../mcp/server'
 import {
+  groupTaskRooms,
   noteGroupTaskTerminalBlock,
   noteSubmitRejected,
   ordersOfRoom,
@@ -126,6 +127,27 @@ function orderOf(
   return { problem: orders.length === 0 ? 'none' : 'ambiguous' }
 }
 
+/** §9.42：按宿主 roomId 取真实群名（读不到/对不上返回空串，不猜）。 */
+async function roomNameOfRoomId(roomId: string): Promise<string> {
+  if (roomId === '') return ''
+  const rooms = groupTaskRooms()
+  if (rooms === undefined) return ''
+  try {
+    const state = await rooms.readState()
+    const list = state.ok ? (state.value as { rooms?: unknown } | null)?.rooms : undefined
+    if (!Array.isArray(list)) return ''
+    for (const entry of list) {
+      const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+      const id = typeof record.id === 'string' ? record.id.trim() : ''
+      const name = typeof record.name === 'string' ? record.name.trim() : ''
+      if (id !== '' && id === roomId) return name
+    }
+    return ''
+  } catch {
+    return ''
+  }
+}
+
 export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): McpServerTool {
   const log = deps.log
   const now = deps.now ?? (() => Date.now())
@@ -153,6 +175,7 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       type: 'object',
       properties: {
         room: { type: 'string', description: '当前群名（原样）；群名就是这一单的身份，按它定位最准' },
+        roomId: { type: 'string', description: '宿主 roomId（知道就传，比群名更确定）' },
         order: { type: 'string', description: '可不传；不传就用当前在跑的那一单（工具会在结果里告诉你单号）' },
         step: { type: 'string', description: `11 个标记之一：${(ports?.markers ?? []).join('／')}` },
         content: { type: 'string', description: '这一棒的原文，逐字（不摘要、不改写、不截断）' },
@@ -161,26 +184,41 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       required: ['step', 'content']
     },
     async call(raw: unknown) {
-      const input = (raw ?? {}) as { order?: unknown; room?: unknown; step?: unknown; content?: unknown; fields?: unknown }
+      const input = (raw ?? {}) as { order?: unknown; room?: unknown; roomId?: unknown; step?: unknown; content?: unknown; fields?: unknown }
       const orderText = typeof input.order === 'string' ? input.order : ''
+      const roomText = typeof input.room === 'string' ? input.room.trim() : ''
+      const roomIdText = typeof input.roomId === 'string' ? input.roomId.trim() : ''
       const stepText = typeof input.step === 'string' ? input.step.trim() : ''
       const content = typeof input.content === 'string' ? input.content : ''
       log?.('submit-delivery-enter', { hasOrder: orderText.trim() !== '', step: stepText, contentChars: content.length })
 
+      const allLive = ordersOf()
+      const roomIdRoom = await roomNameOfRoomId(roomIdText)
+      const byRoomText = roomText === '' ? [] : ordersOfRoom(allLive, roomText)
+      const byRoomId = roomIdRoom === '' ? [] : ordersOfRoom(allLive, roomIdRoom)
+      // 定位顺序：room → roomId → order；多单时能唯一定位到在跑单才记平台终态阻塞。
+      const byRoom = byRoomText.length > 0 ? byRoomText : byRoomId
+      const uniqueLiveOf = (): Readonly<{ workKey: string }> | undefined => {
+        if (byRoom.length === 1) return byRoom[0]
+        if (byRoom.length > 1) return undefined
+        if (orderText.trim() !== '') {
+          const ticket = ticketOf(orderText.trim()) ?? orderText.trim()
+          const hit = allLive.find((order) => order.workKey === ticket)
+          if (hit !== undefined) return hit
+        }
+        if (roomText === '' && roomIdText === '' && orderText.trim() === '' && allLive.length === 1) return allLive[0]
+        return undefined
+      }
       const semantics = deps.ports ?? ports
       if (semantics === null) {
         log?.('submit-delivery-not-wired', {})
-        // §9.42 A126 #4：平台通道未接线是不可重试的确定性阻塞；能唯一认到在跑单时自动记终态阻塞信号，由运行时 failed 具名。
-        const live = ordersOf()
-        if (live.length === 1) {
-          noteGroupTaskTerminalBlock({ workKey: live[0]!.workKey, code: 'platform-not-wired', reason: '平台提交通道未接线（不可重试）' })
+        // §9.42 A126 #4：平台通道未接线是不可重试的确定性阻塞；按定位到的唯一在跑单自动记终态阻塞信号，由运行时 failed 具名。
+        const target = uniqueLiveOf()
+        if (target !== undefined) {
+          noteGroupTaskTerminalBlock({ workKey: target.workKey, code: 'platform-not-wired', reason: '平台提交通道未接线（不可重试）' })
         }
         return fail('提交通道未接线（产品侧没注册步骤语义）。', 'not-wired')
       }
-      const allLive = ordersOf()
-      // 群名优先（用户 2026-12-14：群名就是这一单的身份）。
-      const roomText = typeof input.room === 'string' ? input.room.trim() : ''
-      const byRoom = roomText === '' ? [] : ordersOfRoom(allLive, roomText)
       if (byRoom.length > 1) return fail(`群 ${roomText} 对上了 ${String(byRoom.length)} 条记录，请指名单号。`, 'ambiguous-room', { orders: byRoom.map((order) => order.workKey) })
       const live = byRoom.length === 1 ? byRoom : allLive
       const resolved = orderOf(orderText, live, ticketOf, semantics.shortOrderId)

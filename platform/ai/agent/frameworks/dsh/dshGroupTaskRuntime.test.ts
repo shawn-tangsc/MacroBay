@@ -14,11 +14,11 @@ import type { GroupTaskFinish } from './dshGroupTaskRuntime.ts'
 import {
   forgetGroupTaskSubmissionsForTest,
   groupTaskRejectionOf,
-  noteGroupTaskTerminalBlock,
   runningGroupTaskOrders,
   submitGroupTaskDelivery
 } from './dshGroupTaskSubmissions.ts'
 import { replayStepsOf } from './dshGroupTaskReplay.ts'
+import { createSubmitDeliveryTool, setSubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 
 /**
  * 群任务运行时的守卫（2026-12-13）：
@@ -1918,19 +1918,18 @@ describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
     expect(result.seconds).toBe(30 * 60)
   })
 
-  it.each([
-    ['quota-exhausted', '名额/配额已用尽'],
-    ['tool-budget-refused', '工具预算被拒且重试仍拒']
-  ] as const)('平台确定性终态阻塞自动 failed 具名（%s）：不等 20 分钟、不靠人工 giveUp', async (code, reason) => {
+  it('真实 submit_delivery 通道未接线路径：唯一在跑单记 platform-not-wired → 运行时自动 failed 具名', async () => {
+    setSubmitDeliveryPorts(null)
     const base = makeRooms({ replies: () => 0, rows: () => [], speaking: () => [lead.name] })
     let workKey = ''
     let polls = 0
+    const tool = createSubmitDeliveryTool({ now: () => 0 })
     const client: HostRoomClient = {
       ...base.client,
-      progress: async () => {
+      progress: async (roomId) => {
         polls += 1
-        if (polls === 1) noteGroupTaskTerminalBlock({ workKey, code })
-        return await base.client.progress('room-1')
+        if (polls === 1) await tool.call({ order: workKey, step: '初判', content: '能' })
+        return await base.client.progress(roomId)
       }
     }
     const time = clock()
@@ -1940,7 +1939,7 @@ describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
       deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 }
     })
     expect(result.ok).toBe(false)
-    expect(result.detail).toBe(`卡在初判：${reason}`)
+    expect(result.detail).toBe('卡在初判：平台提交通道未接线（不可重试）')
     expect(result.seconds).toBeLessThan(20 * 60)
   })
 

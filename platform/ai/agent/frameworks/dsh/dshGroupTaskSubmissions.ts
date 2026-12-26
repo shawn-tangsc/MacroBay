@@ -60,7 +60,7 @@ export type GroupTaskRejection = Readonly<{
 }>
 
 /** §9.42 A126 第 4 条：平台可识别的确定性终态阻塞（不是人工 giveUp；不可重试才记）。 */
-export type GroupTaskTerminalBlockCode = 'quota-exhausted' | 'tool-budget-refused' | 'validation-nonretryable' | 'platform-not-wired'
+export type GroupTaskTerminalBlockCode = 'platform-not-wired'
 
 export type GroupTaskTerminalBlock = Readonly<{
   code: GroupTaskTerminalBlockCode

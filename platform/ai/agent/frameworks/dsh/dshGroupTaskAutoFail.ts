@@ -24,9 +24,6 @@ const REJECT_REASON_TEXT: Readonly<Record<SubmitRejectReason, string>> = Object.
 
 /** §9.42 A126 #4：平台确定性终态阻塞的固定文案（不在模型侧临场编）。 */
 export const GROUP_TASK_TERMINAL_BLOCK_TEXT: Readonly<Record<GroupTaskTerminalBlockCode, string>> = Object.freeze({
-  'quota-exhausted': '名额/配额已用尽',
-  'tool-budget-refused': '工具预算被拒且重试仍拒',
-  'validation-nonretryable': '校验失败且不可重试',
   'platform-not-wired': '平台通道未接线'
 })
 
