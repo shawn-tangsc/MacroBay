@@ -51,7 +51,6 @@ function EvidenceSection({ readings, resolveText }: Readonly<{ readings: Rooster
                         <span className="rooster-more__reading-label">{item.label}</span>
                         <b>{item.value}</b>
                         {item.sourceLabel === null ? null : <span className="rooster-panel__meta">{item.sourceLabel}</span>}
-                        {item.observedAt === null ? null : <span className="rooster-panel__meta">{time.time(item.observedAt)}</span>}
                       </li>
                     ))}
                   </ul>

@@ -18,14 +18,16 @@ function DomainCard({ domain, resolveText }: Readonly<{ domain: RoosterDomainCha
   return (
     <div className="rooster-domain-card">
       <div className="rooster-domain-card__title">{domain.label}</div>
-      {domain.state !== 'available' ? (
-        <div className="rooster-panel__missing">
-          {resolveText(`${BASE}.domains.missing`, {
-            reason: domain.reasonText ?? resolveText(`${BASE}.domains.noReason`)
-          })}
-        </div>
-      ) : domain.series.length === 0 ? (
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.empty`)}</div>
+      {domain.series.length === 0 ? (
+        domain.state !== 'available' ? (
+          <div className="rooster-panel__missing">
+            {resolveText(`${BASE}.domains.missing`, {
+              reason: domain.reasonText ?? resolveText(`${BASE}.domains.noReason`)
+            })}
+          </div>
+        ) : (
+          <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.empty`)}</div>
+        )
       ) : (
         <div className="rooster-domain-card__series">
           {domain.series.map((series) => (
@@ -46,7 +48,7 @@ function DomainCard({ domain, resolveText }: Readonly<{ domain: RoosterDomainCha
       )}
       <div className="rooster-panel__source">
         {resolveText(`${BASE}.domains.source`, {
-          source: domain.sourceLabel ?? resolveText(`${BASE}.common.frozenSource`)
+          source: domain.sourceLabel ?? resolveText(`${BASE}.common.sourceMissing`)
         })}
       </div>
     </div>
@@ -106,7 +108,7 @@ function CalendarCard({ calendar, resolveText }: Readonly<{
         </ul>
       )}
       <div className="rooster-panel__source">
-        {resolveText(`${BASE}.calendar.source`, { source: rows[0]?.source ?? resolveText(`${BASE}.common.frozenSource`) })}
+        {resolveText(`${BASE}.calendar.source`, { source: rows[0]?.source ?? resolveText(`${BASE}.common.sourceMissing`) })}
       </div>
     </div>
   )

@@ -324,6 +324,7 @@ describe('酉鸡 · 完整分析页', () => {
     await flush()
     expect(noneDom.textContent).toContain('没有需要复判的异动')
     expect(noneDom.textContent).toContain('新闻没检查')
+    expect(noneDom.textContent).not.toContain('盘中复判只作附注')
     act(() => { root?.unmount() })
     root = undefined
     container?.remove()
@@ -340,6 +341,45 @@ describe('酉鸡 · 完整分析页', () => {
     await flush()
     expect(failedDom.textContent).toContain('有异动，复判没出来')
     expect(failedDom.textContent).toContain('模型没回应')
+  })
+
+  it('盘中异动读不到：给原因句，不显示条目固定句', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({ intraday: { state: 'unavailable', reasonCode: 'missing-block' } })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.textContent).toContain('盘中异动没读到')
+    expect(dom.textContent).toContain('异动记录读取失败，暂时显示不出来。')
+    expect(dom.textContent).not.toContain('盘中复判只作附注')
+  })
+
+  it('跨资产混合缺态：同域可用序列照画，缺的逐条标「走势：缺」，出处用真实来源名', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        charts: {
+          state: 'available', asOf: at, price: [],
+          domains: [{
+            domain: 'funding', label: '资金费率', state: 'missing', sourceLabel: '戌狗 · 衍生品 · 截至 08:00',
+            series: [
+              { key: 'funding-btc-7d', label: 'BTC 资金费率', state: 'available', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at: at, value: 2 }], valueText: '2', windowLabel: '7 天' },
+              { key: 'funding-eth-7d', label: 'ETH 资金费率', state: 'missing', points: [], valueText: null, windowLabel: '7 天', reasonText: '这版快照没有这条序列' }
+            ]
+          }]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.querySelectorAll('.rooster-domain-series')).toHaveLength(2)
+    expect(dom.querySelectorAll('.rooster-spark')).toHaveLength(1)
+    expect(dom.textContent).toContain('BTC 资金费率')
+    expect(dom.textContent).toContain('ETH 资金费率')
+    expect(dom.textContent).toContain('走势：缺')
+    expect(dom.textContent).toContain('出处：戌狗 · 衍生品 · 截至 08:00')
+    expect(dom.textContent).not.toContain('这一版冻结读数')
   })
 
   it('重新判断失败：停止等待并写原因与第 N 版没有变', async () => {

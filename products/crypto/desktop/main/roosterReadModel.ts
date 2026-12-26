@@ -152,13 +152,15 @@ export async function readRoosterRevision(
   const readings = mapReadings(
     readingsOutcome.state === 'available' ? readingsOutcome.readings : null,
     readingsOutcome.state === 'unreadable' ? readingsOutcome.reasonCode : 'missing-block',
-    language
+    language,
+    sourceByRef
   )
   const { charts, tape } = mapCharts(
     revision,
     chartsOutcome.state === 'available' ? chartsOutcome.charts : null,
     chartsOutcome.state === 'unreadable' ? chartsOutcome.reasonCode : 'missing-block',
-    language
+    language,
+    deps.timeZone
   )
   const intradayOptions = intradayOutcome.state === 'available'
     ? {

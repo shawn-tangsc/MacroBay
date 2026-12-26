@@ -107,11 +107,16 @@ export function RoosterIntradaySection({ intraday, resolveText }: Readonly<{
       <div className="rooster-panel__head">
         <div>
           <h2>{resolveText(`${BASE}.intraday.title`)}</h2>
-          <span className="rooster-panel__meta">{resolveText(`${BASE}.intraday.blockSentence`)}</span>
+          {reviews.length === 0 ? null : (
+            <span className="rooster-panel__meta">{resolveText(`${BASE}.intraday.blockSentence`)}</span>
+          )}
         </div>
       </div>
       {intraday.state === 'unavailable' ? (
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.intraday.unavailable`)}</div>
+        <div className="rooster-panel__missing">
+          <div>{resolveText(`${BASE}.intraday.unavailable`)}</div>
+          <div>{resolveText(`${BASE}.intraday.unavailableBody`)}</div>
+        </div>
       ) : reviews.length === 0 ? (
         <div className="rooster-panel__missing">{emptyText}</div>
       ) : (

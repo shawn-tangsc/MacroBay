@@ -162,6 +162,7 @@ export type RoosterMeetingView =
 export type RoosterPriceSeriesView = Readonly<{
   state: RoosterDataState
   points: readonly RoosterChartPoint[]
+  sourceLabel: string | null
   reasonCode?: string
 }>
 

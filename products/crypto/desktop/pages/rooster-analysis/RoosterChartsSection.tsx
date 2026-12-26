@@ -20,6 +20,12 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
   const locale = useShellLanguage()
   const time = useRoosterTime()
   const [range, setRange] = useState<Range>('24h')
+  const sourceLabels = charts.state === 'available'
+    ? charts.price.map((chart) => chart.ranges[range].sourceLabel).filter((label): label is string => label !== null && label !== '')
+    : []
+  const sourceLabel = sourceLabels.length === 0
+    ? resolveText(`${BASE}.common.sourceMissing`)
+    : [...new Set(sourceLabels)].join(resolveText(`${BASE}.common.separator`))
   return (
     <section className="rooster-panel rooster-price-section">
       <div className="rooster-panel__head">
@@ -107,7 +113,7 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
         </div>
       )}
       <div className="rooster-panel__source">
-        {resolveText(`${BASE}.chart.source`, { source: resolveText(`${BASE}.common.frozenSource`) })}
+        {resolveText(`${BASE}.chart.source`, { source: sourceLabel })}
       </div>
       <div className="rooster-panel__note">
         {resolveText(range === '7d' ? `${BASE}.chart.note7` : `${BASE}.chart.note`)}

@@ -9,7 +9,11 @@ export const roosterAnalysisText = {
     nav: { past: '往期定调', analysis: '完整分析' },
     page: { brand: '酉鸡 · 跨资产策略师', badge: 'CROSS-ASSET STRATEGIST', sub: '每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', listSeparator: '、', frozenSource: '这一版冻结读数', sourceAt: '{owner} · 截至 {time}', sourceNoTime: '{owner}', sourceMissing: '来源没读到' },
+    common: {
+      close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', listSeparator: '、', frozenSource: '这一版冻结读数', sourceAt: '{owner} · 截至 {time}', sourceNoTime: '{owner}', sourceMissing: '来源没读到',
+      sourceOwner: { 'market-watch': '行情', 'macro-research': '利率', derivatives: '衍生品', 'funds-ledger': '资金面', sentiment: '情绪', 'event-watch': '日程', 'market-open': '盘口' },
+      sourceGroup: { rates: '利率', usd: '美元', gold: '黄金', ndx: '纳指', derivatives: '衍生品', funds: '资金面', sentiment: '情绪', calendar: '日程', 'cross-asset': '跨资产', other: '其他读数' }
+    },
     reason: {
       notWired: '这一版没接这个数据', readFailed: '这一次没读到', noSeries: '这版快照没有这条序列',
       empty: '确实没有', closed: '休市', disabled: '未启用', unknown: '没读到（原因没记录）'
@@ -168,8 +172,24 @@ export const roosterAnalysisText = {
       drawerTitle: '版本与记录',
       evidence: {
         title: '依据', sub: '这一版生成时冻结的读数，不是模型引用清单', asOf: '数据到 {time}',
-        missing: '读不到：{reason}', cards: { rates: '利率', usd: '美元', gold: '黄金', ndx: '纳指', derivatives: '衍生品', funds: '资金流', sentiment: '情绪', other: '其他读数' },
-        unavailable: '这一版的冻结读数没读到', noReason: '没读到（原因没记录）'
+        missing: '读不到：{reason}', empty: '确实没有', closed: '休市', disabled: '未启用',
+        cards: { rates: '利率', usd: '美元', gold: '黄金', ndx: '纳指', derivatives: '资金费率 / 未平仓 / 爆仓', funds: 'ETF / 稳定币', sentiment: '恐贪 / 偏斜 / 波动率', other: '其他读数' },
+        unavailable: '这一版的冻结读数没读到', noReason: '没读到（原因没记录）',
+        units: {
+          percent: '{value}%', score: '{value} 分', index: '{value}', indexPoint: '{value}', usd: '{value} 美元',
+          pp: '{value} 个百分点', bp: '{value} 个基点', points: '{value} 点', volPoints: '{value} 波动点',
+          btc: '{value} BTC', count: '{value} 个'
+        },
+        readingNames: {
+          metricFallback: '该读数',
+          metric: {
+            'vix-index': 'VIX 波动率指数', 'dvol-index': '隐含波动率指数（DVOL）',
+            'liquidation-long-usd-24h': '24 小时多头爆仓额', 'liquidation-short-usd-24h': '24 小时空头爆仓额',
+            'liquidation-coverage-hours': '爆仓数据覆盖小时数',
+            'net-position-long-base': '最新一小时多头净头寸', 'net-position-short-base': '最新一小时空头净头寸',
+            'funding-rate-spread-pp': '跨所资金费率差', 'funding-arbitrage-venues': '费率差覆盖交易所数'
+          }
+        }
       },
       counter: { title: '最有力的反证 + 为什么仍然这么看', label: '最有力的反证', weigh: '为什么仍然这么看', none: '这一版没有反证' },
       flip: { title: '反过来会怎样', sub: '只影响下一次定调，不会改写今天这条，也不会因此通知', to: '→ 下次改{direction}', none: '这一版没有改口条件' },
@@ -196,7 +216,7 @@ export const roosterAnalysisText = {
     },
     intraday: {
       title: '盘中异动', blockSentence: '盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。',
-      failed: '复判没出来', unavailable: '盘中异动没读到',
+      failed: '复判没出来', unavailable: '盘中异动没读到', unavailableBody: '异动记录读取失败，暂时显示不出来。',
       failedReason: '复判没出来 · 原因：{reason}',
       unchanged: '原判断没有改', none: '到 {time} 没有需要复判的异动', noneWithUnchecked: '到 {time} 没有需要复判的异动（{categories}没检查）',
       notChecked: '还没检查', failedLine: '{time} 有异动，复判没出来 · 原因：{reason}',
@@ -242,7 +262,7 @@ export const roosterAnalysisText = {
       meta: '{date} · 每天 08:00 · 发布 {time} · 第 {version} 版 · 数据到 {cutoff}',
       manualMeta: '{date} · 每天 08:00 · 手动刷新 · {time} · 第 {version} 版 · 数据到 {cutoff}',
       intraday: '盘中异动 {n} 条 · 最近 {time}：{standing}',
-      intradayFailed: '盘中异动 {n} 条 · 最近一条复判没出来',
+      intradayFailed: '盘中异动 {n} 条 · 最近 {time} 复判没出来',
       intradayStandingHolds: '原判断仍成立', intradayStandingNotHolds: '原判断不成立', intradayStandingUnclear: '原判断看不清',
       missingData: '缺的数据：{text}', watch: '接下来盯什么', howLong: '看多久'
     }
@@ -251,7 +271,11 @@ export const roosterAnalysisText = {
     nav: { past: 'Past calls', analysis: 'Full analysis' },
     page: { brand: 'Rooster · Cross-asset strategist', badge: 'CROSS-ASSET STRATEGIST', sub: 'A 24-hour BTC / ETH call every day at 08:00; no orders, no account access' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}', sourceMissing: 'source not read' },
+    common: {
+      close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}', sourceMissing: 'source not read',
+      sourceOwner: { 'market-watch': 'Market data', 'macro-research': 'Rates', derivatives: 'Derivatives', 'funds-ledger': 'Flows', sentiment: 'Sentiment', 'event-watch': 'Calendar', 'market-open': 'Session' },
+      sourceGroup: { rates: 'Rates', usd: 'US dollar', gold: 'Gold', ndx: 'Nasdaq', derivatives: 'Derivatives', funds: 'Flows', sentiment: 'Sentiment', calendar: 'Calendar', 'cross-asset': 'Cross-asset', other: 'Other readings' }
+    },
     reason: {
       notWired: 'not connected in this version', readFailed: 'could not be read this time', noSeries: 'this version’s snapshot has no such series',
       empty: 'nothing there', closed: 'market closed', disabled: 'not enabled', unknown: 'not read (no reason recorded)'
@@ -410,8 +434,24 @@ export const roosterAnalysisText = {
       drawerTitle: 'Versions & record',
       evidence: {
         title: 'Evidence', sub: 'Readings frozen when this version was made, not a list of model citations', asOf: 'Data as of {time}',
-        missing: 'Could not read: {reason}', cards: { rates: 'Rates', usd: 'US dollar', gold: 'Gold', ndx: 'Nasdaq', derivatives: 'Derivatives', funds: 'Flows', sentiment: 'Sentiment', other: 'Other readings' },
-        unavailable: 'The frozen readings for this version could not be read', noReason: 'not read (no reason recorded)'
+        missing: 'Could not read: {reason}', empty: 'Nothing available', closed: 'Market closed', disabled: 'Not enabled',
+        cards: { rates: 'Rates', usd: 'US dollar', gold: 'Gold', ndx: 'Nasdaq', derivatives: 'Funding / open interest / liquidations', funds: 'ETF / stablecoins', sentiment: 'Fear & greed / skew / volatility', other: 'Other readings' },
+        unavailable: 'The frozen readings for this version could not be read', noReason: 'not read (no reason recorded)',
+        units: {
+          percent: '{value}%', score: '{value} pts', index: '{value}', indexPoint: '{value}', usd: '${value}',
+          pp: '{value} pp', bp: '{value} bp', points: '{value} pts', volPoints: '{value} vol points',
+          btc: '{value} BTC', count: '{value}'
+        },
+        readingNames: {
+          metricFallback: 'This reading',
+          metric: {
+            'vix-index': 'VIX volatility index', 'dvol-index': 'Implied volatility index (DVOL)',
+            'liquidation-long-usd-24h': 'Long liquidations, 24h', 'liquidation-short-usd-24h': 'Short liquidations, 24h',
+            'liquidation-coverage-hours': 'Liquidation data coverage (hours)',
+            'net-position-long-base': 'Latest-hour net long position (base)', 'net-position-short-base': 'Latest-hour net short position (base)',
+            'funding-rate-spread-pp': 'Funding-rate spread across venues', 'funding-arbitrage-venues': 'Venues covered by the funding-rate comparison'
+          }
+        }
       },
       counter: { title: 'Strongest counter-evidence + why the call still stands', label: 'Strongest counter-evidence', weigh: 'Why the call still stands', none: 'No counter-evidence in this version' },
       flip: { title: 'What would flip it', sub: 'Affects the next call only; today’s call is not rewritten and no notification is sent', to: '→ next call turns {direction}', none: 'No flip conditions in this version' },
@@ -438,7 +478,7 @@ export const roosterAnalysisText = {
     },
     intraday: {
       title: 'Intraday moves', blockSentence: 'Intraday re-reads are annotations only: the original call is not changed, and whether it no longer counts is still decided by its invalidation conditions.',
-      failed: 'Re-read not produced', unavailable: 'Intraday moves could not be read',
+      failed: 'Re-read not produced', unavailable: 'Intraday moves could not be read', unavailableBody: 'Reading the intraday record failed, so it cannot be shown right now.',
       failedReason: 'Re-read not produced · Reason: {reason}',
       unchanged: 'The original call is unchanged', none: 'No intraday move has needed a re-read by {time}', noneWithUnchecked: 'No intraday move has needed a re-read by {time} ({categories} not checked)',
       notChecked: 'Not checked yet', failedLine: '{time}: an intraday move occurred; the re-read was not produced · Reason: {reason}',
@@ -484,7 +524,7 @@ export const roosterAnalysisText = {
       meta: '{date} · daily 08:00 · published {time} · version {version} · data as of {cutoff}',
       manualMeta: '{date} · daily 08:00 · manual refresh · {time} · version {version} · data as of {cutoff}',
       intraday: 'Intraday moves {n} · latest {time}: {standing}',
-      intradayFailed: 'Intraday moves {n} · latest re-read not produced',
+      intradayFailed: 'Intraday moves {n} · latest re-read at {time} not produced',
       intradayStandingHolds: 'Original call still holds', intradayStandingNotHolds: 'Original call does not hold', intradayStandingUnclear: 'Original call unclear',
       missingData: 'Missing data: {text}', watch: 'What to watch next', howLong: 'How long'
     }

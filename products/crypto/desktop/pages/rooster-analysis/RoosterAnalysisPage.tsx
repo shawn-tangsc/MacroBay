@@ -307,6 +307,7 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
           </section>
         ) : today.state === 'failed' ? (
           <section className="rooster-panel">
+            {/* 平台 StateView 守卫把 error.operation-failed 定为必须带动作（白名单仅 retry）；产品设计里失败态无动作，按守卫保留真实的重新读取。 */}
             <StateView
               state="error"
               reasonCode="operation-failed"

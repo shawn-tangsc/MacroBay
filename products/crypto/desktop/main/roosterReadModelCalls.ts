@@ -6,8 +6,8 @@ import {
   observedValueLabelOf,
   verdictStatusOf,
   type ConditionSentenceLanguage
-} from '@capabilities/market-open/browser'
-import type { RecordRevision } from '@capabilities/market-open/browser'
+} from '@capabilities/market-open'
+import type { RecordRevision } from '@capabilities/market-open'
 
 import type { RoosterCallView } from '../shared/rooster/roosterAnalysis'
 import {

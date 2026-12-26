@@ -1,8 +1,8 @@
 /**
  * 酉鸡 · 产品读模型：读数卡 / 图表 / 盘中异动映射。
  */
-import { intradayAnomalyLinesOf, type ConditionSentenceLanguage } from '@capabilities/market-open/browser'
-import type { RecordRevision } from '@capabilities/market-open/browser'
+import { intradayAnomalyLinesOf, type ConditionSentenceLanguage } from '@capabilities/market-open'
+import type { RecordRevision } from '@capabilities/market-open'
 
 import type {
   RoosterChartsView,
@@ -30,9 +30,11 @@ import {
 import {
   CARD_DOMAIN,
   cardKeyOf,
+  chartSourceLabelOf,
   chartDomainLabel,
   chartSeriesLabel,
   chartWindowLabel,
+  readingValueTextOf,
   reasonTextOf,
   reasonTextOfState,
   readingsDomainLabel,
@@ -42,28 +44,37 @@ import {
   type EvidenceCardKey
 } from './roosterReadModelLabels'
 
-export function mapReadings(readings: ReadingsBlockShape | null, reasonCode: string, language: ConditionSentenceLanguage): RoosterReadingsView {
+export function mapReadings(
+  readings: ReadingsBlockShape | null,
+  reasonCode: string,
+  language: ConditionSentenceLanguage,
+  sourceByRef: ReadonlyMap<string, string>
+): RoosterReadingsView {
   if (readings === null) return { state: 'unavailable', reasonCode }
+  const sourceMissing = textOf(language, 'pages.roosterAnalysis.common.sourceMissing', '')
+  const itemViewOf = (item: ReadingsBlockShape['domains'][number]['items'][number]): RoosterReadingItemView => {
+    const labelKeyText = item.labelKey === undefined ? '' : resolveProductTextKey(language, item.labelKey)
+    const metricLabel = readingsMetricLabel(item.metric, language)
+    const subjectLabel = readingsSubjectLabel(item.subject, language)
+    const label = labelKeyText !== ''
+      ? labelKeyText
+      : subjectLabel === '' ? metricLabel : `${metricLabel} · ${subjectLabel}`
+    const resolvedSource = item.factRef === undefined ? undefined : sourceByRef.get(item.factRef)
+    return {
+      key: `${item.metric}:${item.subject}`,
+      label,
+      value: readingValueTextOf(item, language),
+      observedAt: item.observedAt ?? null,
+      sourceLabel: resolvedSource ?? sourceMissing,
+      state: 'available' as const
+    }
+  }
   const domains = readings.domains.map((domain) => ({
     domain: domain.domain,
     label: readingsDomainLabel(domain.domain, language),
     state: mapState(domain.state),
     ...(mapState(domain.state) === 'available' ? {} : { reasonText: reasonTextOfState(mapState(domain.state), language) }),
-    items: domain.items.map((item) => {
-      const rawValue = item.metric === 'event-name' && typeof item.value === 'string'
-        ? (resolveProductTextKey(language, item.value) !== '' ? resolveProductTextKey(language, item.value) : item.value)
-        : item.value
-      return {
-        key: `${item.metric}:${item.subject}`,
-        label: item.labelKey !== undefined && resolveProductTextKey(language, item.labelKey) !== ''
-          ? resolveProductTextKey(language, item.labelKey)
-          : `${readingsMetricLabel(item.metric, language)} · ${readingsSubjectLabel(item.subject, language)}`,
-        value: rawValue === null ? '—' : typeof rawValue === 'number' ? `${formatNumber(rawValue, language)}${item.unit ?? ''}` : `${rawValue}${item.unit ?? ''}`,
-        observedAt: item.observedAt ?? null,
-        sourceLabel: item.sourceLabel ?? item.sourceId ?? null,
-        state: 'available' as const
-      }
-    })
+    items: domain.items.map(itemViewOf)
   }))
   const NEW_CARD_DOMAIN: Readonly<Record<EvidenceCardKey, string>> = {
     rates: 'rates', usd: 'usd', gold: 'gold', ndx: 'nasdaq', derivatives: 'funding', funds: 'capital', sentiment: 'sentiment', other: ''
@@ -92,19 +103,7 @@ export function mapReadings(readings: ReadingsBlockShape | null, reasonCode: str
         const key = cardKeyOf(domain.domain, item)
         if (key === null) continue
         const list = cardItems.get(key) ?? []
-        const rawValue = item.metric === 'event-name' && typeof item.value === 'string'
-          ? (resolveProductTextKey(language, item.value) !== '' ? resolveProductTextKey(language, item.value) : item.value)
-          : item.value
-        list.push({
-          key: `${item.metric}:${item.subject}`,
-          label: item.labelKey !== undefined && resolveProductTextKey(language, item.labelKey) !== ''
-            ? resolveProductTextKey(language, item.labelKey)
-            : `${readingsMetricLabel(item.metric, language)} · ${readingsSubjectLabel(item.subject, language)}`,
-          value: rawValue === null ? '—' : typeof rawValue === 'number' ? `${formatNumber(rawValue, language)}${item.unit ?? ''}` : `${rawValue}${item.unit ?? ''}`,
-          observedAt: item.observedAt ?? null,
-          sourceLabel: item.sourceLabel ?? item.sourceId ?? null,
-          state: 'available'
-        })
+        list.push(itemViewOf(item))
         cardItems.set(key, list)
       }
     }
@@ -130,7 +129,8 @@ export function mapCharts(
   revision: RecordRevision,
   charts: ChartBlockShape | null,
   reasonCode: string,
-  language: ConditionSentenceLanguage
+  language: ConditionSentenceLanguage,
+  timeZone: string
 ): { charts: RoosterChartsView; tape: RoosterTapeView } {
   if (charts === null) {
     return {
@@ -138,11 +138,22 @@ export function mapCharts(
       tape: { state: 'unavailable', reasonCode }
     }
   }
+  const sourceMissing = textOf(language, 'pages.roosterAnalysis.common.sourceMissing', '')
+  const separator = textOf(language, 'pages.roosterAnalysis.common.separator', '; ')
+  const joinSources = (labels: readonly (string | null)[]): string => {
+    const resolved = [...new Set(labels.filter((label): label is string => label !== null && label !== ''))]
+    return resolved.length === 0 ? sourceMissing : resolved.join(separator)
+  }
   const priceCharts = revision.instruments.map((instrument) => {
     const find = (window: '24h' | '7d') => charts.series.find((series) => series.key === `${instrument.instrument}-${window}`)
     const mapRange = (series: ChartSeriesShape | undefined) => series === undefined
-      ? { state: 'missing' as const, points: [], reasonCode: 'no-series' }
-      : { state: mapState(series.state), points: toPoints(series.points), ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }) }
+      ? { state: 'missing' as const, points: [], sourceLabel: sourceMissing, reasonCode: 'no-series' }
+      : {
+        state: mapState(series.state),
+        points: toPoints(series.points),
+        sourceLabel: chartSourceLabelOf(series, language, timeZone) ?? sourceMissing,
+        ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
+      }
     return {
       instrument: instrument.instrument,
       symbol: instrument.priceBasis.symbol,
@@ -154,10 +165,12 @@ export function mapCharts(
   })
   const domainMap = new Map<string, RoosterDomainChartView['series'][number][]>()
   const domainReason = new Map<string, string | undefined>()
+  const domainSources = new Map<string, (string | null)[]>()
   for (const series of charts.series) {
     if (/^(btc|eth)-(24h|7d)$/u.test(series.key)) continue
     const domain = series.key.split('-')[0] ?? series.key
     const list = domainMap.get(domain) ?? []
+    const sourceList = domainSources.get(domain) ?? []
     const last = series.points[series.points.length - 1]
     list.push({
       key: series.key,
@@ -170,6 +183,8 @@ export function mapCharts(
       ...(mapState(series.state) === 'available' ? {} : { reasonText: reasonTextOf(series.reasonCode, language) })
     })
     domainMap.set(domain, list)
+    sourceList.push(chartSourceLabelOf(series, language, timeZone))
+    domainSources.set(domain, sourceList)
     if (series.reasonCode !== undefined) domainReason.set(domain, series.reasonCode)
   }
   const domains: readonly RoosterDomainChartView[] = [...domainMap.entries()].map(([domain, series]) => ({
@@ -177,16 +192,18 @@ export function mapCharts(
     label: chartDomainLabel(domain, language),
     state: series.every((entry) => entry.state === 'available') ? 'available' : 'missing',
     series,
-    sourceLabel: null,
+    sourceLabel: joinSources(domainSources.get(domain) ?? []),
     ...(domainReason.get(domain) === undefined ? {} : { reasonCode: domainReason.get(domain) }),
     ...(series.every((entry) => entry.state === 'available') ? {} : { reasonText: reasonTextOf(domainReason.get(domain), language) })
   }))
   const tiles: RoosterTapeTileView[] = []
+  const tapeSources: (string | null)[] = []
   const pushTile = (key: string, series: ChartSeriesShape | undefined): void => {
     const points = series === undefined ? [] : toPoints(series.points)
     const last = points[points.length - 1]
     const first = points[0]
     const change = last === undefined || first === undefined || first.value === 0 ? null : (last.value / first.value - 1) * 100
+    if (series !== undefined) tapeSources.push(chartSourceLabelOf(series, language, timeZone))
     tiles.push({
       key,
       label: TAPE_LABEL[key]?.[language] ?? textOf(language, 'pages.roosterAnalysis.chartLabels.other', key),
@@ -206,7 +223,7 @@ export function mapCharts(
   }
   return {
     charts: { state: 'available', asOf: charts.asOf, price: priceCharts, domains },
-    tape: { state: 'available', asOf: charts.asOf, sourceLabel: null, tiles }
+    tape: { state: 'available', asOf: charts.asOf, sourceLabel: joinSources(tapeSources), tiles }
   }
 }
 
@@ -266,4 +283,3 @@ export function mapIntraday(
   })
   return { state: 'available', checked, lastCheckedAt, uncheckedCategories, reviews }
 }
-

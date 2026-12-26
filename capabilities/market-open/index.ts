@@ -70,7 +70,9 @@ export {
   conditionSentenceOf,
   conditionTriggerPhraseOf,
   observedValueLabelOf,
-  readingDisplayNameOf
+  readingDisplayNameOf,
+  type ConditionLevelsForSentence,
+  type ConditionSentenceLanguage
 } from './contracts/conditionSentence'
 export {
   MARKET_OPEN_SLOT_ID,

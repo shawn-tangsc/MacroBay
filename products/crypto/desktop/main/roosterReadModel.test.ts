@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { RecordRevision } from '@capabilities/market-open/browser'
+import type { RecordRevision } from '@capabilities/market-open'
 
 import { readRoosterRecords, readRoosterRevision, readRoosterToday, type MarketOpenReadPortShape, type RoosterReadDeps } from './roosterReadModel'
 
@@ -397,7 +397,7 @@ describe('酉鸡产品读模型', () => {
     }
     const view = await readRoosterRevision({ ...depsOf(port), getLanguage: async () => 'en-US' }, { recordId: 'rec-1', version: 1 })
     if (view?.readings.state === 'available') {
-      expect(view.readings.cards.map((card) => card.label)).toEqual(['Rates', 'US dollar', 'Gold', 'Nasdaq', 'Derivatives', 'Flows', 'Sentiment'])
+      expect(view.readings.cards.map((card) => card.label)).toEqual(['Rates', 'US dollar', 'Gold', 'Nasdaq', 'Funding / open interest / liquidations', 'ETF / stablecoins', 'Fear & greed / skew / volatility'])
       expect(view.readings.domains.find((domain) => domain.domain === 'calendar')?.label).toBe('Calendar')
     }
   })
@@ -436,6 +436,136 @@ describe('酉鸡产品读模型', () => {
       expect(view.readings.cards.find((card) => card.key === 'ndx')?.items).toHaveLength(1)
       expect(view.readings.cards.find((card) => card.key === 'other')?.items[0]?.label).toContain('BTC')
       expect(view.readings.domains.find((domain) => domain.domain === 'calendar')?.label).toBe('日程')
+    }
+  })
+
+  it('依据读数：单位按读者语言、枚举翻读者词、缺失 metric 有中英名、出处走来源映射', async () => {
+    const port: MarketOpenReadPortShape = {
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, domains: [
+        { domain: 'rates', state: 'available', items: [
+          { metric: 'us-10y-yield', subject: 'us-treasury', value: 4.28, unit: 'percent', factRef: 'f-rates' },
+          { metric: 'unmapped-metric', subject: 'unmapped-subject', value: 3, unit: 'percent' }
+        ] },
+        { domain: 'usd', state: 'available', items: [{ metric: 'dollar-index-level', subject: 'usd-index', value: 103.4, unit: 'index-point' }] },
+        { domain: 'gold', state: 'available', items: [{ metric: 'gold-price-usd-oz', subject: 'gold', value: 2650, unit: 'USD/oz' }] },
+        { domain: 'nasdaq', state: 'available', items: [{ metric: 'price-return-24h', subject: 'USTEC', value: 1.2, unit: 'percent' }] },
+        { domain: 'funding', state: 'available', items: [
+          { metric: 'funding-rate-percent', subject: 'BTC', value: 0.007514, unit: 'percent' },
+          { metric: 'positioning-state', subject: 'BTC', value: 'long-crowded' },
+          { metric: 'liquidation-long-usd-24h', subject: 'BTC', value: 240000000, unit: 'USD' },
+          { metric: 'liquidation-short-usd-24h', subject: 'BTC', value: 120000000, unit: 'USD' },
+          { metric: 'liquidation-coverage-hours', subject: 'BTC', value: 23 },
+          { metric: 'net-position-long-base', subject: 'BTC', value: 1234.5, unit: 'BTC' },
+          { metric: 'net-position-short-base', subject: 'BTC', value: 456.7, unit: 'BTC' },
+          { metric: 'funding-rate-spread-pp', subject: 'BTC', value: 0.05, unit: 'pp' },
+          { metric: 'funding-arbitrage-venues', subject: 'BTC', value: 3 }
+        ] },
+        { domain: 'capital', state: 'available', items: [
+          { metric: 'etf-net-flow-usd', subject: 'BTC', value: 240000000, unit: 'USD' },
+          { metric: 'current-usd', subject: 'stablecoins', value: 300000000000, unit: 'USD' }
+        ] },
+        { domain: 'sentiment', state: 'available', items: [
+          { metric: 'fear-greed-index', subject: 'market', value: 42, unit: 'score' },
+          { metric: 'fear-greed-band', subject: 'market', value: 'greed' },
+          { metric: 'fear-greed-change-points', subject: 'market', value: 7, unit: 'points' },
+          { metric: 'vix-index', subject: 'market', value: 18.5, unit: 'index' },
+          { metric: 'dvol-index', subject: 'BTC', value: 52.3, unit: 'index' }
+        ] }
+      ], facts: [{ factRef: 'f-rates', group: 'rates', metric: 'us-10y-yield', subject: 'us-treasury', owner: 'macro-research', sourceId: 'fred', observedAt: at }] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }
+    const view = await readRoosterRevision(depsOf(port), { recordId: 'rec-1', version: 1 })
+    expect(view?.readings.state).toBe('available')
+    if (view?.readings.state !== 'available') return
+    expect(view.readings.cards.map((card) => card.label)).toEqual(['利率', '美元', '黄金', '纳指', '资金费率 / 未平仓 / 爆仓', 'ETF / 稳定币', '恐贪 / 偏斜 / 波动率'])
+    const items = new Map(view.readings.cards.flatMap((card) => card.items.map((item) => [item.key, item] as const)))
+    expect(items.get('us-10y-yield:us-treasury')?.value).toBe('4.28%')
+    expect(items.get('us-10y-yield:us-treasury')?.sourceLabel).toBe('辰龙 · 利率 · 截至 08:00')
+    expect(items.get('unmapped-metric:unmapped-subject')).toMatchObject({ label: '该读数', value: '3%', sourceLabel: '来源没读到' })
+    expect(items.get('dollar-index-level:usd-index')?.value).toBe('103.4')
+    expect(items.get('gold-price-usd-oz:gold')?.value).toBe('2,650')
+    expect(items.get('price-return-24h:USTEC')).toMatchObject({ label: '24 小时价格收益', value: '1.2%' })
+    expect(items.get('funding-rate-percent:BTC')?.value).toBe('0.007514%')
+    expect(items.get('positioning-state:BTC')).toMatchObject({ label: '持仓与费率组合态 · BTC', value: '多头拥挤' })
+    expect(items.get('liquidation-long-usd-24h:BTC')).toMatchObject({ label: '24 小时多头爆仓额 · BTC', value: '240,000,000 美元' })
+    expect(items.get('liquidation-short-usd-24h:BTC')).toMatchObject({ label: '24 小时空头爆仓额 · BTC', value: '120,000,000 美元' })
+    expect(items.get('liquidation-coverage-hours:BTC')).toMatchObject({ label: '爆仓数据覆盖小时数 · BTC', value: '23' })
+    expect(items.get('net-position-long-base:BTC')).toMatchObject({ label: '最新一小时多头净头寸 · BTC', value: '1,234.5 BTC' })
+    expect(items.get('net-position-short-base:BTC')).toMatchObject({ label: '最新一小时空头净头寸 · BTC', value: '456.7 BTC' })
+    expect(items.get('funding-rate-spread-pp:BTC')).toMatchObject({ label: '跨所资金费率差 · BTC', value: '0.05 个百分点' })
+    expect(items.get('funding-arbitrage-venues:BTC')).toMatchObject({ label: '费率差覆盖交易所数 · BTC', value: '3' })
+    expect(items.get('etf-net-flow-usd:BTC')?.value).toBe('240,000,000 美元')
+    expect(items.get('current-usd:stablecoins')?.value).toBe('300,000,000,000 美元')
+    expect(items.get('fear-greed-index:market')?.value).toBe('42 分')
+    expect(items.get('fear-greed-band:market')?.value).toBe('贪婪')
+    expect(items.get('fear-greed-change-points:market')?.value).toBe('7 点')
+    expect(items.get('vix-index:market')).toMatchObject({ label: 'VIX 波动率指数 · 市场', value: '18.5' })
+    expect(items.get('dvol-index:BTC')).toMatchObject({ label: '隐含波动率指数（DVOL） · BTC', value: '52.3' })
+    for (const item of items.values()) {
+      expect(item.label).not.toContain('liquidation-long-usd-24h')
+      expect(item.label).not.toContain('vix-index')
+      expect(item.label).not.toContain('dvol-index')
+      expect(item.value).not.toMatch(/percent|score|index-point|long-crowded|\bgreed\b/u)
+    }
+    const english = await readRoosterRevision({ ...depsOf(port), getLanguage: async () => 'en-US' }, { recordId: 'rec-1', version: 1 })
+    if (english?.readings.state === 'available') {
+      const enItems = new Map(english.readings.cards.flatMap((card) => card.items.map((item) => [item.key, item] as const)))
+      expect(enItems.get('vix-index:market')?.label).toBe('VIX volatility index · Market')
+      expect(enItems.get('fear-greed-band:market')?.value).toBe('Greed')
+      expect(enItems.get('fear-greed-index:market')?.value).toBe('42 pts')
+      expect(enItems.get('liquidation-long-usd-24h:BTC')?.label).toBe('Long liquidations, 24h · BTC')
+      expect(enItems.get('liquidation-long-usd-24h:BTC')?.value).toBe('$240,000,000')
+      expect(enItems.get('gold-price-usd-oz:gold')?.value).toBe('2,650')
+      expect(enItems.get('current-usd:stablecoins')?.value).toBe('$300,000,000,000')
+      expect(enItems.get('funding-rate-spread-pp:BTC')?.value).toBe('0.05 pp')
+    }
+  })
+
+  it('图表出处：owner/sourceId/priceBasis/observedAt 出真实来源名，解析不到写来源没读到；同域混合缺态保留可用序列', async () => {
+    const points = [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at: '2026-12-26T00:00:00.000Z', value: 2 }]
+    const base = revision()
+    const btcInstrument = base.instruments[0]!
+    const bothInstruments = revision({ instruments: [btcInstrument, { ...btcInstrument, instrument: 'eth' }] })
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: bothInstruments, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [
+        { key: 'btc-24h', state: 'available', owner: 'market-watch', sourceId: 'binance-spot-market', observedAt: at, points },
+        { key: 'btc-7d', state: 'available', owner: 'market-watch', observedAt: at, priceBasis: { sourceId: 'binance-spot-market', symbol: 'BTCUSDT', kind: 'spot' }, points },
+        { key: 'eth-24h', state: 'available', owner: 'market-watch', sourceId: 'binance-spot-market', observedAt: at, points },
+        { key: 'eth-7d', state: 'missing', owner: 'market-watch', reasonCode: 'series-empty', points: [] },
+        { key: 'funding-btc-7d', state: 'available', owner: 'derivatives', sourceId: 'binance-futures-positioning', observedAt: at, points },
+        { key: 'funding-eth-7d', state: 'missing', owner: 'derivatives', reasonCode: 'derivatives-funding-empty', points: [] },
+        { key: 'ust10-30d', state: 'available', owner: 'macro-research', sourceId: 'fred-rates-liquidity', observedAt: at, points },
+        { key: 'dxy-7d', state: 'missing', owner: 'market-watch', reasonCode: 'dxy-empty', points: [] }
+      ] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.charts.state).toBe('available')
+    expect(view?.tape.state).toBe('available')
+    if (view?.charts.state === 'available') {
+      const btc = view.charts.price.find((entry) => entry.instrument === 'btc')
+      const eth = view.charts.price.find((entry) => entry.instrument === 'eth')
+      expect(btc?.ranges['24h'].sourceLabel).toBe('子鼠 · 行情 · 截至 08:00')
+      expect(btc?.ranges['7d'].sourceLabel).toBe('子鼠 · 行情 · 截至 08:00')
+      expect(eth?.ranges['24h'].sourceLabel).toBe('子鼠 · 行情 · 截至 08:00')
+      expect(eth?.ranges['7d'].sourceLabel).toBe('来源没读到')
+      const funding = view.charts.domains.find((domain) => domain.domain === 'funding')
+      expect(funding?.state).toBe('missing')
+      expect(funding?.series).toHaveLength(2)
+      expect(funding?.series.map((entry) => entry.state)).toEqual(['available', 'missing'])
+      expect(funding?.sourceLabel).toBe('戌狗 · 衍生品 · 截至 08:00')
+      expect(view.charts.domains.find((domain) => domain.domain === 'ust10')?.sourceLabel).toBe('辰龙 · 利率 · 截至 08:00')
+      expect(view.charts.domains.find((domain) => domain.domain === 'dxy')?.sourceLabel).toBe('来源没读到')
+    }
+    if (view?.tape.state === 'available') {
+      expect(view.tape.sourceLabel).toBe('子鼠 · 行情 · 截至 08:00；辰龙 · 利率 · 截至 08:00')
     }
   })
 

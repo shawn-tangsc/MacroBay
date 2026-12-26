@@ -4,9 +4,9 @@
  * 只比较当前版与上一版（同 recordId 的 version-1）；首版没有上一版，调用方不调用本函数。
  * 只陈述变化：方向 / 建议投入 / 起点价 / 上下方价位 / 失效条件 / 主要理由 / 有多确定。
  */
-import type { RecordRevision } from '@capabilities/market-open/browser'
+import type { RecordRevision } from '@capabilities/market-open'
 
-import { conditionSentenceOf, type ConditionLevelsForSentence, type ConditionSentenceLanguage } from '@capabilities/market-open/browser'
+import { conditionSentenceOf, type ConditionLevelsForSentence, type ConditionSentenceLanguage } from '@capabilities/market-open'
 
 type Instrument = RecordRevision['instruments'][number]
 type Horizon = Instrument['horizons'][number]

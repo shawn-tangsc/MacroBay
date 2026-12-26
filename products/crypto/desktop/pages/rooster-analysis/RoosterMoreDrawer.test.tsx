@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { RoosterCallView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
+import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
 import { RoosterMoreDrawer } from './RoosterMoreDrawer'
 
 let container: HTMLDivElement | undefined
@@ -25,6 +26,7 @@ const resolveText = (key: string, params?: Readonly<Record<string, string | numb
   const value = key.split('.').at(-1) ?? key
   return params === undefined ? value : `${value}(${Object.values(params).join(',')})`
 }
+const zh = (key: string, params?: Readonly<Record<string, string | number>>): string => resolveProductTextKey('zh-CN', key, params)
 
 function call(overrides: Partial<RoosterCallView> = {}): RoosterCallView {
   return {
@@ -86,5 +88,28 @@ describe('酉鸡版本与记录抽屉', () => {
     expect(toggle).toBeDefined()
     act(() => { toggle?.click() })
     expect(document.body.textContent).toContain('BTC：24 小时 看跌 → 看涨')
+  })
+
+  it('依据卡：empty/closed/disabled 有文案；每项出处显示来源名', async () => {
+    const base = revision()
+    const rich: RoosterRevisionView = {
+      ...base,
+      readings: {
+        state: 'available', asOf: at, domains: [],
+        cards: [
+          { key: 'rates', label: '利率', state: 'available', items: [{ key: 'us-10y-yield:us-treasury', label: '美债 10 年期收益率 · 美债利率', value: '4.28%', observedAt: at, sourceLabel: '辰龙 · 利率 · 截至 08:00', state: 'available' }] },
+          { key: 'usd', label: '美元', state: 'empty', items: [] },
+          { key: 'gold', label: '黄金', state: 'closed', items: [] },
+          { key: 'ndx', label: '纳指', state: 'disabled', items: [] }
+        ]
+      }
+    }
+    mount(createElement(RoosterMoreDrawer, { open: true, onClose: () => undefined, revision: rich, resolveText: zh }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('确实没有')
+    expect(text).toContain('休市')
+    expect(text).toContain('未启用')
+    expect(text).toContain('辰龙 · 利率 · 截至 08:00')
   })
 })

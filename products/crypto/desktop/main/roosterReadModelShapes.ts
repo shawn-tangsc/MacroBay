@@ -1,9 +1,9 @@
 /**
  * 酉鸡 · 产品读模型：主进程读口形状与公共小工具。
  */
-import type { RecordRevision } from '@capabilities/market-open/browser'
+import type { RecordRevision } from '@capabilities/market-open'
 import type { RoosterChartPoint } from '../shared/rooster/roosterAnalysis'
-import type { ConditionLevelsForSentence, ConditionSentenceLanguage } from '@capabilities/market-open/browser'
+import type { ConditionLevelsForSentence, ConditionSentenceLanguage } from '@capabilities/market-open'
 
 export type Direction = 'bullish' | 'bearish' | 'range' | 'no-call'
 export type Allocation = 'less' | 'normal' | 'more'
@@ -112,9 +112,11 @@ export type ChartSeriesShape = Readonly<{
   key: string
   state: 'available' | 'missing' | 'stale' | 'closed' | 'disabled'
   reasonCode?: string
+  owner?: string
   sourceId?: string
   observedAt?: string
   resolution?: string
+  priceBasis?: Readonly<{ sourceId: string; symbol: string; kind: 'spot' | 'perp' }>
   points: readonly Readonly<{ at: string; value: number }>[]
 }>
 

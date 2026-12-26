@@ -151,7 +151,9 @@ function DrawerBody({ revision, resolveText }: Readonly<{ revision: RoosterRevis
       cutoff: time.time(revision.dataCutoff)
     })
   const intraday = revision.intraday.state === 'available' ? revision.intraday : null
-  const latest = intraday?.reviews.at(-1)
+  const latest = intraday === null || intraday.reviews.length === 0
+    ? undefined
+    : [...intraday.reviews].sort((left, right) => Date.parse(right.triggeredAt) - Date.parse(left.triggeredAt))[0]
   const standingText = latest === undefined || latest.status === 'failed' || latest.standing.length === 0
     ? null
     : latest.standing.some((entry) => entry.verdict === 'not-holds')
@@ -168,7 +170,10 @@ function DrawerBody({ revision, resolveText }: Readonly<{ revision: RoosterRevis
       {revision.calls.map((call) => <DrawerCall key={call.instrument} call={call} resolveText={resolveText} />)}
       {intraday === null || intraday.reviews.length === 0 ? null : latest === undefined || latest.status === 'failed' || standingText === null ? (
         <div className="rooster-drawer__intraday">
-          {resolveText(`${BASE}.drawer.intradayFailed`, { n: intraday.reviews.length })}
+          {resolveText(`${BASE}.drawer.intradayFailed`, {
+            n: intraday.reviews.length,
+            time: time.time(latest?.triggeredAt ?? intraday.lastCheckedAt ?? '')
+          })}
         </div>
       ) : (
         <div className="rooster-drawer__intraday">
@@ -233,6 +238,7 @@ export function RoosterTaskDetailContent({ detail, workKey, resolveText, client 
   if (state === 'failed') {
     return (
       <div className="rooster-drawer">
+        {/* 平台 StateView 守卫把 error.operation-failed 定为必须带动作（白名单仅 retry）；产品设计里失败态无动作，按守卫保留真实的重新读取。 */}
         <StateView
           state="error"
           reasonCode="operation-failed"

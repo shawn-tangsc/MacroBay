@@ -115,4 +115,35 @@ describe('酉鸡任务抽屉内容', () => {
     expect(dom.textContent).toContain('intraday')
     expect(dom.textContent).toContain('foot')
   })
+
+  it('盘中异动摘要取最新一条复判；最新复判失败时带最近时刻与失败句', async () => {
+    const olderAt = '2026-12-26T02:00:00.000Z'
+    const newerAt = '2026-12-26T06:00:00.000Z'
+    const review = (reviewId: string, triggeredAt: string, status: 'succeeded' | 'failed', verdict: 'holds' | 'not-holds') => status === 'failed'
+      ? { reviewId, triggeredAt, anomalies: [], happened: '', implication: '', standing: [], watchNext: '', dataCutoff: triggeredAt, status: 'failed' as const, failureCode: 'analysis-provider-error' }
+      : { reviewId, triggeredAt, anomalies: [], happened: 'h', implication: 'i', standing: [{ instrument: 'btc' as const, verdict }], watchNext: 'w', dataCutoff: triggeredAt, status: 'succeeded' as const }
+    const newestSucceeded = {
+      revision: vi.fn(async () => revision({
+        intraday: { state: 'available', checked: true, lastCheckedAt: newerAt, uncheckedCategories: [], reviews: [review('new', newerAt, 'succeeded', 'holds'), review('old', olderAt, 'succeeded', 'not-holds')] }
+      }))
+    } as unknown as RoosterClient
+    const dom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1 }, resolveText, client: newestSucceeded }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(dom.textContent).toContain('intradayStandingHolds')
+    expect(dom.textContent).not.toContain('intradayStandingNotHolds')
+    act(() => { root?.unmount() })
+    root = undefined
+    container?.remove()
+    container = undefined
+    const newestFailed = {
+      revision: vi.fn(async () => revision({
+        intraday: { state: 'available', checked: true, lastCheckedAt: newerAt, uncheckedCategories: [], reviews: [review('new', newerAt, 'failed', 'holds'), review('old', olderAt, 'succeeded', 'holds')] }
+      }))
+    } as unknown as RoosterClient
+    const failedDom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1 }, resolveText, client: newestFailed }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(failedDom.textContent).toContain('intradayFailed(2,')
+    expect(failedDom.textContent).not.toContain('intradayFailed(2,)')
+    expect(failedDom.textContent).not.toMatch(/intraday\(2,/u)
+  })
 })

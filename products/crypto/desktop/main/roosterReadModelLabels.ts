@@ -1,8 +1,9 @@
 /**
  * 酉鸡 · 产品读模型的读者标签与来源名。
  */
-import type { ConditionSentenceLanguage } from '@capabilities/market-open/browser'
+import type { ConditionSentenceLanguage } from '@capabilities/market-open'
 import { formatProductText, resolveProductTextKey } from '../shared/i18n/productTextTable'
+import { formatNumber } from './roosterReadModelShapes'
 
 export function textOf(language: ConditionSentenceLanguage, key: string, fallback: string): string {
   const text = resolveProductTextKey(language, key)
@@ -61,27 +62,46 @@ export function readingSourceLabelOf(
     ? ''
     : textOf(language, `pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${OWNER_ZODIAC[fact.owner] ?? fact.owner}`, '')
   const groupKey = GROUP_CARD[fact.group] ?? fact.group
-  const group = groupKey === 'calendar'
-    ? readingsDomainLabel('calendar', language)
-    : groupKey === 'cross-asset'
-      ? readingsDomainLabel('cross-asset', language)
-      : textOf(language, `pages.roosterAnalysis.more.evidence.cards.${groupKey}`, groupKey)
+  const group = textOf(language, `pages.roosterAnalysis.common.sourceGroup.${groupKey}`, '')
   const head = [owner, group].filter((part) => part !== '').join(' · ')
   if (fact.observedAt === undefined) {
     return formatProductText(textOf(language, 'pages.roosterAnalysis.common.sourceNoTime', '{owner}'), { owner: head })
   }
-  const parsed = Date.parse(fact.observedAt)
-  let time = ''
-  if (Number.isFinite(parsed)) {
-    try {
-      time = new Intl.DateTimeFormat(language, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(parsed))
-    } catch {
-      time = ''
-    }
-  }
+  const time = sourceTimeOf(fact.observedAt, language, timeZone)
   return time === ''
     ? formatProductText(textOf(language, 'pages.roosterAnalysis.common.sourceNoTime', '{owner}'), { owner: head })
     : formatProductText(textOf(language, 'pages.roosterAnalysis.common.sourceAt', '{owner} · 截至 {time}'), { owner: head, time })
+}
+
+function sourceTimeOf(instant: string, language: ConditionSentenceLanguage, timeZone: string): string {
+  const parsed = Date.parse(instant)
+  if (!Number.isFinite(parsed)) return ''
+  try {
+    return new Intl.DateTimeFormat(language, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(parsed))
+  } catch {
+    return ''
+  }
+}
+
+/** 图表序列的来源读者名：owner（生肖 + 类目）+ sourceId + observedAt；解析不到返回 null（调用方写「来源没读到」）。 */
+export function chartSourceLabelOf(
+  series: Readonly<{ owner?: string; sourceId?: string; observedAt?: string; priceBasis?: Readonly<{ sourceId: string }> }>,
+  language: ConditionSentenceLanguage,
+  timeZone: string
+): string | null {
+  const owner = series.owner
+  const sourceId = series.sourceId ?? series.priceBasis?.sourceId
+  if (owner === undefined || sourceId === undefined || sourceId === '') return null
+  const zodiacKey = OWNER_ZODIAC[owner]
+  if (zodiacKey === undefined) return null
+  const zodiac = textOf(language, `pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${zodiacKey}`, '')
+  const category = textOf(language, `pages.roosterAnalysis.common.sourceOwner.${owner}`, '')
+  if (zodiac === '' || category === '') return null
+  const head = `${zodiac} · ${category}`
+  if (series.observedAt === undefined) return head
+  const time = sourceTimeOf(series.observedAt, language, timeZone)
+  if (time === '') return head
+  return formatProductText(textOf(language, 'pages.roosterAnalysis.common.sourceAt', '{owner} · 截至 {time}'), { owner: head, time })
 }
 
 export function directionLabel(direction: string, language: ConditionSentenceLanguage): string {
@@ -101,11 +121,80 @@ export function readingsDomainLabel(domain: string, language: ConditionSentenceL
 }
 
 export function readingsMetricLabel(metric: string, language: ConditionSentenceLanguage): string {
-  return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.metric.${metric}`, metric)
+  const rooster = resolveProductTextKey(language, `pages.roosterAnalysis.more.evidence.readingNames.metric.${metric}`)
+  if (rooster !== '') return rooster
+  const shared = resolveProductTextKey(language, `pages.intelligence.portal.analysisWorkspace.readableNames.metric.${metric}`)
+  if (shared !== '') return shared
+  return textOf(language, 'pages.roosterAnalysis.more.evidence.readingNames.metricFallback', '')
 }
 
 export function readingsSubjectLabel(subject: string, language: ConditionSentenceLanguage): string {
-  return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.subject.${subject}`, subject)
+  return resolveProductTextKey(language, `pages.intelligence.portal.analysisWorkspace.readableNames.subject.${subject}`)
+}
+
+function enumLabelOf(kind: string, value: string, language: ConditionSentenceLanguage): string {
+  const resolved = resolveProductTextKey(language, `pages.intelligence.portal.analysisWorkspace.readableNames.${kind}.${value}`)
+  return resolved === '' ? textOf(language, 'pages.roosterAnalysis.common.dash', '—') : resolved
+}
+
+function unitKeyOf(unit: string | undefined): string | null {
+  const normalized = (unit ?? '').trim().toLowerCase()
+  if (normalized === '' || normalized === 'null') return null
+  if (normalized === 'percent' || normalized === 'relative-percent' || normalized === '%') return 'percent'
+  if (normalized === 'score') return 'score'
+  if (normalized === 'index') return 'index'
+  if (normalized === 'index-point') return 'indexPoint'
+  if (normalized === 'usd') return 'usd'
+  if (normalized === 'pp' || normalized === 'percentage-points') return 'pp'
+  if (normalized === 'bp') return 'bp'
+  if (normalized === 'points') return 'points'
+  if (normalized === 'vol-points') return 'volPoints'
+  if (normalized === 'btc') return 'btc'
+  if (normalized === 'eth') return 'eth'
+  if (normalized === 'count') return 'count'
+  return null
+}
+
+/** 依据读数的数字按 unit 与读者语言格式化（同一张 units 表）；认不出的 unit 只写数字，不打印原始 unit 串。 */
+function readingNumberText(value: number, unit: string | undefined, language: ConditionSentenceLanguage): string {
+  const key = unitKeyOf(unit)
+  if (key === null) return formatNumber(value, language, 2)
+  if (key === 'eth') return `${formatNumber(value, language, 2)} ETH`
+  if (key === 'usd' && language === 'en-US') {
+    return `${value < 0 ? '-' : ''}$${formatNumber(Math.abs(value), language, 2)}`
+  }
+  const template = textOf(language, `pages.roosterAnalysis.more.evidence.units.${key}`, '{value}')
+  const digits = key === 'percent' ? 6 : key === 'index' || key === 'indexPoint' ? 2 : 2
+  return formatProductText(template, { value: formatNumber(value, language, digits) })
+}
+
+/** 依据读数的一项：单位按读者语言渲染，枚举翻成读者词，内部单位 / 枚举码不上屏。 */
+export function readingValueTextOf(
+  item: Readonly<{ metric: string; value: number | string | null; unit?: string }>,
+  language: ConditionSentenceLanguage
+): string {
+  const value = item.value
+  if (value === null) return '—'
+  if (typeof value === 'string') {
+    switch (item.metric) {
+      case 'event-name': {
+        const resolved = resolveProductTextKey(language, value)
+        return resolved === '' ? value : resolved
+      }
+      case 'lifecycle-state':
+        return enumLabelOf('lifecycleState', value, language)
+      case 'comparability':
+        return enumLabelOf('comparability', value, language)
+      case 'positioning-state':
+        return enumLabelOf('positioningState', value, language)
+      case 'fear-greed-band':
+      case 'fear-greed-previous-band':
+        return enumLabelOf('fearGreedBand', value, language)
+      default:
+        return value
+    }
+  }
+  return readingNumberText(value, item.unit, language)
 }
 
 
