@@ -19,6 +19,7 @@ export function OxWorkbenchQueuePanel(props: Readonly<{ rows: readonly OxQueueRo
         <div className="meta hint-meta">{q.hint}</div>
       </div>
       <div className={empty ? 'queue-body is-empty' : 'queue-body'} id="queueBody">
+        {/* state-ternary: reviewed — 错误/加载句只是附注；队列行始终按 props.rows 映射渲染，不按状态位隐藏内容。 */}
         {props.state === 'error' ? <div className="ox-wb-empty">{q.unreadable}</div> : null}
         {props.state === 'loading' && props.rows.length === 0 ? <div className="ox-wb-empty">{q.loading}</div> : null}
         {empty ? <QueueEmpty message={q.empty} /> : null}
@@ -182,6 +183,7 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
   const fill = (template: string, n: number): string => template.replace('{count}', String(n))
   const standardPanel = (
     <div className="ev-detail">
+      {/* state-ternary: reviewed — 加载/错误/空句只在 count === 0 时做附注；事件内容由 count > 0 按数据长度渲染。 */}
       {props.state === 'loading' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.loading}</div></div> : null}
       {props.state === 'error' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.unreadable}</div></div> : null}
       {props.state === 'ready' && count === 0 ? <div className="evd-col evd-col-only"><div className="ox-wb-empty">{e.empty}</div></div> : null}
@@ -195,6 +197,7 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
                   <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
                     <span className="t">{row.time}</span>
                     <span className="c">{row.region}</span>
+                    {/* state-ternary: reviewed — row.status 只选择已渲染行的圆点色与状态词，不决定行或整块内容是否出现。 */}
                     <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
                     <span className="k">{row.kind}</span>
                     <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
@@ -211,6 +214,7 @@ export function OxWorkbenchEventsPanel(props: Readonly<{
                   <button className="evd-row" type="button" key={row.key} onClick={(event) => props.onOpen(event.currentTarget)}>
                     <span className="t">{row.time}</span>
                     <span className="c">{row.region}</span>
+                    {/* state-ternary: reviewed — row.status 只选择已渲染行的圆点色与状态词，不决定行或整块内容是否出现。 */}
                     <span className="n"><i className={`dot ${row.status === 'released' ? 'g' : 'o'}`} /><b>{row.name}</b></span>
                     <span className="k">{row.kind}</span>
                     <span className="s">{row.status === 'released' ? e.statusReleased : e.statusScheduled}</span>
