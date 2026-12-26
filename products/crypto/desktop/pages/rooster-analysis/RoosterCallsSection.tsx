@@ -48,9 +48,19 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
   const allocation = call.allocation24h === null ? null : resolveText(`${BASE}.alloc.${call.allocation24h}`)
   const undetermined = call.invalidation.find((entry) => entry.checkState === 'undetermined')
   const hasLevels = call.startPrice !== null || call.keyLevels.above !== null || call.keyLevels.below !== null
-  const lastLine = call.changeSinceLast.kind === 'flip' || call.changeSinceLast.kind === 'hold'
-    ? call.changeSinceLast.text
-    : resolveText(`${BASE}.more.compare.${call.changeSinceLast.kind}`)
+  const lastLine = call.changeSinceLast.kind === 'hold' && call.changeSinceLast.allocationChanged
+    ? `${resolveText(`${BASE}.more.compare.holdAlloc`)}${call.changeSinceLast.text === '' ? '' : ` · ${call.changeSinceLast.text}`}`
+    : call.changeSinceLast.kind === 'flip' || call.changeSinceLast.kind === 'hold'
+      ? call.changeSinceLast.text
+      : resolveText(`${BASE}.more.compare.${call.changeSinceLast.kind}`)
+  const observedText = call.statusDetail === null
+    ? ''
+    : call.statusDetail.observedValue === null
+      ? resolveText(`${BASE}.call.noData`)
+      : resolveText(
+        call.statusDetail.observedKind === 'reading' ? `${BASE}.call.observedReading` : `${BASE}.call.observedPrice`,
+        { value: formatRoosterPrice(call.statusDetail.observedValue, locale) }
+      )
   return (
     <article className={`rooster-call rooster-call--${call.direction24h}`}>
       <div className="rooster-call__head">
@@ -85,7 +95,7 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
         </div>
       ) : null}
       <div className="rooster-call__line">
-        <em>{resolveText(`${BASE}.call.why`)}</em>：{call.why}
+        <em>{resolveText(`${BASE}.call.why`)}</em>{resolveText(`${BASE}.common.colon`)}{call.why}
       </div>
       {call.invalidation.length > 0 ? (
         <div className="rooster-call__line rooster-call__invalidation">
@@ -105,9 +115,7 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
           {resolveText(`${BASE}.call.invalidatedText`, {
             time: time.compact(call.statusDetail.triggeredAt),
             sentence: call.statusDetail.sentence,
-            observed: call.statusDetail.observedValue === null
-              ? resolveText(`${BASE}.call.noData`)
-              : resolveText(`${BASE}.call.observedPrice`, { value: formatRoosterPrice(call.statusDetail.observedValue, locale) })
+            observed: observedText
           })}
         </div>
       )}
@@ -117,9 +125,11 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
       {call.confidence === null ? null : (
         <ConfidenceLine call={call} resolveText={resolveText} separator={separator} />
       )}
-      <div className="rooster-call__line rooster-call__last">
-        <em>{resolveText(`${BASE}.call.last`)}</em>：{lastLine}
-      </div>
+      {noCall ? null : (
+        <div className="rooster-call__line rooster-call__last">
+          <em>{resolveText(`${BASE}.call.last`)}</em>{resolveText(`${BASE}.common.colon`)}{lastLine}
+        </div>
+      )}
     </article>
   )
 }

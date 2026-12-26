@@ -6,7 +6,7 @@
  */
 import type { RecordRevision } from '@capabilities/market-open/browser'
 
-import { invalidationSentenceOf, type LevelLookup, type RoosterReadLanguage } from './roosterSentences'
+import { conditionSentenceOf, type ConditionLevelsForSentence, type ConditionSentenceLanguage } from '@capabilities/market-open/browser'
 
 type Instrument = RecordRevision['instruments'][number]
 type Horizon = Instrument['horizons'][number]
@@ -14,17 +14,17 @@ type Direction = Horizon['direction']
 type Allocation = NonNullable<Horizon['allocation']>
 type Confidence = NonNullable<Instrument['confidence']>
 
-const DIRECTION: Readonly<Record<RoosterReadLanguage, Readonly<Record<Direction, string>>>> = {
+const DIRECTION: Readonly<Record<ConditionSentenceLanguage, Readonly<Record<Direction, string>>>> = {
   'zh-CN': { bullish: '看涨', bearish: '看跌', range: '震荡', 'no-call': '今天不判断' },
   'en-US': { bullish: 'Bullish', bearish: 'Bearish', range: 'Range-bound', 'no-call': 'No call today' }
 }
 
-const ALLOCATION: Readonly<Record<RoosterReadLanguage, Readonly<Record<Allocation, string>>>> = {
+const ALLOCATION: Readonly<Record<ConditionSentenceLanguage, Readonly<Record<Allocation, string>>>> = {
   'zh-CN': { less: '少', normal: '照常', more: '多' },
   'en-US': { less: 'Less', normal: 'As usual', more: 'More' }
 }
 
-const CONFIDENCE: Readonly<Record<RoosterReadLanguage, Readonly<Record<Confidence, string>>>> = {
+const CONFIDENCE: Readonly<Record<ConditionSentenceLanguage, Readonly<Record<Confidence, string>>>> = {
   'zh-CN': { high: '高', medium: '中', low: '低' },
   'en-US': { high: 'High', medium: 'Medium', low: 'Low' }
 }
@@ -33,7 +33,7 @@ function horizonOf(instrument: Instrument, horizon: '24h' | '7d' | '30d'): Horiz
   return instrument.horizons.find((entry) => entry.horizon === horizon)
 }
 
-function formatPrice(value: number | null | undefined, language: RoosterReadLanguage): string {
+function formatPrice(value: number | null | undefined, language: ConditionSentenceLanguage): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—'
   const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
   try {
@@ -43,56 +43,56 @@ function formatPrice(value: number | null | undefined, language: RoosterReadLang
   }
 }
 
-function levelsOf(instrument: Instrument): LevelLookup {
+function levelsOf(instrument: Instrument): ConditionLevelsForSentence {
   const above = instrument.keyLevels.above
   const below = instrument.keyLevels.below
   return {
-    above: above === null ? null : { price: above.price, basis: above.basis, observedAt: above.observedAt },
-    below: below === null ? null : { price: below.price, basis: below.basis, observedAt: below.observedAt },
+    above: above === null ? null : { price: above.price },
+    below: below === null ? null : { price: below.price },
     startPrice: instrument.startPrice
   }
 }
 
-function invalidationText(instrument: Instrument, language: RoosterReadLanguage): string {
+function invalidationText(instrument: Instrument, language: ConditionSentenceLanguage): string {
   const main = horizonOf(instrument, '24h')
   if (main === undefined) return ''
   const levels = levelsOf(instrument)
   return main.invalidation
-    .map((entry) => invalidationSentenceOf(entry as never, levels, language))
+    .map((entry) => conditionSentenceOf(entry as never, levels, language))
     .join(language === 'zh-CN' ? '；' : '; ')
 }
 
-function directionText(value: Direction, language: RoosterReadLanguage): string {
+function directionText(value: Direction, language: ConditionSentenceLanguage): string {
   return DIRECTION[language][value]
 }
 
-function allocationText(value: Allocation | null, language: RoosterReadLanguage): string {
+function allocationText(value: Allocation | null, language: ConditionSentenceLanguage): string {
   return value === null ? '—' : ALLOCATION[language][value]
 }
 
-function confidenceText(value: Confidence | null, language: RoosterReadLanguage): string {
+function confidenceText(value: Confidence | null, language: ConditionSentenceLanguage): string {
   return value === null ? '—' : CONFIDENCE[language][value]
 }
 
-function emptyText(language: RoosterReadLanguage): string {
+function emptyText(language: ConditionSentenceLanguage): string {
   return language === 'zh-CN' ? '（无）' : '(none)'
 }
 
-function directionLine(symbol: string, label: string, previous: Direction, current: Direction, language: RoosterReadLanguage): string | null {
+function directionLine(symbol: string, label: string, previous: Direction, current: Direction, language: ConditionSentenceLanguage): string | null {
   if (previous === current) return null
   return language === 'zh-CN'
     ? `${symbol}：${label} ${directionText(previous, language)} → ${directionText(current, language)}`
     : `${symbol}: ${label} ${directionText(previous, language)} → ${directionText(current, language)}`
 }
 
-function valueLine(symbol: string, label: string, previous: string, current: string, language: RoosterReadLanguage): string | null {
+function valueLine(symbol: string, label: string, previous: string, current: string, language: ConditionSentenceLanguage): string | null {
   if (previous === current) return null
   return language === 'zh-CN'
     ? `${symbol}：${label} ${previous} → ${current}`
     : `${symbol}: ${label} ${previous} → ${current}`
 }
 
-function textLine(symbol: string, label: string, previous: string, current: string, language: RoosterReadLanguage): string | null {
+function textLine(symbol: string, label: string, previous: string, current: string, language: ConditionSentenceLanguage): string | null {
   if (previous === current) return null
   const before = previous === '' ? emptyText(language) : previous
   const after = current === '' ? emptyText(language) : current
@@ -104,7 +104,7 @@ function textLine(symbol: string, label: string, previous: string, current: stri
 export function revisionDiffLinesOf(
   previous: RecordRevision,
   current: RecordRevision,
-  language: RoosterReadLanguage
+  language: ConditionSentenceLanguage
 ): readonly string[] {
   const lines: string[] = []
   for (const instrument of current.instruments) {

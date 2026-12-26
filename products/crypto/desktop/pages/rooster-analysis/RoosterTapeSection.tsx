@@ -49,8 +49,10 @@ export function RoosterTapeSection({ tape, resolveText }: Readonly<{
           ))}
         </div>
       )}
-      {tape.state === 'available' && tape.sourceLabel !== null ? (
-        <div className="rooster-panel__source">{resolveText(`${BASE}.tape.source`, { source: tape.sourceLabel })}</div>
+      {tape.state === 'available' ? (
+        <div className="rooster-panel__source">
+          {resolveText(`${BASE}.tape.source`, { source: tape.sourceLabel ?? resolveText(`${BASE}.common.frozenSource`) })}
+        </div>
       ) : null}
     </section>
   )

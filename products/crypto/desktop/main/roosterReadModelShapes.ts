@@ -3,7 +3,7 @@
  */
 import type { RecordRevision } from '@capabilities/market-open/browser'
 import type { RoosterChartPoint } from '../shared/rooster/roosterAnalysis'
-import type { LevelLookup, RoosterReadLanguage } from './roosterSentences'
+import type { ConditionLevelsForSentence, ConditionSentenceLanguage } from '@capabilities/market-open/browser'
 
 export type Direction = 'bullish' | 'bearish' | 'range' | 'no-call'
 export type Allocation = 'less' | 'normal' | 'more'
@@ -147,7 +147,12 @@ export type MarketOpenReadPortShape = Readonly<{
     | { state: 'unreadable'; reasonCode: string }
   >
   queryMarketOpenIntradayReviews?: (input: Readonly<{ recordId: string; version: number }>) => Promise<
-    | { state: 'available'; count: number; anomalies: readonly AnomalyShape[]; reviews: readonly IntradayReviewViewShape[] }
+    | { state: 'available'; count: number; anomalies: readonly AnomalyShape[]; reviews: readonly IntradayReviewViewShape[]; checked?: boolean; lastCheckedAt?: string | null; uncheckedCategories?: readonly string[] }
+    | { state: 'unreadable'; reasonCode: string }
+  >
+  /** 手动刷新运行态（可选读口；未提供时读模型只按每日槽位判断 generating）。 */
+  queryMarketOpenManualRefreshStatus?: (input: Readonly<{ recordId: string }>) => Promise<
+    | { state: 'available'; status: 'running' | 'failed' | 'none'; failureCode?: string }
     | { state: 'unreadable'; reasonCode: string }
   >
   queryMarketOpenReadings?: (input: Readonly<{ recordId: string; version: number }>) => Promise<
@@ -170,11 +175,11 @@ export type MarketOpenReadPortShape = Readonly<{
 export type RoosterReadDeps = Readonly<{
   readPorts: Readonly<{ get: <T>(capabilityId: string) => T | undefined }>
   timeZone: string
-  getLanguage: () => Promise<RoosterReadLanguage>
+  getLanguage: () => Promise<ConditionSentenceLanguage>
   now: () => string
 }>
 
-export const TAPE_LABEL: Readonly<Record<string, Readonly<Record<RoosterReadLanguage, string>>>> = {
+export const TAPE_LABEL: Readonly<Record<string, Readonly<Record<ConditionSentenceLanguage, string>>>> = {
   btc: { 'zh-CN': 'BTC', 'en-US': 'BTC' },
   eth: { 'zh-CN': 'ETH', 'en-US': 'ETH' },
   sol: { 'zh-CN': 'SOL', 'en-US': 'SOL' },
@@ -196,7 +201,7 @@ export function localDayKey(instant: string, timeZone: string): string {
   }
 }
 
-export function formatNumber(value: number, language: RoosterReadLanguage, digits = 2): string {
+export function formatNumber(value: number, language: ConditionSentenceLanguage, digits = 2): string {
   try {
     return new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value)
   } catch {
@@ -232,12 +237,12 @@ export function modelNoCallText(reason: unknown): string | null {
   return value.by === 'model' && typeof value.text === 'string' ? value.text : null
 }
 
-export function levelsOf(instrument: RecordRevision['instruments'][number]): LevelLookup {
+export function levelsOf(instrument: RecordRevision['instruments'][number]): ConditionLevelsForSentence {
   const above = instrument.keyLevels.above
   const below = instrument.keyLevels.below
   return {
-    above: above === null ? null : { price: above.price, basis: above.basis, observedAt: above.observedAt },
-    below: below === null ? null : { price: below.price, basis: below.basis, observedAt: below.observedAt },
+    above: above === null ? null : { price: above.price },
+    below: below === null ? null : { price: below.price },
     startPrice: instrument.startPrice
   }
 }

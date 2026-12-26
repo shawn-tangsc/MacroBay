@@ -15,7 +15,7 @@ import type {
   RoosterTapeView,
   RoosterTodayView
 } from '../shared/rooster/roosterAnalysis'
-import { mapCalls, mapCharts, mapIntraday, mapReadings } from './roosterReadModelMap'
+import { mapCalls, mapCharts, mapIntraday, mapReadings, readableSources } from './roosterReadModelMap'
 import { revisionDiffLinesOf } from './roosterRevisionDiff'
 import {
   localDayKey,
@@ -50,6 +50,20 @@ async function slotOf(
   return { state: 'available', slot: slots.find((slot) => localDayKey(slot.scheduledFor, deps.timeZone) === today) ?? null }
 }
 
+type ManualRefreshLookup =
+  | Readonly<{ status: 'running' | 'failed' | 'none'; failureCode?: string }>
+  | null
+
+async function manualRefreshOf(port: MarketOpenReadPortShape, recordId: string): Promise<ManualRefreshLookup> {
+  if (port.queryMarketOpenManualRefreshStatus === undefined) return null
+  try {
+    const result = await port.queryMarketOpenManualRefreshStatus({ recordId })
+    return result.state === 'available' ? result : null
+  } catch {
+    return null
+  }
+}
+
 export async function readRoosterToday(deps: RoosterReadDeps): Promise<RoosterTodayView> {
   await deps.getLanguage()
   const port = deps.readPorts.get<MarketOpenReadPortShape>('market-open')
@@ -64,7 +78,14 @@ export async function readRoosterToday(deps: RoosterReadDeps): Promise<RoosterTo
   if (rows.length > 0) {
     const recordId = rows[0]!.recordId
     const latestVersion = Math.max(...rows.filter((row) => row.recordId === recordId).map((row) => row.version))
-    return { state: 'published', recordId, latestVersion, generating: slot?.state === 'running' || slot?.state === 'retrying' }
+    const manual = await manualRefreshOf(port, recordId)
+    return {
+      state: 'published',
+      recordId,
+      latestVersion,
+      generating: slot?.state === 'running' || slot?.state === 'retrying' || manual?.status === 'running',
+      ...(manual?.status === 'failed' && manual.failureCode !== undefined ? { manualFailureCode: manual.failureCode } : {})
+    }
   }
   if (lookup.state === 'unavailable') return { state: 'unavailable', reasonCode: lookup.reasonCode }
   if (lookup.state === 'missing' || slot === null) return { state: 'not-yet', scheduledFor: now }
@@ -135,19 +156,29 @@ export async function readRoosterRevision(
     chartsOutcome.state === 'unreadable' ? chartsOutcome.reasonCode : 'missing-block',
     language
   )
+  const intradayOptions = intradayOutcome.state === 'available'
+    ? {
+      fallbackChecked: revisionOutcome.invalidationChecks.length > 0,
+      fallbackLastCheckedAt: revisionOutcome.invalidationChecks.map((check) => check.checkedAt).sort().at(-1) ?? null,
+      ...(intradayOutcome.checked === undefined ? {} : { portChecked: intradayOutcome.checked }),
+      ...(intradayOutcome.lastCheckedAt === undefined ? {} : { portLastCheckedAt: intradayOutcome.lastCheckedAt }),
+      ...(intradayOutcome.uncheckedCategories === undefined ? {} : { uncheckedCategories: intradayOutcome.uncheckedCategories })
+    }
+    : { fallbackChecked: revisionOutcome.invalidationChecks.length > 0, fallbackLastCheckedAt: null }
   const intraday = mapIntraday(
     intradayOutcome.state === 'available' ? intradayOutcome.reviews : null,
     intradayOutcome.state === 'available' ? intradayOutcome.count : 0,
     intradayOutcome.state === 'unreadable' ? intradayOutcome.reasonCode : 'missing-block',
     language,
-    deps.timeZone
+    deps.timeZone,
+    intradayOptions
   )
   const mainline: RoosterMainlineView = revision.transmission === undefined
     ? { state: 'unavailable', links: [], dominantDriver: null, impacts: [], reasonCode: 'no-transmission' }
     : {
       state: 'available',
-      links: revision.transmission.links.map((link) => ({ text: link.text, sources: link.readingRefs })),
-      dominantDriver: { text: revision.transmission.dominantDriver.text, sources: revision.transmission.dominantDriver.readingRefs },
+      links: revision.transmission.links.map((link) => ({ text: link.text, sources: readableSources(link.readingRefs, language) })),
+      dominantDriver: { text: revision.transmission.dominantDriver.text, sources: readableSources(revision.transmission.dominantDriver.readingRefs, language) },
       impacts: revision.instruments.flatMap((instrument) =>
         instrument.impactOnInstrument === undefined
           ? []
@@ -158,7 +189,8 @@ export async function readRoosterRevision(
   const today = localDayKey(now, deps.timeZone)
   const isToday = localDayKey(revision.scheduledFor, deps.timeZone) === today
   const slotState = slot.state === 'available' ? slot.slot : null
-  const generating = slotState?.state === 'running' || slotState?.state === 'retrying'
+  const manual = await manualRefreshOf(port, revision.recordId)
+  const generating = slotState?.state === 'running' || slotState?.state === 'retrying' || manual?.status === 'running'
   const previousSameRecord = previousOutcome.state === 'available'
     && previousOutcome.revision.recordId === revision.recordId
     && previousOutcome.revision.version === revision.version - 1
@@ -171,10 +203,20 @@ export async function readRoosterRevision(
       : { unavailable: true as const, fromVersion: revision.version - 1, toVersion: revision.version }
   const missingData = [
     ...readings.state === 'available'
-      ? readings.domains.filter((domain) => domain.state !== 'available').map((domain) => ({ label: domain.label, state: domain.state as never }))
+      ? readings.domains.filter((domain) => domain.state !== 'available').map((domain) => ({
+        label: domain.label,
+        state: domain.state as never,
+        ...(domain.reasonCode === undefined ? {} : { reasonCode: domain.reasonCode }),
+        ...(domain.reasonText === undefined ? {} : { reasonText: domain.reasonText })
+      }))
       : [],
     ...charts.state === 'available'
-      ? charts.domains.filter((domain) => domain.state !== 'available').map((domain) => ({ label: domain.label, state: 'missing' as const }))
+      ? charts.domains.filter((domain) => domain.state !== 'available').map((domain) => ({
+        label: domain.label,
+        state: 'missing' as const,
+        ...(domain.reasonCode === undefined ? {} : { reasonCode: domain.reasonCode }),
+        ...(domain.reasonText === undefined ? {} : { reasonText: domain.reasonText })
+      }))
       : []
   ]
   return {
@@ -198,6 +240,7 @@ export async function readRoosterRevision(
     intraday,
     reviewSummary: { state: 'illustrative' },
     missingData,
+    ...(manual?.status === 'failed' && manual.failureCode !== undefined ? { manualFailureCode: manual.failureCode } : {}),
     diff
   }
 }

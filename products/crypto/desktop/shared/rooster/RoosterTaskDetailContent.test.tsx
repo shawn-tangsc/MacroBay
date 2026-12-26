@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { RoosterRevisionView } from './roosterAnalysis'
-import { RoosterTaskDetailContent, roosterDetailOf } from './RoosterTaskDetailContent'
+import { registerHallDetailDefault, resolveHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
+import { registerRoosterHallDetail, RoosterTaskDetailContent, roosterDetailOf } from './RoosterTaskDetailContent'
 import type { RoosterClient } from './roosterClient'
 
 let container: HTMLDivElement | undefined
@@ -43,7 +44,7 @@ function revision(overrides: Partial<RoosterRevisionView> = {}): RoosterRevision
       invalidation: [{ sentence: '1 小时收在 92,400 以上就不算数' }],
       status: 'pending-review', statusDetail: null, why: '实际利率与美元走强',
       watchpoints: [{ horizon: '24h', text: '盯 92,400', windowEnd: at }],
-      counterEvidence: null, weighBack: null, flipConditions: [], changeSinceLast: { kind: 'first' },
+      counterEvidence: null, weighBack: null, flipConditions: [], changeSinceLast: { kind: 'first' }, comparison: null,
       expiresAt: { '24h': at, '7d': at, '30d': at }
     }],
     mainline: { state: 'unavailable', links: [], dominantDriver: null, impacts: [] },
@@ -51,7 +52,7 @@ function revision(overrides: Partial<RoosterRevisionView> = {}): RoosterRevision
     meeting: { state: 'empty' },
     readings: { state: 'unavailable', reasonCode: 'x' },
     charts: { state: 'unavailable', reasonCode: 'x' },
-    intraday: { state: 'available', checked: true, lastCheckedAt: at, reviews: [] },
+    intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [], reviews: [] },
     reviewSummary: { state: 'illustrative' },
     missingData: [],
     diff: null,
@@ -73,6 +74,20 @@ describe('酉鸡任务抽屉内容', () => {
     expect(roosterDetailOf({ workKey: 'w', items: [], bodyState: 'ok' })).toBeUndefined()
   })
 
+  it('旧记录：加改版前标记与说明后保留默认只读内容', () => {
+    resetHallDetailContentsForTest()
+    registerHallDetailDefault('zodiac-rooster', () => createElement('div', null, '旧正文'))
+    registerRoosterHallDetail()
+    const renderer = resolveHallDetailContent('zodiac-rooster')
+    const element = renderer?.({ workKey: 'w', items: [], bodyState: 'ok' }, resolveText)
+    expect(element).not.toBeNull()
+    const dom = mount(element as ReturnType<typeof createElement>)
+    expect(dom.textContent).toContain('oldBadge')
+    expect(dom.textContent).toContain('oldText')
+    expect(dom.textContent).toContain('旧正文')
+    resetHallDetailContentsForTest()
+  })
+
   it('运行中只给 LoadingState，不拿旧稿顶', () => {
     const dom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1, state: 'running' }, resolveText }))
     expect(dom.textContent).toContain('runningText')
@@ -89,7 +104,7 @@ describe('酉鸡任务抽屉内容', () => {
   it('已发布：渲染标的卡、失效句、和上次比与盘中异动摘要', async () => {
     const client = {
       revision: vi.fn(async () => revision({
-        intraday: { state: 'available', checked: true, lastCheckedAt: at, reviews: [{ reviewId: 'r1', triggeredAt: at, anomalies: [], happened: 'h', implication: 'i', standing: [{ instrument: 'btc', verdict: 'holds' }], watchNext: 'w', dataCutoff: at, status: 'succeeded' }] }
+        intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [], reviews: [{ reviewId: 'r1', triggeredAt: at, anomalies: [], happened: 'h', implication: 'i', standing: [{ instrument: 'btc', verdict: 'holds' }], watchNext: 'w', dataCutoff: at, status: 'succeeded' }] }
       }))
     } as unknown as RoosterClient
     const dom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1 }, resolveText, client }))

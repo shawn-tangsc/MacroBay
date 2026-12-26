@@ -26,6 +26,21 @@ export type RoosterAnalysisPageProps = Readonly<{
   client?: RoosterClient
 }>
 
+function refreshFailureKey(code: string): string {
+  switch (code) {
+    case 'analysis-not-enabled': return 'notEnabled'
+    case 'analysis-provider-error':
+    case 'analysis-provider-not-ready':
+    case 'analysis-timeout': return 'modelNoResponse'
+    case 'analysis-invalid-output-schema':
+    case 'analysis-empty-answer':
+    case 'analysis-invalid-json':
+    case 'analysis-missing-evidence': return 'incompleteContent'
+    case 'timeout': return 'timeout'
+    default: return 'unknown'
+  }
+}
+
 function reasonKey(failureCode: string): string {
   switch (failureCode) {
     case 'model-no-response': return `${BASE}.state.reasons.modelNoResponse`
@@ -49,6 +64,8 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
   const [moreOpen, setMoreOpen] = useState(false)
   const [refreshRunning, setRefreshRunning] = useState(false)
   const [refreshNote, setRefreshNote] = useState<'idle' | 'failed'>('idle')
+  const [refreshFailureCode, setRefreshFailureCode] = useState<string>('unknown')
+  const refreshStartedAtRef = useRef<number | null>(null)
   const todayRequestRef = useRef(0)
   const revisionRequestRef = useRef(0)
   const previousVersionRef = useRef<number | null>(null)
@@ -59,6 +76,10 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
     const result = await client.today()
     if (todayRequestRef.current !== requestId) return null
     setToday(result)
+    if (result.state === 'published' && result.manualFailureCode !== undefined) {
+      setRefreshNote('failed')
+      setRefreshFailureCode(result.manualFailureCode)
+    }
     return result
   }, [client])
 
@@ -99,15 +120,32 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
   useEffect(() => {
     if (!refreshRunning || !active) return
     let cancelled = false
+    refreshStartedAtRef.current = Date.now()
     const timer = window.setInterval(() => {
       void client.today().then((next) => {
         if (cancelled) return
         if (next.state === 'published' && (previousVersionRef.current === null || next.latestVersion > previousVersionRef.current)) {
           setRefreshRunning(false)
+          setRefreshNote('idle')
           setToday(next)
           setTarget(null)
-        } else if (next.state === 'failed' || next.state === 'unavailable') {
+          return
+        }
+        if (next.state === 'published' && next.manualFailureCode !== undefined) {
           setRefreshRunning(false)
+          setRefreshFailureCode(next.manualFailureCode)
+          setRefreshNote('failed')
+          return
+        }
+        if (next.state === 'failed' || next.state === 'unavailable') {
+          setRefreshRunning(false)
+          setRefreshFailureCode(next.state === 'failed' ? next.failureCode : 'unavailable')
+          setRefreshNote('failed')
+          return
+        }
+        if (refreshStartedAtRef.current !== null && Date.now() - refreshStartedAtRef.current >= 10 * 60 * 1000) {
+          setRefreshRunning(false)
+          setRefreshFailureCode('timeout')
           setRefreshNote('failed')
         }
       })
@@ -135,11 +173,13 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
       tone: 'default',
       onConfirm: async () => {
         setRefreshNote('idle')
+        setRefreshFailureCode('unknown')
         previousVersionRef.current = revision?.latestVersion ?? null
         setRefreshRunning(true)
         const result = await client.refresh()
         if (result.state !== 'queued') {
           setRefreshRunning(false)
+          setRefreshFailureCode(result.state === 'not-allowed' ? result.reasonCode : result.reasonCode)
           setRefreshNote('failed')
         }
       }
@@ -235,7 +275,12 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
             <>
               {oldVersionNote === null ? null : <div className="rooster-banner">{oldVersionNote}</div>}
               {refreshNote === 'failed' ? (
-                <div className="rooster-banner rooster-banner--bad">{resolveText(`${BASE}.refresh.failed`)}</div>
+                <div className="rooster-banner rooster-banner--bad">
+                  {resolveText(`${BASE}.refresh.failed`, {
+                    reason: resolveText(`${BASE}.refresh.failure.${refreshFailureKey(refreshFailureCode)}`),
+                    version: revision.version
+                  })}
+                </div>
               ) : null}
               <RoosterAnalysisView revision={revision} resolveText={resolveText} />
               <RoosterMoreDrawer open={moreOpen} onClose={() => { setMoreOpen(false) }} revision={revision} resolveText={resolveText} />

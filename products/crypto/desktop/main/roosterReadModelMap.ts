@@ -1,7 +1,7 @@
 /**
  * 酉鸡 · 产品读模型：把读口数据映射成页面形状（定调 / 读数 / 图表 / 盘中异动）。
  */
-import { intradayAnomalyLinesOf, verdictStatusOf } from '@capabilities/market-open/browser'
+import { conditionSentenceOf, intradayAnomalyLinesOf, verdictStatusOf, type ConditionLevelsForSentence, type ConditionSentenceLanguage } from '@capabilities/market-open/browser'
 import type { RecordRevision } from '@capabilities/market-open/browser'
 
 import type {
@@ -15,7 +15,6 @@ import type {
   RoosterTapeTileView,
   RoosterTapeView
 } from '../shared/rooster/roosterAnalysis'
-import { invalidationSentenceOf, type RoosterReadLanguage } from './roosterSentences'
 import { resolveProductTextKey } from '../shared/i18n/productTextTable'
 import {
   formatNumber,
@@ -34,37 +33,54 @@ import {
   type ReadingsBlockShape
 } from './roosterReadModelShapes'
 
-export const TAPE_TILE_KEYS = new Set(['btc', 'eth', 'sol', 'dxy', 'ust10', 'gold', 'ndx', 'total', 'dom'])
-
-function textOf(language: RoosterReadLanguage, key: string, fallback: string): string {
+export function textOf(language: ConditionSentenceLanguage, key: string, fallback: string): string {
   const text = resolveProductTextKey(language, key)
   return text === '' ? fallback : text
 }
 
-function chartDomainLabel(domain: string, language: RoosterReadLanguage): string {
+function chartDomainLabel(domain: string, language: ConditionSentenceLanguage): string {
   return textOf(language, `pages.roosterAnalysis.chartLabels.domains.${domain}`, textOf(language, 'pages.roosterAnalysis.chartLabels.other', domain))
 }
 
-function chartWindowLabel(window: string, language: RoosterReadLanguage): string {
+function chartWindowLabel(window: string, language: ConditionSentenceLanguage): string {
   return textOf(language, `pages.roosterAnalysis.chartLabels.windows.${window}`, window)
 }
 
-function chartSeriesLabel(key: string, domain: string, language: RoosterReadLanguage): string {
+function chartSeriesLabel(key: string, domain: string, language: ConditionSentenceLanguage): string {
   const direct = resolveProductTextKey(language, `pages.roosterAnalysis.chartLabels.series.${key}`)
   if (direct !== '') return direct
   const window = key.split('-').at(-1) ?? ''
   return `${chartDomainLabel(domain, language)} · ${chartWindowLabel(window, language)}`
 }
 
-function readingsDomainLabel(domain: string, language: RoosterReadLanguage): string {
+export function readableSources(refs: readonly string[], language: ConditionSentenceLanguage): readonly string[] {
+  if (refs.length === 0) return []
+  const frozen = textOf(language, 'pages.roosterAnalysis.common.frozenSource', '')
+  if (refs.every((ref) => /^f\d+$/u.test(ref))) return frozen === '' ? [] : [frozen]
+  return refs.filter((ref) => !/^f\d+$/u.test(ref))
+}
+
+function directionLabel(direction: string, language: ConditionSentenceLanguage): string {
+  return textOf(language, `pages.roosterAnalysis.dir.${direction}`, direction)
+}
+
+function fallbackChangeText(kind: 'hold' | 'flip', previousDirection: string | undefined, currentDirection: string, language: ConditionSentenceLanguage): string {
+  if (kind === 'hold') return textOf(language, 'pages.roosterAnalysis.more.compare.holdFallback', '')
+  if (previousDirection === undefined) return ''
+  return textOf(language, 'pages.roosterAnalysis.more.compare.flipFallback', '')
+    .replace('{previous}', directionLabel(previousDirection, language))
+    .replace('{current}', directionLabel(currentDirection, language))
+}
+
+function readingsDomainLabel(domain: string, language: ConditionSentenceLanguage): string {
   return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.domain.${domain}`, domain)
 }
 
-function readingsMetricLabel(metric: string, language: RoosterReadLanguage): string {
+function readingsMetricLabel(metric: string, language: ConditionSentenceLanguage): string {
   return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.metric.${metric}`, metric)
 }
 
-function readingsSubjectLabel(subject: string, language: RoosterReadLanguage): string {
+function readingsSubjectLabel(subject: string, language: ConditionSentenceLanguage): string {
   return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.subject.${subject}`, subject)
 }
 
@@ -74,7 +90,7 @@ export function mapCalls(
   previousUnreadable: boolean,
   invalidations: readonly InvalidationEventShape[],
   checks: readonly InvalidationCheckShape[],
-  language: RoosterReadLanguage,
+  language: ConditionSentenceLanguage,
   now: string
 ): readonly RoosterCallView[] {
   return revision.instruments.map((instrument): RoosterCallView => {
@@ -91,21 +107,24 @@ export function mapCalls(
     const levels = levelsOf(instrument)
     const invalidation = main.invalidation.map((entry, index) => {
       const check = checks.find((candidate) => candidate.instrument === instrument.instrument && candidate.conditionIndex === index)
+      const notYet = check?.reasonCode === 'close-not-yet' || check?.reasonCode === 'reading-not-yet'
       return {
-        sentence: invalidationSentenceOf(entry as never, levels, language),
-        ...(check === undefined ? {} : {
+        sentence: conditionSentenceOf(entry as never, levels, language),
+        ...(check === undefined || notYet ? {} : {
           checkState: check.state === 'undetermined' ? 'undetermined' as const : 'pending' as const,
           ...(check.reasonCode === undefined ? {} : { checkReasonCode: check.reasonCode })
         })
       }
     })
+    const triggeredCondition = event === undefined ? undefined : main.invalidation[event.conditionIndex]
     const triggered = event === undefined ? null : {
       triggeredAt: event.triggeredAt,
-      sentence: main.invalidation[event.conditionIndex] === undefined
+      sentence: triggeredCondition === undefined
         ? ''
-        : invalidationSentenceOf(main.invalidation[event.conditionIndex] as never, levels, language),
+        : conditionSentenceOf(triggeredCondition as never, levels, language),
       observedValue: event.observedValue,
-      observedAt: event.observedAt
+      observedAt: event.observedAt,
+      observedKind: triggeredCondition?.condition.kind === 'price' ? 'price' as const : 'reading' as const
     }
     const previousInstrument = previous?.instruments.find((entry) => entry.instrument === instrument.instrument)
     const previousMain = previousInstrument?.horizons.find((horizon) => horizon.horizon === '24h')
@@ -115,9 +134,18 @@ export function mapCalls(
       const previousDirection = previousMain?.direction
       const flipped = previousDirection !== undefined && previousDirection !== main.direction
       if (flipped && previousDirection !== undefined) {
-        changeSinceLast = { kind: 'flip', text: change.why, previousDirection, currentDirection: main.direction }
+        changeSinceLast = {
+          kind: 'flip',
+          text: change.why !== '' ? change.why : fallbackChangeText('flip', previousDirection, main.direction, language),
+          previousDirection,
+          currentDirection: main.direction
+        }
       } else {
-        changeSinceLast = { kind: 'hold', text: change.why, allocationChanged: change.changed.includes('allocation') }
+        changeSinceLast = {
+          kind: 'hold',
+          text: change.why !== '' ? change.why : fallbackChangeText('hold', previousDirection, main.direction, language),
+          allocationChanged: change.changed.includes('allocation')
+        }
       }
     } else if (change?.state === 'unreadable') {
       changeSinceLast = { kind: 'unread' }
@@ -127,8 +155,13 @@ export function mapCalls(
       changeSinceLast = { kind: 'first' }
     } else if (previousMain !== undefined) {
       changeSinceLast = previousMain.direction === main.direction
-        ? { kind: 'hold', text: '', allocationChanged: false }
-        : { kind: 'flip', text: '', previousDirection: previousMain.direction, currentDirection: main.direction }
+        ? { kind: 'hold', text: fallbackChangeText('hold', previousMain.direction, main.direction, language), allocationChanged: false }
+        : {
+          kind: 'flip',
+          text: fallbackChangeText('flip', previousMain.direction, main.direction, language),
+          previousDirection: previousMain.direction,
+          currentDirection: main.direction
+        }
     } else {
       changeSinceLast = { kind: 'unread' }
     }
@@ -164,14 +197,32 @@ export function mapCalls(
       ),
       counterEvidence: instrument.counterEvidence === undefined
         ? null
-        : { text: instrument.counterEvidence.text, sources: instrument.counterEvidence.readingRefs },
+        : { text: instrument.counterEvidence.text, sources: readableSources(instrument.counterEvidence.readingRefs, language) },
       weighBack: instrument.weighBack ?? null,
       flipConditions: (instrument.flipConditions ?? []).map((condition) => ({
         text: condition.text,
         toDirection: condition.toDirection,
-        sources: condition.readingRefs
+        sources: readableSources(condition.readingRefs, language)
       })),
       changeSinceLast,
+      comparison: previousMain === undefined || previousInstrument === undefined
+        ? null
+        : {
+          previous: {
+            direction24h: previousMain.direction,
+            allocation24h: previousMain.allocation,
+            upper: previousInstrument.keyLevels.above?.price ?? null,
+            lower: previousInstrument.keyLevels.below?.price ?? null,
+            why: previousInstrument.why.text
+          },
+          current: {
+            direction24h: main.direction,
+            allocation24h: main.allocation,
+            upper: instrument.keyLevels.above?.price ?? null,
+            lower: instrument.keyLevels.below?.price ?? null,
+            why: instrument.why.text
+          }
+        },
       expiresAt: {
         '24h': main.expiresAt,
         '7d': h7?.expiresAt ?? main.expiresAt,
@@ -181,7 +232,7 @@ export function mapCalls(
   })
 }
 
-export function mapReadings(readings: ReadingsBlockShape | null, reasonCode: string, language: RoosterReadLanguage): RoosterReadingsView {
+export function mapReadings(readings: ReadingsBlockShape | null, reasonCode: string, language: ConditionSentenceLanguage): RoosterReadingsView {
   if (readings === null) return { state: 'unavailable', reasonCode }
   return {
     state: 'available',
@@ -190,7 +241,7 @@ export function mapReadings(readings: ReadingsBlockShape | null, reasonCode: str
       domain: domain.domain,
       label: readingsDomainLabel(domain.domain, language),
       state: mapState(domain.state),
-      ...(domain.state === 'unavailable' || domain.state === 'missing' ? { reasonCode: domain.state } : {}),
+      ...(mapState(domain.state) === 'available' ? {} : { reasonText: textOf(language, `pages.roosterAnalysis.more.evidence.states.${mapState(domain.state)}`, '') }),
       items: domain.items.map((item) => ({
         key: `${item.metric}:${item.subject}`,
         label: item.labelKey !== undefined && resolveProductTextKey(language, item.labelKey) !== ''
@@ -209,7 +260,7 @@ export function mapCharts(
   revision: RecordRevision,
   charts: ChartBlockShape | null,
   reasonCode: string,
-  language: RoosterReadLanguage
+  language: ConditionSentenceLanguage
 ): { charts: RoosterChartsView; tape: RoosterTapeView } {
   if (charts === null) {
     return {
@@ -222,9 +273,6 @@ export function mapCharts(
     const mapRange = (series: ChartSeriesShape | undefined) => series === undefined
       ? { state: 'missing' as const, points: [], reasonCode: 'no-series' }
       : { state: mapState(series.state), points: toPoints(series.points), ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }) }
-    const missingDomains = instrument.confidenceReasons.find((reason) => reason.code === 'missing-domains')?.missingDomains
-    const supportDomains = instrument.confidenceReasons.find((reason) => typeof reason.supportDomains === 'number')?.supportDomains
-    const opposeDomains = instrument.confidenceReasons.find((reason) => typeof reason.opposeDomains === 'number')?.opposeDomains
     return {
       instrument: instrument.instrument,
       symbol: instrument.priceBasis.symbol,
@@ -248,7 +296,8 @@ export function mapCharts(
       points: toPoints(series.points),
       valueText: last === undefined ? null : formatNumber(last.value, language),
       windowLabel: chartWindowLabel(series.key.split('-').at(-1) ?? '', language),
-      ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
+      ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }),
+      ...(mapState(series.state) === 'available' ? {} : { reasonText: textOf(language, 'pages.roosterAnalysis.domains.noReason', '') })
     })
     domainMap.set(domain, list)
     if (series.reasonCode !== undefined) domainReason.set(domain, series.reasonCode)
@@ -259,36 +308,31 @@ export function mapCharts(
     state: series.every((entry) => entry.state === 'available') ? 'available' : 'missing',
     series,
     sourceLabel: null,
-    ...(domainReason.get(domain) === undefined ? {} : { reasonCode: domainReason.get(domain) })
+    ...(domainReason.get(domain) === undefined ? {} : { reasonCode: domainReason.get(domain) }),
+    ...(series.every((entry) => entry.state === 'available') ? {} : { reasonText: textOf(language, 'pages.roosterAnalysis.domains.noReason', '') })
   }))
   const tiles: RoosterTapeTileView[] = []
   const pushTile = (key: string, series: ChartSeriesShape | undefined): void => {
-    if (series === undefined) return
-    const points = toPoints(series.points)
+    const points = series === undefined ? [] : toPoints(series.points)
     const last = points[points.length - 1]
     const first = points[0]
     const change = last === undefined || first === undefined || first.value === 0 ? null : (last.value / first.value - 1) * 100
     tiles.push({
       key,
-      label: TAPE_LABEL[key]?.[language] ?? key,
+      label: TAPE_LABEL[key]?.[language] ?? textOf(language, 'pages.roosterAnalysis.chartLabels.other', key),
       valueText: last === undefined ? '—' : formatNumber(last.value, language),
       changeText: change === null ? null : `${change > 0 ? '+' : change < 0 ? '−' : ''}${formatNumber(Math.abs(change), language)}%`,
       tone: change === null ? 'neutral' : change > 0 ? 'up' : change < 0 ? 'down' : 'neutral',
-      state: mapState(series.state),
+      state: series === undefined ? 'missing' : mapState(series.state),
       points,
-      ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
+      ...(series?.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
     })
   }
-  const seenTapeDomains = new Set<string>()
-  for (const series of charts.series) {
-    if (/^(btc|eth)-(24h|7d)$/u.test(series.key)) continue
-    const domain = series.key.split('-')[0] ?? series.key
-    if (!TAPE_TILE_KEYS.has(domain) || seenTapeDomains.has(domain)) continue
-    seenTapeDomains.add(domain)
-    pushTile(domain, series)
-  }
-  for (const instrument of revision.instruments) {
-    pushTile(instrument.instrument, charts.series.find((series) => series.key === `${instrument.instrument}-24h`))
+  for (const key of ['btc', 'eth', 'sol', 'total', 'dom', 'ndx', 'dxy', 'ust10', 'gold'] as const) {
+    const series = key === 'btc' || key === 'eth'
+      ? charts.series.find((entry) => entry.key === `${key}-24h`)
+      : charts.series.find((entry) => entry.key.startsWith(`${key}-`))
+    pushTile(key, series)
   }
   return {
     charts: { state: 'available', asOf: charts.asOf, price: priceCharts, domains },
@@ -300,8 +344,15 @@ export function mapIntraday(
   views: readonly IntradayReviewViewShape[] | null,
   count: number,
   reasonCode: string,
-  language: RoosterReadLanguage,
-  timeZone: string
+  language: ConditionSentenceLanguage,
+  timeZone: string,
+  options: Readonly<{
+    fallbackChecked: boolean
+    fallbackLastCheckedAt: string | null
+    portChecked?: boolean
+    portLastCheckedAt?: string | null
+    uncheckedCategories?: readonly string[]
+  }> = { fallbackChecked: false, fallbackLastCheckedAt: null }
 ): RoosterIntradayView {
   if (views === null) return { state: 'unavailable', reasonCode }
   const reviews: RoosterIntradayReviewView[] = []
@@ -336,6 +387,12 @@ export function mapIntraday(
       status: 'succeeded'
     })
   }
-  return { state: 'available', checked: reviews.length > 0 || count > 0, lastCheckedAt: reviews.at(-1)?.triggeredAt ?? null, reviews }
+  reviews.sort((left, right) => Date.parse(right.triggeredAt) - Date.parse(left.triggeredAt))
+  const checked = options.portChecked ?? (reviews.length > 0 || count > 0 || options.fallbackChecked)
+  const lastCheckedAt = options.portLastCheckedAt ?? reviews[0]?.triggeredAt ?? options.fallbackLastCheckedAt
+  const uncheckedCategories = (options.uncheckedCategories ?? []).map((category) =>
+    textOf(language, `pages.roosterAnalysis.intraday.categories.${category}`, category)
+  )
+  return { state: 'available', checked, lastCheckedAt, uncheckedCategories, reviews }
 }
 

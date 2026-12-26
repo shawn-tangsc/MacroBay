@@ -13,6 +13,7 @@ import type {
   RoosterTodayView
 } from '../../shared/rooster/roosterAnalysis'
 import type { RoosterClient } from '../../shared/rooster/roosterClient'
+import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
 import { RoosterAnalysisPage } from './RoosterAnalysisPage'
 
 let container: HTMLDivElement | undefined
@@ -45,6 +46,7 @@ const resolveText = (key: string, params?: Readonly<Record<string, string | numb
 }
 
 const at = '2026-12-26T00:00:00.000Z'
+const zh = (key: string, params?: Readonly<Record<string, string | number>>): string => resolveProductTextKey('zh-CN', key, params)
 
 function call(overrides: Partial<RoosterCallView> = {}): RoosterCallView {
   return {
@@ -73,6 +75,7 @@ function call(overrides: Partial<RoosterCallView> = {}): RoosterCallView {
     weighBack: null,
     flipConditions: [],
     changeSinceLast: { kind: 'first' },
+    comparison: null,
     expiresAt: { '24h': at, '7d': at, '30d': at },
     ...overrides
   }
@@ -97,7 +100,7 @@ function revision(overrides: Partial<RoosterRevisionView> = {}): RoosterRevision
     meeting: { state: 'empty' },
     readings: { state: 'available', asOf: at, domains: [] },
     charts: { state: 'available', asOf: at, price: [], domains: [] },
-    intraday: { state: 'available', checked: true, lastCheckedAt: at, reviews: [] },
+    intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [], reviews: [] },
     reviewSummary: { state: 'illustrative' },
     missingData: [],
     diff: null,
@@ -242,5 +245,72 @@ describe('酉鸡 · 完整分析页', () => {
     act(() => { row?.click() })
     await flush()
     expect(client.revision).toHaveBeenCalledWith({ recordId: 'rec-2', version: 3 })
+  })
+
+  it('盘中异动：固定句、四段口径、原判断没有改、最新在上', async () => {
+    const review = (reviewId: string, triggeredAt: string, happened: string) => ({
+      reviewId, triggeredAt, anomalies: ['BTC 1 小时收在 92,400 以上，升破上方价位（收 93,000）'],
+      happened, implication: '意味着什么', standing: [{ instrument: 'btc' as const, verdict: 'holds' as const }],
+      watchNext: '接下来看什么', dataCutoff: triggeredAt, status: 'succeeded' as const
+    })
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        intraday: {
+          state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: ['news'],
+          reviews: [review('old', '2026-12-26T02:00:00.000Z', '旧的复判'), review('new', '2026-12-26T06:00:00.000Z', '新的复判')]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.textContent).toContain('盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。')
+    expect(dom.textContent).toContain('对今天这条判断意味着什么')
+    expect(dom.textContent).toContain('原判断还成不成立')
+    expect(dom.textContent).toContain('接下来盯什么')
+    expect(dom.textContent).toContain('原判断没有改')
+    const text = dom.textContent ?? ''
+    expect(text.indexOf('新的复判')).toBeLessThan(text.indexOf('旧的复判'))
+  })
+
+  it('盘中异动：查过无异动写时间与类别没检查，复判失败写时刻与原因', async () => {
+    const noneClient = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: ['新闻'], reviews: [] }
+      })
+    })
+    const noneDom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client: noneClient }))
+    await flush()
+    expect(noneDom.textContent).toContain('没有需要复判的异动')
+    expect(noneDom.textContent).toContain('新闻没检查')
+    act(() => { root?.unmount() })
+    root = undefined
+    container?.remove()
+    const failedClient = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        intraday: {
+          state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [],
+          reviews: [{ reviewId: 'f1', triggeredAt: at, anomalies: [], happened: '', implication: '', standing: [], watchNext: '', dataCutoff: at, status: 'failed', failureCode: 'analysis-provider-error' }]
+        }
+      })
+    })
+    const failedDom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client: failedClient }))
+    await flush()
+    expect(failedDom.textContent).toContain('有异动，复判没出来')
+    expect(failedDom.textContent).toContain('模型没回应')
+  })
+
+  it('重新判断失败：停止等待并写原因与第 N 版没有变', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false, manualFailureCode: 'analysis-provider-error' },
+      revision: revision()
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.textContent).toContain('这次重新判断没成功')
+    expect(dom.textContent).toContain('模型没回应')
+    expect(dom.textContent).toContain('第 1 版没有变')
   })
 })

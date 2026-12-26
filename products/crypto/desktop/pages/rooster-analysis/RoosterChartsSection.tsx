@@ -66,13 +66,25 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
                   <div className="rooster-panel__missing">{resolveText(`${BASE}.chart.noSeries`)}</div>
                 ) : (
                   <>
-                    <RoosterPriceLine points={series.points} upper={chart.upper?.price ?? null} lower={chart.lower?.price ?? null} />
+                    <RoosterPriceLine
+                      points={series.points}
+                      upper={chart.upper?.price ?? null}
+                      lower={chart.lower?.price ?? null}
+                      instrument={chart.instrument}
+                      ariaLabel={resolveText(`${BASE}.chart.aria`, {
+                        asset: chart.symbol,
+                        range: resolveText(`${BASE}.chart.${range}`)
+                      })}
+                    />
                     <div className="rooster-price-card__axis">
                       <span>{first === undefined ? '' : resolveText(`${BASE}.chart.start`, { time: time.compact(first.at) })}</span>
                       <span>{last === undefined ? '' : resolveText(`${BASE}.chart.end`, { time: time.compact(last.at) })}</span>
                     </div>
                   </>
                 )}
+                {range === '7d' && chart.upper === null && chart.lower === null ? (
+                  <div className="rooster-panel__missing">{resolveText(`${BASE}.chart.missing`, { asset: chart.symbol })}</div>
+                ) : null}
                 <div className="rooster-price-card__levels">
                   {chart.upper === null ? null : (
                     <span className="rooster-level rooster-level--upper">
@@ -90,6 +102,9 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
           })}
         </div>
       )}
+      <div className="rooster-panel__source">
+        {resolveText(`${BASE}.chart.source`, { source: resolveText(`${BASE}.common.frozenSource`) })}
+      </div>
       <div className="rooster-panel__note">
         {resolveText(range === '7d' ? `${BASE}.chart.note7` : `${BASE}.chart.note`)}
       </div>

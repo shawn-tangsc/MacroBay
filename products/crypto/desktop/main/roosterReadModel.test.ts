@@ -350,6 +350,124 @@ describe('酉鸡产品读模型', () => {
     expect(view?.calls[0]?.startPrice).toBeNull()
   })
 
+  it('盘中异动：新在上、checked 来自监听、类别与原因可读', async () => {
+    const review = (reviewId: string, triggeredAt: string) => ({
+      reviewId, recordId: 'rec-1', version: 1, triggerKey: 'market-open.intraday-review',
+      assetScope: 'btc' as const, analysisRunId: 'run-2', status: 'succeeded' as const,
+      triggeredAt, createdAt: triggeredAt, completedAt: triggeredAt, dataCutoff: triggeredAt,
+      anomalies: [], output: {
+        schemaVersion: 1 as const,
+        happened: { text: reviewId, readingRefs: ['f1'] },
+        implication: { text: 'i', readingRefs: ['f2'] },
+        standing: [{ instrument: 'btc' as const, value: 'holds' as const }],
+        watchNext: { text: 'w' }
+      }
+    })
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [{ recordId: 'rec-1', version: 1, instrument: 'btc' as const, horizon: '24h' as const, conditionIndex: 0, state: 'not-met' as const, checkedAt: at }], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 2, anomalies: [], reviews: [review('old', '2026-12-26T02:00:00.000Z'), review('new', '2026-12-26T06:00:00.000Z')], checked: true, lastCheckedAt: at, uncheckedCategories: ['news'] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.intraday.state).toBe('available')
+    if (view?.intraday.state === 'available') {
+      expect(view.intraday.checked).toBe(true)
+      expect(view.intraday.lastCheckedAt).toBe(at)
+      expect(view.intraday.uncheckedCategories).toEqual(['新闻'])
+      expect(view.intraday.reviews.map((entry) => entry.reviewId)).toEqual(['new', 'old'])
+    }
+  })
+
+  it('盘中异动：读口没给 checked 时，监听求值存在即视为查过', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [{ recordId: 'rec-1', version: 1, instrument: 'btc' as const, horizon: '24h' as const, conditionIndex: 0, state: 'not-met' as const, checkedAt: at }], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    if (view?.intraday.state === 'available') {
+      expect(view.intraday.checked).toBe(true)
+      expect(view.intraday.lastCheckedAt).toBe(at)
+    }
+  })
+
+  it('缺失原因与出处：内部码换成读者句，fact 句柄换成冻结读数', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, domains: [{ domain: 'funding', state: 'unavailable', items: [] }] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [{ key: 'oi-btc-7d', state: 'missing', reasonCode: 'derivatives-oi-not-wired', points: [] }] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.mainline.links[0]?.sources).toEqual(['这一版冻结读数'])
+    expect(view?.calls[0]?.counterEvidence?.sources).toEqual(['这一版冻结读数'])
+    if (view?.readings.state === 'available') {
+      expect(view.readings.domains[0]?.reasonText).toBe('读不到')
+      expect(view.readings.domains[0]?.reasonCode).toBeUndefined()
+    }
+    if (view?.charts.state === 'available') {
+      expect(view.charts.domains[0]?.reasonText).toBe('这版快照没有这条序列')
+    }
+    expect(view?.missingData.every((gap) => gap.reasonText !== undefined)).toBe(true)
+  })
+
+  it('读数类失效句用读者名；触发时标明读数值', async () => {
+    const base = revision()
+    const instrument = base.instruments[0]!
+    const main = instrument.horizons[0]!
+    const withReading = revision({
+      instruments: [{
+        ...instrument,
+        horizons: [{
+          ...main,
+          invalidation: [{
+            condition: { kind: 'reading-level', reading: { capability: 'sentiment', metric: 'fear-greed-index', subject: 'market' }, comparator: 'above', level: 80, windowEnd: expires },
+            resolvedLevel: undefined,
+            baseline: null
+          }]
+        }, ...instrument.horizons.slice(1)]
+      }]
+    })
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({
+        state: 'available', revision: withReading,
+        invalidations: [{ recordId: 'rec-1', version: 1, instrument: 'btc' as const, horizon: '24h' as const, conditionIndex: 0, triggeredAt: at, confirmation: 'reading', observedAt: at, observedValue: 85, sourceId: 'sentiment' }],
+        invalidationChecks: [], intradayReviews: []
+      }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.calls[0]?.invalidation[0]?.sentence).toBe('恐惧与贪婪指数（每日确认）高于 80 就不算数')
+    expect(view?.calls[0]?.statusDetail).toMatchObject({ observedKind: 'reading', observedValue: 85 })
+  })
+
+  it('手动刷新运行态：读口给出 running 时 generating 为真且不可刷新', async () => {
+    const today = await readRoosterToday(depsOf({
+      listMarketOpenRecords: async () => ({ state: 'available', rows: [{ recordId: 'rec-1', version: 1, scheduledFor: at, publishedAt: at, manualRefresh: false, instrument: 'btc', direction: 'bearish', allocation: 'normal', status: 'pending-review' }] }),
+      queryMarketOpenManualRefreshStatus: async () => ({ state: 'available', status: 'running' })
+    }))
+    expect(today).toMatchObject({ state: 'published', generating: true })
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] }),
+      queryMarketOpenManualRefreshStatus: async () => ({ state: 'available', status: 'running' })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.generating).toBe(true)
+    expect(view?.canRefresh).toBe(false)
+  })
+
   it('版本差异读不到：上一版读取失败时标 unavailable，不编差异', async () => {
     const current = revision({ version: 2 })
     const view = await readRoosterRevision(depsOf({

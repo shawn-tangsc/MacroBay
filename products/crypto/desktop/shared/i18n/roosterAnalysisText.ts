@@ -9,12 +9,12 @@ export const roosterAnalysisText = {
     nav: { hall: '← 十二生肖殿', past: '往期定调', backToAnalysis: '← 完整分析' },
     page: { title: '完整分析', brand: '酉鸡' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；' },
+    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', frozenSource: '这一版冻结读数' },
     state: {
       loading: '正在读取开盘定调…',
       notYetTitle: '今天 08:00 的定调还没出',
       notYetBody: '每天 08:00（你所在的时区）会自动出一次；出了之后会显示在这里。',
-      failedTitle: '今天 08:00 的开盘定调没出来',
+      failedTitle: '今天 08:00 的定调没出来',
       failedBody: '原因：{reason}。今天不拿旧稿顶替；今天不再自动重试，下一次是明天 08:00。',
       unreadableTitle: '今日定调没读到',
       unreadableBody: '读取失败，内容暂时显示不出来。',
@@ -34,12 +34,13 @@ export const roosterAnalysisText = {
     refresh: {
       button: '重新判断',
       confirmTitle: '重新判断一次？',
-      confirmBody: '会在同一条记录下出一版新的判断，已发布的版本保留不改。',
-      cancel: '先不判断',
+      confirmBody: '会用现在能拿到的最新数据再出一版，可能和现在不一样；原来的版本会保留。完成后这一页会显示最新版，并按你的通知设置发一条通知。',
+      cancel: '先不',
       confirm: '重新判断',
       running: '正在重新判断',
-      keep: '当前仍显示第 {version} 版',
-      failed: '这次重新判断没成功',
+      keep: '完成后会显示新版；现在看到的是第 {version} 版',
+      failed: '这次重新判断没成功 · 原因：{reason} · 第 {version} 版没有变',
+      failure: { notEnabled: '分析总开关没开', modelNoResponse: '模型没回应', incompleteContent: '生成的内容不完整', timeout: '这次重新判断没有在限定时间内完成', unknown: '内部出错' },
       success: '新版本已发布',
       unavailable: '现在不能重新判断'
     },
@@ -124,6 +125,7 @@ export const roosterAnalysisText = {
       title: '价格与关键位', sub: '只画已经发生的价格和高低 · 数据到 {time}', '24h': '24 小时', '7d': '7 天',
       start: '起点 {time}', end: '截至 {time}', upper: '上方价位 {value}', lower: '下方价位 {value}',
       missing: '{asset} 7 日高 / 7 日低：缺',
+      aria: '{asset} {range} 价格与关键位',
       note: '图上的价位只取快照里已经发生的，不画未来，也不写目标价。',
       note7: '7 天是已经发生的历史价，不是未来走势。',
       noSeries: '这一段的真实序列缺', source: '出处：{source}'
@@ -161,7 +163,7 @@ export const roosterAnalysisText = {
       drawerTitle: '版本与记录',
       evidence: {
         title: '依据', sub: '这一版生成时冻结的读数，不是模型引用清单', asOf: '数据到 {time}',
-        missing: '读不到：{reason}', empty: '确实没有', closed: '休市', disabled: '未启用',
+        missing: '读不到：{reason}', states: { missing: '读不到', empty: '确实没有', closed: '休市', disabled: '未启用' },
         unavailable: '这一版的冻结读数没读到', noReason: '原因没记录'
       },
       counter: { title: '最有力的反证 + 为什么仍然这么看', label: '最有力的反证', weigh: '为什么仍然这么看', none: '这一版没有反证' },
@@ -169,7 +171,7 @@ export const roosterAnalysisText = {
       compare: {
         title: '和上次比', sub: '对比同一标的上一条已发布的 24 小时判断',
         prev: '上次', now: '这次', direction: '方向', size: '建议投入', upper: '上方价位', lower: '下方价位', why: '主要依据',
-        flip: '改口', hold: '维持', holdAlloc: '维持（投入调了）', first: '第一次定调', unread: '上一次没读到',
+        flip: '改口', hold: '维持', holdAlloc: '维持（投入调了）', holdFallback: '维持 · 方向没变', flipFallback: '改口 · 上次{previous} → 今天{current}', nocall: '今天不判断，不做比较', first: '第一次定调', unread: '上一次没读到',
         firstWhy: '第一次定调：没有上一条已发布的判断，不做比较。',
         unreadWhy: '上一次没读到：有上一条判断但这次没读到，不猜上次是什么。',
         refreshNote: '对比对象：同一记录上一版（第 {version} 版）'
@@ -181,16 +183,19 @@ export const roosterAnalysisText = {
         diff: '第 {to} 版与第 {from} 版的差异', current: '当前查看'
       },
       record: {
-        title: '判断记录', id: '记录', pub: '发布', data: '数据到', exp: '到期', snap: '快照', start: '起点价',
+        title: '判断记录', id: '记录', scheduled: '定调', pub: '发布', data: '数据到', exp: '到期', snap: '快照', start: '起点价',
         note: '到期按同源价核对；只追加核对结果，不改这条判断。', manual: '手动刷新', daily: '每天 08:00'
       },
       gaps: { title: '缺的数据', none: '这一版没有缺的数据。' },
       boundary: { title: '边界与免责', text: '策略师只给怎么看和条件，执行归你。上下方价位只作区间参照，不是目标价。仅供参考，不构成投资建议。' }
     },
     intraday: {
-      title: '盘中异动', sub: '触发事实与盘中复判；只作附注，不改今天的判断',
+      title: '盘中异动', sub: '盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。',
       none: '今天没有触发盘中异动。', notChecked: '还没检查。', failed: '复判没出来', unavailable: '盘中异动没读到',
       failedReason: '复判没出来 · 原因：{reason}',
+      unchanged: '原判断没有改', noneChecked: '到 {time} 没有需要复判的异动', noneNotChecked: '还没检查', uncheckedSuffix: '（{categories}没检查）',
+      failedAt: '{time} 有异动，复判没出来 · 原因：{reason}',
+      categories: { news: '新闻', macro: '宏观数据', price: '价格', positioning: '仓位' },
       failure: {
         reviewOutputMissing: '复判结果没写回来',
         reviewEnqueueLost: '复判没排上队',
@@ -201,7 +206,7 @@ export const roosterAnalysisText = {
         unknown: '内部出错'
       },
       triggered: '触发 {time}', dataCutoff: '数据到 {time}',
-      happened: '发生了什么', implication: '意味着什么', standing: '原判断还成立吗', watchNext: '接下来看什么',
+      happened: '发生了什么', implication: '对今天这条判断意味着什么', standing: '原判断还成不成立', watchNext: '接下来盯什么',
       holds: '仍成立', 'not-holds': '不成立', unclear: '看不清', rule: '规则触发'
     },
     history: {
@@ -223,7 +228,7 @@ export const roosterAnalysisText = {
       done: '已完成', running: '运行中', retrying: '正在再试', failed: '没出来',
       runningText: '正在生成今天的 08:00 定调', runningAfter: '已过 08:00，完成后会发布',
       retryingText: '这次没成，原因：{reason}；正在自动再试（第 {attempt} 次，共 2 次）。',
-      failedTitle: '今天 08:00 的开盘定调没出来', failedBody: '原因：{reason}。今天不再自动重试，下一次是明天 08:00。',
+      failedTitle: '今天 08:00 的定调没出来', failedBody: '原因：{reason}。今天不再自动重试，下一次是明天 08:00。',
       failedRetries: '已自动再试 2 次（08:05、08:15）。',
       unavailableTitle: '详情没读到', unavailableBody: '判断记录读取失败，内容暂时显示不出来。',
       oldBadge: '改版前', oldText: '这是改版前的开盘播报，保留原样，只读，不再更新。',
@@ -241,12 +246,12 @@ export const roosterAnalysisText = {
     nav: { hall: '← Twelve zodiac hall', past: 'Past calls', backToAnalysis: '← Full analysis' },
     page: { title: 'Full analysis', brand: 'Rooster' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ' },
+    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', frozenSource: 'frozen readings in this version' },
     state: {
       loading: 'Reading the opening call…',
       notYetTitle: 'Today’s 08:00 call is not out yet',
       notYetBody: 'One is produced every day at 08:00 (your time zone); it shows here once published.',
-      failedTitle: 'Today’s 08:00 opening call was not produced',
+      failedTitle: 'Today’s 08:00 call was not produced',
       failedBody: 'Reason: {reason}. Yesterday’s call is not used as a stand-in; no more automatic retries today, the next run is tomorrow at 08:00.',
       unreadableTitle: 'Today’s call could not be read',
       unreadableBody: 'Reading failed, so the content cannot be shown right now.',
@@ -266,12 +271,13 @@ export const roosterAnalysisText = {
     refresh: {
       button: 'Re-judge',
       confirmTitle: 'Re-judge now?',
-      confirmBody: 'A new version will be produced under the same record; published versions stay unchanged.',
+      confirmBody: 'It will use the latest data available now to produce a new version, which may differ from the current one; the existing versions are kept. When it is done this page will show the latest version and a notification will be sent according to your notification settings.',
       cancel: 'Not now',
       confirm: 'Re-judge',
       running: 'Re-judging',
-      keep: 'Still showing version {version}',
-      failed: 'This re-judge did not succeed',
+      keep: 'The new version will appear when done; you are seeing version {version} now',
+      failed: 'This re-judge did not succeed · Reason: {reason} · Version {version} is unchanged',
+      failure: { notEnabled: 'the analysis switch is off', modelNoResponse: 'the model did not respond', incompleteContent: 'the generated content was incomplete', timeout: 'the re-judge did not finish in time', unknown: 'an internal error occurred' },
       success: 'New version published',
       unavailable: 'Cannot re-judge right now'
     },
@@ -356,6 +362,7 @@ export const roosterAnalysisText = {
       title: 'Price and levels', sub: 'Only prices and highs/lows already seen · data as of {time}', '24h': '24h', '7d': '7d',
       start: 'From {time}', end: 'As of {time}', upper: 'Upper level {value}', lower: 'Lower level {value}',
       missing: '{asset} 7-day high / low: missing',
+      aria: '{asset} {range} price and levels',
       note: 'Levels only use prices already in the snapshot; nothing ahead is drawn and no target is given.',
       note7: 'The 7-day view is past price, not a future path.',
       noSeries: 'No real series for this range', source: 'Source: {source}'
@@ -393,7 +400,7 @@ export const roosterAnalysisText = {
       drawerTitle: 'Versions & record',
       evidence: {
         title: 'Evidence', sub: 'Readings frozen when this version was made, not a list of model citations', asOf: 'Data as of {time}',
-        missing: 'Could not read: {reason}', empty: 'Nothing to report', closed: 'Market closed', disabled: 'Not enabled',
+        missing: 'Could not read: {reason}', states: { missing: 'Could not read', empty: 'Nothing to report', closed: 'Market closed', disabled: 'Not enabled' },
         unavailable: 'The frozen readings for this version could not be read', noReason: 'no reason recorded'
       },
       counter: { title: 'Strongest counter-evidence + why the call still stands', label: 'Strongest counter-evidence', weigh: 'Why the call still stands', none: 'No counter-evidence in this version' },
@@ -401,7 +408,7 @@ export const roosterAnalysisText = {
       compare: {
         title: 'Vs last time', sub: 'Compared with the same instrument’s previous published 24-hour call',
         prev: 'Last time', now: 'This time', direction: 'Direction', size: 'Suggested size', upper: 'Upper level', lower: 'Lower level', why: 'Main rationale',
-        flip: 'Flipped', hold: 'Held', holdAlloc: 'Held (size changed)', first: 'First call', unread: 'Previous call not read',
+        flip: 'Flipped', hold: 'Held', holdAlloc: 'Held (size changed)', holdFallback: 'Held · direction unchanged', flipFallback: 'Flipped · was {previous} → now {current}', nocall: 'No call today; nothing is compared', first: 'First call', unread: 'Previous call not read',
         firstWhy: 'First call: there is no previous published call, so nothing is compared.',
         unreadWhy: 'Previous call not read: a previous call exists but could not be read this time; it is not guessed.',
         refreshNote: 'Compared with: the previous version of the same record (version {version})'
@@ -413,16 +420,19 @@ export const roosterAnalysisText = {
         diff: 'Difference between version {to} and version {from}', current: 'Viewing'
       },
       record: {
-        title: 'Call record', id: 'Record', pub: 'Published', data: 'Data as of', exp: 'Window ends', snap: 'Snapshot', start: 'Starting price',
+        title: 'Call record', id: 'Record', scheduled: 'Call', pub: 'Published', data: 'Data as of', exp: 'Window ends', snap: 'Snapshot', start: 'Starting price',
         note: 'Checked against the same price source at expiry; results are only appended, this call is not changed.', manual: 'Manual refresh', daily: 'Daily 08:00'
       },
       gaps: { title: 'Missing data', none: 'Nothing is missing in this version.' },
       boundary: { title: 'Limits and disclaimer', text: 'The strategist only gives a view and conditions; execution is yours. Upper and lower levels are range references, not targets. For information only, not investment advice.' }
     },
     intraday: {
-      title: 'Intraday moves', sub: 'Trigger facts and intraday re-reads; annotations only, today’s call is not changed',
+      title: 'Intraday moves', sub: 'Intraday re-reads are annotations only and do not change the original call; whether it still counts is decided by the invalidation conditions.',
       none: 'No intraday moves triggered today.', notChecked: 'Not checked yet.', failed: 'Re-read not produced', unavailable: 'Intraday moves could not be read',
       failedReason: 'Re-read not produced · Reason: {reason}',
+      unchanged: 'The original call is unchanged', noneChecked: 'No move needed a re-read as of {time}', noneNotChecked: 'Not checked yet', uncheckedSuffix: ' ({categories} not checked)',
+      failedAt: '{time}: a move triggered, but the re-read was not produced · Reason: {reason}',
+      categories: { news: 'news', macro: 'macro data', price: 'price', positioning: 'positioning' },
       failure: {
         reviewOutputMissing: 'the re-read result was not recorded',
         reviewEnqueueLost: 'the re-read was not queued',
@@ -433,7 +443,7 @@ export const roosterAnalysisText = {
         unknown: 'an internal error occurred'
       },
       triggered: 'Triggered {time}', dataCutoff: 'Data as of {time}',
-      happened: 'What happened', implication: 'What it means', standing: 'Does the original call still stand', watchNext: 'What to watch next',
+      happened: 'What happened', implication: 'What it means for today’s call', standing: 'Does the original call still stand', watchNext: 'What to watch next',
       holds: 'Still holds', 'not-holds': 'Does not hold', unclear: 'Unclear', rule: 'Rule triggered'
     },
     history: {
@@ -455,7 +465,7 @@ export const roosterAnalysisText = {
       done: 'Done', running: 'Running', retrying: 'Retrying', failed: 'Not produced',
       runningText: 'Generating today’s 08:00 call', runningAfter: 'Past 08:00; it will be published when finished',
       retryingText: 'This attempt failed. Reason: {reason}. Retrying automatically (attempt {attempt} of 2).',
-      failedTitle: 'Today’s 08:00 opening call was not produced', failedBody: 'Reason: {reason}. No more automatic retries today; the next run is tomorrow at 08:00.',
+      failedTitle: 'Today’s 08:00 call was not produced', failedBody: 'Reason: {reason}. No more automatic retries today; the next run is tomorrow at 08:00.',
       failedRetries: 'Retried automatically 2 times (08:05, 08:15).',
       unavailableTitle: 'Details not read', unavailableBody: 'Reading the call record failed, so the content cannot be shown right now.',
       oldBadge: 'Before redesign', oldText: 'Opening broadcast from before the redesign, kept as it was, read-only, no longer updated.',

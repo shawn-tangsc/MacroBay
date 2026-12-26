@@ -218,7 +218,14 @@ function HistoryRow({ row, resolveText, time, onOpen }: Readonly<{
     <button
       type="button"
       className="rooster-history__row"
-      aria-label={`${row.instrument.toUpperCase()} ${resolveText(`${BASE}.dir.${row.direction24h}`)} ${versionText}`}
+      aria-label={[
+        resolveText(`${BASE}.history.rowDate`, { date: time.date(row.scheduledFor), time: time.time(row.scheduledFor) }),
+        row.instrument.toUpperCase(),
+        resolveText(`${BASE}.dir.${row.direction24h}`),
+        row.allocation24h === null ? resolveText(`${BASE}.alloc.dash`) : resolveText(`${BASE}.alloc.${row.allocation24h}`),
+        row.direction24h === 'no-call' ? resolveText(`${BASE}.history.notCounted`) : resolveText(`${BASE}.status.${row.status}`),
+        versionText
+      ].join(' · ')}
       onClick={() => { onOpen({ recordId: row.recordId, version: row.version }) }}
     >
       <span className="rooster-history__cell">

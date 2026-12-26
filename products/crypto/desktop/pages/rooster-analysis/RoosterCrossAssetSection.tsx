@@ -20,9 +20,7 @@ function DomainCard({ domain, resolveText }: Readonly<{ domain: RoosterDomainCha
       {domain.state !== 'available' ? (
         <div className="rooster-panel__missing">
           {resolveText(`${BASE}.domains.missing`, {
-            reason: domain.reasonCode === undefined
-              ? resolveText(`${BASE}.domains.noReason`)
-              : domain.reasonCode
+            reason: domain.reasonText ?? resolveText(`${BASE}.domains.noReason`)
           })}
         </div>
       ) : domain.series.length === 0 ? (
@@ -39,15 +37,17 @@ function DomainCard({ domain, resolveText }: Readonly<{ domain: RoosterDomainCha
               {series.state === 'available' && series.points.length >= 2 ? (
                 <RoosterSparkline points={series.points} tone={seriesTone(series)} />
               ) : (
-                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: resolveText(`${BASE}.domains.noReason`) })}</div>
+                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: series.reasonText ?? resolveText(`${BASE}.domains.noReason`) })}</div>
               )}
             </div>
           ))}
         </div>
       )}
-      {domain.sourceLabel === null ? null : (
-        <div className="rooster-panel__source">{resolveText(`${BASE}.domains.source`, { source: domain.sourceLabel })}</div>
-      )}
+      <div className="rooster-panel__source">
+        {resolveText(`${BASE}.domains.source`, {
+          source: domain.sourceLabel ?? resolveText(`${BASE}.common.frozenSource`)
+        })}
+      </div>
     </div>
   )
 }
@@ -81,7 +81,7 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
               <div className="rooster-domain-card__title">{calendar.label}</div>
               {/* state-ternary: reviewed — 日程按读数域状态分别画列表或缺失说明，缺失原因来自读模型 */}
               {calendar.state !== 'available' ? (
-                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: resolveText(`${BASE}.domains.noReason`) })}</div>
+                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: calendar.reasonText ?? resolveText(`${BASE}.domains.noReason`) })}</div>
               ) : calendar.items.length === 0 ? (
                 <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.empty`)}</div>
               ) : (

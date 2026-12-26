@@ -28,7 +28,7 @@ export type RoosterTodayView =
   | Readonly<{ state: 'retrying'; scheduledFor: string; attempt: number; nextAt?: string }>
   | Readonly<{ state: 'failed'; scheduledFor: string; failureCode: string; retryAttempts?: number }>
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
-  | Readonly<{ state: 'published'; recordId: string; latestVersion: number; generating: boolean }>
+  | Readonly<{ state: 'published'; recordId: string; latestVersion: number; generating: boolean; manualFailureCode?: string }>
 
 export type RoosterLevelView = Readonly<{ price: number; basis: string; observedAt: string }>
 
@@ -43,6 +43,15 @@ export type RoosterTriggeredView = Readonly<{
   sentence: string
   observedValue: number | null
   observedAt: string | null
+  observedKind: 'price' | 'reading'
+}>
+
+export type RoosterCompareSideView = Readonly<{
+  direction24h: RoosterDirection
+  allocation24h: RoosterAllocation | null
+  upper: number | null
+  lower: number | null
+  why: string
 }>
 
 export type RoosterCompareView =
@@ -77,6 +86,7 @@ export type RoosterCallView = Readonly<{
   weighBack: string | null
   flipConditions: readonly Readonly<{ text: string; toDirection: RoosterDirection; sources: readonly string[] }>[]
   changeSinceLast: RoosterCompareView
+  comparison: Readonly<{ previous: RoosterCompareSideView; current: RoosterCompareSideView }> | null
   expiresAt: Readonly<Record<RoosterHorizon, string>>
 }>
 
@@ -104,6 +114,7 @@ export type RoosterReadingDomainView = Readonly<{
   state: RoosterDataState
   items: readonly RoosterReadingItemView[]
   reasonCode?: string
+  reasonText?: string
 }>
 
 export type RoosterReadingsView =
@@ -162,6 +173,7 @@ export type RoosterDomainSeriesView = Readonly<{
   valueText: string | null
   windowLabel: string | null
   reasonCode?: string
+  reasonText?: string
 }>
 
 export type RoosterDomainChartView = Readonly<{
@@ -170,6 +182,7 @@ export type RoosterDomainChartView = Readonly<{
   state: RoosterDataState
   series: readonly RoosterDomainSeriesView[]
   reasonCode?: string
+  reasonText?: string
   sourceLabel: string | null
 }>
 
@@ -194,7 +207,7 @@ export type RoosterIntradayReviewView = Readonly<{
 
 export type RoosterIntradayView =
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
-  | Readonly<{ state: 'available'; checked: boolean; lastCheckedAt: string | null; reviews: readonly RoosterIntradayReviewView[] }>
+  | Readonly<{ state: 'available'; checked: boolean; lastCheckedAt: string | null; uncheckedCategories: readonly string[]; reviews: readonly RoosterIntradayReviewView[] }>
 
 export type RoosterReviewSummaryView =
   | Readonly<{ state: 'illustrative' }>
@@ -210,7 +223,7 @@ export type RoosterReviewBucketView = Readonly<{
   noCall: number
 }>
 
-export type RoosterMissingDataView = Readonly<{ label: string; state: Exclude<RoosterDataState, 'available'>; reasonCode?: string }>
+export type RoosterMissingDataView = Readonly<{ label: string; state: Exclude<RoosterDataState, 'available'>; reasonCode?: string; reasonText?: string }>
 
 export type RoosterRevisionView = Readonly<{
   recordId: string
@@ -233,6 +246,7 @@ export type RoosterRevisionView = Readonly<{
   intraday: RoosterIntradayView
   reviewSummary: RoosterReviewSummaryView
   missingData: readonly RoosterMissingDataView[]
+  manualFailureCode?: string
   diff:
     | Readonly<{ fromVersion: number; toVersion: number; lines: readonly string[] }>
     | Readonly<{ unavailable: true; fromVersion: number; toVersion: number }>

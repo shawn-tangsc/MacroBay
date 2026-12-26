@@ -61,7 +61,8 @@
   gap: 6px;
 }
 
-.rooster-brand__text h1 {
+.rooster-brand__text h1,
+.rooster-brand__name {
   margin: 0;
   font-size: 16px;
   line-height: 1.35;
@@ -886,4 +887,62 @@
 .rooster-drawer__foot {
   font-size: var(--font-meta);
   color: var(--muted);
+}
+
+.rooster-chart-tokens.mi-crypto-dashboard {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  display: block;
+  color: inherit;
+}
+
+.rooster-chart-tokens .rooster-spark,
+.rooster-chart-tokens .rooster-price-chart {
+  width: 100%;
+  height: 28px;
+  display: block;
+}
+
+.rooster-chart-tokens .rooster-price-chart {
+  height: 96px;
+}
+
+.rooster-more__compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.rooster-more__compare-table th,
+.rooster-more__compare-table td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.rooster-more__compare-table thead th {
+  color: var(--muted-strong);
+}
+
+.rooster-more__compare-table tbody th {
+  color: var(--muted-strong);
+  white-space: nowrap;
+}
+
+.rooster-old-record {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rooster-old-record__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

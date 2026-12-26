@@ -32,12 +32,13 @@ function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntraday
   if (review.status === 'failed') {
     return (
       <div className="rooster-intraday__review rooster-intraday__review--failed">
-        <div className="rooster-intraday__trigger">{resolveText(`${BASE}.intraday.triggered`, { time: time.compact(review.triggeredAt) })}</div>
-        <div className="rooster-panel__missing">
-          {resolveText(`${BASE}.intraday.failedReason`, {
+        <div className="rooster-intraday__trigger">
+          {resolveText(`${BASE}.intraday.failedAt`, {
+            time: time.compact(review.triggeredAt),
             reason: resolveText(`${BASE}.intraday.failure.${reviewFailureKey(review.failureCode)}`)
           })}
         </div>
+        <div className="rooster-panel__note">{resolveText(`${BASE}.intraday.unchanged`)}</div>
       </div>
     )
   }
@@ -76,6 +77,7 @@ function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntraday
         <dt>{resolveText(`${BASE}.intraday.watchNext`)}</dt>
         <dd>{review.watchNext}</dd>
       </dl>
+      <div className="rooster-panel__note">{resolveText(`${BASE}.intraday.unchanged`)}</div>
       <div className="rooster-panel__source">{resolveText(`${BASE}.intraday.dataCutoff`, { time: time.time(review.dataCutoff) })}</div>
     </div>
   )
@@ -85,6 +87,23 @@ export function RoosterIntradaySection({ intraday, resolveText }: Readonly<{
   intraday: RoosterIntradayView
   resolveText: ResolveText
 }>): ReactElement {
+  const time = useRoosterTime()
+  const reviews = intraday.state === 'available'
+    ? [...intraday.reviews].sort((left, right) => Date.parse(right.triggeredAt) - Date.parse(left.triggeredAt))
+    : []
+  const emptyText = intraday.state === 'available'
+    ? (() => {
+      const suffix = intraday.uncheckedCategories.length === 0
+        ? ''
+        : resolveText(`${BASE}.intraday.uncheckedSuffix`, {
+          categories: intraday.uncheckedCategories.join(resolveText(`${BASE}.common.separator`))
+        })
+      if (!intraday.checked || intraday.lastCheckedAt === null) {
+        return `${resolveText(`${BASE}.intraday.noneNotChecked`)}${suffix}`
+      }
+      return `${resolveText(`${BASE}.intraday.noneChecked`, { time: time.time(intraday.lastCheckedAt) })}${suffix}`
+    })()
+    : ''
   return (
     <section className="rooster-panel rooster-intraday">
       <div className="rooster-panel__head">
@@ -95,13 +114,11 @@ export function RoosterIntradaySection({ intraday, resolveText }: Readonly<{
       </div>
       {intraday.state === 'unavailable' ? (
         <div className="rooster-panel__missing">{resolveText(`${BASE}.intraday.unavailable`)}</div>
-      ) : intraday.reviews.length === 0 ? (
-        <div className="rooster-panel__missing">
-          {resolveText(intraday.checked ? `${BASE}.intraday.none` : `${BASE}.intraday.notChecked`)}
-        </div>
+      ) : reviews.length === 0 ? (
+        <div className="rooster-panel__missing">{emptyText}</div>
       ) : (
         <div className="rooster-intraday__reviews">
-          {intraday.reviews.map((review) => (
+          {reviews.map((review) => (
             <ReviewBlock key={review.reviewId} review={review} resolveText={resolveText} />
           ))}
         </div>

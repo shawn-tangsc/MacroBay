@@ -42,12 +42,13 @@ export type RoosterTopBarProps = Readonly<{
   onOpenMore?: () => void
 }>
 
-function RoosterBrand({ resolveText }: Readonly<{ resolveText: RoosterTopBarProps['resolveText'] }>): ReactElement {
+function RoosterBrand({ resolveText, asHeading }: Readonly<{ resolveText: RoosterTopBarProps['resolveText']; asHeading: boolean }>): ReactElement {
+  const name = resolveText(KEYS.brand)
   return (
     <div className="rooster-brand">
       <img className="rooster-brand__mark" src={MARKET_OPEN_AGENT_AVATAR_URL} alt="" />
       <div className="rooster-brand__text">
-        <h1>{resolveText(KEYS.brand)}</h1>
+        {asHeading ? <h1>{name}</h1> : <div className="rooster-brand__name">{name}</div>}
         <em>{resolveText(KEYS.title)}</em>
       </div>
     </div>
@@ -75,7 +76,7 @@ export function RoosterTopBar({
           </Button>
           <h1 className="rooster-topbar__title">{resolveText(KEYS.historyTitle)}</h1>
         </div>
-        <RoosterBrand resolveText={resolveText} />
+        <RoosterBrand resolveText={resolveText} asHeading={false} />
       </header>
     )
   }
@@ -88,7 +89,7 @@ export function RoosterTopBar({
         <Button type="text" size="small" className="text-action" onClick={onOpenHistory}>
           {resolveText(KEYS.past)}
         </Button>
-        <RoosterBrand resolveText={resolveText} />
+        <RoosterBrand resolveText={resolveText} asHeading />
       </div>
       <div className="rooster-topbar__right">
         {onOpenMore === undefined ? null : (
@@ -115,7 +116,14 @@ export function RoosterTopBar({
           </span>
         )}
         {refreshRunning ? (
-          <LoadingState layout="inline" size="sm" label={resolveText(KEYS.refreshRunning)} />
+          <span className="rooster-topbar__running">
+            <LoadingState layout="inline" size="sm" label={resolveText(KEYS.refreshRunning)} />
+            {version === undefined ? null : (
+              <span className="rooster-panel__meta">
+                {resolveText(KEYS.refreshKeep, { version: String(version.current) })}
+              </span>
+            )}
+          </span>
         ) : canRefresh ? (
           <Button type="primary" onClick={onRefresh}>{resolveText(KEYS.refresh)}</Button>
         ) : null}

@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { RoosterCallView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
+import { RoosterMoreDrawer } from './RoosterMoreDrawer'
+
+let container: HTMLDivElement | undefined
+let root: Root | undefined
+
+afterEach(() => {
+  if (root !== undefined) {
+    const current = root
+    root = undefined
+    act(() => { current.unmount() })
+  }
+  container?.remove()
+  container = undefined
+  document.body.replaceChildren()
+})
+
+const at = '2026-12-26T00:00:00.000Z'
+const resolveText = (key: string, params?: Readonly<Record<string, string | number>>): string => {
+  const value = key.split('.').at(-1) ?? key
+  return params === undefined ? value : `${value}(${Object.values(params).join(',')})`
+}
+
+function call(overrides: Partial<RoosterCallView> = {}): RoosterCallView {
+  return {
+    instrument: 'btc', symbol: 'BTCUSDT', priceBasis: { kind: 'spot', quoteCurrency: 'USDT' }, startPrice: 90200,
+    direction24h: 'bearish', allocation24h: 'normal', noCallReason24h: null, noCallReason24hCode: null,
+    direction7d: 'bullish', direction30d: 'bullish', confidence: 'low', confidenceReasonCodes: ['direction-opposite'],
+    keyLevels: { above: { price: 92400, basis: '24h-high', observedAt: at }, below: null },
+    invalidation: [{ sentence: '1 小时收在 92,400 以上就不算数' }],
+    status: 'pending-review', statusDetail: null, why: '实际利率与美元走强',
+    watchpoints: [{ horizon: '24h', text: '盯 92,400', windowEnd: at }],
+    counterEvidence: null, weighBack: null, flipConditions: [],
+    changeSinceLast: { kind: 'flip', text: '改口', previousDirection: 'bullish', currentDirection: 'bearish' },
+    comparison: {
+      previous: { direction24h: 'bullish', allocation24h: 'less', upper: 93000, lower: 89500, why: '旧理由' },
+      current: { direction24h: 'bearish', allocation24h: 'normal', upper: 92400, lower: null, why: '新理由' }
+    },
+    expiresAt: { '24h': at, '7d': at, '30d': at },
+    ...overrides
+  }
+}
+
+function revision(): RoosterRevisionView {
+  return {
+    recordId: 'rec-1', version: 2, latestVersion: 2,
+    versions: [{ version: 2, publishedAt: at, manualRefresh: true }, { version: 1, publishedAt: at, manualRefresh: false }],
+    scheduledFor: at, publishedAt: at, dataCutoff: at, manualRefresh: true, canRefresh: true, generating: false,
+    snapshot: { id: 'snap-1', sha256: 'a'.repeat(64) },
+    calls: [call()],
+    mainline: { state: 'unavailable', links: [], dominantDriver: null, impacts: [] },
+    tape: { state: 'unavailable', reasonCode: 'x' },
+    meeting: { state: 'empty' },
+    readings: { state: 'available', asOf: at, domains: [] },
+    charts: { state: 'available', asOf: at, price: [], domains: [] },
+    intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [], reviews: [] },
+    reviewSummary: { state: 'illustrative' },
+    missingData: [],
+    diff: { fromVersion: 1, toVersion: 2, lines: ['BTC：24 小时 看跌 → 看涨'] }
+  }
+}
+
+function mount(node: ReturnType<typeof createElement>): void {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  act(() => { root?.render(node) })
+}
+
+describe('酉鸡版本与记录抽屉', () => {
+  it('判断记录显示 recordId；和上次比有完整对照；版本差异默认收起', async () => {
+    mount(createElement(RoosterMoreDrawer, { open: true, onClose: () => undefined, revision: revision(), resolveText }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('rec-1')
+    expect(text).toContain('scheduled')
+    expect(text).toContain('旧理由')
+    expect(text).toContain('新理由')
+    expect(text).not.toContain('BTC：24 小时 看跌 → 看涨')
+    const toggle = [...document.querySelectorAll('button')].find((button) => button.textContent === 'showDiff')
+    expect(toggle).toBeDefined()
+    act(() => { toggle?.click() })
+    expect(document.body.textContent).toContain('BTC：24 小时 看跌 → 看涨')
+  })
+})

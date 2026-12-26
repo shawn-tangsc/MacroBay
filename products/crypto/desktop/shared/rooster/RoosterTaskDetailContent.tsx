@@ -53,9 +53,11 @@ function DrawerCall({ call, resolveText }: Readonly<{ call: RoosterCallView; res
     .map((reason) => resolveText(`${BASE}.confidence.reasons.${reason.key}`, reason.params))
     .filter((text) => text !== '')
     .join(resolveText(`${BASE}.common.separator`))
-  const last = call.changeSinceLast.kind === 'flip' || call.changeSinceLast.kind === 'hold'
-    ? call.changeSinceLast.text
-    : resolveText(`${BASE}.more.compare.${call.changeSinceLast.kind}`)
+  const last = call.changeSinceLast.kind === 'hold' && call.changeSinceLast.allocationChanged
+    ? `${resolveText(`${BASE}.more.compare.holdAlloc`)}${call.changeSinceLast.text === '' ? '' : ` · ${call.changeSinceLast.text}`}`
+    : call.changeSinceLast.kind === 'flip' || call.changeSinceLast.kind === 'hold'
+      ? call.changeSinceLast.text
+      : resolveText(`${BASE}.more.compare.${call.changeSinceLast.kind}`)
   const priceText = (value: number): string => {
     try {
       return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
@@ -63,6 +65,14 @@ function DrawerCall({ call, resolveText }: Readonly<{ call: RoosterCallView; res
       return String(value)
     }
   }
+  const observedText = call.statusDetail === null
+    ? ''
+    : call.statusDetail.observedValue === null
+      ? resolveText(`${BASE}.call.noData`)
+      : resolveText(
+        call.statusDetail.observedKind === 'reading' ? `${BASE}.call.observedReading` : `${BASE}.call.observedPrice`,
+        { value: priceText(call.statusDetail.observedValue) }
+      )
   return (
     <section className={`rooster-drawer-call rooster-call--${call.direction24h}`}>
       <div className="rooster-call__head">
@@ -104,7 +114,7 @@ function DrawerCall({ call, resolveText }: Readonly<{ call: RoosterCallView; res
           {resolveText(`${BASE}.call.invalidatedText`, {
             time: time.compact(call.statusDetail.triggeredAt),
             sentence: call.statusDetail.sentence,
-            observed: call.statusDetail.observedValue === null ? resolveText(`${BASE}.call.noData`) : priceText(call.statusDetail.observedValue)
+            observed: observedText
           })}
         </div>
       )}
@@ -114,9 +124,11 @@ function DrawerCall({ call, resolveText }: Readonly<{ call: RoosterCallView; res
           {resolveText(`${BASE}.confidence.label`, { level: resolveText(`${BASE}.confidence.${call.confidence}`), why })}
         </div>
       )}
-      <div className="rooster-call__line"><em>{resolveText(`${BASE}.call.last`)}</em>：{last}</div>
+      {noCall ? null : (
+        <div className="rooster-call__line"><em>{resolveText(`${BASE}.call.last`)}</em>{resolveText(`${BASE}.common.colon`)}{last}</div>
+      )}
       {call.watchpoints.filter((point) => point.horizon === '24h').map((point, index) => (
-        <div className="rooster-call__line" key={index}><em>{resolveText(`${BASE}.drawer.watch`)}</em>：{point.text}</div>
+        <div className="rooster-call__line" key={index}><em>{resolveText(`${BASE}.drawer.watch`)}</em>{resolveText(`${BASE}.common.colon`)}{point.text}</div>
       ))}
       <div className="rooster-call__line rooster-drawer-call__horizons">
         <span><em>{resolveText(`${BASE}.periods.24h`)}</em> {resolveText(`${BASE}.dir.${call.direction24h}`)}</span>
@@ -281,7 +293,18 @@ export function RoosterTaskDetailContent({ detail, workKey, resolveText, client 
 export function registerRoosterHallDetail(): void {
   registerHallDetailContent('zodiac-rooster', (detail, resolveText) => {
     const view = roosterDetailOf(detail)
-    if (view === undefined) return resolveHallDetailDefault('zodiac-rooster')?.(detail, resolveText) ?? null
+    if (view === undefined) {
+      const fallback = resolveHallDetailDefault('zodiac-rooster')?.(detail, resolveText) ?? null
+      return (
+        <div className="rooster-old-record">
+          <div className="rooster-old-record__head">
+            <StatusPill tone="muted" labelKey={`${BASE}.drawer.oldBadge`} resolveText={resolveText} />
+            <span className="rooster-panel__note">{resolveText(`${BASE}.drawer.oldText`)}</span>
+          </div>
+          {fallback}
+        </div>
+      )
+    }
     return <RoosterTaskDetailContent detail={view} workKey={detail.workKey} resolveText={resolveText} />
   })
 }
