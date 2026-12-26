@@ -81,6 +81,16 @@ function analysisFieldsOf(analysis: NewsAnalysisDetailView | undefined): Partial
   }
 }
 
+/**
+ * 分析结果里是否有可展示的评分（量级 / 总分 / S1–S5 任一为有限数字）。
+ * 缺失不按 0 处理；只有数字才算「有评分」。
+ */
+function hasAnalysisScoreOf(why: NewsAnalysisDetailView['why'] | undefined): boolean {
+  if (why === undefined) return false
+  const values = [why.magnitude, why.score, why.s1, why.s2, why.s3, why.s4, why.s5]
+  return values.some((value) => typeof value === 'number' && Number.isFinite(value))
+}
+
 /** 列表行 → 屏内 view 模型。 */
 export function mapBazaarNewsItem(
   item: NewsSentimentItemView,
@@ -147,8 +157,11 @@ export function mapBazaarNewsDetail(
   const analysisDetail = analysisState === 'available'
     ? (analysis as Extract<NewsAnalysisReadView, { state: 'available' }>).detail
     : undefined
+  const scoredByAnalysis = hasAnalysisScoreOf(analysisDetail?.why)
   return {
     ...base,
+    analyzed: analysisState === 'available',
+    ...(scoredByAnalysis ? { judgmentState: 'judged' as const, scored: true } : {}),
     fact: detail.factText ?? null,
     interpretationFact: detail.interpretationFact ?? analysisDetail?.whatText ?? null,
     market: detail.market ?? analysisDetail?.transmission ?? null,
