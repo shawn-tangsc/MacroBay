@@ -1019,6 +1019,12 @@ button.mbh-card {
 .mbh-term .mbh-row.is-unknown {
   color: var(--mbh-term-unknown);
 }
+.mbh-term .mbh-row.is-wrap {
+  white-space: pre-wrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
 .mbh-term .mbh-row .mbh-row__time {
   color: var(--mbh-text-term-dim);
 }

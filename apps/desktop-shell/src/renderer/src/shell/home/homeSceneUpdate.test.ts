@@ -25,6 +25,7 @@ describe('终端增量判据：角色色/采集/分段变化', () => {
     const a = { text: 'x', roleColor: 'sky', parts: [{ kind: 'title' as const, text: 'x' }] }
     expect(terminalPatchOf([a], [{ ...a, roleColor: 'green' }])).toEqual({ kind: 'reset' })
     expect(terminalPatchOf([a], [{ ...a, routine: true as const }])).toEqual({ kind: 'reset' })
+    expect(terminalPatchOf([a], [{ ...a, wrap: true as const }])).toEqual({ kind: 'reset' })
     expect(terminalPatchOf([a], [{ ...a, parts: [{ kind: 'failure' as const, text: 'x' }] }])).toEqual({ kind: 'reset' })
     expect(terminalPatchOf([a], [{ ...a }])).toEqual({ kind: 'same' })
   })

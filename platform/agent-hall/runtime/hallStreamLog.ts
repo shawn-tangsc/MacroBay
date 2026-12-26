@@ -52,6 +52,8 @@ export type HallLine = Readonly<{
   actorKey?: string
   /** 定时采集行：整行一律例行灰（失败词仍单独标红）。 */
   routine?: true
+  /** 规则拒收行：结果词后带完整原因，允许折行、不截断。 */
+  wrap?: true
 }>
 
 export type HallStreamQuery = Readonly<{
@@ -81,7 +83,7 @@ const REDACTED = '[redacted]'
 const PATH_REDACTED = '[path]'
 
 /** 写的一刻脱敏：凭据/token、本机绝对路径、换行与超长正文都不进缓冲/文件。 */
-export function sanitizeHallLineText(raw: string): string {
+export function sanitizeHallLineText(raw: string, maxLength: number = HALL_STREAM_TEXT_LIMIT): string {
   let text = raw.replace(/\r?\n+/gu, ' ').replace(/\s+/gu, ' ').trim()
   // 凭据：Bearer/Basic、key=value、常见 token 前缀与 JWT。
   text = text.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/giu, `$1 ${REDACTED}`)
@@ -99,7 +101,7 @@ export function sanitizeHallLineText(raw: string): string {
     `$1${PATH_REDACTED}`
   )
   text = text.replace(/(^|[\s(=:'"`])\/(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]*/gu, `$1${PATH_REDACTED}`)
-  return text.length > HALL_STREAM_TEXT_LIMIT ? `${text.slice(0, HALL_STREAM_TEXT_LIMIT - 1)}…` : text
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text
 }
 
 let lines: HallLine[] = []
@@ -212,7 +214,8 @@ function lineOf(raw: unknown): HallLine | undefined {
     ...(parts === undefined || parts.length === 0 ? {} : { parts: Object.freeze(parts) }),
     ...(typeof record.roleColor === 'string' && record.roleColor !== '' ? { roleColor: record.roleColor } : {}),
     ...(typeof record.actorKey === 'string' && record.actorKey !== '' ? { actorKey: record.actorKey } : {}),
-    ...(record.routine === true ? { routine: true as const } : {})
+    ...(record.routine === true ? { routine: true as const } : {}),
+    ...(record.wrap === true ? { wrap: true as const } : {})
   })
 }
 
@@ -298,8 +301,10 @@ export function appendHallLine(input: Readonly<{
   roleColor?: string
   actorKey?: string
   routine?: boolean
+  wrap?: boolean
 }>): HallLine {
-  const text = sanitizeHallLineText(input.text)
+  // 规则拒收行必须完整显示原因：不按普通行上限截断（原因句可能比 200 字长）。
+  const text = sanitizeHallLineText(input.text, input.wrap === true ? Number.POSITIVE_INFINITY : HALL_STREAM_TEXT_LIMIT)
   const parts = normalizedParts(input.parts, text)
   const roleColor = parts === undefined || typeof input.roleColor !== 'string' || input.roleColor.trim() === ''
     ? undefined
@@ -316,7 +321,8 @@ export function appendHallLine(input: Readonly<{
     ...(parts === undefined ? {} : { parts }),
     ...(roleColor === undefined ? {} : { roleColor }),
     ...(actorKey === undefined ? {} : { actorKey }),
-    ...(input.routine === true ? { routine: true as const } : {})
+    ...(input.routine === true ? { routine: true as const } : {}),
+    ...(input.wrap === true ? { wrap: true as const } : {})
   })
   lines.push(line)
   const prunedAfter = pruneExpired(atMs)

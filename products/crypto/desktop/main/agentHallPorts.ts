@@ -50,6 +50,7 @@ import { ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey } from '@
 import { agentRoles } from '../../catalogs/agentRoleRows'
 import { analysisModelVocabulary } from '../../catalogs/analysisModelVocabulary'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../shared/i18n/productTextTable'
+import { analysisRunAuthorOfFacts } from './agentHallRunAuthor'
 
 /**
  * 产品身份改名：本模块由 `productRuntimeEntries.ts` 在主进程 bootstrap 前以 side-effect 加载，
@@ -191,7 +192,8 @@ installAgentHallAssembly({
   }),
   actorResolver: {
     actorOfRoleKey,
-    actorForTrigger: (triggerKey, moduleId) => actorOfRoleKey(analysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
+    actorForTrigger: (triggerKey, moduleId) => actorOfRoleKey(analysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey),
+    actorForAnalysisRun: (facts) => analysisRunAuthorOfFacts(facts)
   },
   agentTurnRoles: agentRoles.map((role) => ({ agentId: role.agentId, roleKey: role.zodiacKey })),
   streamTextResolvers: {

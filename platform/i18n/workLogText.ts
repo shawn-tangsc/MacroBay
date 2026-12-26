@@ -330,7 +330,8 @@ export const workLogText = {
       failed: '失败',
       refused: '已拒绝',
       abandoned: '已中止',
-      stopped: '已中止'
+      stopped: '已中止',
+      declined: '已拒收'
     }
   },
   'en-US': {
@@ -627,7 +628,8 @@ export const workLogText = {
       failed: 'Failed',
       refused: 'Refused',
       abandoned: 'Abandoned',
-      stopped: 'Abandoned'
+      stopped: 'Abandoned',
+      declined: 'Declined'
     }
   }
 } as const

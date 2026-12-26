@@ -99,6 +99,8 @@ export interface HomeTerminalLine {
   roleColor?: string
   /** 定时采集行整行例行灰。 */
   routine?: true
+  /** 规则拒收行：结果词后带完整原因，允许折行、不截断。 */
+  wrap?: true
   /** 可选分段：拼接后必须与 text 逐字相同；失败词段单独标红。 */
   parts?: readonly HomeTerminalPart[]
 }

@@ -448,6 +448,10 @@ describe('首页真实模式终端行：角色色/采集/分段原样带出', ()
         {
           seq: 2, at: T, text: '巳蛇 · 写帖', roleColor: 'green',
           parts: [{ kind: 'title', text: '巳蛇 · 写帖' }]
+        },
+        {
+          seq: 3, at: T, text: '白尾 · 新闻分析 · 已拒收 · 事件已过时效', wrap: true,
+          parts: [{ kind: 'title', text: '白尾 · 新闻分析' }, { kind: 'result', text: ' · 已拒收 · 事件已过时效' }]
         }
       ],
       copyTexts: []
@@ -457,7 +461,11 @@ describe('首页真实模式终端行：角色色/采集/分段原样带出', ()
         text: '申猴 · 定时采集 · 失败 · 原因', time: '12-17 10:00', routine: true,
         parts: [{ kind: 'result', text: '申猴 · 定时采集 · ' }, { kind: 'failure', text: '失败' }, { kind: 'result', text: ' · 原因' }]
       },
-      { text: '巳蛇 · 写帖', time: '12-17 10:00', roleColor: 'green', parts: [{ kind: 'title', text: '巳蛇 · 写帖' }] }
+      { text: '巳蛇 · 写帖', time: '12-17 10:00', roleColor: 'green', parts: [{ kind: 'title', text: '巳蛇 · 写帖' }] },
+      {
+        text: '白尾 · 新闻分析 · 已拒收 · 事件已过时效', time: '12-17 10:00', wrap: true,
+        parts: [{ kind: 'title', text: '白尾 · 新闻分析' }, { kind: 'result', text: ' · 已拒收 · 事件已过时效' }]
+      }
     ])
   })
 })

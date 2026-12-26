@@ -21,7 +21,15 @@ export {
   type WorkRecordStorePort
 } from './runtime/records'
 export { withWorkRecordTransaction as withWorkLogTransaction } from './store/workLogHelpers'
-export { workLogActorForTrigger, workLogActorOfRoleKey } from './contracts/workLogActorResolution'
+export {
+  WORK_LOG_UNKNOWN_ACTOR_KEY,
+  WORK_LOG_UNKNOWN_ANALYSIS_TITLE_KEY,
+  workLogActorForAnalysisRun,
+  workLogActorForTrigger,
+  workLogActorOfRoleKey,
+  titleKeyOf,
+  type WorkLogAnalysisRunAuthor
+} from './contracts/workLogActorResolution'
 export {
   currentWorkLogStoreExtension,
   registerWorkLogStoreExtension,

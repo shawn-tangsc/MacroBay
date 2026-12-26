@@ -3,6 +3,51 @@ import { analysisRunDisplayStatusOf } from '../contracts/analysisRunDisplayStatu
 
 export { analysisRunDisplayStatusOf }
 
+/** 规则拒收在读者面的唯一文案键（「已拒收 / Declined」）；`refused` 的原键原词不动。 */
+export const ANALYSIS_DECLINED_STATUS_KEY = 'pages.intelligence.portal.dashboard.workLog.status.declined'
+
+/** 规则拒收药丸的中性灰（产品 2026-12-26 定：既不是失败红，也不是告警黄）。 */
+export const ANALYSIS_DECLINED_STATUS_TONE = 'muted' as const
+
+export type AnalysisRunOutcome = Readonly<{
+  /** 内部生命周期状态（工作记录闭集）：running/succeeded/failed/stopped/skipped/refused（其它既有值原样）。 */
+  internalStatus: string
+  /** 仅事件过时 / 有效低分两类为 'declined'，其余 'default'。 */
+  display: 'default' | 'declined'
+  /** 传给原因句的原始码（不在这里造文案）。 */
+  reasonCode?: string
+  reasonDetailCode?: string
+}>
+
+/**
+ * 写 / 读 / 实时流共用的唯一归类：
+ * - 事件过时（`analysis-event-stale`）→ 内部 `stopped`、显示 `declined`；
+ * - 有效低分（`score=<n>`）→ 内部 `skipped`、显示 `declined`；
+ * - `refused` 永远保留原义（请求被拒/未开始），不被这两类借用；
+ * - 其余失败仍是 `failed`，其它状态原样。
+ */
+export function analysisRunOutcomeOf(
+  run: Readonly<{ status: string | null; failureCode?: string | null; failureDetailCode?: string | null }>
+): AnalysisRunOutcome {
+  const status = run.status ?? ''
+  const failureCode = run.failureCode ?? undefined
+  const reasonDetailCode = (run.failureDetailCode ?? '').trim()
+  const reasonFields = {
+    ...(failureCode === undefined || failureCode === '' ? {} : { reasonCode: failureCode }),
+    ...(reasonDetailCode === '' ? {} : { reasonDetailCode })
+  }
+  if (status === 'refused') return Object.freeze({ internalStatus: 'refused', display: 'default' as const })
+  if (failureCode === 'analysis-event-stale' && (status === 'failed' || status === 'stopped')) {
+    return Object.freeze({ internalStatus: 'stopped', display: 'declined' as const, ...reasonFields })
+  }
+  if (failureCode === 'analysis-news-score-below-threshold'
+    && VALID_BELOW_THRESHOLD.test(reasonDetailCode)
+    && (status === 'failed' || status === 'skipped')) {
+    return Object.freeze({ internalStatus: 'skipped', display: 'declined' as const, ...reasonFields })
+  }
+  return Object.freeze({ internalStatus: status, display: 'default' as const, ...reasonFields })
+}
+
 /**
  * 失败 / 正常没干活的**读者面归类与一句人话**（2026-12-20 用户：「失败两个字只能是真的失败才行」）。
  *

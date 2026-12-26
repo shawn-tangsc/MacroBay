@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from './runFailureDisplay'
+import {
+  analysisFailureSentenceOf,
+  analysisRunDisplayStatusOf,
+  analysisRunOutcomeOf
+} from './runFailureDisplay'
 
 /**
  * 2026-12-20 用户口径：「失败两个字只能是真的失败才行」。
@@ -32,6 +36,59 @@ describe('读侧归类：只有真失败才读成 failed', () => {
   it('新写入的状态原样返回（stale/skipped/succeeded 不再重判）', () => {
     for (const status of ['succeeded', 'stale', 'skipped', 'cancelled', 'superseded', 'invalid-output'] as const) {
       expect(analysisRunDisplayStatusOf({ status, failureCode: 'analysis-event-stale' })).toBe(status)
+    }
+  })
+})
+
+describe('写/读/流共用的唯一归类：规则拒收 declined，refused 原义不动', () => {
+  it('事件过时：内部 stopped、显示 declined；原因码原样带出', () => {
+    expect(analysisRunOutcomeOf({
+      status: 'failed', failureCode: 'analysis-event-stale', failureDetailCode: '不能：事件已过时效（2026-12-15 距今 4 天）'
+    })).toEqual({
+      internalStatus: 'stopped',
+      display: 'declined',
+      reasonCode: 'analysis-event-stale',
+      reasonDetailCode: '不能：事件已过时效（2026-12-15 距今 4 天）'
+    })
+    expect(analysisRunOutcomeOf({ status: 'stopped', failureCode: 'analysis-event-stale' })).toMatchObject({
+      internalStatus: 'stopped', display: 'declined'
+    })
+  })
+
+  it('有效低分：内部 skipped、显示 declined；score-missing 仍是真失败', () => {
+    expect(analysisRunOutcomeOf({
+      status: 'failed', failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=7'
+    })).toMatchObject({ internalStatus: 'skipped', display: 'declined' })
+    expect(analysisRunOutcomeOf({
+      status: 'failed', failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score-missing:s1'
+    })).toMatchObject({ internalStatus: 'failed', display: 'default' })
+    expect(analysisRunOutcomeOf({
+      status: 'failed', failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=abc'
+    })).toMatchObject({ internalStatus: 'failed', display: 'default' })
+  })
+
+  it('refused 永远 refused/default，不被事件过时/低分借走', () => {
+    expect(analysisRunOutcomeOf({ status: 'refused', failureCode: 'analysis-event-stale' })).toMatchObject({
+      internalStatus: 'refused', display: 'default'
+    })
+    expect(analysisRunOutcomeOf({
+      status: 'refused', failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=3'
+    })).toMatchObject({ internalStatus: 'refused', display: 'default' })
+  })
+
+  it('真失败/其它状态保持原样 default', () => {
+    for (const run of [
+      { status: 'failed', failureCode: 'analysis-provider-error', failureDetailCode: 'dsh-run-timeout' },
+      { status: 'failed', failureCode: 'analysis-invalid-json' },
+      { status: 'failed', failureCode: 'analysis-news-input-missing' },
+      { status: 'running', failureCode: 'analysis-event-stale' },
+      { status: 'succeeded', failureCode: 'analysis-event-stale' },
+      { status: 'stopped' },
+      { status: 'skipped' }
+    ] as const) {
+      expect(analysisRunOutcomeOf(run), JSON.stringify(run)).toMatchObject({
+        internalStatus: run.status, display: 'default'
+      })
     }
   })
 })

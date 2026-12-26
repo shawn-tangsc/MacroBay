@@ -55,6 +55,7 @@ export type ResolvedHomeTerminalLine = Readonly<{
   time?: string
   roleColor?: string
   routine?: true
+  wrap?: true
   parts?: readonly ResolvedHomeTerminalPart[]
 }>
 
@@ -128,6 +129,7 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
       ...(line.time === undefined ? {} : { time: line.time }),
       ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
       ...(line.routine === true ? { routine: true as const } : {}),
+      ...(line.wrap === true ? { wrap: true as const } : {}),
       ...(line.parts === undefined
         ? {}
         : { parts: line.parts.map((part) => ({ kind: part.kind, text: text(part.text) })) })

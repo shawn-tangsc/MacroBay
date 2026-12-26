@@ -18,12 +18,17 @@ import { recordWork as platformRecordWork } from '@platform/agent-hall/store/wor
 import { createWorkLogSchema } from '@platform/agent-hall/store/workLogSchema'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
-import { hallStreamLineInputOfRuntime } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { hallStreamLineInputOfRuntime, type HallStreamLineInput } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createWorkLogStreamQueue } from '@platform/agent-hall/runtime/workLogStreamQueue'
 import { currentWorkLogAppendedEmitter } from '@platform/agent-hall/runtime/workLogWiring'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from '@platform/agent-hall/read/workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
+import { readAnalysisRunFacts } from '@platform/ai/analysis-run/store/workLogRunFacts'
+import {
+  WORK_LOG_UNKNOWN_ANALYSIS_TITLE_KEY,
+  workLogActorForAnalysisRun
+} from '@platform/agent-hall/contracts/workLogActorResolution'
 import type {
   WorkLogCompletenessReport, WorkLogDetail, WorkLogListItem, WorkLogPage
 } from '@platform/agent-hall/read/workLogShapes'
@@ -124,6 +129,38 @@ export function createWorkLogStoreCore(database: DatabaseSync, options: WorkLogS
    */
   const streamQueue = createWorkLogStreamQueue(database, workLogPolicy.table)
   const queueStreamLine = streamQueue.queue
+  /**
+   * 新写行的流水入参：原因码从 detailRef 透传；分析运行的作者按运行事实重算（null → 显示未知角色）。
+   * 与写点/读口同一个解析器，不各判一份。
+   */
+  const streamLineInputFor = (
+    input: HallStreamLineInput & Readonly<{ detailRef?: Readonly<Record<string, unknown>> }>
+  ) => {
+    const runId = typeof input.detailRef?.runId === 'string' && input.detailRef.runId !== '' ? input.detailRef.runId : undefined
+    const author = runId === undefined
+      ? undefined
+      : (() => {
+          const run = readAnalysisRunFacts(database, runId)
+          return run === undefined ? undefined : workLogActorForAnalysisRun(run)
+        })()
+    const actorUnresolved = author === null
+    const actorKey = actorUnresolved
+      ? input.actorKey
+      : author === undefined ? input.actorKey : author.actorKey
+    const titleKey = actorUnresolved
+      ? WORK_LOG_UNKNOWN_ANALYSIS_TITLE_KEY
+      : author === undefined ? input.titleKey : author.titleKey
+    const failureCode = typeof input.detailRef?.failureCode === 'string' ? input.detailRef.failureCode : undefined
+    const failureDetailCode = typeof input.detailRef?.failureDetailCode === 'string' ? input.detailRef.failureDetailCode : undefined
+    return {
+      ...input,
+      actorKey,
+      titleKey,
+      ...(failureCode === undefined ? {} : { failureCode }),
+      ...(failureDetailCode === undefined ? {} : { failureDetailCode }),
+      ...(actorUnresolved ? { authorUnresolved: true as const } : {})
+    }
+  }
   configureWorkRecordRuntime({
     latestOf: (workKey) => storeRef.detail?.(workKey).items.at(-1),
     append: (input) => {
@@ -131,7 +168,12 @@ export function createWorkLogStoreCore(database: DatabaseSync, options: WorkLogS
       // 机械层写入（AI 任务 / 频道应答）同样要叫醒读方并补流水，否则首页/殿只能手动刷新。
       if (!database.isTransaction) emitNow(seq)
       else scheduleAfterCommit(seq)
-      if (input.streamLine !== false) queueStreamLine(seq, hallStreamLineInputOfRuntime(input))
+      if (input.streamLine !== false) {
+        queueStreamLine(seq, streamLineInputFor({
+          ...hallStreamLineInputOfRuntime(input),
+          ...(input.detailRef === undefined ? {} : { detailRef: input.detailRef })
+        }))
+      }
       return seq
     },
     hasRowAt: (workKey, occurredAt) =>
@@ -212,12 +254,13 @@ export function createWorkLogStoreCore(database: DatabaseSync, options: WorkLogS
     if (appended.ownTransaction) emitNow(appended.seq)
     else scheduleAfterCommit(appended.seq)
     if (entry.streamLine !== false) {
-      queueStreamLine(appended.seq, {
+      queueStreamLine(appended.seq, streamLineInputFor({
         actorKey: entry.actorKey,
         titleKey: entry.titleKey,
         ...(appended.titleParams === undefined ? {} : { titleParams: appended.titleParams }),
-        status: entry.status
-      })
+        status: entry.status,
+        ...(entry.detailRef === undefined ? {} : { detailRef: entry.detailRef })
+      }))
     }
     return appendedEntry(entry, {
       seq: appended.seq,

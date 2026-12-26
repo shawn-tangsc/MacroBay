@@ -20,10 +20,12 @@ const REPO_ROOT = join(HALL_DIR, '../..')
  * - `store/workLogStore.ts`：旧表名 `mi_work_log`（迁移常量）。
  * - `store/hallIndex.ts`：旧表名 `mi_zodiac_hall_index` 与 `zodiac-hall:` 错误前缀（现网库表与调用方契约）；
  *   列名由表名派生，主代理人闭集由能力注册表名册驱动，没有写死角色名。
+ * - `runtime/hallStreamLog.ts`：现网流水文件名 `zodiac-bus.log`（用户已确认的落盘路径，改名会丢 24h 流水）。
  */
 const LEGACY_ALLOWED_BY_FILE: Readonly<Record<string, readonly string[]>> = {
   'store/workLogStore.ts': ['mi_work_log'],
-  'store/hallIndex.ts': ['mi_zodiac_hall_index', 'zodiac-hall']
+  'store/hallIndex.ts': ['mi_zodiac_hall_index', 'zodiac-hall'],
+  'runtime/hallStreamLog.ts': ['zodiac-bus.log']
 }
 
 /** 产品/能力内部模块：通用层一律不许直接引。 */

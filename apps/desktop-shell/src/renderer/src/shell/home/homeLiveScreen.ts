@@ -282,6 +282,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       time: terminalTimeOf(line.at),
       ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
       ...(line.routine === true ? { routine: true as const } : {}),
+      ...(line.wrap === true ? { wrap: true as const } : {}),
       ...(line.parts === undefined ? {} : { parts: line.parts })
     }))),
     duty,

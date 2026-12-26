@@ -131,6 +131,7 @@ export function mountHomeScene(
       text: line.text,
       ...(line.time === undefined && line.roleColor === undefined ? {} : { ...(line.time === undefined ? {} : { time: line.time }), ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }) }),
       ...(line.routine === true ? { routine: true as const } : {}),
+      ...(line.wrap === true ? { wrap: true as const } : {}),
       ...(line.parts === undefined ? {} : { parts: line.parts })
     }))
     terminalWriter.seed(lines)

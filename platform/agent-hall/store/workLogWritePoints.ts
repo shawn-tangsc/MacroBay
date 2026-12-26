@@ -10,7 +10,7 @@ import {
 } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogStore } from './workLogStoreFactory'
 import { runContentOf } from '@platform/agent-hall/contracts/workLogRunContent'
-import { titleKeyOf, workLogActorForTrigger } from '@platform/agent-hall/contracts/workLogActorResolution'
+import { titleKeyOf, workLogActorForAnalysisRun, workLogActorForTrigger } from '@platform/agent-hall/contracts/workLogActorResolution'
 import { withWorkLogActivity } from '@platform/agent-hall/runtime/workLogActivityWindow'
 import { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/workLogHelpers'
 import { hasWorkLogStatus, inheritedWorkLogObjectOf, nextWorkLogRevision } from '@platform/agent-hall/store/workLogWriteAux'
@@ -254,10 +254,15 @@ export function createWorkLogWritePoints(input: Readonly<{
   ): RunLogRow | undefined {
     const run = readAnalysisRunFacts(database, runId)
     if (run === undefined) return undefined
-    const actorKey = workLogActorForTrigger(run.triggerKey, run.moduleId)
+    const author = workLogActorForAnalysisRun(run)
+    const actorKey = author === null || author === undefined
+      ? workLogActorForTrigger(run.triggerKey, run.moduleId)
+      : author.actorKey
     if (actorKey === undefined) return undefined
     const workKey = analysisWorkKeyForRun(database, runId)
-    const titleKey = titleKeyOf(actorKey, '.aiAction')
+    const titleKey = author === null || author === undefined
+      ? titleKeyOf(actorKey, '.aiAction')
+      : author.titleKey
     if (titleKey === undefined) return undefined
     const content = runContentOf({
       database, runId, status, triggerKey: run.triggerKey,

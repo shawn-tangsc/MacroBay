@@ -12,6 +12,7 @@ import { appendNextVersion as appendNextRecord } from '@platform/agent-hall/runt
 
 import { takeAnalysisRunTaskHandle } from '@platform/ai/analysis-run/run/taskHandles'
 import { RECONCILED_RUN_DETAIL_CODES, WORK_LOG_ANALYSIS_SUMMARY_KEY } from '@platform/agent-hall/contracts/workLog'
+import { analysisRunOutcomeOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 /** S5 §9.5：成功行 payload 里带上整份 `AnalysisSummary`（键在通用契约里登记，不另起一套）。 */
 export function conclusionPayloadOf(summary: unknown): Readonly<Record<string, unknown>> {
@@ -129,7 +130,12 @@ export function createRunLogRecorder(input: Readonly<{
       const reconciled = failureDetailCode !== undefined && RECONCILED_RUN_DETAIL_CODES.includes(failureDetailCode)
       const endedAt = completedAt ?? run?.startedAt ?? run?.queuedAt ?? new Date().toISOString()
       const occurredAt = reconciled ? run?.startedAt ?? run?.queuedAt ?? endedAt : endedAt
-      write(runId, status === 'failed' ? 'fail' : status === 'skipped' ? 'skip' : 'stop', occurredAt, {
+      const outcome = analysisRunOutcomeOf({ status, failureCode: failureCode ?? null, failureDetailCode: failureDetailCode ?? null })
+      // 规则拒收按内部状态落 stop/skip（事件过时→stopped、有效低分→skipped），不再写 fail。
+      const event = outcome.display === 'declined'
+        ? (outcome.internalStatus === 'skipped' ? 'skip' : 'stop')
+        : (status === 'failed' ? 'fail' : status === 'skipped' ? 'skip' : 'stop')
+      write(runId, event, occurredAt, {
         ...(failureCode === undefined ? {} : { failureCode }),
         ...(failureDetailCode === undefined || failureDetailCode === null ? {} : { failureDetailCode }),
         ...(reconciled ? { reconciled: true } : {})

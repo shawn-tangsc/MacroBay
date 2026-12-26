@@ -18,6 +18,7 @@ export type SceneTerminalLine = Readonly<{
   time?: string
   roleColor?: string
   routine?: true
+  wrap?: true
   parts?: readonly SceneTerminalPart[]
 }>
 
@@ -36,6 +37,7 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
     const row = document.createElement('div')
     row.className = 'mbh-row'
     if (line.routine === true) row.classList.add('is-routine')
+    if (line.wrap === true) row.classList.add('is-wrap')
     const identity = line.routine === true ? undefined : actorIdentityColorOf(line.roleColor)
     if (line.routine !== true && identity === undefined) row.classList.add('is-unknown')
     const time = document.createElement('span')

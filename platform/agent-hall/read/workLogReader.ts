@@ -22,41 +22,65 @@ import type {
 } from './workLogShapes'
 import { workLogMonitorStates } from './workLogShapes'
 import type { WorkLogMonitor, WorkLogMonitorState, WorkLogTokens } from './workLogShapes'
-import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from '../../ai/analysis-run/run/runFailureDisplay'
+import {
+  ANALYSIS_DECLINED_STATUS_KEY,
+  ANALYSIS_DECLINED_STATUS_TONE,
+  analysisFailureSentenceOf,
+  analysisRunOutcomeOf
+} from '../../ai/analysis-run/run/runFailureDisplay'
+import { readAnalysisRunFacts } from '../../ai/analysis-run/store/workLogRunFacts'
+import {
+  WORK_LOG_UNKNOWN_ACTOR_KEY,
+  WORK_LOG_UNKNOWN_ANALYSIS_TITLE_KEY,
+  workLogActorForAnalysisRun
+} from '../contracts/workLogActorResolution'
 
 /**
  * 历史行读侧归类（2026-12-20）：库里的旧 `failed` 行不改写，读出来按 `failure_code` 归类——
  * 过时效读成 `stopped`，合法低分读成 `skipped`，并把失败码翻成一句人话补进 `payload.detail`。
  * 只碰带 `detailRef.runId` 的分析运行行。
  */
-function normalizeRunItem(item: WorkLogListItem): WorkLogListItem {
+function normalizeRunItem(item: WorkLogListItem, database: DatabaseSync): WorkLogListItem {
   const runId = item.detailRef.runId
   if (typeof runId !== 'string' || runId === '') return item
   const failureCode = typeof item.detailRef.failureCode === 'string' ? item.detailRef.failureCode : null
   const failureDetailCode = typeof item.detailRef.failureDetailCode === 'string' ? item.detailRef.failureDetailCode : null
-  let status: WorkLogListItem['status'] = item.status
-  if (item.status === 'failed') {
-    const display = analysisRunDisplayStatusOf({ status: 'failed', failureCode, failureDetailCode })
-    if (display === 'stale') status = 'stopped'
-    else if (display === 'skipped') status = 'skipped'
-  }
+  const outcome = analysisRunOutcomeOf({ status: item.status, failureCode, failureDetailCode })
+  const status = outcome.internalStatus as WorkLogListItem['status']
   const existing = typeof item.payload?.detail === 'string' ? item.payload.detail.trim() : ''
   const sentence = existing !== '' || (status !== 'failed' && status !== 'skipped' && status !== 'stopped')
     ? undefined
     : analysisFailureSentenceOf(failureCode, failureDetailCode)
-  if (status === item.status && sentence === undefined) return item
+  // 实际作者：有 deputy 绑定的旧行也在读侧覆盖（不改库）；新行 null/未知显示未知角色，不回落触发方。
+  const facts = readAnalysisRunFacts(database, runId)
+  const author = facts === undefined ? undefined : workLogActorForAnalysisRun(facts)
+  const actorKey = author === null
+    ? WORK_LOG_UNKNOWN_ACTOR_KEY
+    : author === undefined ? item.actorKey : author.actorKey
+  const titleKey = author === null
+    ? WORK_LOG_UNKNOWN_ANALYSIS_TITLE_KEY
+    : author === undefined ? item.titleKey : author.titleKey
+  const declined = outcome.display === 'declined'
+  const changed = status !== item.status || sentence !== undefined || actorKey !== item.actorKey
+    || titleKey !== item.titleKey || (declined && item.statusChip === undefined)
+  if (!changed) return item
   return Object.freeze({
     ...item,
     status,
-    ...(sentence === undefined ? {} : { payload: Object.freeze({ ...(item.payload ?? {}), detail: sentence }) })
+    actorKey,
+    titleKey,
+    ...(sentence === undefined ? {} : { payload: Object.freeze({ ...(item.payload ?? {}), detail: sentence }) }),
+    ...(declined
+      ? { statusChip: Object.freeze({ labelKey: ANALYSIS_DECLINED_STATUS_KEY, tone: ANALYSIS_DECLINED_STATUS_TONE }) }
+      : {})
   })
 }
 
-function normalizePage(page: WorkLogPage): WorkLogPage {
+function normalizePage(page: WorkLogPage, database: DatabaseSync): WorkLogPage {
   return Object.freeze({
     ...page,
-    items: page.items.map(normalizeRunItem),
-    ...(page.hiddenFixedRoleItems === undefined ? {} : { hiddenFixedRoleItems: page.hiddenFixedRoleItems.map(normalizeRunItem) })
+    items: page.items.map((item) => normalizeRunItem(item, database)),
+    ...(page.hiddenFixedRoleItems === undefined ? {} : { hiddenFixedRoleItems: page.hiddenFixedRoleItems.map((item) => normalizeRunItem(item, database)) })
   })
 }
 
@@ -352,7 +376,7 @@ export function createWorkLogReader(
   const rawList = createWorkLogListQuery({ database, itemOf })
 
   function list(input?: WorkLogListQueryInput): WorkLogPage {
-    const page = normalizePage(rawList(input))
+    const page = normalizePage(rawList(input), database)
     // 读侧归一出来的 `skipped` 与库内 `skipped` 同口径（2026-12-20）：默认列表一律挡掉。
     if (input?.includeUnproductive === true) return page
     const keep = (item: WorkLogListItem): boolean => item.status !== 'skipped'
@@ -372,7 +396,7 @@ export function createWorkLogReader(
 
   function detail(workKey: string): WorkLogDetail {
     const rows = database.prepare(`select * from ${workLogPolicy.table} where work_key=? order by revision asc, seq asc`).all(workKey) as Record<string, unknown>[]
-    const items = rows.map(itemOf).map(normalizeRunItem)
+    const items = rows.map(itemOf).map((item) => normalizeRunItem(item, database))
     const latest = items[items.length - 1]
     if (latest === undefined) {
       return Object.freeze({ workKey, items, bodyState: 'ok' })

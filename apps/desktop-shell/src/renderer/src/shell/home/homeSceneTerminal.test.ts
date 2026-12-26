@@ -172,6 +172,25 @@ describe('首页 zsh 终端：最终配色（标题段身份色 / 结果段中�
     expect(row.querySelector('.mbh-row__title')).toBeNull()
   })
 
+  it('规则拒收行带 is-wrap 允许折行；其它行不加', () => {
+    const terminal = terminalWithGeometry(40)
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.logLine({
+      text: '白尾 · 新闻分析 · 已拒收 · 事件已过时效，按规则不解读、也不推送。',
+      wrap: true,
+      parts: [
+        { kind: 'title', text: '白尾 · 新闻分析' },
+        { kind: 'result', text: ' · 已拒收 · 事件已过时效，按规则不解读、也不推送。' }
+      ]
+    })
+    writer.logLine({ text: '普通行' })
+    const rows = [...terminal.children] as HTMLElement[]
+    expect(rows[1]?.classList.contains('is-wrap')).toBe(true)
+    expect(rows[0]?.classList.contains('is-wrap')).toBe(false)
+    const css = readFileSync(join(import.meta.dirname, 'home.css'), 'utf8')
+    expect(css).toMatch(/\.mbh-term \.mbh-row\.is-wrap[^{]*\{[^}]*white-space: pre-wrap[^}]*overflow-wrap: anywhere/)
+  })
+
   it('分段拼不回原文按纯文本渲染、不染色（即使带了 roleColor/失败段）', () => {
     const terminal = terminalWithGeometry(40)
     const writer = createSceneTerminal(terminal, () => '09:00')

@@ -23,6 +23,11 @@ import {
   type HallLinePart
 } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
+import {
+  ANALYSIS_DECLINED_STATUS_KEY,
+  analysisFailureSentenceOf,
+  analysisRunOutcomeOf
+} from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 import { capabilityRegistryAgentRoster } from '../contracts/capabilityRoster'
 import { currentHallStreamLanguage, type HallStreamLanguage } from './hallStreamLanguage'
@@ -69,6 +74,11 @@ export type HallStreamLineInput = Readonly<{
   titleParams?: Readonly<Record<string, unknown>>
   /** 旧状态词或生命周期状态词；写侧合法闭集内。 */
   status: string
+  /** 规则拒收的原因码（写侧 detailRef 透传）；没有就不带。 */
+  failureCode?: string
+  failureDetailCode?: string
+  /** 新分析运行作者无法解析：只影响显示为「未知角色」，不回落触发方。 */
+  authorUnresolved?: true
   handoffTo?: string
   acceptedFrom?: string
 }>
@@ -112,9 +122,12 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
   parts?: readonly HallLinePart[]
   roleColor?: string
   actorKey?: string
+  wrap?: true
 }> {
   const language = currentHallStreamLanguage()
-  const actorName = displayNameOf(input.actorKey, language)
+  const actorName = input.authorUnresolved === true
+    ? resolveProductText(language, `${HALL}.stream.unknownActor`)
+    : displayNameOf(input.actorKey, language)
   const params = stringParamsOf(input.titleParams)
   const productTitle = resolveProductOrSentimentText(language, input.titleKey, params)
   const title = productTitle === ''
@@ -127,8 +140,17 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
       : actorName !== '' && titled !== actorName && !titled.startsWith(`${actorName} · `)
         ? `${actorName} · ${titled}`
         : titled
-  const lifecycle = lifecycleOf(input.status)
-  const resultWord = resolveProductText(language, `${STATUS}.${lifecycle}`)
+  const outcome = analysisRunOutcomeOf({
+    status: input.status,
+    failureCode: input.failureCode ?? null,
+    failureDetailCode: input.failureDetailCode ?? null
+  })
+  const declined = outcome.display === 'declined'
+  const lifecycle = declined ? lifecycleOf(outcome.internalStatus) : lifecycleOf(input.status)
+  const resultWord = declined
+    ? resolveProductText(language, ANALYSIS_DECLINED_STATUS_KEY)
+    : resolveProductText(language, `${STATUS}.${lifecycle}`)
+  const declinedReason = declined ? analysisFailureSentenceOf(outcome.reasonCode, outcome.reasonDetailCode) : undefined
   let relation: 'handoff' | 'accepted' | null = null
   let suffix = resultWord
   if (typeof input.handoffTo === 'string' && input.handoffTo.trim() !== '') {
@@ -142,22 +164,27 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
       name: displayNameOf(input.acceptedFrom, language)
     })
   }
+  if (relation === null && declined && declinedReason !== undefined && declinedReason !== '') {
+    suffix = `${resultWord} · ${declinedReason}`
+  }
   const text = resolveProductText(language, `${HALL}.stream.line`, {
     title: titleText,
     result: suffix === '' ? resultWord : suffix
   })
 
   // 未知角色或解不出标题：不给身份色（渲染层整行中性）。
-  const knownActor = rosterAgentOf(input.actorKey) !== undefined || fixedRoleOf(input.actorKey) !== undefined
+  const knownActor = input.authorUnresolved !== true
+    && (rosterAgentOf(input.actorKey) !== undefined || fixedRoleOf(input.actorKey) !== undefined)
   const roleColor = knownActor && titled !== '' ? actorColorNameOf(input.actorKey) : undefined
   const failedWord = resolveProductText(language, `${STATUS}.failed`)
-  const failure = lifecycle === 'failed' && relation === null
+  const failure = !declined && lifecycle === 'failed' && relation === null
   const parts = partsOf(text, titleText, failure ? failedWord : undefined)
   return Object.freeze({
     text,
     ...(parts === undefined ? {} : { parts }),
     ...(roleColor === undefined ? {} : { roleColor }),
-    ...(input.actorKey.trim() === '' ? {} : { actorKey: input.actorKey })
+    ...(input.authorUnresolved === true || input.actorKey.trim() === '' ? {} : { actorKey: input.actorKey }),
+    ...(declined ? { wrap: true as const } : {})
   })
 }
 
@@ -179,7 +206,8 @@ export function appendWorkLogStreamLine(input: HallStreamLineInput): void {
     text: line.text,
     ...(line.parts === undefined ? {} : { parts: line.parts }),
     ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
-    ...(line.actorKey === undefined ? {} : { actorKey: line.actorKey })
+    ...(line.actorKey === undefined ? {} : { actorKey: line.actorKey }),
+    ...(line.wrap === true ? { wrap: true as const } : {})
   })
 }
 
@@ -190,14 +218,19 @@ export function hallStreamLineInputOfRuntime(input: Readonly<{
   titleKey: string
   titleParams?: Readonly<Record<string, unknown>>
   terminal?: 'skipped' | 'refused'
+  detailRef?: Readonly<Record<string, unknown>>
   handoff?: Readonly<{ to: string }>
   acceptedFrom?: string
 }>): HallStreamLineInput {
+  const failureCode = typeof input.detailRef?.failureCode === 'string' ? input.detailRef.failureCode : undefined
+  const failureDetailCode = typeof input.detailRef?.failureDetailCode === 'string' ? input.detailRef.failureDetailCode : undefined
   return Object.freeze({
     actorKey: input.actorKey,
     titleKey: input.titleKey,
     ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),
     status: input.terminal ?? WORK_LOG_ACTION_STATUS[input.event],
+    ...(failureCode === undefined ? {} : { failureCode }),
+    ...(failureDetailCode === undefined ? {} : { failureDetailCode }),
     ...(input.handoff?.to === undefined ? {} : { handoffTo: input.handoff.to }),
     ...(input.acceptedFrom === undefined ? {} : { acceptedFrom: input.acceptedFrom })
   })
