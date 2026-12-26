@@ -436,10 +436,13 @@ export function createDshHttpTransport(input: Readonly<{
     /**
      * 进度信号（2026-12-08）：run 视图没有单独的事件流，用**会话里 bot 文本的总量**当进度。
      *
-     * `events` = 已落库的 bot 文本条数；`usage` = 这些文本的总字符数。
-     * 流式输出时字符数会持续增长 ⇒ watchdog 的 `lastActivity` 能真刷新，
-     * 不会再把「一轮正常跑了 40 秒」误判成卡死（原来 readProgress 根本没实现，
-     * 120 秒就成了任何一轮的绝对上限）。
+     * `events` = 已落库的 bot 文本条数；`usage` = 这些文本的总字符数（`turnPort.outputChars`
+     * 依赖这个字符数语义，绝不混入 token）。流式输出时字符数会持续增长 ⇒ watchdog 的
+     * `lastActivity` 能真刷新，不会再把「一轮正常跑了 40 秒」误判成卡死（原来 readProgress
+     * 根本没实现，120 秒就成了任何一轮的绝对上限）。
+     *
+     * `steps`/`tokens` 另给：长推理/工具调用期间 chat 没有 bot 正文，但 DSH `run-stats`
+     * 的 `sessionStats.steps` 与 `tokenUsage` 已经在 step 结算时推进，看门狗据此知道这一轮在动。
      */
     async readProgress(runId) {
       const resolved = await endpointOf()

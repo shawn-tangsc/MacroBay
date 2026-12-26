@@ -2,7 +2,7 @@
  * 从 DSH 自己的会话日志里读「这一单真实花了多少 token」。
  *
  * 为什么不走桥：host 桥的 `chat` 只回 `{ kind, text, seq, turn }`，没有 usage；
- * `readProgress().usage` 是**会话里 bot 文本的字符数**，不是 token。DSH 的真实用量在会话日志里：
+ * `readProgress().usage` 是**会话里 bot 文本的字符数**，不是 token（`steps`/`tokens` 是另给的进展信号）。DSH 的真实用量在会话日志里：
  * 每条 `assistant/message` 带 `usage = { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens }`，
  * 而触发它的 `user/message.source.rpcId` 就是产品给的幂等键——`analysis:<runId>:<轮次>`
  * （文本调用是 `text:<runId>:...`）。按 rpcId 归组、按 turn 归属，就能把一单多次调用的用量合计起来。

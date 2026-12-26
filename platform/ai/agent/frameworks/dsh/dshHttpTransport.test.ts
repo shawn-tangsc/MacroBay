@@ -372,9 +372,9 @@ describe('DSH host 桥传输层', () => {
     const first = await transport.readProgress!('session-abc')
     const second = await transport.readProgress!('session-abc')
 
-    // turns=1 + steps=1/2；token 累计 100/200。
-    expect(first).toEqual({ events: 2, usage: 100 })
-    expect(second).toEqual({ events: 3, usage: 200 })
+    // 没有 bot 正文：events/usage 保持 0；steps 1/2、token 累计 100/200 是独立信号。
+    expect(first).toEqual({ events: 0, usage: 0, steps: 1, tokens: 100 })
+    expect(second).toEqual({ events: 0, usage: 0, steps: 2, tokens: 200 })
   })
 
   it('a 140s run whose first bot text comes at the end is not misclassified as dsh-run-not-started', async () => {
@@ -419,7 +419,7 @@ describe('DSH host 桥传输层', () => {
     }) as unknown as typeof fetch
     const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
 
-    await expect(transport.readProgress!('session-abc')).resolves.toEqual({ events: 1, usage: 2 })
+    await expect(transport.readProgress!('session-abc')).resolves.toEqual({ events: 1, usage: 2, steps: 0, tokens: 0 })
   })
 
   it('opens a clean part with new-part { manual: true, clean: true } and returns its session id', async () => {

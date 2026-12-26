@@ -31,8 +31,17 @@ export type DshInvocationTransport = Readonly<{
     Promise<Readonly<{ status: number; runId: string; replayed: boolean; snapshot: DshRunSnapshot }>>
   /** run 视图：终态、output、error、pendingAction、usage 都在这里。 */
   readRun: (runId: string) => Promise<DshRunSnapshot | undefined>
-  /** 本次 run 的事件（用于 watchdog 的「有没有进展」与 usage 增长）。拿不到就返回 undefined。 */
-  readProgress?: (runId: string) => Promise<Readonly<{ events: number; usage: number | null }> | undefined>
+  /**
+   * 本次 run 的事件（用于 watchdog 的「有没有进展」与 usage 增长）。拿不到就返回 undefined。
+   * `events`/`usage` 仍是 bot 正文条数与字符数；`steps`/`tokens` 是 DSH 侧额外的进展信号
+   * （长推理/工具调用期间正文还没出现，step 结算与 token 用量已经在推进）。
+   */
+  readProgress?: (runId: string) => Promise<Readonly<{
+    events: number
+    usage: number | null
+    steps?: number
+    tokens?: number
+  }> | undefined>
   /**
    * 开一段干净会话（`new-part { manual: true, clean: true }`）：新 sessionId、旧 part 留档，
    * **不删任何东西**。缺这个方法＝这条构建没有该能力（端口回 `dsh-new-part-unsupported`）。
@@ -365,7 +374,12 @@ export function createDshInvocationPort(deps: Readonly<{
         ? undefined
         : await bounded(readProgressOf(posted.runId), input.pollMs ?? 2_000).catch(() => undefined)
       // 基线那次读数已经有内容 = 这一轮确实开始过（否则会把「跑过但首轮无新文本」误判成从未开始）。
-      let sawProgress = lastProgress !== undefined && (lastProgress.events > 0 || (lastProgress.usage ?? 0) > 0)
+      let sawProgress = lastProgress !== undefined && (
+        lastProgress.events > 0
+        || (lastProgress.usage ?? 0) > 0
+        || (lastProgress.steps ?? 0) > 0
+        || (lastProgress.tokens ?? 0) > 0
+      )
       // 见过的最大进展：用来区分「从未开始」与「跑一半卡住」（两个码，重试策略不同）。
       const settle = (current: DshRunSnapshot | undefined, timedOut: boolean, neverStarted = false): DshInvocationResult => ({
         runId: posted.runId,
@@ -385,12 +399,20 @@ export function createDshInvocationPort(deps: Readonly<{
         snapshot = (await bounded(deps.transport.readRun(posted.runId), input.pollMs ?? 2_000)) ?? snapshot
         const progress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
         if (progress !== undefined && lastProgress !== undefined
-          && (progress.events !== lastProgress.events || progress.usage !== lastProgress.usage)) {
+          && (progress.events !== lastProgress.events
+            || progress.usage !== lastProgress.usage
+            || progress.steps !== lastProgress.steps
+            || progress.tokens !== lastProgress.tokens)) {
           lastActivity = now()
           sawProgress = true
         }
         // 首轮就有任何事件也算「开始过」（progress 从无到有）。
-        if (progress !== undefined && lastProgress === undefined && (progress.events > 0 || (progress.usage ?? 0) > 0)) {
+        if (progress !== undefined && lastProgress === undefined && (
+          progress.events > 0
+          || (progress.usage ?? 0) > 0
+          || (progress.steps ?? 0) > 0
+          || (progress.tokens ?? 0) > 0
+        )) {
           sawProgress = true
         }
         lastProgress = progress ?? lastProgress

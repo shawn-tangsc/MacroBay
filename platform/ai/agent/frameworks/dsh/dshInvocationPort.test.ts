@@ -325,6 +325,25 @@ describe('进度信号接上后，120s 不再是任何一轮的绝对上限（20
     expect(clock).toBeGreaterThan(10_000)
   })
 
+  it('steps/tokens 推进也算进展（events/usage 不变）→ 不会误判 dsh-run-not-started', async () => {
+    // 2026-12-26 真机：长推理/工具调用期间没有 bot 正文（events/usage 不变），
+    // 但 DSH run-stats 的 steps/tokens 在 step 结算时推进；看门狗必须认这两个信号。
+    let clock = 0
+    const transport = {
+      postMessage: async () => ({ status: 202, runId: 'r1', replayed: false }),
+      readRun: async () => ({ runId: 'r1', status: clock >= 130_000 ? ('completed' as const) : ('running' as const), output: { text: 'ok' } }),
+      readProgress: async () => ({ events: 0, usage: 0, steps: clock >= 50_000 ? 1 : 0, tokens: clock >= 50_000 ? 100 : 0 })
+    }
+    const port = createDshInvocationPort({
+      transport: transport as never,
+      now: () => clock,
+      sleep: async (ms: number) => { clock += ms }
+    })
+    const result = await port.invoke({ botId: 'session-x', idempotencyKey: 'k', text: 'hi', timeoutMs: 300_000, pollMs: 2_000 })
+    expect(result.outcome.state).toBe('completed')
+    expect(clock).toBeGreaterThanOrEqual(130_000)
+  })
+
   it('transport 没有 readProgress（现状缺口）→ 零进展时落 dsh-run-not-started，而不是 timeout', async () => {
     let clock = 0
     const transport = {
