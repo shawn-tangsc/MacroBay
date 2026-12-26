@@ -49,6 +49,7 @@ import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/brows
 import { registerMarketCandlesRetentionJob } from '../market-candles/marketCandlesRetentionJob'
 import { createUsEquityPriceLeg } from '../market-candles/usEquityPriceReading'
 import { createCryptoSpotPriceLeg } from '../market-candles/cryptoSpotPriceReading'
+import { configureCryptoSpotSeriesReadsFromProfiles } from '../public-query/priceBasisReads'
 import { configureInstrumentPriceReads } from '../public-query/instrumentPriceReads'
 import { createMarketKlineRuntime, type MarketKlineRuntime } from '../kline/klineRuntime'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
@@ -135,6 +136,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     setMacroMarketSnapshotToolReader(undefined)
     setPriceCandlesToolAccess(undefined)
     configureInstrumentPriceReads(undefined)
+    configureCryptoSpotSeriesReadsFromProfiles({ profileStore: undefined })
     setConfigureCrossAssetWriteToolDeps(undefined)
     resetMarketWatchIpcRegistration()
     return
@@ -259,6 +261,10 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   configureInstrumentPriceReads({
     ...(usEquityLeg === undefined ? {} : { usEquity: usEquityLeg }),
     ...(cryptoSpotLeg === undefined ? {} : { cryptoSpot: cryptoSpotLeg })
+  })
+  configureCryptoSpotSeriesReadsFromProfiles({
+    profileStore: dataSources?.crossAssetProfiles,
+    fetch: ports.platformFetch
   })
 }
 

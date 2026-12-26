@@ -15,6 +15,8 @@ import { configuredMarketWatchReads } from '../analysis/marketStateSnapshot'
 import { queryMarketDivergenceFromReadPorts } from './divergenceReadPortQuery'
 import { configuredMarketWatchReadPortLookup } from './marketWatchReadRuntime'
 import { marketWatchRetentionStores } from './marketWatchRetentionPorts'
+import { readPriceBasisSnapshot, readPriceSeries, readSigma20d } from './priceBasisReads'
+import { readMacroMarketSeries } from './macroMarketSeriesReads'
 import { readMarketWatchBtcDayClose } from './marketWatchRuntimeAccess'
 import { queryMarketWatchModuleSignals } from '../signals/marketWatchSignalProducers'
 import { getBoundPriceCandlesAccess } from '../tools/priceCandlesTool'
@@ -94,7 +96,13 @@ export const marketWatchReadPorts = Object.freeze({
   /** 本能力自建的模块信号 producer 查询（平台/分析扫描经 readPorts 取，不再由产品注入）。 */
   queryModuleSignals: queryMarketWatchModuleSignals,
   /** 某一天（UTC）的 BTC 收盘读口（情绪合并卡用）：读能力自建的跨资产 store。 */
-  readBtcDayClose: readMarketWatchBtcDayClose
+  readBtcDayClose: readMarketWatchBtcDayClose,
+  /** 酉鸡新档价格基（现货）：24h/7d 价格序列与高低、21 根 UTC 日收盘→σ、成交量。 */
+  readPriceSeries,
+  readSigma20d,
+  readPriceBasisSnapshot,
+  /** 宏观行情序列（美元真值/合成、黄金）：读本能力自建宏库，只读原值。 */
+  readMacroMarketSeries
 })
 
 /**

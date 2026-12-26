@@ -46,7 +46,7 @@ type KlinesOutcome =
 const fail = (reason: PriceFailureReason, retryAt?: string): { ok: false; reason: PriceFailureReason; retryAt?: string } =>
   Object.freeze({ ok: false as const, reason, ...(retryAt === undefined ? {} : { retryAt }) })
 
-function basisFailure(basis: CryptoSpotPriceBasis): PriceFailureReason | undefined {
+export function cryptoSpotBasisFailure(basis: CryptoSpotPriceBasis): PriceFailureReason | undefined {
   if (basis.market !== 'crypto-spot') return 'instrument-unsupported'
   if (basis.sourceId !== cryptoSpotPricePolicy.sourceId || basis.venue !== 'binance-spot' || basis.quoteCurrency !== 'USDT') {
     return 'instrument-unsupported'
@@ -147,7 +147,7 @@ export function createCryptoSpotPriceLeg(input: Readonly<{
 
   async function readAt(input: InstrumentPriceAtInput): Promise<InstrumentPriceAtReading> {
     const basis = input.priceBasis as CryptoSpotPriceBasis
-    const basisIssue = basisFailure(basis)
+    const basisIssue = cryptoSpotBasisFailure(basis)
     if (basisIssue !== undefined) return fail(basisIssue)
     if (!(await enabled())) return fail('source-disabled')
     const atMs = Date.parse(input.at)
@@ -206,7 +206,7 @@ export function createCryptoSpotPriceLeg(input: Readonly<{
 
   async function readLive(input: LiveInstrumentPriceInput): Promise<LiveInstrumentPriceReading> {
     const basis = input.priceBasis as CryptoSpotPriceBasis
-    const basisIssue = basisFailure(basis)
+    const basisIssue = cryptoSpotBasisFailure(basis)
     if (basisIssue !== undefined) return fail(basisIssue)
     if (!(await enabled())) return fail('source-disabled')
     const nowMs = now()

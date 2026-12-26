@@ -54,7 +54,16 @@ export { utcDayStartMs } from '@platform/time/utcDay'
  */
 export function closeAtUtcDay(
   deps: UtcDayCloseDeps,
-  input: Readonly<{ symbol: CrossAssetStoredSymbol; day: string; asOfMs: number }>
+  input: Readonly<{
+    symbol: CrossAssetStoredSymbol
+    day: string
+    asOfMs: number
+    /**
+     * 读数自己的粒度；调用方已知线是小时线时传 `1h`，免得被热层判成 5m。
+     * 不传时沿用跨资产 store 的冷热层口径（8 天外 1h、热层内 5m）。
+     */
+    resolution?: '5m' | '1h'
+  }>
 ): UtcDayClose | undefined {
   const dayStart = utcDayStartMs(input.day)
   if (dayStart === undefined) return undefined
@@ -70,7 +79,8 @@ export function closeAtUtcDay(
   const value = Number(last.close)
   if (!Number.isFinite(value) || value <= 0) return undefined
   // 热层（8 天）内是 5 分钟线；之外被折叠成整点那根，粒度如实标 1h。
-  const resolution: '5m' | '1h' = dayEnd >= input.asOfMs - barRetentionPolicy.hotMs ? '5m' : '1h'
+  const resolution: '5m' | '1h' = input.resolution
+    ?? (dayEnd >= input.asOfMs - barRetentionPolicy.hotMs ? '5m' : '1h')
   return Object.freeze({
     value,
     observedAt: new Date(last.barEndMs).toISOString(),
