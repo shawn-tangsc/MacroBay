@@ -163,7 +163,8 @@ crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只
 - **画线 IPC**：`intelligence.kline.drawings`（`list` / `save` / `delete`）；用户画线存独立
   `market-chart-drawings.sqlite`（`PRAGMA user_version=1` 幂等迁移，只有 `origin='user'` 的
   `chart_user_drawings`）；`aiLines` 恒为 `{state:'not-integrated'}`，P0 不接 `mi_trade_lines`。
-  画线工具集合见 `USER_DRAWING_KINDS`（kind → 锚点数：1/2/3 点，旧 `horizontal` 别名保留）；
+  画线工具集合见 `USER_DRAWING_KINDS`（kind → 锚点数：画线库 70 种纯点位几何画线，1–7 点；
+  旧 `horizontal` 1 点别名保留）；
   旧表的 kind CHECK 在不 bump `user_version` 的前提下幂等重建放宽，保留全部旧行。
 - **作业**：`collect-market-kline`（每分钟）与 `retain-market-kline-candles`（每日）挂在
   `binance-futures-klines` 源下，源关掉 `removeSchedule`；源关时 handler 先查 profile，不外呼。

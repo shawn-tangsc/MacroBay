@@ -170,4 +170,44 @@ describe('用户画线库：独立 SQLite、schemaVersion、CRUD 与持久化', 
     expect(store.list()).toHaveLength(2)
     store.close()
   })
+
+  it('70 种纯点位几何画线 kind 加旧 horizontal 别名都允许；1/2/3/4/7 点与错锚点数各自验收', () => {
+    const store = createChartDrawingsStore(fileAt())
+    expect(Object.keys(USER_DRAWING_KINDS)).toHaveLength(71)
+    const anchors = (count: number) => Array.from({ length: count }, (_, index) => ({
+      timeMs: 1000 + index,
+      price: String(50000 + index)
+    }))
+    const cases: readonly [keyof typeof USER_DRAWING_KINDS, number][] = [
+      ['long-position', 1],
+      ['gann-fan', 2],
+      ['ellipse', 3],
+      ['abcd-pattern', 4],
+      ['head-and-shoulders', 7]
+    ]
+    for (const [kind, count] of cases) {
+      expect(USER_DRAWING_KINDS[kind]).toBe(count)
+      const saved = store.save({ symbol: 'BTCUSDT', kind, anchors: anchors(count) })
+      expect(saved.ok, kind).toBe(true)
+      if (saved.ok) expect(saved.drawing).toMatchObject({ kind, anchors: anchors(count) })
+      expect(store.save({ symbol: 'BTCUSDT', kind, anchors: anchors(count + 1) }), kind)
+        .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+      if (count > 1) {
+        expect(store.save({ symbol: 'BTCUSDT', kind, anchors: anchors(count - 1) }), kind)
+          .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+      }
+    }
+    // 1/2/3/4/5/6/7 点的具体边界
+    expect(USER_DRAWING_KINDS).toMatchObject({
+      'long-position': 1, 'anchored-vwap': 1, 'gann-fan': 2, 'elliott-impulse': 6,
+      'ellipse': 3, 'elliott-correction': 4, 'xabcd-pattern': 5, 'head-and-shoulders': 7,
+      'three-drives-pattern': 7
+    })
+    // 旧 horizontal 1 点继续可存可读
+    const legacy = store.save({ symbol: 'BTCUSDT', kind: 'horizontal', anchors: anchors(1) })
+    expect(legacy.ok).toBe(true)
+    expect(store.save({ symbol: 'BTCUSDT', kind: 'horizontal', anchors: anchors(2) }))
+      .toMatchObject({ ok: false, failureCode: 'invalid-drawing' })
+    store.close()
+  })
 })
