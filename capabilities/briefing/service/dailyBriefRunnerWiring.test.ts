@@ -19,11 +19,17 @@ const { createDailyBriefRunnerForRuntime } = await import('@capabilities/briefin
  * 拿不到再退回平台自己的访问口；两条都没有 → 生成落 dsh-unavailable。
  * 这条守卫的意义：别人哪天把 composition 那个函数删了，日报不会静默变回旧链路，而是能被这测出来。
  */
-const port = { invoke: vi.fn(async () => ({ outcome: { state: 'completed', runId: 'session-1', text: 'ok' }, runId: 'session-1', replayed: false, mode: 'queued' as const, fieldNames: [] })) }
+const port = {
+  invoke: vi.fn(async () => ({ outcome: { state: 'completed', runId: 'session-1', text: 'ok' }, runId: 'session-1', replayed: false, mode: 'queued' as const, fieldNames: [] })),
+  // 平台任务前换段默认开：调用单个智能体复用的端口必须提供 startFreshPart，否则平台 helper 会按
+  // 「没换成」具名失败（fresh-part-unsupported），这一单不落旧 part。
+  startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'part-1' }))
+}
 
 describe('日报 runner 的运行时来源', () => {
   beforeEach(() => {
     port.invoke.mockClear()
+    port.startFreshPart.mockClear()
     composedRuntime.mockReset()
     accessorRuntime.mockReset()
     composedInstance.current = undefined
