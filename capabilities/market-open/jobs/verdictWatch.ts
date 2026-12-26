@@ -44,6 +44,7 @@ import {
   INTRADAY_R5_THRESHOLD_PERCENT
 } from '../contracts/anomalyRules'
 import type { MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
+import type { ConfirmedReading, WatchableReadingRef } from './watchableReadingReaders'
 
 const HOUR_MS = 60 * 60 * 1_000
 const DAY_MS = 24 * HOUR_MS
@@ -93,6 +94,8 @@ export type VerdictWatchDeps = Readonly<{
   readLiquidationBars?: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<unknown>
   /** 该版冻结快照（R3 的「冻结日程」从 facts 取，不重新取日历）。 */
   getSnapshot?: (id: string) => Readonly<{ facts?: readonly unknown[] }> | undefined
+  /** 可监听读数的当前已确认读数（只认注册表 + 原主读口；读不到返回 undefined）。 */
+  readConfirmedReading?: (reading: WatchableReadingRef, asOf: string) => Promise<ConfirmedReading | undefined>
   repository?: VerdictWatchRepository
   requestGroupCorrection?: (
     eventGroupId: string,
@@ -646,7 +649,6 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
             if (dueCloseMs !== undefined && Number.isFinite(windowEndMs) && dueCloseMs > windowEndMs) continue
 
             let capture: Capture | undefined
-            let readingKind: 'price' | 'reading' = condition.kind === 'price' ? 'price' : 'reading'
             const tradeCondition = tradeConditionOf(condition)
             const context: TradeConditionContext = {
               resolvePriceLevel: (_instrument, levelRef) => resolvePriceLevelOf(instrument, resolved, levelRef),
@@ -670,7 +672,15 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
                 }
                 return { ok: true, price: reading.price, observedAt: reading.observedAt }
               },
-              readReading: async () => ({ ok: false, reasonCode: 'reading-missing' }),
+              readReading: async () => {
+                if (condition.kind === 'price' || deps.readConfirmedReading === undefined) {
+                  return { ok: false, reasonCode: 'reading-missing' }
+                }
+                const reading = await deps.readConfirmedReading(condition.reading, now)
+                if (reading === undefined) return { ok: false, reasonCode: 'reading-missing' }
+                capture = { value: reading.value, observedAt: reading.observedAt, sourceId: reading.sourceId }
+                return { ok: true, value: reading.value, observedAt: reading.observedAt }
+              },
               readingBaseline: () => (condition.kind === 'price' ? undefined : resolved.baseline?.value)
             }
             const outcome = await evaluateTradeCondition(tradeCondition, context, {
@@ -688,6 +698,10 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               }
               break
             }
+            if (condition.kind !== 'price' && capture !== undefined && existingCheck !== undefined
+              && existingCheck.state === outcome.state && existingCheck.observedAt === capture.observedAt) {
+              continue
+            }
             deps.store.recordInvalidationCheck({
               recordId: revision.recordId,
               version: revision.version,
@@ -699,7 +713,6 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               ...(dueClose !== undefined ? { observedAt: dueClose } : (capture === undefined ? {} : { observedAt: capture.observedAt })),
               checkedAt: now
             })
-            void readingKind
             void publishedMs
           }
 

@@ -84,6 +84,21 @@ export {
   type VerdictWatchTickResult
 } from './jobs/verdictWatch'
 export {
+  watchableReadings,
+  watchableReadingKeyOf,
+  watchableReadingEntryOf,
+  watchableReadingEntryOfRef,
+  watchableReadingsOfSnapshotFacts,
+  type WatchableReadingEntry,
+  type WatchableReadingPeriod,
+  type WatchableReadingsCapability
+} from './contracts/watchableReadings'
+export {
+  readConfirmedWatchableReading,
+  type ConfirmedReading,
+  type WatchableReadingRef
+} from './jobs/watchableReadingReaders'
+export {
   intradayAnomalyRules,
   INTRADAY_ANOMALY_RULES_VERSION,
   INTRADAY_LIQUIDATION_SAMPLE_POLICY,

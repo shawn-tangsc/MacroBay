@@ -14,6 +14,7 @@ import type {
 import { intradayEventGroupIdOf, intradayTriggerEventKeyOf } from '../contracts/triggerKeys'
 import { createMarketOpenVerdictStore, type MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
 import { createVerdictWatcher, type VerdictWatchRunRow } from './verdictWatch'
+import type { ConfirmedReading } from './watchableReadingReaders'
 
 const PUBLISHED = '2026-12-26T08:00:00.000Z'
 const EXPIRES = '2026-12-27T08:00:00.000Z'
@@ -183,6 +184,7 @@ function setup(options: HarnessOptions = {}) {
   let now = options.now ?? '2026-12-26T09:05:00.000Z'
   const closed = new Map<string, number>()
   const live = new Map<string, number>()
+  const confirmed = new Map<string, ConfirmedReading>()
   const groups = new Map<string, unknown>()
   const runs: VerdictWatchRunRow[] = [...(options.runRows ?? [])]
   const notifyInvalidated = vi.fn(async () => ({ kind: 'accepted' }))
@@ -211,6 +213,7 @@ function setup(options: HarnessOptions = {}) {
       ? undefined
       : async ({ asset }) => options.liquidation![asset],
     getSnapshot: options.snapshot === undefined ? undefined : () => options.snapshot,
+    readConfirmedReading: async (reading) => confirmed.get(`${reading.capability}:${reading.metric}:${reading.subject}`),
     repository: {
       listRuns: () => runs,
       getEventGroup: (id) => groups.get(id),
@@ -236,6 +239,9 @@ function setup(options: HarnessOptions = {}) {
     setNow: (value: string) => { now = value },
     setClose: (instrument: 'btc' | 'eth', closeAt: string, price: number) => { closed.set(`${instrument}|${closeAt}`, price) },
     setLive: (instrument: 'btc' | 'eth', price: number) => { live.set(instrument, price) },
+    setConfirmed: (capability: string, metric: string, subject: string, reading: ConfirmedReading) => {
+      confirmed.set(`${capability}:${metric}:${subject}`, reading)
+    },
     revision: (rev: RecordRevision) => store.appendRevision(rev),
     cleanup: () => { store.close(); rmSync(dir, { recursive: true, force: true }) }
   }
@@ -746,5 +752,80 @@ describe('复判结果与失败对账', () => {
     const after = h.store.listIntradayReviews('zodiac-rooster:open08:2026-12-26', 1)[0]!
     expect(after).toMatchObject({ status: 'running', analysisRunId: 'run-review-3' })
     expect(h.enqueue).not.toHaveBeenCalled()
+  })
+
+  it('读数类条件（reading-level）：按注册表确认读数判定，发布后新读数命中 → 事件 confirmation=reading', async () => {
+    const h = harness()
+    const condition: InvalidationCondition = {
+      kind: 'reading-level',
+      reading: { capability: 'derivatives', metric: 'funding-rate-percent', subject: 'BTC' },
+      comparator: 'above',
+      level: 0.05,
+      windowEnd: EXPIRES
+    }
+    h.revision(revisionOf({ btc: { invalidation: [resolved(condition)] } }))
+    h.setConfirmed('derivatives', 'funding-rate-percent', 'BTC', {
+      value: 0.06, observedAt: '2026-12-26T09:02:00.000Z', sourceId: 'binance-futures-positioning'
+    })
+    h.setNow('2026-12-26T09:05:00.000Z')
+    await h.watcher.runTick()
+    const events = h.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      instrument: 'btc', conditionIndex: 0, confirmation: 'reading',
+      triggeredAt: '2026-12-26T09:02:00.000Z', observedAt: '2026-12-26T09:02:00.000Z',
+      observedValue: 0.06, sourceId: 'binance-futures-positioning'
+    })
+    expect(events[0]).not.toHaveProperty('closeAt')
+    expect(h.notifyInvalidated).toHaveBeenCalledTimes(1)
+
+    // 同一确认读数重复 tick：不再写第二条事件、不再推
+    h.setNow('2026-12-26T09:06:00.000Z')
+    await h.watcher.runTick()
+    expect(h.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(1)
+    expect(h.notifyInvalidated).toHaveBeenCalledTimes(1)
+  })
+
+  it('读数类条件（reading-change）：以发布时冻结基准算变化；未到新确认读数 / 读不到为 undetermined', async () => {
+    const h = harness()
+    const condition: InvalidationCondition = {
+      kind: 'reading-change',
+      reading: { capability: 'sentiment', metric: 'fear-greed-index', subject: 'market' },
+      comparator: 'above',
+      delta: 5,
+      windowEnd: EXPIRES
+    }
+    h.revision(revisionOf({ btc: { invalidation: [resolved(condition, undefined, 50)] } }))
+    h.setNow('2026-12-26T09:05:00.000Z')
+    h.setConfirmed('sentiment', 'fear-greed-index', 'market', {
+      value: 56, observedAt: '2026-12-26T09:03:00.000Z', sourceId: 'alternative-fear-greed'
+    })
+    await h.watcher.runTick()
+    expect(h.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)[0]).toMatchObject({
+      confirmation: 'reading', observedValue: 56, triggeredAt: '2026-12-26T09:03:00.000Z'
+    })
+
+    const h2 = harness()
+    h2.revision(revisionOf({ btc: { invalidation: [resolved(condition, undefined, 50)] } }))
+    h2.setNow('2026-12-26T09:05:00.000Z')
+    h2.setConfirmed('sentiment', 'fear-greed-index', 'market', {
+      value: 60, observedAt: '2026-12-26T08:00:00.000Z', sourceId: 'alternative-fear-greed'
+    })
+    await h2.watcher.runTick()
+    expect(h2.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
+    expect(h2.store.listInvalidationChecks('zodiac-rooster:open08:2026-12-26', 1)
+      .find((check) => check.instrument === 'btc' && check.conditionIndex === 0)).toMatchObject({
+      state: 'undetermined', reasonCode: 'reading-not-yet'
+    })
+
+    const h3 = harness()
+    h3.revision(revisionOf({ btc: { invalidation: [resolved(condition, undefined, 50)] } }))
+    h3.setNow('2026-12-26T09:05:00.000Z')
+    await h3.watcher.runTick()
+    expect(h3.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
+    expect(h3.store.listInvalidationChecks('zodiac-rooster:open08:2026-12-26', 1)
+      .find((check) => check.instrument === 'btc' && check.conditionIndex === 0)).toMatchObject({
+      state: 'undetermined', reasonCode: 'reading-missing'
+    })
   })
 })

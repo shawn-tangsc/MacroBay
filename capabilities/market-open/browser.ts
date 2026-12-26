@@ -15,6 +15,16 @@ export {
   intradayRuleEnabled,
   INTRADAY_ANOMALY_RULES_VERSION
 } from './contracts/anomalyRules'
+export {
+  watchableReadings,
+  watchableReadingKeyOf,
+  watchableReadingEntryOf,
+  watchableReadingEntryOfRef,
+  watchableReadingsOfSnapshotFacts,
+  type WatchableReadingEntry,
+  type WatchableReadingPeriod,
+  type WatchableReadingsCapability
+} from './contracts/watchableReadings'
 export { intradayAnomalySentenceOf, intradayAnomalyLinesOf } from './records/intradayAnomalySentence'
 export {
   slotDedupeDay,

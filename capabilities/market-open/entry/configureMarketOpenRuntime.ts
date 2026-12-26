@@ -30,6 +30,7 @@ import {
   type VerdictWatchRunRow
 } from '../jobs/verdictWatch'
 import { marketOpenVerdictWatchJobDefinition } from '../jobs/verdictWatchJobDefinition'
+import { readConfirmedWatchableReading } from '../jobs/watchableReadingReaders'
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 import type { InstrumentVerdict, VerdictInstrument } from '../contracts/verdictRecord'
 
@@ -222,6 +223,7 @@ function watcherOf(ports: MarketOpenPlatformRuntimePorts, store: MarketOpenVerdi
       }
     },
     getSnapshot: (id) => ports.analysisRepository?.getSnapshot?.(id),
+    readConfirmedReading: (reading, asOf) => readConfirmedWatchableReading(ports.readPorts, reading, asOf),
     repository: ports.analysisRepository === undefined
       ? undefined
       : {
