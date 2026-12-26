@@ -59,24 +59,55 @@ export type NewsInterpretationRunLookup = Readonly<{
 }>
 
 /**
+ * 新信号入口建的新闻组（`signalAnalysisRequest.findOrCreateGroup`）`eventRefs=[]`，靠 `mergeKey` 的
+ * 新闻锚认条目：`signal|news-sentiment|item:<itemId>` 或无 storyKey 的 `item:`；story 组
+ * `signal|news-sentiment|story:<UTC日>:<锚点 itemId>`。旧 `eventRefs` 组继续认（见 `newsInterpretationRunLookup`）。
+ */
+function mergeKeyAnchorsItem(mergeKey: string, itemId: string): boolean {
+  const anchor = mergeKey.split('|').at(-1) ?? ''
+  if (anchor.startsWith('item:')) return anchor.slice('item:'.length) === itemId
+  if (anchor.startsWith('story:')) {
+    const rest = anchor.slice('story:'.length)
+    const separator = rest.indexOf(':')
+    return separator > 0 && rest.slice(separator + 1) === itemId
+  }
+  return false
+}
+
+/**
  * 这条新闻的事件组与运行查找（R53 §9.4 WP3 抽出）：「按 item 找组 → 本次快照
  * `trigger.itemId` 匹配 → 按结束时刻从新到旧」只写这一处；「AI 解读」判读与按 itemId
  * 读分析结论共用，不另写第二份「最近成功 run」判据。
+ *
+ * 2026-12-26（#103）：新信号入口建的组 `eventRefs=[]`，旧 `eventRefs.includes` 找不到组 →
+ * 判读读口报 `none`。现在优先按「这条 run 的冻结快照 `trigger.itemId === itemId`」反查组
+ * （story 组里非锚点条目也认得到），拿不到再按 `mergeKey` 的新闻锚认，最后仍兼容旧
+ * `eventRefs` 组。**匹配仍逐条按快照 `trigger.itemId` 收 `matchedRuns`，同组别的条目的运行不串**。
  */
 export function newsInterpretationRunLookup(
   repository: Pick<NewsInterpretationReaderDependencies['repository'], 'listEventGroups' | 'listRuns' | 'getSnapshot'>,
   itemId: string
 ): NewsInterpretationRunLookup {
-  const group = repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
-  if (group === undefined) return { group: undefined, groupRuns: [], matchedRuns: [] }
-  const groupRuns = repository.listRuns().filter(run => run.eventGroupId === group.id)
-  const matchedRuns = groupRuns
+  const groups = repository.listEventGroups()
+  const allRuns = repository.listRuns()
+  // 先按冻结快照的 trigger.itemId 找这条新闻的运行（跨组；新信号组 eventRefs=[] 也能认到）。
+  const matchedRuns = allRuns
     .filter(run => run.snapshotId)
     .flatMap(run => {
       const snapshot = repository.getSnapshot(run.snapshotId)
       return snapshot?.trigger?.itemId === itemId ? [{ run, snapshot }] : []
     })
     .sort((left, right) => finishedAt(right.run).localeCompare(finishedAt(left.run)))
+  const matchedGroupIds = new Set(matchedRuns.map(entry => entry.run.eventGroupId))
+  // 组选择：含最新匹配运行的组 → 任一含匹配运行的组 → 旧 eventRefs 组 → mergeKey 新闻锚组。
+  const group = groups.find(candidate => candidate.id === matchedRuns[0]?.run.eventGroupId && matchedGroupIds.has(candidate.id))
+    ?? groups.find(candidate => matchedGroupIds.has(candidate.id))
+    ?? groups.find(candidate => candidate.eventRefs.includes(itemId))
+    ?? groups.find(candidate => mergeKeyAnchorsItem(candidate.mergeKey, itemId))
+  // 没有任何可归属的组（含组已被清理、run 还在的孤儿）：与旧行为一致，报没有，
+  // 不凭一条指向不存在组的 run 声称「有判读」。
+  if (group === undefined) return { group: undefined, groupRuns: [], matchedRuns: [] }
+  const groupRuns = allRuns.filter(run => run.eventGroupId === group.id)
   return { group, groupRuns, matchedRuns }
 }
 
@@ -110,7 +141,7 @@ export function createNewsInterpretationReader(
         })()
     if (lookup.state === 'not-found') { fingerprintReasons.set(itemId, 'item-not-found'); return null }
     const item = lookup.item
-    const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
+    const group = newsInterpretationRunLookup(deps.repository, itemId).group
     if (!group) { fingerprintReasons.set(itemId, 'no-group'); return null }
     try {
       // 建证据要查日历/多路数据；日历源超时的时候这一步会跟着同步等下去，读者点一下就整屏卡死
