@@ -58,7 +58,10 @@ export type PreparationDependencies = Readonly<{
   /** 平台 AR 查询分发（由 `currentCapabilityQueryDispatch()` 组装）；旧字段名保留给现有测试/调用点。 */
   publicQueryService: CapabilityQueryDispatch
   pipeline: Pick<IntelligencePipeline, 'listItems' | 'listRevisions'>
-  repository: Pick<MarketAnalysisRepository, 'getEventGroup' | 'listEventGroups' | 'getSnapshot' | 'getSummaryForRun' | 'listSnapshots' | 'listRuns'>
+  repository: Pick<MarketAnalysisRepository,
+    'getEventGroup' | 'listEventGroups' | 'getSnapshot' | 'getSummaryForRun' | 'listSnapshots' | 'listRuns'
+    // #103 读侧：对读端点转交的按条目查询（账本候选 + 锚定组/组内 run，不扫全量）
+    | 'listLatestSignalLedgerStates' | 'getRun' | 'listRunsForGroup' | 'listEventGroupsAnchoringItem'>
   newsSentimentQuery?: AnalysisNewsSentimentQuery
   latestNewsSentiment?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
   /**

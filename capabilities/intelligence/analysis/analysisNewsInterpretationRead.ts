@@ -4,9 +4,11 @@ import type { NewsInterpretationLastRun, NewsInterpretationReadResult } from '..
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { IntelligenceItem } from '../schema/intelligenceItem'
 import { buildEvidenceFingerprint, isStalledAnalysisRun } from '@platform/ai/analysis-run'
+import { signalLedgerKeyVariants } from '@platform/ai/analysis-run/run/signalLedgerKeys'
 import { analysisRunDisplayStatusOf } from '@capabilities/shared-contracts'
 import { isNewsSeveritySource } from './analysisItemSeverity'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
+import { newsSentimentDedupeKey } from '../news-sentiment/newsSentimentTriggerPolicy'
 
 /**
  * 「AI 解读」的只读判读：这条新闻有没有已有解读、是哪份证据的。
@@ -34,14 +36,27 @@ export type NewsInterpretationSnapshotPreparer = (
   input: Readonly<{ eventGroupId: string; asOf: string; triggeredItemId?: string }>
 ) => Promise<NewsInterpretationPreparedSnapshot>
 
+/** 账本读口只取这两列（#103 读侧最小设计 §5.1：与列表「已分析」同一本信号账本）。 */
+export type NewsInterpretationLedgerRow = Readonly<{ changeHash: string; analysisRunId: string | null }>
+
+/**
+ * 按条目读判读的有界查找依赖（2026-12-26 架构设计 §5.6）：
+ * 账本候选 + 显式锚定组 + 组内 run + 单条 run/组/快照；**不再需要 listEventGroups/listRuns 全量列表**。
+ */
+export type NewsInterpretationRunLookupRepository = Readonly<{
+  listLatestSignalLedgerStates: (changeHashes: readonly string[]) => readonly NewsInterpretationLedgerRow[]
+  getRun: (runId: string) => AnalysisRun | undefined
+  getEventGroup: (eventGroupId: string) => EventGroup | undefined
+  listRunsForGroup: (eventGroupId: string) => readonly AnalysisRun[]
+  listEventGroupsAnchoringItem: (itemId: string) => readonly EventGroup[]
+  getSnapshot: (snapshotId: string) => EvidenceSnapshot | undefined
+}>
+
 export type NewsInterpretationReaderDependencies = Readonly<{
   prepareSnapshot: NewsInterpretationSnapshotPreparer
   pipeline: Readonly<{ listItems: () => readonly NewsInterpretationItem[] }>
   readItem?: Readonly<{ read: (itemId: string) => NewsInterpretationItemLookup }>
-  repository: Readonly<{
-    listEventGroups: () => readonly EventGroup[]
-    listRuns: () => readonly AnalysisRun[]
-    getSnapshot: (snapshotId: string) => EvidenceSnapshot | undefined
+  repository: NewsInterpretationRunLookupRepository & Readonly<{
     getSummaryForRun: (runId: string) => AnalysisSummary | undefined
   }>
   latestNewsSentiment?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
@@ -79,51 +94,30 @@ function mergeKeyAnchorsItem(mergeKey: string, itemId: string): boolean {
   return false
 }
 
-/** 新信号入口建的新闻组：`signal|news-sentiment|<锚>`（旧 `sentiment|…` 组走 eventRefs 兼容）。 */
-function isNewsSignalGroup(group: EventGroup): boolean {
-  return group.mergeKey.startsWith('signal|news-sentiment|')
-}
-
 /**
- * `snapshotId → trigger.itemId` 的不可变缓存（按 repository 实例隔离）。快照不可变，重复读同一
- * item 时不再反复全量解析 6 个 JSON 列；有界（极端长期进程超过上限整表清空重来）。
- * 注意只缓存「trigger.itemId」这个轻量值，匹配到的快照对象仍按需现取（不在缓存里囤整份快照）。
- */
-const SNAPSHOT_TRIGGER_ITEM_CACHE = new WeakMap<object, Map<string, { itemId?: string }>>()
-
-/**
- * 这条新闻的事件组与运行查找（R53 §9.4 WP3 抽出）：「按 item 找组 → 本次快照
- * `trigger.itemId` 匹配 → 按结束时刻从新到旧」只写这一处；「AI 解读」判读与按 itemId
- * 读分析结论共用，不另写第二份「最近成功 run」判据。
+ * 这条新闻的事件组与运行查找（2026-12-26 架构最小设计 §5：按条目直查账本，不再扫组猜运行）。
  *
- * 2026-12-26（#103）：新信号入口建的组 `eventRefs=[]`，旧 `eventRefs.includes` 找不到组 →
- * 判读读口报 `none`。修复按「先便宜后昂贵」：
- * 1. 先按组字段找候选组（旧 `eventRefs` 组 + `mergeKey` 新闻锚：`item:<itemId>` / `story:<日>:<锚>`），
- *    只读这些候选组的 run 快照——常规新闻（item 组）不扫别的组；
- * 2. 候选组为空时（story 组里非锚点条目），只在 `signal|news-sentiment|*` 新闻组的 run 里按快照
- *    `trigger.itemId` 反查；`snapshotId → trigger.itemId` 走不可变缓存，重复读不反复解析全量快照；
- * 3. **匹配仍逐条按快照 `trigger.itemId` 收 `matchedRuns`，同组别的条目的运行不串**；
- * 4. 每个 run 的快照读取单独 try/catch（记具名诊断 `MI_NEWS_INTERPRETATION_SNAPSHOT_UNREADABLE`）；
- *    无关组的坏快照不会被读到；候选快照读不出来且没有可确认的匹配时标 `snapshotUnreadable`，
- *    读口按明确失败/读不到处理，不静默成 `none`。
+ * 权威索引 = 与列表「已分析」同一本信号账本：
+ * - `key = dedupeKey ?? item:<itemId>`（调用方由最新判定行的 `newsSentimentDedupeKey` 算，storyKey 优先），
+ *   查 `signalLedgerKeyVariants(key)` 一次 `listLatestSignalLedgerStates`；只认 `changeHash` 属于本键变体的行，
+ *   每行非空 `analysisRunId` → `getRun`。账本候选归属只认账本，不按快照 `trigger.itemId` 过滤
+ *   （story 非锚点条目共用同一 storyKey，也能命中）。
+ * - 手动「AI 解读」不写账本（R39 §6），所以**合并**一路有界的旧组兼容：只读显式锚定该条目的组
+ *   （`listEventGroupsAnchoringItem`，SQL 走 eventRefs / 新闻 item 锚 / story 锚），组内 run 仍按
+ *   快照 `trigger.itemId === itemId` 匹配（同组别的条目的运行不串）。两路合并、同一 run 去重。
+ * - 坏快照只可能出现在本条目候选 run 上，逐条 try/catch 隔离（记 `MI_NEWS_INTERPRETATION_SNAPSHOT_UNREADABLE`）；
+ *   无关组/无关 run 永不读。`snapshotUnreadable` 只在「本条目候选有读失败且没有任何可读匹配」时为 true；
+ *   无任何候选（无账本行、无锚定组）→ 零快照读取、false。
+ * - 组选择：最新匹配候选所在组 → 无候选时第一个锚定组 → 无（孤儿 run 不进候选）。
  */
 export function newsInterpretationRunLookup(
-  repository: Pick<NewsInterpretationReaderDependencies['repository'], 'listEventGroups' | 'listRuns' | 'getSnapshot'>,
-  itemId: string
+  repository: NewsInterpretationRunLookupRepository,
+  itemId: string,
+  dedupeKey?: string
 ): NewsInterpretationRunLookup {
-  const groups = repository.listEventGroups()
-  const allRuns = repository.listRuns()
-  // 1) 便宜候选组：旧 eventRefs 组 + mergeKey 新闻锚组。
-  const anchored = groups.filter(candidate => candidate.eventRefs.includes(itemId) || mergeKeyAnchorsItem(candidate.mergeKey, itemId))
-  // 2) 没有候选组时才退到新闻组扫描（story 组非锚点条目）。
-  const scanGroups = anchored.length > 0 ? anchored : groups.filter(isNewsSignalGroup)
-  const scanGroupIds = new Set(scanGroups.map(group => group.id))
-  const scanRuns = allRuns.filter(run => scanGroupIds.has(run.eventGroupId) && typeof run.snapshotId === 'string')
-  let cache = SNAPSHOT_TRIGGER_ITEM_CACHE.get(repository)
-  if (cache === undefined) {
-    cache = new Map()
-    SNAPSHOT_TRIGGER_ITEM_CACHE.set(repository, cache)
-  }
+  const baseKey = typeof dedupeKey === 'string' && dedupeKey.trim().length > 0 ? dedupeKey.trim() : `item:${itemId}`
+  const variants = signalLedgerKeyVariants(baseKey)
+  const variantSet = new Set(variants)
   let snapshotUnreadable = false
   const noteUnreadable = (run: AnalysisRun, snapshotId: string, error: unknown): void => {
     snapshotUnreadable = true
@@ -133,59 +127,55 @@ export function newsInterpretationRunLookup(
     }))
   }
   const matchedRuns: NewsInterpretationRunMatch[] = []
-  for (const run of scanRuns) {
-    const snapshotId = run.snapshotId as string
-    const cached = cache.get(snapshotId)
-    let triggerItemId: string | undefined
-    let freshSnapshot: EvidenceSnapshot | undefined
-    if (cached !== undefined) {
-      triggerItemId = cached.itemId
-    } else {
-      try {
-        const snapshot = repository.getSnapshot(snapshotId)
-        freshSnapshot = snapshot
-        triggerItemId = snapshot?.trigger?.itemId
-        cache.set(snapshotId, triggerItemId === undefined ? {} : { itemId: triggerItemId })
-        if (cache.size > 20_000) cache.clear()
-      } catch (error) {
-        // 单个坏快照只影响这一条 run（跳过并留具名诊断），不拖垮整次查找。
-        noteUnreadable(run, snapshotId, error)
-        continue
-      }
-    }
-    if (triggerItemId !== itemId) continue
-    if (freshSnapshot !== undefined) {
-      matchedRuns.push({ run, snapshot: freshSnapshot })
-      continue
-    }
+  const seenRuns = new Set<string>()
+  const readCandidate = (run: AnalysisRun, accept: (snapshot: EvidenceSnapshot) => boolean): void => {
+    if (typeof run.snapshotId !== 'string' || run.snapshotId.length === 0) return
     try {
-      const snapshot = repository.getSnapshot(snapshotId)
-      if (snapshot !== undefined) matchedRuns.push({ run, snapshot })
+      const snapshot = repository.getSnapshot(run.snapshotId)
+      // 快照行不在 = 没有，不算坏快照（沿用旧语义）。
+      if (snapshot !== undefined && accept(snapshot)) matchedRuns.push({ run, snapshot })
     } catch (error) {
-      noteUnreadable(run, snapshotId, error)
+      noteUnreadable(run, run.snapshotId, error)
+    }
+  }
+  // 1) 信号账本候选（归属只认账本；同一 run 只读一次快照）。
+  for (const row of repository.listLatestSignalLedgerStates(variants)) {
+    if (!variantSet.has(row.changeHash)) continue
+    const runId = row.analysisRunId
+    if (typeof runId !== 'string' || runId.length === 0 || seenRuns.has(runId)) continue
+    seenRuns.add(runId)
+    const run = repository.getRun(runId)
+    if (run === undefined) continue
+    // 组已被清理的孤儿 run 跳过（→ none，不 failed）。
+    if (repository.getEventGroup(run.eventGroupId) === undefined) continue
+    readCandidate(run, () => true)
+  }
+  // 2) 旧组兼容（手动 AI 解读不写账本）：只读显式锚定该条目的组，组内按快照 trigger.itemId 匹配。
+  const anchored = repository.listEventGroupsAnchoringItem(itemId)
+    .filter(group => group.eventRefs.includes(itemId) || mergeKeyAnchorsItem(group.mergeKey, itemId))
+  for (const group of anchored) {
+    for (const run of repository.listRunsForGroup(group.id)) {
+      if (seenRuns.has(run.id)) continue
+      seenRuns.add(run.id)
+      readCandidate(run, snapshot => snapshot.trigger?.itemId === itemId)
     }
   }
   matchedRuns.sort((left, right) => finishedAt(right.run).localeCompare(finishedAt(left.run)))
-  const matchedGroupIds = new Set(matchedRuns.map(entry => entry.run.eventGroupId))
-  // 组选择：含最新匹配运行的组 → 任一含匹配运行的组 → 候选锚组（含还没 run 的）→ 无（孤儿/没有组）。
-  const group = scanGroups.find(candidate => candidate.id === matchedRuns[0]?.run.eventGroupId && matchedGroupIds.has(candidate.id))
-    ?? scanGroups.find(candidate => matchedGroupIds.has(candidate.id))
-    ?? anchored[0]
-    ?? (matchedGroupIds.size > 0 ? groups.find(candidate => matchedGroupIds.has(candidate.id)) : undefined)
-  // 没有任何可归属的组（含组已被清理、run 还在的孤儿）：与旧行为一致，报没有，
-  // 不凭一条指向不存在组的 run 声称「有判读」。
-  if (group === undefined) return { group: undefined, groupRuns: [], matchedRuns: [], snapshotUnreadable }
-  const groupRuns = allRuns.filter(run => run.eventGroupId === group.id)
-  // 只有「候选快照读不出来、且没拿到任何可确认的匹配」才算读不到；匹配到了就不是读不到。
-  return { group, groupRuns, matchedRuns, snapshotUnreadable: snapshotUnreadable && matchedRuns.length === 0 }
+  // 组选择：最新匹配候选所在组 → 无候选时第一个锚定组（含还没 run 的手动组，供 reader 算指纹）→ 无。
+  const newest = matchedRuns[0]
+  const group = (newest === undefined ? undefined : repository.getEventGroup(newest.run.eventGroupId)) ?? anchored[0]
+  const unreadable = snapshotUnreadable && matchedRuns.length === 0
+  if (group === undefined) return { group: undefined, groupRuns: [], matchedRuns: [], snapshotUnreadable: unreadable }
+  return { group, groupRuns: repository.listRunsForGroup(group.id), matchedRuns, snapshotUnreadable: unreadable }
 }
 
-/** 最近一条成功、且快照属于这条新闻的判读运行；没有就是没有（摘要是否可读由调用方判）。 */
+/** 最近一条成功、且属于这条新闻的判读运行；没有就是没有（摘要是否可读由调用方判）。 */
 export function latestSucceededNewsInterpretationRun(
-  repository: Pick<NewsInterpretationReaderDependencies['repository'], 'listEventGroups' | 'listRuns' | 'getSnapshot'>,
-  itemId: string
+  repository: NewsInterpretationRunLookupRepository,
+  itemId: string,
+  dedupeKey?: string
 ): NewsInterpretationRunMatch | undefined {
-  return newsInterpretationRunLookup(repository, itemId).matchedRuns.find(entry => entry.run.status === 'succeeded')
+  return newsInterpretationRunLookup(repository, itemId, dedupeKey).matchedRuns.find(entry => entry.run.status === 'succeeded')
 }
 
 export function createNewsInterpretationReader(
@@ -195,7 +185,7 @@ export function createNewsInterpretationReader(
   const fingerprintCache = new Map<string, { value: string | null; at: number }>()
   /** 这条新闻最后一次算不出指纹的具名原因：给 read 的结果带出去，界面与日志都能看到。 */
   const fingerprintReasons = new Map<string, string>()
-  async function currentFingerprint(itemId: string, precomputed?: NewsInterpretationRunLookup): Promise<string | null> {
+  async function currentFingerprint(itemId: string, runLookup: NewsInterpretationRunLookup): Promise<string | null> {
     const cached = fingerprintCache.get(itemId)
     const nowMs = Date.parse(deps.now())
     if (cached !== undefined && Number.isFinite(nowMs) && nowMs - cached.at < FINGERPRINT_CACHE_MS) return cached.value
@@ -210,7 +200,6 @@ export function createNewsInterpretationReader(
         })()
     if (lookup.state === 'not-found') { fingerprintReasons.set(itemId, 'item-not-found'); return null }
     const item = lookup.item
-    const runLookup = precomputed ?? newsInterpretationRunLookup(deps.repository, itemId)
     const group = runLookup.group
     if (!group) {
       fingerprintReasons.set(itemId, runLookup.snapshotUnreadable ? 'snapshot-unreadable' : 'no-group')
@@ -276,9 +265,12 @@ export function createNewsInterpretationReader(
     // 准入不过也是「指纹算不出来」的一种，必须留具名原因：否则 `null` 被上层翻成
     // 「引用建不出来」时一个 `detail` 都没有（2026-12-07 那次 `detail: null` 的形状）。
     if (!admission.ok) fingerprintReasons.set(itemId, `admission:${admission.reason}`)
-    // 同一次详情读取复用一次 lookup：currentFingerprint 与主读不再各扫一遍（#103 复核阻断 1）。
-    const runLookup = admission.ok ? newsInterpretationRunLookup(deps.repository, itemId) : undefined
-    const currentEvidenceFingerprint = admission.ok ? await currentFingerprint(itemId, runLookup) : null
+    // 同一次详情读取复用一次 lookup：currentFingerprint 与主读不再各扫一遍（#103 设计 §5.5）。
+    // 账本键与列表「已分析」同源：最新判定行有 storyKey 用 storyKey，否则 item:<itemId>。
+    const newestSentiment = admission.ok ? deps.latestNewsSentiment?.(itemId, deps.now()) : undefined
+    const dedupeKey = newestSentiment === undefined ? undefined : newsSentimentDedupeKey(newestSentiment)
+    const runLookup = admission.ok ? newsInterpretationRunLookup(deps.repository, itemId, dedupeKey) : undefined
+    const currentEvidenceFingerprint = runLookup === undefined ? null : await currentFingerprint(itemId, runLookup)
     const fingerprintReason = fingerprintReasons.get(itemId)
     const reasonFields = fingerprintReason === undefined ? {} : { currentEvidenceFingerprintReason: fingerprintReason }
     if (!admission.ok || !item) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }

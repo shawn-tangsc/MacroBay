@@ -71,8 +71,14 @@ function harness(overrides: Readonly<{
       : { evidenceFingerprint: preparedFingerprint.value },
     pipeline: { listItems: () => (overrides.items ?? [item]) as never, listRevisions: () => [] } as never,
     repository: {
+      // #103 新读口依赖（request 路径内部也会调 readNewsInterpretation 判已可用）；老写路径检查仍用 listRuns。
       listEventGroups: () => [group],
       listRuns: () => overrides.runs ?? [],
+      listLatestSignalLedgerStates: () => [],
+      getRun: (id: string) => (overrides.runs ?? []).find(candidate => candidate.id === id),
+      getEventGroup: (id: string) => (id === group.id ? group : undefined),
+      listRunsForGroup: (groupId: string) => (overrides.runs ?? []).filter(candidate => candidate.eventGroupId === groupId),
+      listEventGroupsAnchoringItem: (itemId: string) => (group.eventRefs.includes(itemId) ? [group] : []),
       getSnapshot: () => snapshot as never,
       getSummaryForRun: () => ('summary' in overrides ? overrides.summary : summary) as never,
       listSnapshots: () => []
@@ -121,7 +127,7 @@ describe('按条解读：先判能不能跑', () => {
       ? { state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }
       : { evidenceFingerprint: preparedFingerprint.value },
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
-      repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary as never, listSnapshots: () => [] } as never,
+      repository: { listEventGroups: () => [group], listRuns: () => [], listLatestSignalLedgerStates: () => [], getRun: () => undefined, getEventGroup: (id: string) => (id === group.id ? group : undefined), listRunsForGroup: () => [], listEventGroupsAnchoringItem: (itemId: string) => (group.eventRefs.includes(itemId) ? [group] : []), getSnapshot: () => snapshot as never, getSummaryForRun: () => summary as never, listSnapshots: () => [] } as never,
       latestNewsSentiment: () => undefined,
       now: () => asOf, isEnabled: async () => true,
       ensureGroup: async () => group, enqueue: enqueue as never

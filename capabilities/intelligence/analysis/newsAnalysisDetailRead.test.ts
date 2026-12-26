@@ -98,10 +98,15 @@ function deps(overrides: Readonly<{
   listRuns?: () => readonly AnalysisRun[]
 }> = {}): NewsAnalysisReadDependencies {
   const snapshots = overrides.snapshots ?? { 'mi-es-1': snapshotFor(ITEM) }
+  const runsOf = overrides.listRuns ?? (() => overrides.runs ?? [run()])
   return {
     repository: {
-      listEventGroups: () => [group],
-      listRuns: overrides.listRuns ?? (() => overrides.runs ?? [run()]),
+      // #103 新读口：无账本时只走显式锚定组（老用例 group.eventRefs 含 ITEM）。
+      listLatestSignalLedgerStates: () => [],
+      getRun: id => runsOf().find(candidate => candidate.id === id),
+      getEventGroup: id => (id === group.id ? group : undefined),
+      listRunsForGroup: groupId => runsOf().filter(candidate => candidate.eventGroupId === groupId),
+      listEventGroupsAnchoringItem: itemId => (group.eventRefs.includes(itemId) ? [group] : []),
       getSnapshot: id => snapshots[id],
       getSummaryForRun: overrides.summaryForRun ?? (() => summaryOf(interpretation()))
     },
@@ -205,7 +210,7 @@ describe('readNewsAnalysisForItem：最近成功 run 的选择', () => {
     expect(await readNewsAnalysisForItem(deps({ runs: [] }), ITEM)).toEqual({ state: 'none' })
     const noGroup: NewsAnalysisReadDependencies = {
       ...deps(),
-      repository: { ...deps().repository, listEventGroups: () => [] }
+      repository: { ...deps().repository, listEventGroupsAnchoringItem: () => [], listRunsForGroup: () => [], getRun: () => undefined, getEventGroup: () => undefined }
     }
     expect(await readNewsAnalysisForItem(noGroup, ITEM)).toEqual({ state: 'none' })
   })

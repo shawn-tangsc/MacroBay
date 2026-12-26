@@ -62,6 +62,7 @@ import { createIntelligenceReadPort, type IntelligenceReadPort } from '../public
 import { createIntelligenceService } from './intelligenceService'
 import { createWorkLogNewsJudgement } from '../news-sentiment/workLogNewsJudgementInjection'
 import { readNewsSentimentAutoAnalysis, sweepNewsSentimentDispatches, triggerNewsSentimentAnalysis } from '../news-sentiment/newsSentimentAutoAnalysisReader'
+import { newsSentimentDedupeKey } from '../news-sentiment/newsSentimentTriggerPolicy'
 import { requeueUnjudgedNews } from '../news-sentiment/newsSentimentRequeue'
 import { createNewsSentimentServices } from '../news-sentiment/newsSentimentServices'
 import { createMonkeySquadStatusReader, type MonkeySquadStatusRepository } from './monkeySquadStatus'
@@ -315,6 +316,11 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       const materialStore = pieces?.newsMaterialStore
       return readNewsAnalysisForItem({
         repository: ports.analysisRepository as never,
+        // 账本键与列表「已分析」同源：最新判定行有 storyKey 用 storyKey，否则 item:<itemId>。
+        dedupeKeyOf: (itemId: string) => {
+          const row = newsSentimentStore?.getNewestSentiment(itemId)
+          return row === undefined ? undefined : newsSentimentDedupeKey(row)
+        },
         judgementOf: newsJudgementOf as never,
         magnitudeOf: createMaterialFirstMagnitudeOf(
           materialStore,

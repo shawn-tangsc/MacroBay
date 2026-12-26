@@ -1,4 +1,4 @@
-import type { AnalysisKind, AnalysisPhase, EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { AnalysisKind, AnalysisPhase, AnalysisRun, EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 import {
   NEWS_INTERPRETATION_FAILURE_CODES, NEWS_INTERPRETATION_INSUFFICIENT_REASONS, NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS,
@@ -47,6 +47,8 @@ export type NewsInterpretationEnqueueOutcome =
 export type NewsInterpretationEndpointDependencies = Omit<NewsInterpretationReaderDependencies, 'repository'> & Readonly<{
   repository: NewsInterpretationReaderDependencies['repository'] & Readonly<{
     listSnapshots: (eventGroupId: string) => readonly EvidenceSnapshot[]
+    /** 写端点判「组里已有成功运行」仍用全量 run 列表（手动写路径既有行为，不属于详情读口；§5.6）。 */
+    listRuns: () => readonly AnalysisRun[]
   }>
   isEnabled: () => Promise<boolean>
   ensureGroup: (itemId: string) => Promise<EventGroup | undefined>

@@ -51,18 +51,32 @@ const snapshot = {
 
 const summary = { id: 'mi-as-1', analysisRunId: 'mi-ar-1', eventGroupId: group.id, createdAt: asOf } as AnalysisSummary
 
+/** #103 新读口依赖的最小适配器：无账本、只走旧 eventRefs 锚定组（老用例的组形态不变）。 */
+function legacyRepo(input: Readonly<{ group?: EventGroup; runs: readonly AnalysisRun[]; snapshot: unknown; summary?: AnalysisSummary | undefined }>) {
+  const groups = input.group === undefined ? [] : [input.group]
+  return {
+    listLatestSignalLedgerStates: () => [],
+    getRun: (id: string) => input.runs.find(candidate => candidate.id === id),
+    getEventGroup: (id: string) => groups.find(candidate => candidate.id === id),
+    listRunsForGroup: (groupId: string) => input.runs.filter(candidate => candidate.eventGroupId === groupId),
+    listEventGroupsAnchoringItem: (itemId: string) => groups.filter(candidate => candidate.eventRefs.includes(itemId)),
+    getSnapshot: () => input.snapshot as never,
+    getSummaryForRun: () => ('summary' in input ? input.summary : summary)
+  }
+}
+
 function reader(overrides: Readonly<{ run?: AnalysisRun; summary?: AnalysisSummary | undefined }> = {}) {
   return createNewsInterpretationReader({
     // 预计算在这条用例里不参与：链路上读不到上下文会让当前指纹为 null，判读逻辑仍可验。
     catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
     pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
-    repository: {
-      listEventGroups: () => [group],
-      listRuns: () => [overrides.run ?? run('succeeded')],
-      getSnapshot: () => snapshot as never,
-      getSummaryForRun: () => ('summary' in overrides ? overrides.summary : summary)
-    } as never,
+    repository: legacyRepo({
+      group,
+      runs: [overrides.run ?? run('succeeded')],
+      snapshot,
+      ...(('summary' in overrides) ? { summary: overrides.summary } : {})
+    }) as never,
     now: () => asOf,
     latestNewsSentiment: () => ({
       itemId: 'item-1', sourceId: 'coindesk-rss', publishedAt: item.publishedAt, scoredAt: asOf,
@@ -115,12 +129,7 @@ describe('只读判读：哪条解读、能不能读', () => {
       catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
-      repository: {
-        listEventGroups: () => [],
-        listRuns: () => [run('queued')],
-        getSnapshot: () => snapshot as never,
-        getSummaryForRun: () => summary
-      } as never,
+      repository: legacyRepo({ runs: [run('queued')], snapshot }) as never,
       now: () => asOf,
       // 准入要一条判定（没有判定就不是「该不该解读」的问题）；这里只让准入通过，判据不参与。
       latestNewsSentiment: () => ({
@@ -155,7 +164,7 @@ describe('只读判读：哪条解读、能不能读', () => {
       catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
-      repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary } as never,
+      repository: legacyRepo({ group, runs: [], snapshot }) as never,
       now: () => asOf,
       // 准入不过：这条没有判定。
       latestNewsSentiment: () => undefined
@@ -171,7 +180,7 @@ describe('只读判读：哪条解读、能不能读', () => {
       catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
-      repository: { listEventGroups: () => [], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary } as never,
+      repository: legacyRepo({ runs: [], snapshot }) as never,
       now: () => asOf,
       latestNewsSentiment: () => ({
         itemId: 'item-1', sourceId: 'coindesk-rss', publishedAt: item.publishedAt, scoredAt: asOf,

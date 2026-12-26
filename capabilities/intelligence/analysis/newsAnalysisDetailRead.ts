@@ -1,4 +1,4 @@
-import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { AnalysisSummary } from '@capabilities/briefing/browser'
 import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import type { NewsAnalysisDetailView, NewsAnalysisReadView } from '../contracts/newsAnalysisRead'
 import type { NewsMaterials } from '../store/newsMaterialStore'
@@ -8,7 +8,10 @@ import {
   type NewsAnalysisJudgementSource,
   type NewsAnalysisMagnitudeSource
 } from '../store/newsAnalysisDetailProjection'
-import { newsInterpretationRunLookup } from './analysisNewsInterpretationRead'
+import {
+  newsInterpretationRunLookup,
+  type NewsInterpretationRunLookupRepository
+} from './analysisNewsInterpretationRead'
 
 export type { NewsAnalysisJudgementSource, NewsAnalysisMagnitudeSource } from '../store/newsAnalysisDetailProjection'
 
@@ -24,12 +27,11 @@ export type { NewsAnalysisJudgementSource, NewsAnalysisMagnitudeSource } from '.
  * - 存储或依赖异常 → `failed`（不抛给界面吞成空）。
  */
 export type NewsAnalysisReadDependencies = Readonly<{
-  repository: Readonly<{
-    listEventGroups: () => readonly EventGroup[]
-    listRuns: () => readonly AnalysisRun[]
-    getSnapshot: (snapshotId: string) => EvidenceSnapshot | undefined
+  repository: NewsInterpretationRunLookupRepository & Readonly<{
     getSummaryForRun: (runId: string) => AnalysisSummary | undefined
   }>
+  /** 与列表「已分析」同一把账本键：最新判定行有 storyKey 用 storyKey，否则 item:<itemId>。 */
+  dedupeKeyOf?: (itemId: string) => string | undefined
   judgementOf?: (itemId: string) => NewsAnalysisJudgementSource | undefined
   magnitudeOf?: (itemId: string) => NewsAnalysisMagnitudeSource | undefined
   materialsOf?: (itemId: string) => NewsMaterials | undefined
@@ -59,7 +61,7 @@ export async function readNewsAnalysisForItem(
 ): Promise<NewsAnalysisReadView> {
   try {
     if (itemId.trim() === '') return { state: 'none' }
-    const lookup = newsInterpretationRunLookup(deps.repository, itemId)
+    const lookup = newsInterpretationRunLookup(deps.repository, itemId, deps.dedupeKeyOf?.(itemId))
     const answered = lookup.matchedRuns.find(entry => entry.run.status === 'succeeded')
     if (answered === undefined) {
       // 候选快照读不出来且没有可确认的匹配：按明确失败处理，不静默成「没有判读」。

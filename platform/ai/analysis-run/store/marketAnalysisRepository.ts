@@ -29,6 +29,7 @@ import {
 } from './retention'
 import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from './runLinks'
 import { runsByIds } from './runsByIds'
+import { selectEventGroupsAnchoringItem, selectRunsForGroup } from './itemScopedReads'
 import { migrateAnalysisSchema } from './migration'
 import { createRequestRefusalStore } from './requestRefusalStore'
 import { createSignalLedgerWrites, type SignalLedgerEvidenceCodec } from './signalLedgerStore'
@@ -347,6 +348,13 @@ function createRepository<T extends AnalysisStoreTypes>(
     listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes, input.signalEvidence.adapter),
     latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => latestQueuedReadingScenarioIndex(sqlite, triggerKeys, input.signalEvidence.adapter),
     getRunsByIds: (ids: readonly string[]) => runsByIds(sqlite.database, ids),
+    // #103 读侧最小设计（2026-12-26）：按条目/组的有界只读，不 listRuns()/listEventGroups() 全量物化。
+    listRunsForGroup: (eventGroupId: string) =>
+      selectRunsForGroup(sqlite.database, eventGroupId).map(row =>
+        fromRun<T['run']['analysisKind'], Exclude<T['run']['moduleId'], null | undefined>>(row) as T['run']),
+    listEventGroupsAnchoringItem: (itemId: string) =>
+      selectEventGroupsAnchoringItem(sqlite.database, itemId).map(row =>
+        fromEventGroup<T['eventGroup']['groupType']>(row) as T['eventGroup']),
     triggerOf: (runId: string) => triggerEntryOf(sqlite, runId),
     linkTriggerLedgerRun(value: Readonly<{ id: string; analysisRunId: string; snapshotHash: string }>) {
       return attachTriggerLedgerRun(sqlite, value)
