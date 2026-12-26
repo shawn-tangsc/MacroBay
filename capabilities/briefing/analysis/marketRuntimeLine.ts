@@ -37,7 +37,13 @@ export function sourceAgentIdOfRun(
 }
 import type { AnalysisLine } from './analysisLines'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
-import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from '@capabilities/market-open'
+import {
+  dailyStrategyAnalysisOutputOf,
+  isStrategyCallOutput,
+  publishDailyStrategyVerdict,
+  validateAnalysisModelOutput,
+  type ValidatedAnalysisModelOutput
+} from '@capabilities/market-open'
 import {
   buildAnalysisSummary as platformBuildAnalysisSummary,
   buildPublishedTimeline as platformBuildPublishedTimeline,
@@ -110,6 +116,25 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
     const validated = output as ValidatedAnalysisModelOutput
     const group = deps.repository.getEventGroup?.(run.eventGroupId)
     if (!group) throw new Error('analysis-event-group-not-found')
+    // 酉鸡 08:00 新档（daily-strategy）：消费 `{ strategyCall }` + 冻结快照 + 共享配置 → RecordRevision
+    // 落 market-open 自己的库（页面读口读它）；运行仓仍记一份由已冻结版本派生的摘要/时间轴。
+    if (isStrategyCallOutput(output)) {
+      const published = publishDailyStrategyVerdict({
+        run: { id: run.id, triggerKey: run.triggerKey, queuedAt: run.queuedAt },
+        output,
+        snapshot: deps.snapshot as never,
+        now: deps.now,
+        timeZone: deps.timeZone ?? 'UTC'
+      })
+      const summaryOutput = dailyStrategyAnalysisOutputOf(published.revision, deps.proseLanguage) as never
+      const summary = platformBuildAnalysisSummary(
+        run, summaryOutput, nextSummaryVersionOf(deps.repository, run.eventGroupId, group.currentSummaryId),
+        deps.now, deps.idFactory, marketRecordPolicy, deps.proseLanguage
+      )
+      const timeline = platformBuildPublishedTimeline(run, summary, deps.idFactory, marketRecordPolicy)
+      deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
+      return
+    }
     /**
      * 版本号取**这一组已有的最大版本 + 1**，不取「当前摘要指针那一版的 + 1」。
      *

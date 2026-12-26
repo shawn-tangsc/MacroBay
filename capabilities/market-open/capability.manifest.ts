@@ -29,20 +29,26 @@ export type MarketOpenCapabilityManifest = Readonly<{
   agents: readonly MarketOpenAgentDeclaration[]
   analysis?: CapabilityAnalysisDeclaration
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
+  readPorts?: Readonly<{ module: string; export: string }>
   jobs?: readonly Readonly<{ id: string }>[]
 }>
 
 export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketOpenRuntime' }) }),
   id: 'market-open',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
   summary: Object.freeze({
     'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
     'en-US': 'The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do.'
   }),
+  // 酉鸡新档运行期要读 macro-research / event-trade / intelligence 的读口（经 ports.readPorts 晚绑定）。
+  // 这三家当前都 dependsOn market-open（intelligence/macro-research/event-trade → intelligence → market-open），
+  // 声明进 dependsOn 会成环被生成期拒；等架构/相关线把这批旧依赖收口后再补声明，行为不变。
   dependsOn: Object.freeze(['briefing', 'market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch']),
   agents: marketOpenAgentDeclarations,
+  /** 进程内读口（产品读模型/复盘经 readPorts.get('market-open') 消费）。 */
+  readPorts: Object.freeze({ module: './public-query/marketOpenReadPorts.ts', export: 'marketOpenReadPorts' }),
   /** 第 2 类能力分析钩子槽位贡献（`analysis/hooks.ts`）。 */
   analysis: Object.freeze({
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketOpenAnalysisHookContributions' }),

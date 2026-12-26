@@ -16,19 +16,46 @@ import type {
   RecordRevision,
   VerdictStatus
 } from '../contracts/verdictRecord'
-import { verdictStatusOf } from '../contracts/verdictRecord'
+import { marketOpenRecordIdOf, verdictStatusOf } from '../contracts/verdictRecord'
+import { wallClockAt } from '@platform/time/timeZoneClock'
+import { MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY } from '../contracts/triggerKeys'
+import { dailyOpenInstantOfLocalDay } from '../jobs/dailyOpenSlot'
+import { marketOpenSchedulePolicy } from '../jobs/sessionSlotSchedule'
 import { reviewIdOfIntradayRun } from '../contracts/triggerKeys'
 import type { MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
 
+export type MarketOpenSlotRun = Readonly<{
+  triggerKey: string
+  status: string
+  queuedAt: string
+  failureCode?: string | null
+  failureDetailCode?: string | null
+}>
+
+export type MarketOpenSlotStatus = Readonly<{
+  scheduledFor: string
+  state: 'not-due' | 'running' | 'retrying' | 'published' | 'failed' | 'missed'
+  recordId?: string
+  latestVersion?: number
+  failureCode?: string
+  retry?: Readonly<{ attempt: number; nextAt?: string }>
+}>
+
 let configuredStore: MarketOpenVerdictStore | undefined
 let configuredNow: () => string = () => new Date().toISOString()
+let configuredTimeZone: () => string = () => 'UTC'
+let configuredRuns: (() => readonly MarketOpenSlotRun[]) | undefined
 
 export function configureMarketOpenReadPorts(input: Readonly<{
   store?: MarketOpenVerdictStore | undefined
   now?: () => string
+  timeZone?: () => string
+  repository?: Readonly<{ listRuns?: () => readonly MarketOpenSlotRun[] }> | undefined
 }> | undefined): void {
   configuredStore = input?.store
   configuredNow = input?.now ?? (() => new Date().toISOString())
+  configuredTimeZone = input?.timeZone ?? (() => 'UTC')
+  configuredRuns = input?.repository?.listRuns === undefined ? undefined : () => input.repository!.listRuns!()
 }
 
 export function marketOpenReadPortsConfigured(): boolean {
@@ -71,6 +98,11 @@ export type MarketOpenIntradayReviewView = Readonly<{
 const INSTRUMENT_ORDER: Readonly<Record<'btc' | 'eth', number>> = Object.freeze({ btc: 0, eth: 1 })
 
 type Cursor = Readonly<{ scheduledFor: string; recordId: string; instrument: 'btc' | 'eth' }>
+
+function slotDedupeDayOfInstant(instant: string): string {
+  const ms = Date.parse(instant)
+  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : ''
+}
 
 function encodeCursor(row: Pick<MarketOpenRecordRow, 'scheduledFor' | 'recordId' | 'instrument'>): string {
   return Buffer.from(JSON.stringify([row.scheduledFor, row.recordId, row.instrument]), 'utf8').toString('base64url')
@@ -202,8 +234,12 @@ const marketOpenReadPortsObject = Object.freeze({
   > {
     const store = configuredStore
     if (store === undefined) return UNREADABLE_MISSING_STORE
-    const cursor = input.cursor === undefined ? undefined : decodeCursor(input.cursor)
-    if (input.cursor !== undefined && cursor === null) return { state: 'unreadable', reasonCode: 'invalid-cursor' }
+    let cursor: Cursor | undefined
+    if (input.cursor !== undefined) {
+      const decoded = decodeCursor(input.cursor)
+      if (decoded === null) return { state: 'unreadable', reasonCode: 'invalid-cursor' }
+      cursor = decoded
+    }
     const all = store.listRevisionsOutcome()
     if (all.state === 'unreadable') return UNREADABLE_STORE_READ
 
@@ -321,6 +357,90 @@ const marketOpenReadPortsObject = Object.freeze({
       }
     })
     return { state: 'available', count: anomalies.length, anomalies, reviews: views }
+  },
+
+  /**
+   * 今日槽位状态（产品读模型 today 要用：区分「还没出 / 进行中·再试 / 没出来」）：
+   * 每个读者本地日的 08:00 档一条。published 由判断记录 store 的最新已发布版本派生；
+   * running / retrying / failed / missed 由 `schedule.daily.open` 的运行行（08:00–10:00 窗口）派生。
+   */
+  async queryMarketOpenSlotStatus(input: Readonly<{ from: string; to: string }>): Promise<
+    | { state: 'available'; slots: readonly MarketOpenSlotStatus[] }
+    | { state: 'unreadable'; reasonCode: string }
+  > {
+    const store = configuredStore
+    if (store === undefined) return UNREADABLE_MISSING_STORE
+    const fromMs = Date.parse(input.from)
+    const toMs = Date.parse(input.to)
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return { state: 'unreadable', reasonCode: 'invalid-window' }
+    const timeZone = configuredTimeZone()
+    const nowIso = configuredNow()
+    const nowMs = Date.parse(nowIso)
+    const runs = configuredRuns?.() ?? []
+    const dailyRuns = runs.filter((run) => run.triggerKey === MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY)
+    const localDays = new Map<string, { year: number; month: number; day: number }>()
+    for (let ms = fromMs - 2 * 86_400_000; ms <= toMs + 2 * 86_400_000; ms += 86_400_000) {
+      const wall = wallClockAt(ms, timeZone)
+      if (wall === null) continue
+      const key = `${wall.year}-${String(wall.month).padStart(2, '0')}-${String(wall.day).padStart(2, '0')}`
+      if (!localDays.has(key)) localDays.set(key, { year: wall.year, month: wall.month, day: wall.day })
+    }
+    const slots: MarketOpenSlotStatus[] = []
+    for (const day of localDays.values()) {
+      const instant = dailyOpenInstantOfLocalDay(day, timeZone)
+      if (instant === null) continue
+      if (instant.atMs < fromMs || instant.atMs > toMs) continue
+      const recordId = marketOpenRecordIdOf(slotDedupeDayOfInstant(instant.at))
+      const recordOutcome = store.versionsOfOutcome(recordId)
+      if (recordOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
+      if (recordOutcome.versions.length > 0) {
+        const latest = recordOutcome.versions[recordOutcome.versions.length - 1]!
+        slots.push({ scheduledFor: instant.at, state: 'published', recordId, latestVersion: latest.version })
+        continue
+      }
+      const windowRuns = dailyRuns.filter((run) => {
+        const ms = Date.parse(run.queuedAt)
+        return Number.isFinite(ms) && ms >= instant.atMs && ms < instant.atMs + marketOpenSchedulePolicy.dailyCutoffAfterMs
+      })
+      const inFlight = windowRuns.some((run) => run.status === 'queued' || run.status === 'running')
+      const attempts = windowRuns.length
+      const cutoffAt = instant.atMs + marketOpenSchedulePolicy.dailyCutoffAfterMs
+      if (inFlight) {
+        slots.push({ scheduledFor: instant.at, state: 'running' })
+        continue
+      }
+      if (nowMs >= cutoffAt) {
+        if (attempts === 0) {
+          slots.push({ scheduledFor: instant.at, state: 'missed' })
+        } else {
+          const last = windowRuns[windowRuns.length - 1]!
+          slots.push({
+            scheduledFor: instant.at, state: 'failed',
+            failureCode: last.failureCode ?? last.failureDetailCode ?? 'analysis-failed'
+          })
+        }
+        continue
+      }
+      if (attempts >= marketOpenSchedulePolicy.dailyAttemptOffsetsMs.length) {
+        const last = windowRuns[windowRuns.length - 1]!
+        slots.push({
+          scheduledFor: instant.at, state: 'failed',
+          failureCode: last.failureCode ?? last.failureDetailCode ?? 'analysis-failed'
+        })
+        continue
+      }
+      if (attempts > 0) {
+        const nextOffset = marketOpenSchedulePolicy.dailyAttemptOffsetsMs[attempts] ?? 0
+        slots.push({
+          scheduledFor: instant.at, state: 'retrying',
+          retry: { attempt: attempts, nextAt: new Date(instant.atMs + nextOffset).toISOString() }
+        })
+        continue
+      }
+      slots.push({ scheduledFor: instant.at, state: nowMs < instant.atMs ? 'not-due' : 'retrying', ...(nowMs < instant.atMs ? {} : { retry: { attempt: 0 } }) })
+    }
+    slots.sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor))
+    return { state: 'available', slots }
   },
 
   /** 发布路径用：即将发布的下一个版本号（空记录从 1 起）。 */

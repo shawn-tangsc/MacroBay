@@ -157,6 +157,22 @@ export const capabilityAnalysisRoleProjection = [
       ]
     },
     {
+      "capabilityId": "market-open",
+      "analysisKind": "market",
+      "analysisId": "intraday-review",
+      "agentRole": {
+        "agentId": "zodiac-rooster",
+        "roleKey": "scheduledOpen"
+      },
+      "triggerKeys": [
+        {
+          "prefix": "market-open.intraday-review",
+          "category": "intradayReview",
+          "moduleId": null
+        }
+      ]
+    },
+    {
       "capabilityId": "market-watch",
       "analysisKind": "market",
       "analysisId": "market-state",

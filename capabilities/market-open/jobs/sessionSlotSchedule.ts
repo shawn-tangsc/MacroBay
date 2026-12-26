@@ -9,7 +9,20 @@ import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 
 export const marketOpenSchedulePolicy = Object.freeze({
-  version: 'marketOpenSchedulePolicy.v1',
+  version: 'marketOpenSchedulePolicy.v2',
+  /**
+   * 新酉鸡 08:00 单档（2026-12-26）：读者时区每天 08:00 一档，自动重试 08:00/08:05/08:15，
+   * 10:00 截止；旧三场退场（旧字段留在下面只为旧记录只读与旧覆盖函数）。
+   */
+  dailySlotId: 'daily' as const,
+  dailyOpenHour: 8,
+  /** 自动整跑时刻偏移（相对 08:00）：首跑 0、第一次重试 +5m、第二次重试 +15m。 */
+  dailyAttemptOffsetsMs: Object.freeze([0, 5 * 60 * 1_000, 15 * 60 * 1_000]),
+  /** 10:00 截止：scheduledFor + 2h 之后不发起、不算成功发布。 */
+  dailyCutoffAfterMs: 2 * 60 * 60 * 1_000,
+  /** 每日档的拍间隔：5 分钟（08:05/08:15 重试时点要能被拍到）。 */
+  dailyTickIntervalMs: 5 * 60 * 1_000,
+  dailyCatchUpWindowMs: 24 * 60 * 60 * 1_000,
   /** How often the tick asks whether a slot is due (shared analysis tick; no second clock). */
   tickIntervalMs: analysisSchedulePolicy.tickIntervalMs,
   /**

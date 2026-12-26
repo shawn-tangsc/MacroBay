@@ -1102,7 +1102,7 @@ export const capabilityRegistry = [
     id: "market-open",
     declaration: {
       "id": "market-open",
-      "version": 5,
+      "version": 6,
       "name": {
         "zh-CN": "开盘钟楼",
         "en-US": "Market bell"

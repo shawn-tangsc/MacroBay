@@ -48,12 +48,10 @@ export {
   slotInstantsWithin,
   slotInstantAtOrBefore,
   dueSessionSlots,
-  type SessionSlotInstant,
   type DueSessionSlotsInput
 } from './jobs/sessionSlotCoverage'
 export {
   analysisSlotTickPolicy,
-  hasSlotAnchor,
   createAnalysisSlotTick,
   type SlotTickOutcome,
   type SlotTickResult,
@@ -64,6 +62,15 @@ export {
   type SessionSlotCheckSources
 } from './jobs/sessionSlotChecks'
 export { marketOpenSessionSlotsJobDefinition } from './jobs/sessionSlotJobDefinition'
+export {
+  MARKET_OPEN_SLOT_ID,
+  dailyOpenInstantFor,
+  dailyOpenInstantOfLocalDay,
+  dailyOpenInstantsWithin,
+  dueDailySlots,
+  type MarketOpenSlotId,
+  type SessionSlotInstant
+} from './jobs/dailyOpenSlot'
 export { MARKET_OPEN_SESSION_SLOTS_JOB } from './jobs/jobIds'
 
 /* ④ 记录内容：盘口成功行的 payload、摘要缺口句、酉鸡的记录结构声明。 */
@@ -98,16 +105,32 @@ export {
 /** 新酉鸡统一装配入口：旧盘口读口 + 判断记录 store + marketOpenReadPorts（Agent 框架）。 */
 export {
   configureMarketOpenRuntime,
+  currentMarketOpenVerdictStore,
   marketOpenVerdictStoreConfigured,
   type MarketOpenPlatformRuntimePorts
 } from './entry/configureMarketOpenRuntime'
+export {
+  publishDailyStrategyVerdict,
+  isStrategyCallOutput,
+  derivationSnapshotOf,
+  type PublishDailyStrategyInput,
+  type PublishDailyStrategyResult
+} from './records/publishDailyStrategy'
+export {
+  deriveDailyStrategyRevision,
+  dailyStrategyAnalysisOutputOf,
+  confidenceOf,
+  type DailyStrategyDerivation
+} from './records/dailyStrategyDerivation'
 export {
   marketOpenReadPorts,
   configureMarketOpenReadPorts,
   marketOpenReadPortsConfigured,
   type MarketOpenReadPorts,
   type MarketOpenRecordRow,
-  type MarketOpenIntradayReviewView
+  type MarketOpenIntradayReviewView,
+  type MarketOpenSlotStatus,
+  type MarketOpenSlotRun
 } from './public-query/marketOpenReadPorts'
 export {
   createMarketOpenVerdictStore,

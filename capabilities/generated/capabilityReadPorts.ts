@@ -10,6 +10,7 @@ import { eventWatchReadPorts as event_watchReadPorts } from "@capabilities/event
 import { fundsLedgerReadPorts as funds_ledgerReadPorts } from "@capabilities/funds-ledger"
 import { intelligenceReadPorts as intelligenceReadPorts } from "@capabilities/intelligence"
 import { macroResearchReadPorts as macro_researchReadPorts } from "@capabilities/macro-research"
+import { marketOpenReadPorts as market_openReadPorts } from "@capabilities/market-open"
 import { marketWatchReadPorts as market_watchReadPorts } from "@capabilities/market-watch"
 import { sentimentReadPorts as sentimentReadPorts } from "@capabilities/sentiment"
 
@@ -22,6 +23,7 @@ export const capabilityReadPorts = [
   { capabilityId: "funds-ledger", readPorts: funds_ledgerReadPorts },
   { capabilityId: "intelligence", readPorts: intelligenceReadPorts },
   { capabilityId: "macro-research", readPorts: macro_researchReadPorts },
+  { capabilityId: "market-open", readPorts: market_openReadPorts },
   { capabilityId: "market-watch", readPorts: market_watchReadPorts },
   { capabilityId: "sentiment", readPorts: sentimentReadPorts }
 ] as const satisfies readonly CapabilityReadPortsEntry[]

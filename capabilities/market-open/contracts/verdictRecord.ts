@@ -132,7 +132,8 @@ export const NO_CALL_CODES = Object.freeze([
 export type NoCallCode = (typeof NO_CALL_CODES)[number]
 
 export const CONFIDENCE_REASON_CODES = Object.freeze([
-  'aligned-and-complete', 'direction-opposite', 'missing-domains', 'inconsistent'
+  'aligned-and-complete', 'direction-opposite', 'missing-domains', 'inconsistent',
+  'support-oppose', 'few-support', 'oppose-not-less'
 ] as const)
 export type ConfidenceReasonCode = (typeof CONFIDENCE_REASON_CODES)[number]
 
@@ -183,7 +184,12 @@ export type InstrumentVerdict = Readonly<{
   neutralReturnBand: Readonly<{ upper: number; lower: number }> | null
   keyLevels: Readonly<{ above: KeyLevel | null; below: KeyLevel | null }>
   confidence: 'high' | 'medium' | 'low' | null
-  confidenceReasons: readonly Readonly<{ code: ConfidenceReasonCode; missingDomains?: number }>[]
+  confidenceReasons: readonly Readonly<{
+    code: ConfidenceReasonCode
+    missingDomains?: number
+    supportDomains?: number
+    opposeDomains?: number
+  }>[]
   horizons: readonly HorizonVerdict[]
   why: Readonly<{ text: string; evidenceRefIds?: readonly string[]; readingRefs?: readonly string[] }>
   whatWouldChangeIt?: string

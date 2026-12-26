@@ -2,19 +2,19 @@ import { expect, it, vi } from 'vitest'
 
 import { marketOpenSchedulePolicy } from './sessionSlotSchedule'
 import { analysisSlotTickPolicy, createAnalysisSlotTick } from './sessionSlotTick'
-import type { SessionSlotInstant } from './sessionSlotCoverage'
+import { dailyOpenInstantFor, type SessionSlotInstant } from './dailyOpenSlot'
 
-/** Local wall clock, so the assertions hold in whatever timezone the suite runs in. */
-const local = (day: number, hour: number) => new Date(2026, 9, day, hour)
+/** Local wall clock helper: 2026-10-14 is a Wednesday; Asia/Shanghai is the suite's reader zone. */
+const at = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2026, 9, day, hour - 8, minute)).toISOString()
 
 const tick = (overrides: Record<string, unknown> = {}) => {
   const requestSlotAnalysis = vi.fn(async (_instant: SessionSlotInstant) => undefined)
   const log = vi.fn(async () => undefined)
   const instance = createAnalysisSlotTick({
-    now: () => local(14, 9).toISOString(),
-    // 与 suite 的 TZ（Asia/Shanghai）一致：开盘墙上小时按读者时区换算。
+    now: () => at(14, 8),
     timeZone: () => 'Asia/Shanghai',
     isDelivered: () => false,
+    attemptsToday: () => 0,
     requestSlotAnalysis,
     log,
     ...overrides
@@ -24,84 +24,99 @@ const tick = (overrides: Record<string, unknown> = {}) => {
 
 const slotsOf = (calls: readonly unknown[]) => (calls as readonly [SessionSlotInstant][]).map(([instant]) => instant.slot)
 
-it('declares its period from the schedule policy', () => {
-  expect(analysisSlotTickPolicy.version).toBe('marketAnalysisSlotTickPolicy.v2')
-  expect(analysisSlotTickPolicy.intervalMs).toBe(15 * 60 * 1_000)
-  expect(analysisSlotTickPolicy.intervalMs).toBe(marketOpenSchedulePolicy.tickIntervalMs)
-  expect(Object.isFrozen(analysisSlotTickPolicy)).toBe(true)
+it('declares the daily policy: 5-minute tick, 3 attempts at 08:00/08:05/08:15, cutoff 10:00', () => {
+  expect(analysisSlotTickPolicy.version).toBe('marketAnalysisSlotTickPolicy.v3')
+  expect(analysisSlotTickPolicy.intervalMs).toBe(5 * 60 * 1_000)
+  expect(analysisSlotTickPolicy.intervalMs).toBe(marketOpenSchedulePolicy.dailyTickIntervalMs)
+  expect(analysisSlotTickPolicy.maxAttemptsPerPointPerDay).toBe(3)
+  expect(analysisSlotTickPolicy.attemptOffsetsMs).toEqual([0, 5 * 60_000, 15 * 60_000])
+  expect(analysisSlotTickPolicy.cutoffAfterMs).toBe(2 * 60 * 60_000)
 })
 
-it('serves the newest open that is owed, and only that one', async () => {
+it('serves the single daily slot at reader-local 08:00 (08:00Z in Asia/Shanghai) and only that one', async () => {
   const { instance, requestSlotAnalysis } = tick()
   const result = await instance.run()
   expect(result.outcome).toBe('requested')
-  // 09:00 with nothing served: the 08:00 Asian open is the one that runs. Yesterday's European open
-  // is not replayed — catching up is not a backlog.
-  expect(result.requested).toEqual(['asia'])
-  expect(slotsOf(requestSlotAnalysis.mock.calls)).toEqual(['asia'])
-  expect(new Date((requestSlotAnalysis.mock.calls[0]![0] as SessionSlotInstant).atMs).getHours()).toBe(8)
+  expect(result.requested).toEqual(['daily'])
+  expect(slotsOf(requestSlotAnalysis.mock.calls)).toEqual(['daily'])
+  const instant = requestSlotAnalysis.mock.calls[0]![0] as SessionSlotInstant
+  expect(instant.at).toBe('2026-10-14T00:00:00.000Z')
 })
 
-it('serves the US open when the app opens just after it, not the European one it missed', async () => {
-  // The reader's own case: 01:21 local, the European open (16:00) long gone, the US open (00:00) just
-  // passed. Only the US session is analysed.
-  const requestSlotAnalysis = vi.fn(async (_instant: SessionSlotInstant) => undefined)
-  const instance = createAnalysisSlotTick({
-    now: () => local(14, 1).toISOString(), timeZone: () => 'Asia/Shanghai',
-    isDelivered: () => false,
-    requestSlotAnalysis, log: vi.fn(async () => undefined)
-  } as never)
+it('runs on weekends too (Sunday 08:00)', async () => {
+  // 2026-10-18 is a Sunday.
+  const { instance, requestSlotAnalysis } = tick({ now: () => at(18, 8) })
   const result = await instance.run()
-  expect(result.requested).toEqual(['us'])
-  expect(new Date((requestSlotAnalysis.mock.calls[0]![0] as SessionSlotInstant).atMs).getDate()).toBe(14)
+  expect(result.requested).toEqual(['daily'])
+  expect((requestSlotAnalysis.mock.calls[0]![0] as SessionSlotInstant).at).toBe('2026-10-18T00:00:00.000Z')
 })
 
-it('stays quiet once every open in the window has been served', async () => {
-  const { instance, requestSlotAnalysis } = tick({ isDelivered: () => true })
+it('is not due before 08:00', async () => {
+  const { instance, requestSlotAnalysis } = tick({ now: () => at(14, 7, 59) })
   const result = await instance.run()
   expect(result.outcome).toBe('not-due')
-  expect(result.requested).toEqual([])
   expect(requestSlotAnalysis).not.toHaveBeenCalled()
 })
 
-it('retries an open whose request was refused instead of counting it as served', async () => {
-  // A refusal (a run already in flight, the reserve spent) leaves no ledger row, so the open stays
-  // owed: `deferred` names it, and the next tick inside its window asks again.
-  const { instance } = tick({ requestSlotAnalysis: vi.fn(async () => { throw new Error('analysis-already-available') }) })
-  const result = await instance.run()
-  expect(result.requested).toEqual([])
-  expect(result.deferred).toEqual(['asia'])
-  expect(result.outcome).toBe('not-due')
+it('retries only at 08:05 and 08:15: before the next retry moment the tick does not request', async () => {
+  const earlyRetry = tick({ now: () => at(14, 8, 3), attemptsToday: () => 1 })
+  expect((await earlyRetry.instance.run()).requested).toEqual([])
+  expect(earlyRetry.requestSlotAnalysis).not.toHaveBeenCalled()
+
+  const firstRetry = tick({ now: () => at(14, 8, 5), attemptsToday: () => 1 })
+  expect((await firstRetry.instance.run()).requested).toEqual(['daily'])
+  expect(firstRetry.requestSlotAnalysis).toHaveBeenCalledOnce()
+
+  const between = tick({ now: () => at(14, 8, 12), attemptsToday: () => 2 })
+  expect((await between.instance.run()).requested).toEqual([])
+  expect(between.requestSlotAnalysis).not.toHaveBeenCalled()
+
+  const secondRetry = tick({ now: () => at(14, 8, 15), attemptsToday: () => 2 })
+  expect((await secondRetry.instance.run()).requested).toEqual(['daily'])
+  expect(secondRetry.requestSlotAnalysis).toHaveBeenCalledOnce()
 })
 
-it('asks for the open even when there is no eligible intelligence to anchor it', async () => {
-  // 用户 2026-11-29 定：盘口到点就跑，不以「先挑到一条合格情报」为前提——从前这道闸让三次开盘
-  // 在周末全部空转，读者看到的是「一整天没有新分析」。没有情报时由请求侧退回最近一组。
-  const { instance, requestSlotAnalysis } = tick()
+it('stops after three attempts and says why', async () => {
+  const { instance, requestSlotAnalysis, log } = tick({ now: () => at(14, 8, 20), attemptsToday: () => 3 })
   const result = await instance.run()
-  expect(result.outcome).toBe('requested')
-  expect(result.requested).toEqual(['asia'])
-  expect(requestSlotAnalysis).toHaveBeenCalledTimes(1)
-})
-
-it('stops retrying an open once the day has spent its two attempts, and says why', async () => {
-  // Observed without the cap: one failing open was retried on every fifteen-minute tick for the
-  // whole coverage window — six calls for the same open and the same failure.
-  const { instance, requestSlotAnalysis, log } = tick({ attemptsToday: () => 2 })
-  const result = await instance.run()
-
   expect(requestSlotAnalysis).not.toHaveBeenCalled()
   expect(result.requested).toEqual([])
-  expect(result.exhausted).toEqual(['asia'])
+  expect(result.exhausted).toEqual(['daily'])
   expect(log).toHaveBeenCalledWith(
-    'Market analysis session slot skipped: attempts exhausted.',
-    expect.objectContaining({ slot: 'asia', reasonCode: 'slot-attempts-exhausted', attempts: 2 })
+    'Market analysis daily slot skipped: attempts exhausted.',
+    expect.objectContaining({ slot: 'daily', reasonCode: 'slot-attempts-exhausted', attempts: 3 })
   )
 })
 
-it('still spends the second attempt while one is left', async () => {
-  const { instance, requestSlotAnalysis } = tick({ attemptsToday: () => 1 })
+it('does not request after the 10:00 cutoff', async () => {
+  for (const now of [at(14, 10, 0), at(14, 10, 30), at(14, 12)]) {
+    const { instance, requestSlotAnalysis } = tick({ now: () => now })
+    const result = await instance.run()
+    expect(result.outcome).toBe('not-due')
+    expect(requestSlotAnalysis).not.toHaveBeenCalled()
+  }
+})
+
+it('still catches up a late start before 10:00 (app opens at 09:30)', async () => {
+  const { instance, requestSlotAnalysis } = tick({ now: () => at(14, 9, 30) })
   const result = await instance.run()
-  expect(requestSlotAnalysis).toHaveBeenCalledOnce()
-  expect(result.exhausted).toEqual([])
+  expect(result.requested).toEqual(['daily'])
+  expect((requestSlotAnalysis.mock.calls[0]![0] as SessionSlotInstant).at).toBe('2026-10-14T00:00:00.000Z')
+})
+
+it('stays quiet once the slot is delivered and when a request is refused', async () => {
+  const delivered = tick({ isDelivered: () => true })
+  expect((await delivered.instance.run()).requested).toEqual([])
+  expect(delivered.requestSlotAnalysis).not.toHaveBeenCalled()
+
+  const refused = tick({ requestSlotAnalysis: vi.fn(async () => { throw new Error('analysis-already-available') }) })
+  const result = await refused.instance.run()
+  expect(result.requested).toEqual([])
+  expect(result.deferred).toEqual(['daily'])
+})
+
+it('dailyOpenInstantFor maps an instant to its reader-local 08:00 scheduledFor', () => {
+  expect(dailyOpenInstantFor('2026-10-14T04:00:00.000Z', 'Asia/Shanghai')?.at).toBe('2026-10-14T00:00:00.000Z')
+  // UTC reader: 08:00 local is 08:00Z.
+  expect(dailyOpenInstantFor('2026-10-14T09:30:00.000Z', 'UTC')?.at).toBe('2026-10-14T08:00:00.000Z')
 })

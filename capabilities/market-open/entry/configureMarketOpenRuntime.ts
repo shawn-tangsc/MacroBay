@@ -17,7 +17,13 @@ import {
 } from '../store/marketOpenVerdictStore'
 
 export type MarketOpenPlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'now' | 'readPorts' | 'dataDir'>
-  & Partial<Pick<CapabilityRuntimePorts, 'log' | 'registerDisposer'>>
+  & Partial<Pick<CapabilityRuntimePorts, 'log' | 'registerDisposer' | 'getTimeZone'>>
+  & Readonly<{
+    /** 槽位状态读口用它读 `schedule.daily.open` 的运行行；窄测试替身可缺席。 */
+    analysisRepository?: Readonly<{ listRuns?: () => readonly Readonly<{
+      triggerKey: string; status: string; queuedAt: string; failureCode?: string | null; failureDetailCode?: string | null
+    }>[] }>
+  }>
 
 let verdictStore: MarketOpenVerdictStore | undefined
 
@@ -33,7 +39,14 @@ export function configureMarketOpenRuntime(
   }
   try {
     verdictStore = createMarketOpenVerdictStore(join(ports.dataDir, marketOpenVerdictStorePolicy.fileName))
-    configureMarketOpenReadPorts({ store: verdictStore, now: ports.now })
+    configureMarketOpenReadPorts({
+      store: verdictStore,
+      now: ports.now,
+      ...(ports.getTimeZone === undefined ? {} : { timeZone: ports.getTimeZone }),
+      ...(ports.analysisRepository?.listRuns === undefined
+        ? {}
+        : { repository: ports.analysisRepository! })
+    })
   } catch (error) {
     verdictStore = undefined
     configureMarketOpenReadPorts(undefined)
@@ -53,4 +66,9 @@ export function configureMarketOpenRuntime(
 /** 只给用例：当前是否已接上判断记录 store。 */
 export function marketOpenVerdictStoreConfigured(): boolean {
   return verdictStore !== undefined
+}
+
+/** 发布路径取当前装配好的判断记录 store；未装配返回 undefined（调用方具名失败，不静默）。 */
+export function currentMarketOpenVerdictStore(): MarketOpenVerdictStore | undefined {
+  return verdictStore
 }
