@@ -26,7 +26,8 @@ export type WritingPanelProps = Readonly<{
 /** 在编订单（drafting）：两列网格；加载/空/读不到三态放内容区，面板头保留；空稿不编造。 */
 export function WritingPanel(props: WritingPanelProps): ReactElement {
   const { state, selectedId, onSelect, onRetry, resolveText: t, time } = props
-  const rows = state.state === 'ready' ? state.rows : []
+  // 内容按数据长度渲染（门禁 check-state-content-ternary）：有行就画卡片，不用状态位藏内容。
+  const rows = 'rows' in state ? state.rows : []
   const latest = rows[0]
   const meta = state.state === 'ready'
     ? t(newsroomKey('writing.meta'), {
@@ -44,24 +45,7 @@ export function WritingPanel(props: WritingPanelProps): ReactElement {
         ? <RefreshStaleLine resolveText={t} onRetry={onRetry} />
         : null}
       <div className="hot-grid" id="writingGrid">
-        {state.state === 'loading' ? (
-          <LoadingState label={t(newsroomKey('loading'))} size="sm" />
-        ) : state.state === 'error' ? (
-          <StateView
-            state="error"
-            reasonCode="unreadable"
-            size="sm"
-            action={{ labelKey: 'ui.state.action.retry', onSelect: onRetry }}
-            productReason={{ key: 'pages.weMedia.newsroom.detail.listError', resolve: t }}
-          />
-        ) : rows.length === 0 ? (
-          <StateView
-            state="empty"
-            reasonCode="nothing-in-window"
-            size="sm"
-            productReason={{ key: 'pages.weMedia.newsroom.writing.empty', resolve: t }}
-          />
-        ) : (
+        {rows.length > 0 ? (
           rows.map((row) => {
             const active = selectedId === row.postId
             const groupName = showGroupName(row.groupName) ? row.groupName : undefined
@@ -87,6 +71,23 @@ export function WritingPanel(props: WritingPanelProps): ReactElement {
               </button>
             )
           })
+        ) : state.state === 'loading' ? (
+          <LoadingState label={t(newsroomKey('loading'))} size="sm" />
+        ) : state.state === 'error' ? (
+          <StateView
+            state="error"
+            reasonCode="unreadable"
+            size="sm"
+            action={{ labelKey: 'ui.state.action.retry', onSelect: onRetry }}
+            productReason={{ key: 'pages.weMedia.newsroom.detail.listError', resolve: t }}
+          />
+        ) : (
+          <StateView
+            state="empty"
+            reasonCode="nothing-in-window"
+            size="sm"
+            productReason={{ key: 'pages.weMedia.newsroom.writing.empty', resolve: t }}
+          />
         )}
       </div>
     </div>

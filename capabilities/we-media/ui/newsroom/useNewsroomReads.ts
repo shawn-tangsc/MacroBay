@@ -92,7 +92,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
   })
   const [candidateMaterial, setCandidateMaterial] = useState<CandidatePoolState>({ state: 'loading' })
   const [candidateView, setCandidateView] = useState<CandidatePoolState>({ state: 'loading' })
-  const [candidateDetail, setCandidateDetail] = useState<CandidateDetailState>({ state: 'empty' })
+  // 初态是 loading（门禁 check-async-initial-state）：未选中任何候选前不先画终态；选中后才落 empty/loading/real。
+  const [candidateDetail, setCandidateDetail] = useState<CandidateDetailState>({ state: 'loading' })
   const wasActiveRef = useRef(active)
   const activeRef = useRef(active)
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
