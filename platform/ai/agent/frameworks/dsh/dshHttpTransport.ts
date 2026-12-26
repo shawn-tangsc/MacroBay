@@ -36,6 +36,7 @@
  * 因此每次走这条降级路径都打一行 `dsh-terminal-heuristic` 日志（调用方据此知道「这次不是结构信号」）。
  */
 import type { DshInvocationTransport } from './dshInvocationPort'
+import { runProgressOf } from './dshRunProgress'
 import type { DshEnsureOutcome } from './dshEnsureRunning'
 import type { DshRunSnapshot, DshRunStatus } from './dshInvocationOutcome'
 
@@ -445,8 +446,10 @@ export function createDshHttpTransport(input: Readonly<{
       if (!resolved.ok) return undefined
       const page = await readChat(runId)
       const texts = botTextsOf(page)
-      const usage = texts.reduce((total, item) => total + item.text.length, 0)
-      return { events: texts.length, usage }
+      // 长推理/工具调用期间 chat 没有 bot 正文；DSH 的 run-stats（steps/turns/token）照样在推进。
+      // 拿不到 run-stats 就当没有这项，退回只看正文的原判据。
+      const stats = await post('run-stats', { botId: runId }, { timeoutMs: 2_000 })
+      return runProgressOf({ texts, stats: stats.ok ? stats.value : undefined })
     },
 
     async readRun(runId) {

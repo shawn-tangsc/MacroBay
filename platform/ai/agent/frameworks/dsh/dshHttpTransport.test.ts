@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { dshOutcomeOf } from './dshInvocationOutcome'
 import { botTextsOf, createDshHttpTransport } from './dshHttpTransport'
+import { createDshInvocationPort } from './dshInvocationPort'
 
 /**
  * host 桥传输层（`POST /api/bot { endpoint, payload }`）。真机 2026-12-05：
@@ -347,6 +348,78 @@ describe('DSH host 桥传输层', () => {
   it('reads only bot text items, ignoring tool steps and empty bubbles', () => {
     expect(botTextsOf({ items: [{ kind: 'bot', text: '答案', seq: 3 }, { kind: 'tool', text: 'x', seq: 4 }, { kind: 'bot', text: '   ', seq: 5 }] }))
       .toEqual([{ seq: 3, text: '答案' }])
+  })
+
+  it('readProgress counts DSH step/token progress even when the model has emitted no bot text yet', async () => {
+    // 2026-12-26 真机：白尾/朱尾重启后的两单都是两段长推理+工具调用（50s/90s），
+    // 期间 chat 里没有任何 bot 正文；旧 readProgress 只看正文，120s 零进展 → dsh-run-not-started。
+    let statsCalls = 0
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      if (body.endpoint === 'chat') return envelope({ sessionId: 'session-abc', items: [], cursor: null })
+      if (body.endpoint === 'run-stats') {
+        statsCalls += 1
+        return envelope({
+          sessionStats: { turns: 1, steps: statsCalls, llmMs: 0, toolMs: 0, ttftMs: 0, ttftSteps: 0, decodeMs: 0, decodeTokens: 0 },
+          tokenUsage: { uncachedInputTokens: statsCalls * 100, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+        })
+      }
+      return envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    const first = await transport.readProgress!('session-abc')
+    const second = await transport.readProgress!('session-abc')
+
+    // turns=1 + steps=1/2；token 累计 100/200。
+    expect(first).toEqual({ events: 2, usage: 100 })
+    expect(second).toEqual({ events: 3, usage: 200 })
+  })
+
+  it('a 140s run whose first bot text comes at the end is not misclassified as dsh-run-not-started', async () => {
+    // 2026-12-26 14:49 真机复现：白尾/朱尾首问在 120s 看门狗到点时还没有任何 bot 正文，
+    // 但 step 已经在 50s 左右结束过（run-stats 的 steps/token 已推进），两单实际在 140s 完成。
+    let clock = 0
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'chat') {
+        return envelope({ sessionId: 'session-abc', items: clock >= 130_000 ? [{ kind: 'bot', text: '答案', seq: 1 }] : [], cursor: null })
+      }
+      if (body.endpoint === 'run-stats') {
+        return envelope({
+          sessionStats: { turns: 1, steps: clock >= 50_000 ? 1 : 0, llmMs: 0, toolMs: 0, ttftMs: 0, ttftSteps: 0, decodeMs: 0, decodeTokens: 0 },
+          tokenUsage: { uncachedInputTokens: clock >= 50_000 ? 100 : 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+        })
+      }
+      return envelope(true)
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+    const port = createDshInvocationPort({
+      transport,
+      now: () => clock,
+      // 真 sleep 让 bounded() 的 readRun 有机会先于「超时那一跳」返回（测试里 sleep 立即 resolve 会抢赢真实 fetch）。
+      sleep: async (ms) => { clock += ms; await new Promise((resolve) => setTimeout(resolve, 0)) }
+    })
+
+    const result = await port.invoke({ botId: 'session-abc', idempotencyKey: 'k', text: 'x', timeoutMs: 300_000, pollMs: 2_000 })
+
+    expect(result.outcome).toMatchObject({ state: 'completed', text: '答案' })
+    expect(clock).toBeGreaterThanOrEqual(130_000)
+  })
+
+  it('keeps the bot-text progress signal when run-stats is unavailable', async () => {
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'chat') return envelope(botPage(['答案']))
+      if (body.endpoint === 'run-stats') return new Response('', { status: 405 })
+      return envelope(true)
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    await expect(transport.readProgress!('session-abc')).resolves.toEqual({ events: 1, usage: 2 })
   })
 
   it('opens a clean part with new-part { manual: true, clean: true } and returns its session id', async () => {
