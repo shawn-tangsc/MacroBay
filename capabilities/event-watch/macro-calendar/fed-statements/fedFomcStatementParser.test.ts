@@ -37,6 +37,15 @@ describe('parseFedFomcStatements', () => {
     expect(parseFedFomcStatements({ body: body.replace('</channel>', `${duplicateLink}</channel>`), descriptor })).toEqual([])
   })
 
+  it('accepts the Fed feed single-digit day form (Wed, 9 Dec 2026 …)', () => {
+    const drafts = parseFedFomcStatements({
+      body: body.replace('Wed, 29 Jul 2026 18:00:00 GMT', 'Wed, 9 Dec 2026 18:00:00 GMT'),
+      descriptor
+    })
+    expect(drafts).toHaveLength(1)
+    expect(drafts[0]?.releasedAt).toBe('2026-12-09T18:00:00.000Z')
+  })
+
   it('rejects a duplicate statement publication instant', () => {
     const item = body.match(/<item>[\s\S]*?Federal Reserve issues FOMC statement[\s\S]*?<\/item>/)?.[0]!
     const duplicateInstant = item.replace('monetary20260729a.htm', 'monetary20260729b.htm')

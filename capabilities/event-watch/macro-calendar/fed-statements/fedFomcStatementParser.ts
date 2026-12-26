@@ -21,7 +21,8 @@ export const fedFomcStatementParserPolicy = {
   parserVersion: 'fed-fomc-statement-v1',
   statementIdPrefix: 'fed-fomc-statement',
   forbiddenRawLinkDelimiters: ['?', '#'],
-  publicationDatePattern: /^(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/
+  /** 美联储 RSS 的日是不补零的（`Wed, 9 Dec 2026 …`）；必须同时接受 1 位与 2 位日。 */
+  publicationDatePattern: /^(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/
 } as const
 
 export function parseFedFomcStatements(input: FedFomcStatementParserInput): FedFomcStatementDraft[] {
@@ -76,5 +77,7 @@ function parseOfficialLink(value: string | undefined): string | undefined {
 function parsePublicationDate(value: string | undefined): string | undefined {
   if (!value || !fedFomcStatementParserPolicy.publicationDatePattern.test(value)) return undefined
   const timestamp = Date.parse(value)
-  return Number.isFinite(timestamp) && new Date(timestamp).toUTCString() === value ? new Date(timestamp).toISOString() : undefined
+  if (!Number.isFinite(timestamp)) return undefined
+  const canonical = new Date(timestamp).toUTCString().replace(/^(\w{3}), 0(\d)/u, '$1, $2')
+  return canonical === value ? new Date(timestamp).toISOString() : undefined
 }
