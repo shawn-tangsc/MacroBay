@@ -44,6 +44,6 @@ export function markerStepOf(data: string): string | undefined {
 
 /** 用例/守卫用：某个标记是否落在步骤表里（写错标记不会被静默吞掉）。 */
 export function markerStepExistsIn(specs: readonly GroupTaskStepSpec[], marker: string): boolean {
-  const step = MARKER_TO_STEP[marker]
+  const step = MARKER_TO_STEP[marker.replace(/^【|】$/gu, '').trim()]
   return step !== undefined && specs.some((spec) => stepNameOf(spec) === step)
 }

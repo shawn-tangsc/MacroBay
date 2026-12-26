@@ -32,6 +32,7 @@ import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/w
 import { createPostGenerationRunner as createPostGenerationRunnerRaw, reviewVerdictOf } from '@capabilities/we-media'
 import { appendRunVersion } from './postGenerationRecordWrite'
 import { postgenRuleEmbedTextOf } from './postgenStepRules'
+import { stepNameOfMarker } from './postGenerationStepMarkers'
 import { registerPostRecordReader } from '@capabilities/we-media'
 import { planFormOf, prepOfCardAndOutline, setPostReadyWriter } from '@capabilities/we-media'
 
@@ -104,6 +105,9 @@ const fakeRooms = (
     createReason?: string
     /** 用例用它模拟显式重交（如正文成品覆盖）；在标题棒那轮提交过去步的覆盖。 */
     resubmit?: readonly Readonly<{ step: string; content: string }>[]
+    /** 用例自己控提交时机（如验证 gated 第 0 棒【初判】能落步）。 */
+    manualSubmit?: boolean
+    onProgress?: (order: Readonly<{ workKey: string; currentStep: string; stepNames: readonly string[] }>) => void
   }>,
   laterTexts?: readonly string[],
   /** 换谁来说那五步写手话（默认固定写手墨鳞；旁听用例另传）。 */
@@ -158,10 +162,11 @@ const fakeRooms = (
       if (polls >= repliesAtPoll) {
         const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
         const stepIndex = order === undefined ? -1 : order.stepNames.indexOf(order.currentStep)
-        if (order !== undefined && stepIndex >= 0 && stepIndex < active.length) {
+        if (order !== undefined) extra?.onProgress?.(order)
+        if (extra?.manualSubmit !== true && order !== undefined && stepIndex >= 0 && stepIndex < active.length) {
           submitGroupTaskDelivery({ workKey: order.workKey, step: order.currentStep, content: active[stepIndex]! })
         }
-        if (order !== undefined && order.currentStep === '标题' && extra?.resubmit !== undefined) {
+        if (extra?.manualSubmit !== true && order !== undefined && order.currentStep === '标题' && extra?.resubmit !== undefined) {
           for (const entry of extra.resubmit) {
             submitGroupTaskDelivery({ workKey: order.workKey, step: entry.step, content: entry.content })
           }
@@ -434,7 +439,7 @@ describe('生成帖子：新线走群任务运行时', () => {
   it('§9.14 gatedOrigin：已过 gate 候选第 0 棒只接初判（无「能/不能」也继续、不 refused），开场带初读结论块', async () => {
     const { db, store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[0] = '接初判：要让读者带走的是成本抬升压价，钱上先别加仓；判断是成本抬升。'
+    texts[0] = '初判：要让读者带走的是成本抬升压价，钱上先别加仓；判断是成本抬升。'
     const rooms = fakeRooms(1, texts)
     setGroupTaskRooms(rooms.client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
@@ -456,12 +461,51 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(opening).toContain('- 有效期：24 小时')
     expect(opening).toContain('- 评分：总分 70')
     expect(opening).toContain('- 理由：可写：成本线有数')
-    expect(rooms.notices[0]).toContain('接初判：本单主素材已通过巳蛇初读')
+    expect(rooms.notices[0]).toContain('初判：本单主素材已通过巳蛇初读')
+    expect(rooms.notices[0]).toContain('接初判')
     expect(rooms.posts.some((text) => text.startsWith('不写：'))).toBe(false)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.seedCandidates).toEqual(seedCandidates)
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('§9.14 gatedOrigin：submit_delivery 用【初判】标记命中第 0 棒并落步（修 13:27 卡单）', async () => {
+    const { db, store } = seededStore()
+    let submitted: ReturnType<typeof submitGroupTaskDelivery> | undefined
+    const rooms = fakeRooms(1, undefined, {
+      manualSubmit: true,
+      onProgress: (order) => {
+        if (submitted !== undefined) return
+        submitted = submitGroupTaskDelivery({
+          workKey: order.workKey,
+          step: stepNameOfMarker('【初判】')!,
+          content: '【初判】\n接初判：本单主素材已通过巳蛇初读；判断是成本抬升压价。'
+        })
+      }
+    })
+    setGroupTaskRooms(rooms.client)
+    const gateConclusion = {
+      canWrite: 'writable' as const, validityKind: 'duration' as const, validityHours: 24,
+      reason: '可写：成本线有数', scoreTotal: 70,
+      scoreDims: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
+      decidedAt: 1_767_000_000_000
+    }
+    const seedCandidates = [{
+      candidateId: 'cand-primary', pool: 'material' as const, role: 'primary' as const,
+      title: material.title, text: material.body, gateConclusion
+    }]
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read',
+      deadlineMs: 200, pollMs: 20, stallMs: 200, hardLimitSeconds: 1
+    })
+    await runner({ title: material.title, body: material.body, source: 'quoted', seedCandidates })
+    expect(submitted).toMatchObject({ ok: true, step: '初判' })
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const steps = payload.steps as Array<Record<string, unknown>>
+    expect(steps[0]).toMatchObject({ index: 0, name: '初判' })
+    expect(steps[0]!.submissions).toMatchObject([{ via: 'submit' }])
   })
 
   it('§9.14 频道 A 原始 seed：开场说「本单素材（频道读者提供，原样照用）」并省候选 id 行；无 gate 结论', async () => {
