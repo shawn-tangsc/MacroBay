@@ -35,6 +35,16 @@ export const REPORT_FINISHED_NO_LOCATOR = '给我单号或群名（roomId 也行
 /** 收口成功但正文没取到：不假装有稿，记录里标「正文未取到」。 */
 export const REPORT_FINISHED_FALLBACK_NO_BODY = '已收口（正文未取到，记录里标了「未取到（业务侧未上报）」，没有推送）。单号：'
 export const REPORT_FINISHED_BAD_STATUS = '上报状态只能是 succeeded／failed／refused 之一。'
+export const REPORT_FINISHED_REPORTER_REQUIRED = '上报 failed 必须说明是谁报的：在 reportedBy 里写你的角色名（平台拿不到调用者身份，不替你编）。'
+
+/** §9.42：failed 上报按单记谁报过（负责人直报即收口；否则全员报齐才收口）。 */
+const failedReporters = new Map<string, readonly string[]>()
+function noteFailedReporter(workKey: string, reporter: string): readonly string[] {
+  const before = failedReporters.get(workKey) ?? []
+  const next = before.includes(reporter) ? before : [...before, reporter]
+  failedReporters.set(workKey, next)
+  return next
+}
 
 /** §102：从 postgen 单号里取群名（`postgen:<群名>@<ISO>`）；不是这一形状就不猜。 */
 function postGroupNameOf(workKey: string): string {
@@ -217,18 +227,22 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         body: { type: 'string', description: '成品正文（你自己总结好的，逐字）；传了就按它发，不再去记录/群消息里找' },
         room: { type: 'string', description: '当前群名（原样）；按群名定位这一单最准' },
         roomId: { type: 'string', description: '宿主 roomId（知道就传，比群名更确定）' },
-        order: { type: 'string', description: '可不传：不传就是当前在跑的那一单' }
+        order: { type: 'string', description: '可不传：不传就是当前在跑的那一单' },
+        reportedBy: { type: 'string', description: '谁报（你的角色名，如「巳蛇」「墨鳞」）；上报 failed 时必填——平台 MCP 拿不到调用者身份，请如实声明' }
       },
       required: ['status', 'detail']
     },
     async call(raw: unknown) {
-      const input = (raw ?? {}) as { status?: unknown; detail?: unknown; room?: unknown; roomId?: unknown; order?: unknown; title?: unknown; body?: unknown }
+      const input = (raw ?? {}) as { status?: unknown; detail?: unknown; room?: unknown; roomId?: unknown; order?: unknown; title?: unknown; body?: unknown; reportedBy?: unknown }
       const status = typeof input.status === 'string' ? input.status.trim() : ''
       const detail = typeof input.detail === 'string' ? input.detail.trim() : ''
       if (status !== 'succeeded' && status !== 'failed' && status !== 'refused') return fail(REPORT_FINISHED_BAD_STATUS, 'bad-status')
       const roomText = typeof input.room === 'string' ? input.room.trim() : ''
       const roomIdText = typeof input.roomId === 'string' ? input.roomId.trim() : ''
       const orderText = typeof input.order === 'string' ? input.order.trim() : ''
+      const reportedBy = typeof input.reportedBy === 'string' ? input.reportedBy.trim() : ''
+      if (status === 'failed' && reportedBy === '') return fail(REPORT_FINISHED_REPORTER_REQUIRED, 'reporter-missing')
+      const detailOut = status === 'failed' && reportedBy !== '' ? `${detail === '' ? '走不下去' : detail}（报告人：${reportedBy}）` : (detail === '' ? '本单结束（没说原因）' : detail)
       // 显式成品：传了就按它发（用户 2026-12-14「自己总结好，发出去就行了」）。
       const explicitTitle = typeof input.title === 'string' ? input.title.trim() : ''
       const explicitBody = typeof input.body === 'string' ? input.body : ''
@@ -247,7 +261,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       if (roomText === '' && roomIdText === '' && orderText === '' && !hasExplicit) {
         return fail(REPORT_FINISHED_NO_LOCATOR, 'no-locator')
       }
-      const liveOf = (): readonly Readonly<{ workKey: string }>[] => {
+      const liveOf = (): readonly Readonly<{ workKey: string; actors?: readonly string[]; lead?: string }>[] => {
         if (byRoom.length > 0) return byRoom
         if (orderText !== '') {
           const ticket = ticketOf(orderText) ?? orderText
@@ -266,15 +280,34 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
        */
       if (live.length > 0) {
         const workKey = live[0]!.workKey
+        if (status === 'failed') {
+          const target = allLive.find((order) => order.workKey === workKey) ?? live[0]!
+          const actors = target.actors ?? []
+          const lead = target.lead ?? ''
+          const reported = noteFailedReporter(workKey, reportedBy)
+          const missing = actors.filter((actor) => !reported.includes(actor))
+          // §9.42：负责人（第 0 棒执行者/巳蛇）直接报即收口；其它角色要所有实际参与者都报 failed 才收口。
+          if (lead !== '' && reportedBy !== lead && actors.length > 0 && missing.length > 0) {
+            log?.('post-generation-reported-finished', { source: 'failed-report-pending', status, order: workKey, reportedBy, reported, missing })
+            return {
+              content: [{ type: 'text' as const, text: `已记录 ${reportedBy} 报告 failed（还缺：${missing.join('、')}）；所有应参与角色都报 failed 或负责人报 failed 才收口。单号：${workKey}` }],
+              structuredContent: { ok: true, pending: true, order: workKey, status, reportedBy, reported, missing }
+            }
+          }
+        } else {
+          failedReporters.delete(workKey)
+        }
         const first = reportGroupTaskFinished(workKey, {
           status: status as ReportedFinishStatus,
-          detail: detail === '' ? '本单结束（没说原因）' : detail,
+          detail: detailOut,
+          ...(status === 'failed' ? { reportedBy } : {}),
           ...(hasExplicit ? { post: { title: explicitTitle, body: explicitBody } } : {})
         })
-        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : orderText !== '' ? 'order' : 'latest-live', bodySource: hasExplicit ? 'explicit' : 'record', after: first ? 'accepted' : 'duplicate' })
+        if (first) failedReporters.delete(workKey)
+        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : orderText !== '' ? 'order' : 'latest-live', bodySource: hasExplicit ? 'explicit' : 'record', ...(reportedBy === '' ? {} : { reportedBy }), after: first ? 'accepted' : 'duplicate' })
         return {
           content: [{ type: 'text' as const, text: `${REPORT_FINISHED_DONE}（${status}），记录会按这条收口。单号：${workKey}` }],
-          structuredContent: { ok: true, order: workKey, status, duplicate: !first, ...(hasExplicit ? { bodySource: 'explicit' } : {}) }
+          structuredContent: { ok: true, order: workKey, status, duplicate: !first, ...(reportedBy === '' ? {} : { reportedBy }), ...(hasExplicit ? { bodySource: 'explicit' } : {}) }
         }
       }
       /**
@@ -344,7 +377,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         roomName,
         ...(syntheticGroup ? { syntheticGroup: true as const } : {}),
         status: status as ReportedFinishStatus,
-        detail: detail === '' ? '本单结束（没说原因）' : detail,
+        detail: detailOut,
         body,
         ...(groupMessages === undefined ? {} : { groupMessages }),
         ...(explicitTitle === '' ? {} : { title: explicitTitle }),
@@ -360,7 +393,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       chiefAction.finish({ roomName })
       log?.('post-generation-reported-finished', {
         source: 'fallback', status, locate: recordRoom !== '' ? (roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : orderText !== '' ? 'order' : 'record') : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
-        bodySource, order: result.order, duplicate: result.duplicate, ...(syntheticGroup ? { syntheticGroup: true } : {})
+        bodySource, order: result.order, duplicate: result.duplicate, ...(reportedBy === '' ? {} : { reportedBy }), ...(syntheticGroup ? { syntheticGroup: true } : {})
       })
       // 上报「成功」却没拼出正文才是「没有推送」；驳回／失败那一句原话本身是要给读者的（照推）。
       const text = result.duplicate

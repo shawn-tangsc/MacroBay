@@ -32,7 +32,8 @@ export type GroupTaskAutoFailDecision =
  */
 export function groupTaskAutoFailOf(input: Readonly<{
   workKey: string
-  progressAtMs: number
+  /** 最后一次真实活动时刻（submit 成功/步骤推进/redo/新消息/状态行/在途 speaking 刷新）。 */
+  lastActivityAt: number
   now: number
   speaking: boolean
   waiting: GroupTaskStepSpec | undefined
@@ -49,7 +50,7 @@ export function groupTaskAutoFailOf(input: Readonly<{
   let failed: string | undefined
   if (rejection !== undefined && rejection.count >= GROUP_TASK_REJECT_AUTO_FAIL_COUNT && rejection.step === step) {
     failed = `卡在${step}：${REJECT_REASON_TEXT[rejection.reason]}（连续 ${String(rejection.count)} 次被拒）`
-  } else if (!input.speaking && input.now - input.progressAtMs >= GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS) {
+  } else if (!input.speaking && input.now - input.lastActivityAt >= GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS) {
     failed = `卡在${step}：${String(GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS / 60_000)} 分钟无新交付，没人在写`
   }
   if (failed === undefined) return undefined

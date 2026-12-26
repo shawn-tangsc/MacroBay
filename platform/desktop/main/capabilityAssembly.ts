@@ -138,6 +138,9 @@ export function createCapabilityAssembly(
       if (entry?.configureRuntime === undefined) continue
       const lifecycle = (entry.configureRuntime as (input: unknown) => CapabilityRuntimeLifecycle | void)(runtimePorts)
       if (lifecycle !== undefined) lifecycles.push(lifecycle)
+      // §9.42：平台运行时（含 workLogStore）能建就尽早建——后面的能力（如发帖线）
+      // configure 时依赖 workLog 的重启孤儿清扫必须在它就绪之后才跑（幂等，最终调用兜底）。
+      configurePlatformAnalysisRuntime(runtimePorts)
     }
     configurePlatformAnalysisRuntime(runtimePorts)
     for (const lifecycle of lifecycles) await lifecycle.start?.()

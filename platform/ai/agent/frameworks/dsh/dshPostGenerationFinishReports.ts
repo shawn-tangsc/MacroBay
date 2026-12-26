@@ -16,6 +16,8 @@ export type ReportedFinish = Readonly<{
    * 传了就按它发：不再去记录/群消息里找正文，也不改写——原文逐字进推送与记录。
    */
   post?: Readonly<{ title: string; body: string }>
+  /** §9.42：谁报的（角色名）；平台 MCP 拿不到调用者身份，由 report_finished 的 reportedBy 如实声明。 */
+  reportedBy?: string
   at: number
 }>
 

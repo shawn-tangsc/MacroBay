@@ -57,7 +57,7 @@ describe('§9.42 自动判失败判据', () => {
   it('同一棒连续 3 次结构拒绝 → failed；2 次不触发；换棒从 1 重新计；空内容也计', () => {
     begin()
     const input = {
-      workKey: WORK_KEY, progressAtMs: 0, now: 0, speaking: false,
+      workKey: WORK_KEY, lastActivityAt: 0, now: 0, speaking: false,
       waiting: specs[0], ledger: ledgerOf(), snapshot
     }
     noteSubmitRejected({ workKey: WORK_KEY, reason: 'step-not-expected' })
@@ -84,7 +84,7 @@ describe('§9.42 自动判失败判据', () => {
   it('20 分钟无新交付且没人在写才触发；没到阈值或有在途 writing 不触发', () => {
     begin()
     const input = {
-      workKey: WORK_KEY, progressAtMs: 0, now: GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS - 1, speaking: false,
+      workKey: WORK_KEY, lastActivityAt: 0, now: GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS - 1, speaking: false,
       waiting: specs[0], ledger: ledgerOf(), snapshot
     }
     expect(groupTaskAutoFailOf(input)).toBeUndefined()
@@ -102,7 +102,7 @@ describe('§9.42 自动判失败判据', () => {
     noteSubmitRejected({ workKey: WORK_KEY, reason: 'step-not-expected' })
     noteSubmitRejected({ workKey: WORK_KEY, reason: 'step-not-expected' })
     expect(groupTaskAutoFailOf({
-      workKey: WORK_KEY, progressAtMs: 0, now: GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS, speaking: false,
+      workKey: WORK_KEY, lastActivityAt: 0, now: GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS, speaking: false,
       waiting: undefined, ledger: ledgerOf(), snapshot
     })).toBeUndefined()
   })
@@ -112,7 +112,7 @@ describe('§9.42 自动判失败判据', () => {
     noteSubmitRejected({ workKey: WORK_KEY, reason: 'step-not-expected' })
     noteSubmitRejected({ workKey: WORK_KEY, reason: 'step-not-expected' })
     noteSubmitRejected({ workKey: WORK_KEY, reason: 'step-not-expected' })
-    const base = { workKey: WORK_KEY, progressAtMs: 0, now: 0, speaking: false, waiting: specs[0], snapshot }
+    const base = { workKey: WORK_KEY, lastActivityAt: 0, now: 0, speaking: false, waiting: specs[0], snapshot }
     const finish: GroupTaskFinish = { status: 'succeeded', detail: '已发布' }
     expect(groupTaskAutoFailOf({ ...base, ledger: ledgerOf({ finish: () => finish }) })).toEqual({ kind: 'finish', finish })
     expect(groupTaskAutoFailOf({ ...base, ledger: ledgerOf({ settled: () => ({ settled: true }) }) })).toBeUndefined()

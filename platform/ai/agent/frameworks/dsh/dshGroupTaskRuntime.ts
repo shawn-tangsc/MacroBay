@@ -219,7 +219,7 @@ export async function runGroupTask(input: Readonly<{
   const redoSteps: number[] = []
   const applyRedoOf = async (target: number, reason?: string): Promise<void> => {
     for (let index = target; index < specs.length; index += 1) slots[index] = undefined; forgetGroupTaskDeliveries(workKey, actors.specs.slice(target).map((spec) => stepNameOf(spec)))
-    cursor = target; redos += 1; redoSteps.push(target); progressAtMs = now(); lastSettleReason = ''
+    cursor = target; redos += 1; redoSteps.push(target); progressAtMs = now(); lastActivityAt = progressAtMs; lastSettleReason = ''
     noteRunning(`回到这一步重来${reason === undefined ? '' : `：${reason}`}`)
     wokenCursor = target
     if (wakeAtRef !== undefined) await wakeAtRef(target)
@@ -228,7 +228,7 @@ export async function runGroupTask(input: Readonly<{
    * 兜底监看的现场（用户 2026-12-14「综合在一起判断」）：
    * `progressAtMs` 只由**业务上报**推进（有人交付 / 显式提交 / 重来），群里刷屏不动它。
    */
-  let progressAtMs = started
+  let progressAtMs = started, lastActivityAt = started
   /** 群里真消息（留最近 30 条，够判「有没有新内容」）；状态行（kind 有值）只计数。 */
   const monitorMessages: GroupTaskMonitorMessage[] = []
   let statusRowCount = 0
@@ -482,10 +482,10 @@ export async function runGroupTask(input: Readonly<{
       })
       cursor = patch.cursor
       const submitted = patch.applied
-      if (submitted > 0) progressAtMs = now()
+      if (submitted > 0) { progressAtMs = now(); lastActivityAt = progressAtMs }
       await maybeWake()
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
-      if (speakingNow.length > 0) {
+      if (speakingNow.length > 0) { lastActivityAt = now()
         const speakingKey = speakingNow.join('|')
         if (speakingKey !== lastSpeakingKey) {
           lastSpeakingKey = speakingKey
@@ -502,7 +502,7 @@ export async function runGroupTask(input: Readonly<{
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
         const speaker = speakerOf(row)
         const progressRow = progressRowLogOf(row, speaker) // 同一行只打一次（见 progressRowLogOf）
-        if (!seenRows.has(progressRow.key)) deps.log?.('group-task-progress-row', { workKey, ...progressRow.fields, observedAt: new Date(observedAt).toISOString() })
+        if (!seenRows.has(progressRow.key)) { lastActivityAt = observedAt; deps.log?.('group-task-progress-row', { workKey, ...progressRow.fields, observedAt: new Date(observedAt).toISOString() }) }
         // 状态行（kind 有值）不算消息：只计数，判「有人在推进」时不看它们（用户 2026-12-14）。
         if (!isRealMessage(row)) { seenRows.add(progressRow.key); statusRowCount += 1; continue }
         if (speaker === '') continue
@@ -566,7 +566,7 @@ export async function runGroupTask(input: Readonly<{
       }
       if (fresh > 0 || submitted > 0) {
         progressed = true
-        progressAtMs = observedAt
+        progressAtMs = observedAt; lastActivityAt = observedAt
         // 提前结束（第 ① 步驳回）：业务判到此为止就立刻收口，不再等后面的步。
         if (cursor < specs.length) {
           const early: GroupTaskRun = snapshotOf('通过', true)
@@ -578,7 +578,7 @@ export async function runGroupTask(input: Readonly<{
         if (cursor === 1) noteRunning(`${compact()[0]?.actor ?? ''} 已交，等它把活交给下一位`)
         break
       } else {
-        const auto = groupTaskAutoFailOf({ workKey, progressAtMs, now: observedAt, speaking: speakingNow.length > 0, waiting: actors.specs[cursor], ledger, snapshot: snapshotOf('进行中') })
+        const auto = groupTaskAutoFailOf({ workKey, lastActivityAt, now: observedAt, speaking: speakingNow.length > 0, waiting: actors.specs[cursor], ledger, snapshot: snapshotOf('进行中') })
         if (auto !== undefined) return auto.kind === 'finish' ? await finishNow(auto.finish) : await complete({ ok: false, detail: auto.detail, roomId, stuckAt: auto.stuckAt, msFrom: started })
       }
     }

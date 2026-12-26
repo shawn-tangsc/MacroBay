@@ -19,7 +19,7 @@ import {
   type ExistingFinishState,
   type FallbackFinishRequest
 } from '@platform/ai/agent/capabilities/postGeneration'
-import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
+import { beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskRoomsForTest, forgetGroupTaskSubmissionsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import {
   REPORT_FINISHED_ALREADY,
   REPORT_FINISHED_FALLBACK_DONE,
@@ -27,7 +27,7 @@ import {
   createReportFinishedTool
 } from './reportFinishedTool'
 
-afterEach(() => { forgetReportedFinishesForTest(); forgetPostLookupForTest(); forgetGroupTaskRoomsForTest(); setFinishStateProbe(null) })
+afterEach(() => { forgetReportedFinishesForTest(); forgetPostLookupForTest(); forgetGroupTaskRoomsForTest(); forgetGroupTaskSubmissionsForTest(); setFinishStateProbe(null) })
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
 const orderOf = (name: string) => ({ workKey: `postgen:${name}@2026-12-14T05:11:00.000Z`, stepNames: ['初判', '正文'], currentStep: '正文' })
@@ -213,7 +213,7 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(seen[0]!.body).toBe('')
     // 上报失败：那一句原话本身就是要给读者的内容（照推），不再是「没有推送」。
     forgetReportedFinishesForTest()
-    const failed = await call(tool, { status: 'failed', detail: '没成', room: `${room} 2` })
+    const failed = await call(tool, { status: 'failed', detail: '没成', room: `${room} 2`, reportedBy: '巳蛇 · 新闻编辑部' })
     expect(failed.structured.bodySource).toBe('none')
     expect(failed.text).toContain(REPORT_FINISHED_FALLBACK_DONE.trim().slice(0, 10))
   })
@@ -338,5 +338,41 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback })
     const { text } = await call(tool, { status: 'succeeded', detail: '完', room })
     expect(text).toContain(REPORT_FINISHED_FALLBACK_DONE)
+  })
+
+  it('§9.42 failed 报 failed 必须声明谁报：负责人（第 0 棒）直报即收口；非负责人要所有实际参与角色报齐', async () => {
+    const key = 'postgen:失败上报测试 16:00:00@2026-12-26T08:00:00.000Z'
+    const specs = [
+      { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '初判：能不能出帖', minChars: 2 },
+      { actor: { id: 'bot-canglin', name: '苍鳞 · 素材' }, deliverable: '素材单：七项', minChars: 2 },
+      { actor: { id: 'bot-molin', name: '墨鳞 · 观点评论' }, deliverable: '正文：整篇', minChars: 2 }
+    ]
+    beginGroupTaskDeliveries(key, specs, () => 0)
+    try {
+      const tool = createReportFinishedTool({})
+      const noReporter = await call(tool, { status: 'failed', detail: '工具预算被拒且重试仍拒' })
+      expect(noReporter.structured).toMatchObject({ ok: false, reason: 'reporter-missing' })
+      expect(reportedFinishOf(key)).toBeUndefined()
+
+      const canglin = await call(tool, { status: 'failed', detail: '配额用尽', order: key, reportedBy: '苍鳞 · 素材' })
+      expect(canglin.structured).toMatchObject({ ok: true, pending: true, order: key, reportedBy: '苍鳞 · 素材' })
+      expect((canglin.structured.missing as string[])).toEqual(expect.arrayContaining(['巳蛇 · 新闻编辑部', '墨鳞 · 观点评论']))
+      expect(reportedFinishOf(key)).toBeUndefined()
+
+      const molin = await call(tool, { status: 'failed', detail: '配额用尽', order: key, reportedBy: '墨鳞 · 观点评论' })
+      expect(molin.structured).toMatchObject({ ok: true, pending: true })
+      expect((molin.structured.missing as string[])).toEqual(['巳蛇 · 新闻编辑部'])
+      expect(reportedFinishOf(key)).toBeUndefined()
+
+      const snake = await call(tool, { status: 'failed', detail: '配额用尽', order: key, reportedBy: '巳蛇 · 新闻编辑部' })
+      expect(snake.structured).toMatchObject({ ok: true, order: key, status: 'failed', reportedBy: '巳蛇 · 新闻编辑部' })
+      expect(reportedFinishOf(key)).toMatchObject({
+        status: 'failed',
+        reportedBy: '巳蛇 · 新闻编辑部',
+        detail: '配额用尽（报告人：巳蛇 · 新闻编辑部）'
+      })
+    } finally {
+      endGroupTaskDeliveries(key)
+    }
   })
 })

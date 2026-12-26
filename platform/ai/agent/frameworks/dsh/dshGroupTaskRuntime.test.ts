@@ -1881,7 +1881,7 @@ describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
     expect(result.seconds).toBe(20 * 60)
   })
 
-  it('持续有人正在写超过 20 分钟不误杀；写完之后仍无进展才判', async () => {
+  it('长在途 22 分钟后停写不立刻误杀：从停写（最后活动）起再满 20 分钟无活动才 failed', async () => {
     const { client } = makeRooms({
       replies: () => 0,
       rows: () => [],
@@ -1889,13 +1889,50 @@ describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
     })
     const time = clock()
     const result = await runGroupTask({
-      workflow: twoStepWorkflow({ deadlineMs: 60_000, hardLimitMs: 30 * 60_000, stallMs: 30 * 60_000 }),
+      workflow: twoStepWorkflow({ deadlineMs: 60_000, hardLimitMs: 60 * 60_000, stallMs: 60 * 60_000 }),
       ledger: neverSettled,
       deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 60_000 }
     })
     expect(result.ok).toBe(false)
     expect(result.detail).toBe('卡在初判：20 分钟无新交付，没人在写')
-    expect(result.seconds).toBe(23 * 60)
+    // 第 22 分钟还在写（算活动）→ 停写后再满 20 分钟才判，不是停写当分钟就判。
+    expect(result.seconds).toBe(42 * 60)
+  })
+
+  it('新状态行/新消息算真实活动：第 10 分钟有新行 → 计时从 10 起算，第 30 分钟才 failed', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: (poll) => poll === 10
+        ? [{ botId: lead.id, name: lead.name, kind: 'started', text: '' }]
+        : []
+    })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 60_000, hardLimitMs: 60 * 60_000, stallMs: 60 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 60_000 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('卡在初判：20 分钟无新交付，没人在写')
+    expect(result.seconds).toBe(30 * 60)
+  })
+
+  it('确定性终态阻塞走既有 giveUp 出口：立即 failed 具名原因，不等 20 分钟也不被自动失败覆盖', async () => {
+    const reason = '卡在正文：工具预算被拒且重试仍拒（配额用尽）'
+    const blockedLedger: GroupTaskLedger = {
+      ...neverSettled,
+      settled: () => ({ settled: false, giveUp: true, reason })
+    }
+    const { client } = makeRooms({ replies: () => 0, rows: () => [] })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow(),
+      ledger: blockedLedger,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe(reason)
+    expect(result.seconds).toBeLessThan(20 * 60)
   })
 
   it('中途有成功交付重置无进展计时：从交付起满 20 分钟才判，卡点换成下一棒', async () => {

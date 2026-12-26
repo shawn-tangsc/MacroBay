@@ -42,6 +42,10 @@ export type RunningGroupTaskOrder = Readonly<{
   stepNames: readonly string[]
   /** 当前该交的那一步（光标指到的步骤名）；步骤都交了就是最后一步（改稿仍可交）。 */
   currentStep: string
+  /** §9.42：实际参与的步骤执行者（去重；报 failed 的「全员/负责人」判据用）。 */
+  actors?: readonly string[]
+  /** §9.42：负责人（第 0 棒执行者，巳蛇）；由它直接报 failed 即收口。 */
+  lead?: string
 }>
 
 /** §9.42 结构拒绝闭集（瞬时/网络/工具超时不在此列；unknown-order/duplicate 不计）。 */
@@ -131,7 +135,9 @@ export function runningGroupTaskOrders(): readonly RunningGroupTaskOrder[] {
   return [...running.entries()].map(([workKey, order]) => ({
     workKey,
     stepNames: order.stepNames,
-    currentStep: currentStepOf(order)
+    currentStep: currentStepOf(order),
+    actors: Object.freeze([...new Set(order.whoOf.filter((name) => name.trim() !== ''))]),
+    lead: order.whoOf[0] ?? ''
   }))
 }
 
