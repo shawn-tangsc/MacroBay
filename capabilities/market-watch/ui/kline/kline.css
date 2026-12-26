@@ -123,7 +123,7 @@
   cursor: pointer;
 }
 .mi-kline__primary { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
-.mi-kline__danger { color: var(--danger); }
+.mi-kline__danger { color: color-mix(in srgb, var(--danger) 85%, var(--text-strong)); }
 .mi-kline__primary:hover:not(:disabled),
 .mi-kline__secondary:hover:not(:disabled),
 .mi-kline__danger:hover:not(:disabled) { background: var(--surface-soft); }
