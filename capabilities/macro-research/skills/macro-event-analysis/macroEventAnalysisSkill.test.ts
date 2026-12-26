@@ -55,4 +55,23 @@ describe('辰龙宏观解读 skill（短判断）', () => {
     expect(SKILL).not.toContain('### 3. 传导与定价')
     expect(SKILL).not.toContain('乐观 / 中性 / 悲观')
   })
+
+  it('写明可选观点卡 postCard：存在=送、缺席/空=不送，约 300 字五件，不做内容门禁', () => {
+    expect(SKILL).toContain('postCard?: { text: string }')
+    expect(SKILL).toContain('存在＝你决定送；缺席或空＝不送')
+    expect(SKILL).toContain('不设字数 / 措辞内容门禁')
+    expect(SKILL).toContain('巳蛇初读')
+    expect(SKILL).toContain('不豁免、不直通、不自动发')
+    expect(SKILL).toContain('约 300 字')
+    for (const piece of ['一句判断 + 管到什么时候', '2–4 个关键读数', '失效条件 / 关键位', '接下来盯什么验证', '来源']) {
+      expect(SKILL, piece).toContain(piece)
+    }
+    expect(SKILL).toContain('辰龙 · 观潮利率观察')
+    expect(SKILL).toContain('不冒充分析师本人持仓 / 身份')
+    expect(SKILL).toContain('不新造 @handle / 外链')
+    expect(SKILL).toContain('不把预测写成事实')
+    expect(SKILL).toContain('不贴整篇报告')
+    expect(SKILL).toContain('不写研报套话、不堆表格')
+    expect(SKILL).toContain('不新增角色 / 模型 / job / 定时器 / 服务 / 库表 / 通知通道')
+  })
 })
