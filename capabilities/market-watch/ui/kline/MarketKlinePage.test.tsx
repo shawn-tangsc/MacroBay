@@ -7,6 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { KlineQueryResult } from '../../kline/klineContracts'
+import { KLINE_SETTINGS_STORAGE_KEY } from './klinePersistentState'
 import { MarketKlinePage } from './MarketKlinePage'
 
 const mocks = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ vi.mock('./MarketKlineChart', async () => {
       favoriteConfigs?: { MA?: { kind: string; lines?: Array<{ period: number; color?: string }> } }
       standardInputs?: Record<string, Record<string, unknown>>
       standardColors?: Record<string, Record<string, string>>
+      drawingStyles?: Record<string, Record<string, unknown>>
       tool?: string | null
     }, _ref: unknown) {
       return React.createElement('div', {
@@ -47,6 +49,7 @@ vi.mock('./MarketKlineChart', async () => {
         'data-ma-color': String(props.favoriteConfigs?.MA?.lines?.[0]?.color ?? ''),
         'data-rsi-length': String(props.standardInputs?.rsi?.length ?? ''),
         'data-rsi-plot-color': String(props.standardColors?.rsi?.plot0 ?? ''),
+        'data-drawing-color': String(props.drawingStyles?.['trend-line']?.color ?? ''),
         'data-tool': props.tool ?? ''
       })
     })
@@ -115,6 +118,7 @@ afterEach(async () => {
 })
 
 beforeEach(() => {
+  window.localStorage.clear()
   mocks.query.mockReset()
   mocks.list.mockReset()
   mocks.save.mockReset()
@@ -305,6 +309,23 @@ describe('行情 K 线页面', () => {
     expect(document.body.querySelector('[data-test="kline-drawing-picker"]')).not.toBeNull()
     expect(document.body.querySelectorAll('[data-test^="kline-drawing-category-"]')).toHaveLength(8)
     expect(document.body.querySelectorAll('.mi-kline__drawing-option')).toHaveLength(15)
+    const gear = document.body.querySelector<HTMLButtonElement>('[data-test="kline-drawing-settings-trend-line"]')
+    expect(gear).not.toBeNull()
+    await act(async () => { gear!.click() })
+    await flush()
+    const color = document.body.querySelector<HTMLInputElement>('[data-test="kline-drawing-color"]')
+    expect(color).not.toBeNull()
+    const colorSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      colorSetter.call(color, '#ff0000')
+      color!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-drawing-color')).toBe('#ff0000')
+    const back = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent === '返回')
+    await act(async () => { back!.click() })
+    await flush()
     const trend = document.body.querySelector<HTMLButtonElement>('[data-test="kline-drawing-option-trend-line"]')
     expect(trend).not.toBeNull()
     await act(async () => { trend!.click() })
@@ -367,5 +388,20 @@ describe('行情 K 线页面', () => {
     await flush()
     expect(mocks.query).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'ETHUSDT' }))
     expect(mocks.list).toHaveBeenCalledWith('ETHUSDT')
+  })
+
+  it('下次打开页面恢复上次指标开关、参数与颜色（本地存储读取）', async () => {
+    window.localStorage.setItem(KLINE_SETTINGS_STORAGE_KEY, JSON.stringify({
+      indicators: { MA: false, EMA: false, BOLL: true, MACD: false, RSI: false, KDJ: false, ATR: false },
+      favoriteConfigs: {
+        MA: { kind: 'lines', source: 'close', lines: [{ period: 7 }, { period: 10 }] },
+        BOLL: { kind: 'boll', source: 'close', period: 20, mult: 2, colors: { fill: '#00ff00' } }
+      }
+    }))
+    mocks.query.mockResolvedValue(availableResult)
+    const host = await mount()
+    const stub = host.querySelector('[data-test="kline-chart-stub"]')
+    expect(stub?.getAttribute('data-indicators')).toBe('BOLL')
+    expect(stub?.getAttribute('data-ma-fast')).toBe('7')
   })
 })

@@ -24,6 +24,8 @@ export type KlineIndicatorLine = Readonly<{
   points: readonly KlineIndicatorPoint[]
   /** 用户给这条线选的颜色；没有就用 colorIndex 对应的主题调色板。 */
   color?: string
+  /** 面积带颜色（目前用于 BOLL 上轨到下轨之间的填充）；没有就用线色。 */
+  bandFillColor?: string
 }>
 
 export type KlineIndicatorComputation = Readonly<{
@@ -83,11 +85,12 @@ export function computeKlineIndicators(
   if (state.MA) {
     const config = configs.MA
     if (config.kind === 'lines') {
+      const src = config.source ?? 'close'
       result.MA = {
         id: 'MA',
         lines: config.lines.map((item, index) => {
           const period = positivePeriod(item.period, 5)
-          const computed = SMA.calculate(source, { len: period })
+          const computed = SMA.calculate(source, { len: period, src })
           return line(
             `ma-${index}-${period}`, 'lineMa', colorIndexOf('MA', index),
             computed.plots.plot0, { period }, 'line', item.color
@@ -100,11 +103,12 @@ export function computeKlineIndicators(
   if (state.EMA) {
     const config = configs.EMA
     if (config.kind === 'lines') {
+      const src = config.source ?? 'close'
       result.EMA = {
         id: 'EMA',
         lines: config.lines.map((item, index) => {
           const period = positivePeriod(item.period, 12)
-          const computed = EMA.calculate(source, { length: period })
+          const computed = EMA.calculate(source, { length: period, src })
           return line(
             `ema-${index}-${period}`, 'lineEma', colorIndexOf('EMA', index),
             computed.plots.plot0, { period }, 'line', item.color
@@ -119,11 +123,14 @@ export function computeKlineIndicators(
     if (config.kind === 'boll') {
       const period = positivePeriod(config.period, 20)
       const mult = positiveFactor(config.mult, 2)
-      const boll = BollingerBands.calculate(source, { length: period, mult })
+      const boll = BollingerBands.calculate(source, { length: period, mult, src: config.source ?? 'close' })
+      const upperLine = line('boll-up', 'lineUpper', 6, boll.plots.plot1, undefined, 'line', config.colors.upper)
       result.BOLL = {
         id: 'BOLL', lines: [
           line('boll-mid', 'lineBoll', 5, boll.plots.plot0, { period }, 'line', config.colors.mid),
-          line('boll-up', 'lineUpper', 6, boll.plots.plot1, undefined, 'line', config.colors.upper),
+          config.colors.fill === undefined || config.colors.fill === ''
+            ? upperLine
+            : { ...upperLine, bandFillColor: config.colors.fill },
           line('boll-low', 'lineLower', 6, boll.plots.plot2, undefined, 'line', config.colors.lower)
         ]
       }
@@ -136,7 +143,9 @@ export function computeKlineIndicators(
       const fast = positivePeriod(config.fast, 12)
       const slow = positivePeriod(config.slow, 26)
       const signal = positivePeriod(config.signal, 9)
-      const macd = MACD.calculate(source, { fastLength: fast, slowLength: slow, signalLength: signal })
+      const macd = MACD.calculate(source, {
+        fastLength: fast, slowLength: slow, signalLength: signal, src: config.source ?? 'close'
+      })
       result.MACD = {
         id: 'MACD', lines: [
           line('macd-hist', 'lineMacd', 1, macd.plots.plot0, undefined, 'histogram', config.colors.hist),
@@ -150,11 +159,12 @@ export function computeKlineIndicators(
   if (state.RSI) {
     const config = configs.RSI
     if (config.kind === 'lines') {
+      const src = config.source ?? 'close'
       result.RSI = {
         id: 'RSI',
         lines: config.lines.map((item, index) => {
           const period = positivePeriod(item.period, 14)
-          const computed = RSI.calculate(source, { length: period })
+          const computed = RSI.calculate(source, { length: period, src })
           return line(
             `rsi-${index}-${period}`, 'lineRsi', colorIndexOf('RSI', index),
             computed.plots.plot0, { period }, 'line', item.color

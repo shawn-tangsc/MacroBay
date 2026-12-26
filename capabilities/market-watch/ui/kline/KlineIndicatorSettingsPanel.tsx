@@ -92,9 +92,10 @@ function FieldControl(props: Readonly<{
   }
   if (field.type === 'source') {
     const current = String(value ?? '')
-    const options = KLINE_SOURCE_OPTIONS.includes(current) || current === ''
-      ? KLINE_SOURCE_OPTIONS
-      : [...KLINE_SOURCE_OPTIONS, current]
+    const sourceOptions: readonly string[] = KLINE_SOURCE_OPTIONS
+    const options = sourceOptions.includes(current) || current === ''
+      ? sourceOptions
+      : [...sourceOptions, current]
     return (
       <select
         className="mi-kline-setting__input"

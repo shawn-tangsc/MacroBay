@@ -36,7 +36,7 @@ describe('单个指标设置项', () => {
   })
 
   it('常用预设每个都有默认配置；MA/EMA/RSI/ATR 是可增删线的多线指标', () => {
-    expect(KLINE_FAVORITE_CONFIG_DEFAULTS.MA).toEqual({ kind: 'lines', lines: [{ period: 5 }, { period: 10 }] })
+    expect(KLINE_FAVORITE_CONFIG_DEFAULTS.MA).toEqual({ kind: 'lines', source: 'close', lines: [{ period: 5 }, { period: 10 }] })
     expect(KLINE_FAVORITE_CONFIG_DEFAULTS.BOLL).toMatchObject({ kind: 'boll', period: 20, mult: 2 })
     expect(KLINE_FAVORITE_CONFIG_DEFAULTS.MACD).toMatchObject({ kind: 'macd', fast: 12, slow: 26, signal: 9 })
     expect(KLINE_FAVORITE_CONFIG_DEFAULTS.KDJ).toMatchObject({ kind: 'kdj', period: 9, signal: 3 })

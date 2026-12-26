@@ -21,25 +21,27 @@ export type KlineSettingField = Readonly<{
 
 export const KLINE_SOURCE_OPTIONS = Object.freeze([
   'open', 'high', 'low', 'close', 'hl2', 'hlc3', 'ohlc4', 'hlcc4', 'volume'
-])
+] as const)
+
+export type KlineFavoriteSource = typeof KLINE_SOURCE_OPTIONS[number]
 
 export type KlineFavoriteLine = Readonly<{ period: number; color?: string }>
 
 export type KlineFavoriteConfig =
-  | Readonly<{ kind: 'lines'; lines: readonly KlineFavoriteLine[] }>
-  | Readonly<{ kind: 'boll'; period: number; mult: number; colors: Readonly<Record<string, string>> }>
-  | Readonly<{ kind: 'macd'; fast: number; slow: number; signal: number; colors: Readonly<Record<string, string>> }>
+  | Readonly<{ kind: 'lines'; lines: readonly KlineFavoriteLine[]; source?: KlineFavoriteSource }>
+  | Readonly<{ kind: 'boll'; period: number; mult: number; colors: Readonly<Record<string, string>>; source?: KlineFavoriteSource }>
+  | Readonly<{ kind: 'macd'; fast: number; slow: number; signal: number; colors: Readonly<Record<string, string>>; source?: KlineFavoriteSource }>
   | Readonly<{ kind: 'kdj'; period: number; signal: number; colors: Readonly<Record<string, string>> }>
 
 export type KlineFavoriteConfigs = Readonly<Record<KlineIndicatorId, KlineFavoriteConfig>>
 
 /** 常用预设的默认配置（周期与改设置前固定写死的值一致）。颜色缺省时用主题调色板。 */
 export const KLINE_FAVORITE_CONFIG_DEFAULTS: KlineFavoriteConfigs = Object.freeze({
-  MA: { kind: 'lines', lines: Object.freeze([{ period: 5 }, { period: 10 }]) },
-  EMA: { kind: 'lines', lines: Object.freeze([{ period: 12 }, { period: 26 }]) },
-  BOLL: { kind: 'boll', period: 20, mult: 2, colors: Object.freeze({}) },
-  MACD: { kind: 'macd', fast: 12, slow: 26, signal: 9, colors: Object.freeze({}) },
-  RSI: { kind: 'lines', lines: Object.freeze([{ period: 14 }]) },
+  MA: { kind: 'lines', source: 'close', lines: Object.freeze([{ period: 5 }, { period: 10 }]) },
+  EMA: { kind: 'lines', source: 'close', lines: Object.freeze([{ period: 12 }, { period: 26 }]) },
+  BOLL: { kind: 'boll', source: 'close', period: 20, mult: 2, colors: Object.freeze({}) },
+  MACD: { kind: 'macd', source: 'close', fast: 12, slow: 26, signal: 9, colors: Object.freeze({}) },
+  RSI: { kind: 'lines', source: 'close', lines: Object.freeze([{ period: 14 }]) },
   KDJ: { kind: 'kdj', period: 9, signal: 3, colors: Object.freeze({}) },
   ATR: { kind: 'lines', lines: Object.freeze([{ period: 14 }]) }
 })
@@ -49,12 +51,15 @@ export const KLINE_FAVORITE_MAX_LINES = 6
 /** 可以自由增删线的常用预设（按指标自身定义：MA/EMA 多均线、RSI/ATR 多周期）。 */
 export const KLINE_FAVORITE_LINES_IDS: ReadonlySet<KlineIndicatorId> = new Set(['MA', 'EMA', 'RSI', 'ATR'])
 
+/** 指标库计算支持数据源的常用预设（KDJ/ATR 不支持 src）。 */
+export const KLINE_FAVORITE_SOURCE_IDS: ReadonlySet<KlineIndicatorId> = new Set(['MA', 'EMA', 'BOLL', 'MACD', 'RSI'])
+
 export const KLINE_FAVORITE_LINE_DEFAULT_COLORS: Readonly<Record<KlineIndicatorId, readonly number[]>> = Object.freeze({
   MA: [1, 2, 3, 4, 5, 6],
   EMA: [3, 4, 1, 2, 5, 6],
   RSI: [3, 1, 2, 4, 5, 6],
   ATR: [4, 1, 2, 3, 5, 6],
-  BOLL: [5, 6, 6],
+  BOLL: [5, 6, 6, 6],
   MACD: [1, 1, 2],
   KDJ: [1, 2, 3]
 })
@@ -63,7 +68,8 @@ export const KLINE_FAVORITE_FIXED_COLOR_SLOTS: Readonly<Record<string, readonly 
   BOLL: [
     { id: 'mid', titleKey: 'colorMid' },
     { id: 'upper', titleKey: 'colorUpper' },
-    { id: 'lower', titleKey: 'colorLower' }
+    { id: 'lower', titleKey: 'colorLower' },
+    { id: 'fill', titleKey: 'colorFill' }
   ],
   MACD: [
     { id: 'hist', titleKey: 'colorHist' },

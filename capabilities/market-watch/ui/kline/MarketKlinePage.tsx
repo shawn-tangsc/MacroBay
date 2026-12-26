@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
+import type { DrawingStyle } from 'lightweight-charts-drawing'
 
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { LoadingState } from '@platform/ui/components/loading'
@@ -16,6 +17,12 @@ import { KlineDrawingPicker } from './KlineDrawingPicker'
 import { KlineIndicatorPicker, uniqueStandardIndicators } from './KlineIndicatorPicker'
 import { KlineToolbar } from './KlineToolbar'
 import { marketKlineClient } from './klineClient'
+import {
+  klineSettingsStorage,
+  loadKlineStoredSettings,
+  saveKlineStoredSettings,
+  type KlineStoredSettings
+} from './klinePersistentState'
 import {
   KLINE_FAVORITE_CONFIG_DEFAULTS,
   type KlineFavoriteConfig,
@@ -46,13 +53,19 @@ export function MarketKlinePage(): ReactElement {
   const resolve = useMarketKlineTextKey()
   const language = useShellLanguage() as KlineLanguage
   const timeZone = useShellTimeZone()
+  const initialSettingsRef = useRef<KlineStoredSettings | undefined>(undefined)
+  if (initialSettingsRef.current === undefined) {
+    initialSettingsRef.current = loadKlineStoredSettings(klineSettingsStorage())
+  }
+  const initialSettings = initialSettingsRef.current
   const [symbol, setSymbol] = useState<MarketKlineSymbol>('BTCUSDT')
   const [interval, setInterval] = useState<MarketKlineInterval>('5m')
-  const [indicators, setIndicators] = useState<KlineIndicatorState>(KLINE_DEFAULT_INDICATORS)
-  const [standardIndicators, setStandardIndicators] = useState<readonly string[]>([])
-  const [favoriteConfigs, setFavoriteConfigs] = useState<KlineFavoriteConfigs>(KLINE_FAVORITE_CONFIG_DEFAULTS)
-  const [standardInputs, setStandardInputs] = useState<Readonly<Record<string, Readonly<Record<string, unknown>>>>>({})
-  const [standardColors, setStandardColors] = useState<Readonly<Record<string, Readonly<Record<string, string>>>>>({})
+  const [indicators, setIndicators] = useState<KlineIndicatorState>(initialSettings.indicators)
+  const [standardIndicators, setStandardIndicators] = useState<readonly string[]>(initialSettings.standardIndicators)
+  const [favoriteConfigs, setFavoriteConfigs] = useState<KlineFavoriteConfigs>(initialSettings.favoriteConfigs)
+  const [standardInputs, setStandardInputs] = useState<Readonly<Record<string, Readonly<Record<string, unknown>>>>>(initialSettings.standardInputs)
+  const [standardColors, setStandardColors] = useState<Readonly<Record<string, Readonly<Record<string, string>>>>>(initialSettings.standardColors)
+  const [drawingStyles, setDrawingStyles] = useState<Readonly<Record<string, Partial<DrawingStyle>>>>(initialSettings.drawingStyles)
   const [indicatorPickerOpen, setIndicatorPickerOpen] = useState(false)
   const [drawingPickerOpen, setDrawingPickerOpen] = useState(false)
   const [tick, setTick] = useState(0)
@@ -69,6 +82,13 @@ export function MarketKlinePage(): ReactElement {
   useEffect(() => {
     savedDrawingsRef.current = new Map(drawings.map(drawing => [drawing.id, drawing]))
   }, [drawings])
+
+  // 指标开关/参数/颜色/画线工具样式落到本地存储，下次打开页面还在。
+  useEffect(() => {
+    saveKlineStoredSettings(klineSettingsStorage(), {
+      indicators, standardIndicators, favoriteConfigs, standardInputs, standardColors, drawingStyles
+    })
+  }, [indicators, standardIndicators, favoriteConfigs, standardInputs, standardColors, drawingStyles])
 
   // 约每 5 秒拉一次同一窗口：拿到实时未收盘最后一根和最新报价；整页只在这一格刷新，不闪 loading。
   useEffect(() => {
@@ -162,6 +182,18 @@ export function MarketKlinePage(): ReactElement {
     })
   }, [])
   const deleteSelected = useCallback(() => chartRef.current?.deleteSelected(), [])
+  const changeDrawingStyle = useCallback((kind: string, patch: Partial<DrawingStyle>) => {
+    setDrawingStyles(prev => ({ ...prev, [kind]: { ...(prev[kind] ?? {}), ...patch } }))
+    chartRef.current?.updateSelectedStyle?.(kind, patch)
+  }, [])
+  const resetDrawingStyle = useCallback((kind: string) => {
+    setDrawingStyles(prev => {
+      const next = { ...prev }
+      delete next[kind]
+      return next
+    })
+    chartRef.current?.resetSelectedStyle?.(kind)
+  }, [])
 
   const result = view.kind === 'ready' ? view.result : undefined
   const bars = result?.bars ?? []
@@ -207,7 +239,10 @@ export function MarketKlinePage(): ReactElement {
         tool={tool}
         selectionCount={selectionCount}
         chartReady={chartReady}
+        drawingStyles={drawingStyles}
         onTool={setTool}
+        onDrawingStyleChange={changeDrawingStyle}
+        onDrawingStyleReset={resetDrawingStyle}
         onDeleteSelected={deleteSelected}
         onClose={() => setDrawingPickerOpen(false)}
       />
@@ -277,6 +312,7 @@ export function MarketKlinePage(): ReactElement {
               favoriteConfigs={favoriteConfigs}
               standardInputs={standardInputs}
               standardColors={standardColors}
+              drawingStyles={drawingStyles}
               drawings={drawings}
               tool={tool}
               onToolChange={setTool}

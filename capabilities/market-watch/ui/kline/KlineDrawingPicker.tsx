@@ -21,6 +21,7 @@ import {
   MoveVertical,
   Radar,
   Ruler,
+  Settings,
   Shapes,
   SlidersHorizontal,
   Spline,
@@ -32,10 +33,13 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactElement } from 'react'
+import { defaultStyleFor, type DrawingKind, type DrawingStyle } from 'lightweight-charts-drawing'
 
+import { IconButton } from '@platform/ui/components/icon-button'
 import { Modal } from '@platform/ui/components/modal'
 
 import { useMarketKlineTextKey } from '../../i18n/klineText'
+import { KlineDrawingSettingsPanel } from './KlineDrawingSettingsPanel'
 import { drawingKindLabel, KLINE_DRAWING_GROUPS } from './klineModel'
 
 const TOOL_ICONS: Readonly<Record<string, LucideIcon>> = Object.freeze({
@@ -116,7 +120,10 @@ export type KlineDrawingPickerProps = Readonly<{
   tool: string | null
   selectionCount: number
   chartReady: boolean
+  drawingStyles: Readonly<Record<string, Partial<DrawingStyle>>>
   onTool: (tool: string | null) => void
+  onDrawingStyleChange: (kind: string, patch: Partial<DrawingStyle>) => void
+  onDrawingStyleReset: (kind: string) => void
   onDeleteSelected: () => void
   onClose: () => void
 }>
@@ -125,10 +132,13 @@ export type KlineDrawingPickerProps = Readonly<{
 export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement {
   const resolve = useMarketKlineTextKey()
   const [activeGroupKey, setActiveGroupKey] = useState<string>(KLINE_DRAWING_GROUPS[0].labelKey)
+  const [editingKind, setEditingKind] = useState<string | null>(null)
   const activeGroup = KLINE_DRAWING_GROUPS.find(group => group.labelKey === activeGroupKey) ?? KLINE_DRAWING_GROUPS[0]
 
   useEffect(() => {
-    if (!props.open) setActiveGroupKey(KLINE_DRAWING_GROUPS[0].labelKey)
+    if (props.open) return
+    setActiveGroupKey(KLINE_DRAWING_GROUPS[0].labelKey)
+    setEditingKind(null)
   }, [props.open])
   const choose = (tool: string | null): void => {
     props.onTool(tool)
@@ -139,35 +149,51 @@ export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement
       open={props.open}
       width="standard"
       onClose={props.onClose}
-      titleKey="kline.drawingPickerTitle"
+      titleKey={editingKind === null ? 'kline.drawingPickerTitle' : 'kline.drawingSettingsAria'}
       resolveText={resolve}
       footer={(
         <div className="mi-kline-drawing-picker__footer">
-          <button
-            type="button"
-            className="mi-kline__secondary"
-            disabled={!props.chartReady}
-            onClick={() => choose(null)}
-          >
-            {resolve('toolCursor')}
-          </button>
-          <button
-            type="button"
-            className="mi-kline__danger"
-            disabled={!props.chartReady || props.selectionCount === 0}
-            onClick={() => {
-              props.onDeleteSelected()
-              props.onClose()
-            }}
-          >
-            {resolve('drawingDeleteSelectedCount', { count: props.selectionCount })}
-          </button>
+          {editingKind === null ? (
+            <>
+              <button
+                type="button"
+                className="mi-kline__secondary"
+                disabled={!props.chartReady}
+                onClick={() => choose(null)}
+              >
+                {resolve('toolCursor')}
+              </button>
+              <button
+                type="button"
+                className="mi-kline__danger"
+                disabled={!props.chartReady || props.selectionCount === 0}
+                onClick={() => {
+                  props.onDeleteSelected()
+                  props.onClose()
+                }}
+              >
+                {resolve('drawingDeleteSelectedCount', { count: props.selectionCount })}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="mi-kline__secondary" onClick={() => setEditingKind(null)}>
+              {resolve('back')}
+            </button>
+          )}
           <button type="button" className="mi-kline__primary" onClick={props.onClose}>
             {resolve('done')}
           </button>
         </div>
       )}
     >
+      {editingKind !== null ? (
+        <KlineDrawingSettingsPanel
+          kind={editingKind}
+          style={{ ...defaultStyleFor(editingKind as DrawingKind), ...(props.drawingStyles[editingKind] ?? {}) }}
+          onChange={patch => props.onDrawingStyleChange(editingKind, patch)}
+          onReset={() => props.onDrawingStyleReset(editingKind)}
+        />
+      ) : (
       <div className="mi-kline-picker mi-kline-drawing-picker" data-test="kline-drawing-picker">
         <nav className="mi-kline-picker__nav" aria-label={resolve('toolGroupAria')}>
           {KLINE_DRAWING_GROUPS.map(group => (
@@ -195,24 +221,35 @@ export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement
               {activeGroup.kinds.map(kind => {
                 const Icon = TOOL_ICONS[kind] ?? Ruler
                 return (
-                  <button
-                    key={kind}
-                    type="button"
-                    className="mi-kline__drawing-option"
-                    data-test={`kline-drawing-option-${kind}`}
-                    aria-pressed={props.tool === kind}
-                    disabled={!props.chartReady}
-                    onClick={() => choose(kind)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    <span>{drawingKindLabel(kind, resolve)}</span>
-                  </button>
+                  <div key={kind} className="mi-kline-drawing-picker__tool">
+                    <button
+                      type="button"
+                      className="mi-kline__drawing-option"
+                      data-test={`kline-drawing-option-${kind}`}
+                      aria-pressed={props.tool === kind}
+                      disabled={!props.chartReady}
+                      onClick={() => choose(kind)}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{drawingKindLabel(kind, resolve)}</span>
+                    </button>
+                    <IconButton
+                      icon={Settings}
+                      size="sm"
+                      ariaLabelKey="kline.drawingSettingsAria"
+                      tooltipKey="kline.drawingSettingsAria"
+                      resolveText={resolve}
+                      dataAttributes={{ 'data-test': `kline-drawing-settings-${kind}` }}
+                      onSelect={() => setEditingKind(kind)}
+                    />
+                  </div>
                 )
               })}
             </div>
           </div>
         </div>
       </div>
+      )}
     </Modal>
   )
 }

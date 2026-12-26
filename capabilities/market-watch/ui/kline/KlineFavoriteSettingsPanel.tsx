@@ -9,8 +9,11 @@ import {
   KLINE_FAVORITE_FIXED_COLOR_SLOTS,
   KLINE_FAVORITE_LINE_DEFAULT_COLORS,
   KLINE_FAVORITE_MAX_LINES,
+  KLINE_FAVORITE_SOURCE_IDS,
+  KLINE_SOURCE_OPTIONS,
   nextFavoriteLinePeriod,
-  type KlineFavoriteConfig
+  type KlineFavoriteConfig,
+  type KlineFavoriteSource
 } from './klineIndicatorSettings'
 
 export type KlineFavoriteSettingsPanelProps = Readonly<{
@@ -69,6 +72,20 @@ export function KlineFavoriteSettingsPanel(props: KlineFavoriteSettingsPanelProp
     </label>
   )
 
+  const sourceRow = (value: KlineFavoriteSource | undefined, onSource: (source: KlineFavoriteSource) => void): ReactElement => (
+    <label className="mi-kline-setting">
+      <span className="mi-kline-setting__label">{resolve('settingSource')}</span>
+      <select
+        className="mi-kline-setting__input"
+        data-test="kline-setting-source"
+        value={value ?? 'close'}
+        onChange={event => onSource(event.target.value as KlineFavoriteSource)}
+      >
+        {KLINE_SOURCE_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  )
+
   const renderBody = (): ReactElement => {
     const config = props.config
     if (config.kind === 'lines') {
@@ -82,6 +99,9 @@ export function KlineFavoriteSettingsPanel(props: KlineFavoriteSettingsPanelProp
       }
       return (
         <div className="mi-kline-settings__fields">
+          {KLINE_FAVORITE_SOURCE_IDS.has(props.id)
+            ? sourceRow(config.source, source => props.onChange({ ...config, source }))
+            : null}
           {config.lines.map((line, index) => (
             <div key={index} className="mi-kline-settings__line">
               <label className="mi-kline-setting">
@@ -168,6 +188,7 @@ export function KlineFavoriteSettingsPanel(props: KlineFavoriteSettingsPanelProp
     if (config.kind === 'boll') {
       return (
         <div className="mi-kline-settings__fields">
+          {sourceRow(config.source, source => props.onChange({ ...config, source }))}
           {numberRow('period', resolve('settingPeriod'), config.period, 1, 1, period =>
             props.onChange({ ...config, period }))}
           {numberRow('mult', resolve('settingMultiplier'), config.mult, 0.1, 0.1, mult =>
@@ -184,6 +205,7 @@ export function KlineFavoriteSettingsPanel(props: KlineFavoriteSettingsPanelProp
     if (config.kind === 'macd') {
       return (
         <div className="mi-kline-settings__fields">
+          {sourceRow(config.source, source => props.onChange({ ...config, source }))}
           {numberRow('fast', resolve('settingFast'), config.fast, 1, 1, fast =>
             props.onChange({ ...config, fast }))}
           {numberRow('slow', resolve('settingSlow'), config.slow, 1, 1, slow =>

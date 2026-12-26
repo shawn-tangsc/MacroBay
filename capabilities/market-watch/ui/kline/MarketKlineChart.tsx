@@ -1,6 +1,11 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { IChartApi, Logical, LogicalRange } from 'lightweight-charts'
-import type { DrawingManager } from 'lightweight-charts-drawing'
+import {
+  defaultStyleFor,
+  type DrawingKind,
+  type DrawingManager,
+  type DrawingStyle
+} from 'lightweight-charts-drawing'
 
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 
@@ -27,7 +32,11 @@ import {
   type KlineUserDrawing
 } from './klineModel'
 
-export type MarketKlineChartHandle = Readonly<{ deleteSelected: () => void }>
+export type MarketKlineChartHandle = Readonly<{
+  deleteSelected: () => void
+  updateSelectedStyle?: (kind: string, patch: Partial<DrawingStyle>) => void
+  resetSelectedStyle?: (kind: string) => void
+}>
 
 const NO_STANDARD_INDICATORS: readonly string[] = Object.freeze([])
 const NO_STANDARD_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Object.freeze({})
@@ -45,6 +54,7 @@ type Props = Readonly<{
   favoriteConfigs?: KlineFavoriteConfigs
   standardInputs?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   standardColors?: Readonly<Record<string, Readonly<Record<string, string>>>>
+  drawingStyles?: Readonly<Record<string, Partial<DrawingStyle>>>
   drawings: readonly KlineUserDrawing[]
   tool: string | null
   onToolChange: (tool: string | null) => void
@@ -115,6 +125,24 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
       const manager = managerRef.current
       if (manager === undefined) return
       for (const id of manager.selection()) manager.remove(id)
+    },
+    updateSelectedStyle: (kind, patch) => {
+      const manager = managerRef.current
+      if (manager === undefined) return
+      for (const id of manager.selection()) {
+        const drawing = manager.get(id)
+        if (drawing === undefined || drawing.kind !== kind) continue
+        manager.update({ ...drawing, style: { ...drawing.style, ...patch } })
+      }
+    },
+    resetSelectedStyle: kind => {
+      const manager = managerRef.current
+      if (manager === undefined) return
+      for (const id of manager.selection()) {
+        const drawing = manager.get(id)
+        if (drawing === undefined || drawing.kind !== kind) continue
+        manager.update({ ...drawing, style: { ...defaultStyleFor(drawing.kind as DrawingKind) } })
+      }
     }
   }), [])
 
@@ -188,6 +216,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
         language={props.language}
         timeZone={props.timeZone}
         drawings={props.drawings}
+        drawingStyles={props.drawingStyles}
         tool={props.tool}
         onToolChange={props.onToolChange}
         onDrawingsChange={props.onDrawingsChange}

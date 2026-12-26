@@ -62,7 +62,9 @@ vi.mock('lightweight-charts-drawing', () => ({
     remove() { return undefined }
     destroy() { return undefined }
   },
-  setNumberFormat: () => undefined
+  setNumberFormat: () => undefined,
+  defaultStyleFor: () => ({ color: 'black', width: 2, lineStyle: 'solid' }),
+  setDefaultStyleOverride: () => undefined
 }))
 
 vi.mock('lightweight-charts-indicators/render', () => ({

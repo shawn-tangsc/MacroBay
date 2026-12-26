@@ -1,7 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { CandlestickSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { IndicatorRenderer } from 'lightweight-charts-indicators/render'
-import { DrawingManager, setNumberFormat, type DrawingKind } from 'lightweight-charts-drawing'
+import {
+  DrawingManager,
+  defaultStyleFor,
+  setDefaultStyleOverride,
+  setNumberFormat,
+  type DrawingKind,
+  type DrawingStyle
+} from 'lightweight-charts-drawing'
 
 import { StatusPill } from '@platform/ui/components/status-pill'
 
@@ -46,6 +53,7 @@ type PricePaneProps = Readonly<{
   language: KlineLanguage
   timeZone: string
   drawings: readonly KlineUserDrawing[]
+  drawingStyles?: Readonly<Record<string, Partial<DrawingStyle>>>
   tool: string | null
   onToolChange: (tool: string | null) => void
   onDrawingsChange: (next: readonly KlineUserDrawing[]) => void
@@ -147,6 +155,15 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     })))
   }, [props.chartBars, props.symbol, props.interval, props.language, props.timeZone])
 
+  // 新建画线使用该工具保存的样式覆盖（颜色/线宽/线型/填充等）。
+  useEffect(() => {
+    setDefaultStyleOverride(kind => ({
+      ...defaultStyleFor(kind as DrawingKind),
+      ...(props.drawingStyles?.[kind] ?? {})
+    }))
+    return () => { setDefaultStyleOverride(() => undefined) }
+  }, [props.drawingStyles])
+
   // 库指标的主图叠加画法也交给库渲染器（先清掉上一轮不在选中集合里的）。
   useEffect(() => {
     const chart = chartRef.current
@@ -234,7 +251,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
         bollFillRef.current = { primitive, series: upperSeries }
       }
       bollFillRef.current?.primitive.setData(
-        upperLine.points, lowerLine.points, indicatorLineColor(upperLine, palette)
+        upperLine.points, lowerLine.points, upperLine.bandFillColor || indicatorLineColor(upperLine, palette)
       )
     } else if (currentFill !== undefined) {
       bollFillRef.current = undefined
@@ -251,10 +268,17 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     try {
       manager.importJSON(canonical)
       lastPluginJsonRef.current = canonical
+      if (props.drawingStyles !== undefined) {
+        for (const drawing of manager.drawings()) {
+          const patch = props.drawingStyles[drawing.kind]
+          if (patch === undefined) continue
+          manager.update({ ...drawing, style: { ...drawing.style, ...patch } })
+        }
+      }
     } finally {
       suppressRef.current = false
     }
-  }, [props.drawings, props.managerRef, props.symbol, props.interval, props.language, props.timeZone])
+  }, [props.drawings, props.drawingStyles, props.managerRef, props.symbol, props.interval, props.language, props.timeZone])
 
   useEffect(() => {
     const manager = props.managerRef.current
