@@ -89,7 +89,10 @@ export function createMonkeyHandoffStore(
       throw new Error('monkey-handoff-event-key-identity-conflict')
     }
     if (existing?.handoffKind === 'event' && input.handoffKind === 'lead') {
-      throw new Error('monkey-handoff-event-cannot-downgrade')
+      // 已交付（handoff）的 event 永不降级；未交付的 pending/not-handoff 可被同键的 news lead 替换。
+      if (existing.handoffDecision === 'handoff' || input.sourceKind !== 'news') {
+        throw new Error('monkey-handoff-event-cannot-downgrade')
+      }
     }
     if (existing?.handoffKind === 'lead' && input.handoffKind === 'event' && existing.sourceKind !== 'news') {
       throw new Error('monkey-handoff-lead-cannot-upgrade-outside-news')
@@ -110,7 +113,16 @@ export function createMonkeyHandoffStore(
             : new Date(input.confirmedAt).toISOString()
       )
       : null
-    const deliveries = input.deliveries ?? existing?.deliveries ?? defaultHandoffDeliveries(input)
+    // 去向记录：reader/yishe 沿用旧值；chenlong 按本次记录重新派生（lead→lead；event→本次 handoffDecision），
+    // 不把 pending/lead 带到升级后的记录上。显式传入的 deliveries 优先。
+    const derivedDeliveries = defaultHandoffDeliveries(input)
+    const deliveries = input.deliveries ?? (existing === undefined
+      ? derivedDeliveries
+      : Object.freeze({
+          reader: existing.deliveries.reader,
+          yishe: existing.deliveries.yishe,
+          chenlong: derivedDeliveries.chenlong
+        }))
     const sources = input.handoffKind === 'event'
       ? mergeSources(existing?.handoffKind === 'event' ? existing.sources : [], sourcesOf(input.sources))
       : []

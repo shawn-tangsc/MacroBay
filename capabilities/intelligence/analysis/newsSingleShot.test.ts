@@ -211,6 +211,46 @@ describe('N36 一单一次调用（单次结构化输出）', () => {
     expect(handoff).not.toHaveBeenCalled()
   })
 
+  it('未确认 rumor 候选：同一轮 market 句作为 leadReason 传给交接写侧，仍只调 1 次模型（不另问 lead）', async () => {
+    const MARKET = '影响 BTC 现货与托管信心，经交易所净流出传导，一天内可见。'
+    const handoffInputs: NewsHandoffWriteInput[] = []
+    const h = harness([invoke({
+      score: { ...HIGH_SCORE, sensitivity: 'medium', eventKind: 'policy' },
+      market: MARKET,
+      handoff: {
+        type: 'policy', subject: '某监管', fact: '发布新规', confirmation: 'rumor',
+        confirmationBasis: '单一来源', instruments: ['NVDA'], gaps: []
+      }
+    })])
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-lead', snapshot, invokeText: h.invokeText, language: 'zh-CN',
+      publishedAt: '2026-12-09T01:40:00.000Z', recordNewsHandoff: async (input) => { handoffInputs.push(input) }
+    })
+    expect(h.invokeTextMock).toHaveBeenCalledTimes(1)
+    expect(outcome).toMatchObject({ ok: true, calls: 1 })
+    expect(handoffInputs).toHaveLength(1)
+    expect(handoffInputs[0]).toMatchObject({
+      eventKind: 'policy', leadReason: MARKET,
+      answer: { confirmation: 'rumor', subject: '某监管', fact: '发布新规' }
+    })
+
+    const blank = harness([invoke({
+      score: { ...HIGH_SCORE, sensitivity: 'medium', eventKind: 'policy' },
+      market: '   ',
+      handoff: {
+        type: 'policy', subject: '某监管', fact: '发布新规', confirmation: 'rumor', instruments: ['NVDA']
+      }
+    })])
+    const blankInputs: NewsHandoffWriteInput[] = []
+    await runNewsInterpretationRounds({
+      runId: 'mi-ar-lead-blank', snapshot, invokeText: blank.invokeText, language: 'zh-CN',
+      publishedAt: '2026-12-09T01:40:00.000Z', recordNewsHandoff: async (input) => { blankInputs.push(input) }
+    })
+    expect(blank.invokeTextMock).toHaveBeenCalledTimes(1)
+    expect(blankInputs).toHaveLength(1)
+    expect(blankInputs[0]).not.toHaveProperty('leadReason')
+  })
+
   it('过期 + facts 缺失/形状坏：仍只调用 1 次、不触发修复，直接 event-stale', async () => {
     for (const factsValue of [undefined, 42, '', '   ']) {
       const raw = objectOf()

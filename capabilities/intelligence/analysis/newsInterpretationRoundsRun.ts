@@ -395,10 +395,12 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     let confirmation: NewsInterpretationBody['confirmation']
     if (input.recordNewsHandoff !== undefined && itemId !== undefined && itemId.trim().length > 0 && result.eventKind !== undefined) {
       try {
+        const leadReason = result.mapped.body.what?.whyRelated?.trim()
         const handoffBase = {
           itemId, eventKind: result.eventKind, title, score: result.score,
           ...(result.magnitudeSensitivity === undefined ? {} : { sensitivity: result.magnitudeSensitivity }),
           ...(result.mapped.paragraphs.summary.length === 0 ? {} : { interpretationSummary: result.mapped.paragraphs.summary }),
+          ...(leadReason === undefined || leadReason.length === 0 ? {} : { leadReason }),
           ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
           dataCutoff: input.snapshot.asOf,
           ...(typeof triggerFact?.sourceId === 'string' ? { sourceId: triggerFact.sourceId } : {}),

@@ -69,7 +69,7 @@ import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './analys
 import { newsSentimentEscalationHandoff } from '../news-sentiment/newsSentimentEscalationHandoff'
 import type { NewsBodyEnrichment } from './analysisNewsBodyEnsure'
 import { monkeyHandoffEventKeyOf } from '../contracts/monkeyHandoff'
-import { buildNewsHandoffWrite, type NewsHandoffWriteInput } from './monkeyHandoffWrite'
+import { buildNewsHandoffWriteForStore, type NewsHandoffWriteInput } from './monkeyHandoffWrite'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.20.6 ①）。
@@ -391,14 +391,14 @@ export function configuredIntelligenceNewsAccess(): Readonly<{
       const row = storeOf()?.getNewestSentiment(input.itemId)
       const storyKey = input.storyKey?.trim() ? input.storyKey.trim() : row?.storyKey
       const handoffId = storyKey?.trim() ? storyKey.trim() : `item:${input.itemId}`
-      const write = buildNewsHandoffWrite({
+      const write = buildNewsHandoffWriteForStore({
         ...input,
         title: input.title.trim().length > 0 ? input.title : (row?.title ?? input.itemId),
         ...(storyKey === undefined ? {} : { storyKey }),
         ...(input.sourceId === undefined && row?.sourceId !== undefined ? { sourceId: row.sourceId } : {}),
         ...(input.sourceName === undefined && row?.sourceId !== undefined ? { sourceName: row.sourceId } : {}),
         ...(input.publishedAt === undefined && row?.publishedAt !== undefined ? { publishedAt: row.publishedAt } : {}),
-        now: new Date().toISOString(),
+        now: configuredPorts?.now?.() ?? new Date().toISOString(),
         existing: handoffStore.getByEventKey(monkeyHandoffEventKeyOf(handoffId))
       })
       if (write === undefined) return

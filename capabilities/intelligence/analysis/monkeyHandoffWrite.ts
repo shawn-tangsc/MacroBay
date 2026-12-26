@@ -1,11 +1,13 @@
 import {
   MONKEY_HANDOFF_INSTRUMENT_POOL,
   type EventHandoffWrite,
+  type LeadHandoffWrite,
   type MonkeyHandoffConfirmation,
   type MonkeyHandoffDecision,
   type MonkeyHandoffInstrument,
   type MonkeyHandoffReasonCode,
   type MonkeyHandoffRecord,
+  type MonkeyHandoffWriteRecord,
   type MonkeyHandoffTier,
   type MonkeyHandoffType
 } from '../contracts/monkeyHandoff'
@@ -62,6 +64,8 @@ export type NewsHandoffWriteInput = Readonly<{
   sourceUrl?: string
   /** 判读时已知的归并键；缺省由写者从评分库补（仍缺则 `item:<itemId>`）。 */
   storyKey?: string
+  /** 未确认新闻 lead 的 reason：本轮已产出的 market 句（空串不写，按事实/主体/标题回落）。 */
+  leadReason?: string
   /** 经候选校验的丑牛 releaseKey（跨源同题，2026-12-24 晚定）；非法/空 → 留空不写。 */
   relatedReleaseKey?: string
 }>
@@ -94,6 +98,102 @@ function summaryOf(text: string | undefined): string | undefined {
   const trimmed = text?.trim() ?? ''
   if (trimmed.length === 0) return undefined
   return trimmed.startsWith('申猴判读：') ? trimmed : `申猴判读：${trimmed}`
+}
+
+function firstSeenAtOf(input: NewsHandoffWriteInput, nowIso: string): string {
+  return isoOrUndefined(input.publishedAt) ?? (isoOrUndefined(input.dataCutoff) ?? nowIso)
+}
+
+function evidenceText(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? ''
+  return trimmed.length === 0 ? undefined : trimmed
+}
+
+function leadReasonOf(input: NewsHandoffBuildInput, answer: NewsHandoffAnswer, title: string): string {
+  for (const candidate of [input.leadReason, answer.fact, answer.subject, title]) {
+    const trimmed = candidate?.trim() ?? ''
+    if (trimmed.length > 0) return trimmed
+  }
+  return title
+}
+
+/**
+ * 未确认新闻 lead 的判定（#13/#30，2026-12-27；与 event 共用同一份 high 门槛）。
+ *
+ * 全部成立才产 lead：候选类（5 类）、合法 answer、confirmation='rumor'、fact 或 subject 非空、
+ * 量级 high 或 sensitivity high、从 firstSeenAt 起未过 24h。不新增模型调用、不重算分。
+ * `eventKind` 缺失/非候选、官方/多源、低影响、无证据、过 24h → 不产 lead（不猜）。
+ */
+export function isNewsLeadCandidate(input: NewsHandoffBuildInput): boolean {
+  if (!isNewsHandoffCandidate(input.eventKind)) return false
+  const answer = input.answer
+  if (answer === undefined) return false
+  if (answer.confirmation !== 'rumor') return false
+  if (evidenceText(answer.fact) === undefined && evidenceText(answer.subject) === undefined) return false
+  if (monkeyHandoffMagnitudeTier(input.score) !== 'high' && (input.sensitivity ?? 'low') !== 'high') return false
+  const nowIso = isoOrUndefined(input.now) ?? input.now
+  const firstSeenMs = Date.parse(firstSeenAtOf(input, nowIso))
+  const nowMs = Date.parse(nowIso)
+  if (Number.isFinite(firstSeenMs) && Number.isFinite(nowMs) && nowMs - firstSeenMs > MONKEY_HANDOFF_STALE_AFTER_MS) {
+    return false
+  }
+  return true
+}
+
+/** 未确认新闻 → 辰龙 `lead` 写入（字段按架构设计 §1；不带任何 event 专属字段）。 */
+export function buildNewsLeadWrite(input: NewsHandoffBuildInput): LeadHandoffWrite | undefined {
+  if (!isNewsLeadCandidate(input)) return undefined
+  const answer = input.answer
+  if (answer === undefined) return undefined
+  const nowIso = isoOrUndefined(input.now) ?? input.now
+  const firstSeenAt = firstSeenAtOf(input, nowIso)
+  const dataCutoff = isoOrUndefined(input.dataCutoff) ?? nowIso
+  const handoffId = input.storyKey?.trim() ? input.storyKey.trim() : `item:${input.itemId}`
+  const title = input.title.trim().length > 0 ? input.title : input.itemId
+  const subject = evidenceText(answer.subject)
+  const fact = evidenceText(answer.fact)
+  const publishedAt = isoOrUndefined(input.publishedAt)
+  const sourceRef = Object.freeze({
+    kind: 'news',
+    itemId: input.itemId,
+    ...(input.sourceId === undefined ? {} : { sourceId: input.sourceId }),
+    ...(input.sourceName === undefined ? {} : { sourceName: input.sourceName }),
+    ...(input.sourceUrl === undefined ? {} : { url: input.sourceUrl }),
+    ...(publishedAt === undefined ? {} : { publishedAt })
+  })
+  return Object.freeze({
+    handoffId,
+    handoffKind: 'lead' as const,
+    messageId: input.itemId,
+    title,
+    ...(subject === undefined ? {} : { subject }),
+    sourceKind: 'news' as const,
+    sourceRef,
+    reason: leadReasonOf(input, answer, title),
+    ...(fact === undefined ? {} : { fact }),
+    firstSeenAt,
+    dataCutoff,
+    affectedInstruments: instrumentsOf(answer.affectedSymbols),
+    gaps: answer.gaps
+  })
+}
+
+/**
+ * 写侧单点选择（架构设计 §2 生命周期表）：同一 eventKey 只一行，lead/event 是同一件事的阶段。
+ * 已 handoff 的 event 永不降级；未交付的 event pending/not-handoff 可被合格 rumor 的 news lead 替换；
+ * 已有 lead 仍 rumor 但不合格时不写（保留原 lead）；确认（official/multi-source）走 event 升级/退出。
+ */
+export function buildNewsHandoffWriteForStore(input: NewsHandoffBuildInput): MonkeyHandoffWriteRecord | undefined {
+  const existing = input.existing
+  if (existing?.handoffKind === 'event' && existing.handoffDecision === 'handoff') {
+    return buildNewsHandoffWrite(input)
+  }
+  if (existing?.handoffKind === 'lead') {
+    const confirmation = input.answer?.confirmation
+    if (confirmation === 'official' || confirmation === 'multi-source') return buildNewsHandoffWrite(input)
+    return buildNewsLeadWrite(input)
+  }
+  return buildNewsLeadWrite(input) ?? buildNewsHandoffWrite(input)
 }
 
 /**
@@ -181,9 +281,9 @@ function decide(input: Readonly<{
   existingConfirmedAt: string | null
   nowIso: string
 }>): Readonly<{ decision: MonkeyHandoffDecision; reasonCode?: MonkeyHandoffReasonCode }> {
-  if (!input.candidate) return { decision: 'not-handoff', reasonCode: 'not-breaking' }
   // 已交过：后续更新只升级确认 / 追加来源 / 更新快照，不降级、不重复交。
   if (input.existingHandoff) return { decision: 'handoff' }
+  if (!input.candidate) return { decision: 'not-handoff', reasonCode: 'not-breaking' }
   if (input.confirmation === 'rumor') return { decision: 'pending' }
   if (input.answer === undefined) return { decision: 'not-handoff', reasonCode: 'missing-evidence' }
   if ((input.answer.fact ?? '').trim().length === 0 && (input.answer.subject ?? '').trim().length === 0) {

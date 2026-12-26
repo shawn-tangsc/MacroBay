@@ -257,4 +257,54 @@ describe('monkeyHandoffStore', () => {
     expect(typeof store.queryLeadsFiltered).toBe('function')
     expect(typeof store.queryEvents).toBe('function')
   })
+
+  it('pending/not-handoff event 可被同键 news lead 替换；非 news lead 与已 handoff 仍拒；deliveries.chenlong 按本次派生', () => {
+    const store = createMonkeyHandoffStore(':memory:', { now: () => '2026-12-24T01:10:00.000Z' })
+    const pending = store.upsert(eventWrite({ handoffId: 'story-pending' }))
+    expect(pending.handoffKind).toBe('event')
+    const replaced = store.upsert(leadWrite({
+      handoffId: 'story-pending', sourceKind: 'news', sourceRef: { kind: 'news', itemId: 'item-1' }
+    }))
+    expect(replaced.handoffKind).toBe('lead')
+    expect(replaced.revision).toBe(2)
+    expect(replaced.deliveries).toEqual({ reader: 'delivered', yishe: 'delivered', chenlong: 'lead' })
+    expect(store.queryEvents().items).toEqual([])
+
+    store.upsert(eventWrite({ handoffId: 'story-not', handoffDecision: 'not-handoff', reasonCode: 'low-impact' }))
+    expect(store.upsert(leadWrite({
+      handoffId: 'story-not', sourceKind: 'news', sourceRef: { kind: 'news', itemId: 'item-2' }
+    })).handoffKind).toBe('lead')
+
+    // 非 news lead 仍不能替换未交付 event；已 handoff 的 event 也不能降级。
+    store.upsert(eventWrite({ handoffId: 'story-hot' }))
+    expect(() => store.upsert(leadWrite({ handoffId: 'story-hot', sourceKind: 'hot-topic' })))
+      .toThrow('monkey-handoff-event-cannot-downgrade')
+    store.upsert(eventWrite({ handoffId: 'story-handoff', confirmation: 'official', handoffDecision: 'handoff' }))
+    expect(() => store.upsert(leadWrite({
+      handoffId: 'story-handoff', sourceKind: 'news', sourceRef: { kind: 'news', itemId: 'item-3' }
+    }))).toThrow('monkey-handoff-event-cannot-downgrade')
+
+    // lead → event：chenlong 按本次 decision 重算（不沿用旧 lead），reader/yishe 保持旧值。
+    store.upsert(leadWrite({
+      handoffId: 'story-up', sourceKind: 'news', sourceRef: { kind: 'news', itemId: 'item-4' },
+      deliveries: { reader: 'delivered', yishe: 'delivered', chenlong: 'lead' }
+    }))
+    const upgraded = store.upsert(eventWrite({
+      handoffId: 'story-up', confirmation: 'official', handoffDecision: 'handoff'
+    }))
+    expect(upgraded).toMatchObject({
+      handoffKind: 'event', handoffDecision: 'handoff',
+      deliveries: { reader: 'delivered', yishe: 'delivered', chenlong: 'handoff' }
+    })
+    store.upsert(leadWrite({
+      handoffId: 'story-up-low', sourceKind: 'news', sourceRef: { kind: 'news', itemId: 'item-5' }
+    }))
+    const exited = store.upsert(eventWrite({
+      handoffId: 'story-up-low', confirmation: 'official', handoffDecision: 'not-handoff', reasonCode: 'low-impact'
+    }))
+    expect(exited).toMatchObject({
+      handoffKind: 'event', handoffDecision: 'not-handoff',
+      deliveries: { reader: 'delivered', yishe: 'delivered', chenlong: 'not-handoff' }
+    })
+  })
 })

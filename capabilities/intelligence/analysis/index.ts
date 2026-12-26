@@ -301,6 +301,9 @@ export * from './newsTriggerPointerGuard'
 export { buildAnalysisTaskMessages, type AnalysisTask } from './analysisTaskMessage'
 export {
   buildNewsHandoffWrite,
+  buildNewsHandoffWriteForStore,
+  buildNewsLeadWrite,
+  isNewsLeadCandidate,
   MONKEY_HANDOFF_STALE_AFTER_MS,
   monkeyHandoffMagnitudeTier,
   type NewsHandoffBuildInput,

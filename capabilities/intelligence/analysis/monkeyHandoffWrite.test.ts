@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { EventHandoffRecord } from '../contracts/monkeyHandoff'
+import type { EventHandoffRecord, MonkeyHandoffRecord } from '../contracts/monkeyHandoff'
 import { createMonkeyHandoffStore } from '../store/monkeyHandoffStore'
 import type { NewsHandoffAnswer } from './newsHandoffQuestion'
 import {
   buildNewsHandoffWrite,
+  buildNewsHandoffWriteForStore,
+  buildNewsLeadWrite,
+  isNewsLeadCandidate,
   MONKEY_HANDOFF_STALE_AFTER_MS,
   monkeyHandoffMagnitudeTier,
   type NewsHandoffBuildInput
@@ -25,6 +28,10 @@ function answer(overrides: Partial<NewsHandoffAnswer> = {}): NewsHandoffAnswer {
     gaps: [],
     ...overrides
   }
+}
+
+function rumor(overrides: Partial<NewsHandoffAnswer> = {}): NewsHandoffAnswer {
+  return answer({ confirmation: 'rumor', confirmationBasis: '单一来源', ...overrides })
 }
 
 function input(overrides: Partial<NewsHandoffBuildInput> = {}): NewsHandoffBuildInput {
@@ -215,5 +222,139 @@ describe('写回 store：同一 eventKey 幂等升级、不新建（A9）', () =
       storyKey: 'story:pending', answer: answer({ confirmation: 'rumor' })
     }))!)
     expect(store.queryEvents().items).toEqual([])
+  })
+})
+
+describe('news lead（#13/#30，2026-12-27）：复用同一轮 handoff 答案与 market 句，+0 模型调用', () => {
+  const MARKET = '影响 BTC 现货与托管信心，经交易所净流出传导，一天内可见。'
+
+  it('合格 rumor → lead 字段完整、reason=market 句、不带 event 专属字段', () => {
+    const build = input({ answer: rumor(), leadReason: MARKET })
+    expect(isNewsLeadCandidate(build)).toBe(true)
+    const lead = buildNewsLeadWrite(build)
+    expect(lead).toMatchObject({
+      handoffId: 'story:2026-12-24:item-1',
+      handoffKind: 'lead',
+      sourceKind: 'news',
+      messageId: 'item-1',
+      title: 'NVIDIA announcement',
+      subject: 'NVIDIA',
+      fact: 'NVIDIA 宣布新的资本安排。',
+      reason: MARKET,
+      firstSeenAt: '2026-12-24T01:00:00.000Z',
+      dataCutoff: NOW,
+      affectedInstruments: [{ symbol: 'NVDA', kind: 'equity' }],
+      gaps: []
+    })
+    expect(lead?.sourceRef).toEqual({
+      kind: 'news',
+      itemId: 'item-1',
+      sourceId: 'binance-square-news',
+      sourceName: 'Binance Square',
+      url: 'https://example.com/a',
+      publishedAt: '2026-12-24T01:00:00.000Z'
+    })
+    for (const forbidden of ['confirmation', 'handoffDecision', 'type', 'magnitude', 'sensitivity', 'relatedReleaseKey']) {
+      expect(lead, forbidden).not.toHaveProperty(forbidden)
+    }
+  })
+
+  it('门槛与 event 共用同一 high 门槛：sensitivity=high 单独够；score 23 + medium 不够', () => {
+    expect(isNewsLeadCandidate(input({ answer: rumor(), score: 10, sensitivity: 'high' }))).toBe(true)
+    expect(isNewsLeadCandidate(input({ answer: rumor(), score: 24, sensitivity: 'low' }))).toBe(true)
+    expect(isNewsLeadCandidate(input({ answer: rumor(), score: 23, sensitivity: 'medium' }))).toBe(false)
+    expect(buildNewsLeadWrite(input({ answer: rumor(), score: 23, sensitivity: 'medium' }))).toBeUndefined()
+  })
+
+  it('不产 lead：官方/多源、无答案、证据皆空、非候选/无类、过 24h', () => {
+    const cases: Array<{ name: string; value: NewsHandoffBuildInput }> = [
+      { name: 'official', value: input({ answer: answer({ confirmation: 'official' }) }) },
+      { name: 'multi-source', value: input({ answer: answer({ confirmation: 'multi-source' }) }) },
+      { name: 'no-answer', value: input({ answer: undefined }) },
+      { name: 'no-evidence', value: input({ answer: rumor({ fact: undefined, subject: undefined }) }) },
+      { name: 'non-candidate', value: input({ answer: rumor(), eventKind: 'listing' }) },
+      { name: 'no-event-kind', value: input({ answer: rumor(), eventKind: undefined }) },
+      { name: 'stale', value: input({ answer: rumor(), publishedAt: OLD }) }
+    ]
+    for (const { name, value } of cases) {
+      expect(isNewsLeadCandidate(value), name).toBe(false)
+      expect(buildNewsLeadWrite(value), name).toBeUndefined()
+    }
+  })
+
+  it('reason 回落：leadReason 空白/未传 → fact；fact 缺 → subject；leadReason 取 trim', () => {
+    expect(buildNewsLeadWrite(input({ answer: rumor(), leadReason: '   ' }))?.reason).toBe('NVIDIA 宣布新的资本安排。')
+    expect(buildNewsLeadWrite(input({ answer: rumor({ fact: undefined }) }))?.reason).toBe('NVIDIA')
+    expect(buildNewsLeadWrite(input({ answer: rumor(), leadReason: `  ${MARKET}  ` }))?.reason).toBe(MARKET)
+  })
+
+  it('选择器：同键生命周期（已 handoff 不降级 / pending+not-handoff event→lead / lead 刷新与保留 / lead 确认走 event）', () => {
+    const handoffEvent = {
+      handoffKind: 'event', handoffDecision: 'handoff', confirmation: 'official', confirmedAt: NOW
+    } as unknown as EventHandoffRecord
+    // 已 handoff 遇本轮非候选仍 handoff（decide 顺序修正）
+    expect(buildNewsHandoffWrite(input({ existing: handoffEvent, eventKind: 'listing', answer: undefined })))
+      .toMatchObject({ handoffKind: 'event', handoffDecision: 'handoff' })
+    expect(buildNewsHandoffWriteForStore(input({ existing: handoffEvent, eventKind: 'listing', answer: undefined })))
+      .toMatchObject({ handoffKind: 'event', handoffDecision: 'handoff' })
+
+    const pendingEvent = {
+      handoffKind: 'event', handoffDecision: 'pending', confirmation: 'rumor', confirmedAt: null
+    } as unknown as EventHandoffRecord
+    const notHandoffEvent = {
+      handoffKind: 'event', handoffDecision: 'not-handoff', confirmation: 'rumor', confirmedAt: null
+    } as unknown as EventHandoffRecord
+    const existingLead = {
+      handoffKind: 'lead', sourceKind: 'news', sourceRef: { kind: 'news', itemId: 'item-1' }, reason: '旧线索'
+    } as unknown as MonkeyHandoffRecord
+
+    expect(buildNewsHandoffWriteForStore(input({ existing: pendingEvent, answer: rumor() })))
+      .toMatchObject({ handoffKind: 'lead', sourceKind: 'news' })
+    expect(buildNewsHandoffWriteForStore(input({ existing: notHandoffEvent, answer: rumor() })))
+      .toMatchObject({ handoffKind: 'lead', sourceKind: 'news' })
+    expect(buildNewsHandoffWriteForStore(input({ existing: pendingEvent, answer: rumor(), score: 23, sensitivity: 'medium' })))
+      .toMatchObject({ handoffKind: 'event', handoffDecision: 'pending' })
+
+    // 已有 lead：合格 rumor 刷新为 lead；不合格 rumor 不写（保留原 lead）；确认走 event 升级/退出
+    expect(buildNewsHandoffWriteForStore(input({ existing: existingLead, answer: rumor(), leadReason: MARKET })))
+      .toMatchObject({ handoffKind: 'lead', reason: MARKET })
+    expect(buildNewsHandoffWriteForStore(input({ existing: existingLead, answer: rumor(), score: 23, sensitivity: 'medium' })))
+      .toBeUndefined()
+    expect(buildNewsHandoffWriteForStore(input({ existing: existingLead, answer: answer() })))
+      .toMatchObject({ handoffKind: 'event', handoffDecision: 'handoff', confirmation: 'official' })
+    expect(buildNewsHandoffWriteForStore(input({ existing: existingLead, answer: answer(), score: 23, sensitivity: 'medium' })))
+      .toMatchObject({ handoffKind: 'event', handoffDecision: 'not-handoff', reasonCode: 'low-impact' })
+  })
+
+  it('store 往返：lead 进 lead 读口且不进 event 读口；升 event 后 lead 退出、deliveries.chenlong 更新、不降级', () => {
+    const store = createMonkeyHandoffStore(':memory:', { now: () => NOW })
+    const lead = buildNewsHandoffWriteForStore(input({ answer: rumor(), leadReason: MARKET }))
+    expect(lead).toMatchObject({ handoffKind: 'lead' })
+    const stored = store.upsert(lead!)
+    expect(stored).toMatchObject({
+      handoffKind: 'lead', sourceKind: 'news', revision: 1,
+      deliveries: { reader: 'delivered', yishe: 'delivered', chenlong: 'lead' }
+    })
+    expect(store.queryEvents().items).toEqual([])
+    expect(store.queryLeadsFiltered({}, (record) => record.sourceKind === 'news').items.map((record) => record.handoffId))
+      .toEqual(['story:2026-12-24:item-1'])
+
+    const later = '2026-12-24T01:20:00.000Z'
+    const existing = store.getByEventKey('monkey:story:2026-12-24:item-1')
+    const upgraded = buildNewsHandoffWriteForStore(input({ now: later, dataCutoff: later, answer: answer(), existing }))
+    expect(upgraded).toMatchObject({ handoffKind: 'event', handoffDecision: 'handoff' })
+    const storedEvent = store.upsert(upgraded!)
+    expect(storedEvent).toMatchObject({
+      handoffKind: 'event', handoffDecision: 'handoff', confirmation: 'official',
+      firstSeenAt: '2026-12-24T01:00:00.000Z', revision: 2,
+      deliveries: { reader: 'delivered', yishe: 'delivered', chenlong: 'handoff' }
+    })
+    expect(store.queryLeadsFiltered({}, () => true).items).toEqual([])
+    expect(store.queryEvents().items.map((record) => record.handoffId)).toEqual(['story:2026-12-24:item-1'])
+
+    // 已 handoff 后再遇 rumor 不降级、仍 handoff。
+    const existingEvent = store.getByEventKey('monkey:story:2026-12-24:item-1')
+    const again = buildNewsHandoffWriteForStore(input({ now: later, dataCutoff: later, answer: rumor(), existing: existingEvent }))
+    expect(store.upsert(again!)).toMatchObject({ handoffKind: 'event', handoffDecision: 'handoff', confirmation: 'official' })
   })
 })
