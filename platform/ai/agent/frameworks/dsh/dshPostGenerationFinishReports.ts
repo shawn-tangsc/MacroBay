@@ -44,6 +44,11 @@ export function reportedFinishOf(workKey: string): ReportedFinish | undefined {
 export type FallbackFinishRequest = Readonly<{
   /** 群名（原样）：兜底定位与幂等键都用它。 */
   roomName: string
+  /**
+   * §102：roomName 是平台合成的兜底标识（不是真实群名）；最后兜底才置 true。
+   * 记录侧不得把它当成可删的真实群名（应留明确标记 / 空群名，删群只认真实群名）。
+   */
+  syntheticGroup?: true
   status: ReportedFinishStatus
   /** 一句人话结论（失败／驳回时就是推给读者的正文）。 */
   detail: string

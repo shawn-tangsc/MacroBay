@@ -9,7 +9,7 @@
  */
 import type { McpServerTool } from '../../../../mcp/server'
 import { lookupPostWorkKey } from './generatePostTool'
-import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/capabilities/postGeneration'
+import { fallbackFinishOf, finishStateOf, getPostLookup, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/capabilities/postGeneration'
 import { ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import { beginChiefWorkLog } from '../../chiefWorkLog'
@@ -35,6 +35,21 @@ export const REPORT_FINISHED_NO_LOCATOR = '给我单号或群名（roomId 也行
 /** 收口成功但正文没取到：不假装有稿，记录里标「正文未取到」。 */
 export const REPORT_FINISHED_FALLBACK_NO_BODY = '已收口（正文未取到，记录里标了「未取到（业务侧未上报）」，没有推送）。单号：'
 export const REPORT_FINISHED_BAD_STATUS = '上报状态只能是 succeeded／failed／refused 之一。'
+
+/** §102：从 postgen 单号里取群名（`postgen:<群名>@<ISO>`）；不是这一形状就不猜。 */
+function postGroupNameOf(workKey: string): string {
+  if (!workKey.startsWith('postgen:')) return ''
+  const body = workKey.slice('postgen:'.length)
+  const at = body.lastIndexOf('@')
+  return (at > 0 ? body.slice(0, at) : body).trim()
+}
+
+/** §102：平台合成的最后兜底标识（`小道童兜底 · <ISO>`）——只作不可删的单号标识，不能当真实群名。 */
+const SYNTHETIC_FALLBACK_ROOM = /^小道童兜底 · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+function realRoomNameOf(raw: string): string {
+  const name = raw.trim()
+  return name !== '' && !SYNTHETIC_FALLBACK_ROOM.test(name) ? name : ''
+}
 
 export type ReportFinishedToolDeps = Readonly<{
   log?: LogFn
@@ -218,28 +233,47 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       }
       const live = liveOf()
       /**
-       * 找到在跑的单：显式成品优先（write 到上报里，由业务收口时按它发），否则按记录收口。
+       * §102：找到在跑的单就绑定它（显式成品也一样）：显式内容写进上报里，由业务按它发；
+       * 没显式内容按记录收口。绑定在跑单＝用它的真实 workKey／群名／roomId，绝不另造合成群记录。
        */
-      if (live.length > 0 && !hasExplicit) {
+      if (live.length > 0) {
         const workKey = live[0]!.workKey
         const first = reportGroupTaskFinished(workKey, {
           status: status as ReportedFinishStatus,
-          detail: detail === '' ? '本单结束（没说原因）' : detail
+          detail: detail === '' ? '本单结束（没说原因）' : detail,
+          ...(hasExplicit ? { post: { title: explicitTitle, body: explicitBody } } : {})
         })
-        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : orderText !== '' ? 'order' : 'latest-live', bodySource: 'record', after: first ? 'accepted' : 'duplicate' })
+        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : orderText !== '' ? 'order' : 'latest-live', bodySource: hasExplicit ? 'explicit' : 'record', after: first ? 'accepted' : 'duplicate' })
         return {
           content: [{ type: 'text' as const, text: `${REPORT_FINISHED_DONE}（${status}），记录会按这条收口。单号：${workKey}` }],
-          structuredContent: { ok: true, order: workKey, status, duplicate: !first }
+          structuredContent: { ok: true, order: workKey, status, duplicate: !first, ...(hasExplicit ? { bodySource: 'explicit' } : {}) }
         }
       }
+      /**
+       * §102 没有在跑单：从给的位置或可查工作记录取真实群名（room → order 单号/票据 → 最近 postgen 记录）。
+       * 取不到真实群名时，合成名只作最后兜底的不可删标识，并明确标 syntheticGroup。
+       */
+      const recordRoom = (() => {
+        const fromRoom = realRoomNameOf(roomText)
+        if (fromRoom !== '') return fromRoom
+        if (orderText !== '') {
+          const fromKey = realRoomNameOf(postGroupNameOf(ticketOf(orderText) ?? orderText))
+          if (fromKey !== '') return fromKey
+        }
+        // 只有完全没给位置时才取最近一条 postgen 记录；给了认不出的单号不猜成别的单。
+        if (roomText !== '' || orderText !== '') return ''
+        const latest = getPostLookup()?.recentGroups(1)[0]
+        if (latest === undefined) return ''
+        return realRoomNameOf(latest.groupName) || realRoomNameOf(postGroupNameOf(latest.workKey))
+      })()
       /**
        * 兜底之前先看业务做没做（用户 2026-12-14）：业务已收口／稿已发出／已兜底过 → 什么都不做。
        * 只有「还在跑」或「根本没有记录」才允许接手。
        */
-      const state = roomText === '' ? 'none' : finishStateOf({ roomName: roomText })
+      const state = recordRoom === '' ? 'none' : finishStateOf({ roomName: recordRoom })
       if (state === 'business-done' || state === 'delivered' || state === 'fallback-done') {
         const text = state === 'business-done' ? REPORT_FINISHED_BUSINESS_DONE : state === 'delivered' ? REPORT_FINISHED_ALREADY_DELIVERED : REPORT_FINISHED_FALLBACK_EXISTS
-        log?.('post-generation-reported-finished', { source: 'skip', state, room: roomText })
+        log?.('post-generation-reported-finished', { source: 'skip', state, room: recordRoom })
         return {
           content: [{ type: 'text' as const, text }],
           structuredContent: { ok: true, skipped: true, state, duplicate: true }
@@ -252,24 +286,25 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       let body = explicitBody
       let bodySource: 'explicit' | 'record' | 'group' | 'none' = hasExplicit ? 'explicit' : 'none'
       let groupMessages: readonly string[] | undefined
-      if (!hasExplicit && roomText !== '') {
+      if (!hasExplicit && recordRoom !== '') {
         /**
          * 群消息交给产品侧按交付标记取（2026-12-14 真机：这里以前取「最后一条消息」，
          * 正好是【标题】那一棒的候选列表，于是把候选当正文推了出去）。
          */
-        groupMessages = await roomMessagesOf(roomText)
+        groupMessages = await roomMessagesOf(recordRoom)
         if (groupMessages !== undefined && groupMessages.length > 0) {
           bodySource = 'group'
         } else {
           // 取不到整段群消息时退回旧口（单条）：只用来在完全读不到时保住既有行为，不解析。
-          const fromRoom = await lastPostOf(roomText)
+          const fromRoom = await lastPostOf(recordRoom)
           if (fromRoom !== undefined && fromRoom.trim() !== '') {
             body = fromRoom
             bodySource = 'group'
           }
         }
       }
-      const roomName = roomText !== '' ? roomText : `小道童兜底 · ${new Date(now()).toISOString()}`
+      const syntheticGroup = recordRoom === ''
+      const roomName = syntheticGroup ? `小道童兜底 · ${new Date(now()).toISOString()}` : recordRoom
       const chiefAction = beginChiefWorkLog({
         kind: 'fallbackFinish',
         workKey: `chief:fallback:${roomName}`,
@@ -278,6 +313,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       })
       const result = fallback({
         roomName,
+        ...(syntheticGroup ? { syntheticGroup: true as const } : {}),
         status: status as ReportedFinishStatus,
         detail: detail === '' ? '本单结束（没说原因）' : detail,
         body,
@@ -294,8 +330,8 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       }
       chiefAction.finish({ roomName })
       log?.('post-generation-reported-finished', {
-        source: 'fallback', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
-        bodySource, order: result.order, duplicate: result.duplicate
+        source: 'fallback', status, locate: recordRoom !== '' ? (roomText !== '' ? 'room' : orderText !== '' ? 'order' : 'record') : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
+        bodySource, order: result.order, duplicate: result.duplicate, ...(syntheticGroup ? { syntheticGroup: true } : {})
       })
       // 上报「成功」却没拼出正文才是「没有推送」；驳回／失败那一句原话本身是要给读者的（照推）。
       const text = result.duplicate
@@ -305,7 +341,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
           : REPORT_FINISHED_FALLBACK_DONE
       return {
         content: [{ type: 'text' as const, text: `${text}单号：${result.order}` }],
-        structuredContent: { ok: true, order: result.order, status, fallback: true, duplicate: result.duplicate, bodySource }
+        structuredContent: { ok: true, order: result.order, status, fallback: true, duplicate: result.duplicate, bodySource, ...(syntheticGroup ? { syntheticGroup: true } : {}) }
       }
     }
   }

@@ -10,10 +10,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   fallbackFinishOf,
+  forgetPostLookupForTest,
   forgetReportedFinishesForTest,
   reportedFinishOf,
   setFallbackFinishPort,
   setFinishStateProbe,
+  setPostLookup,
   type ExistingFinishState,
   type FallbackFinishRequest
 } from '@platform/ai/agent/capabilities/postGeneration'
@@ -25,7 +27,7 @@ import {
   createReportFinishedTool
 } from './reportFinishedTool'
 
-afterEach(() => { forgetReportedFinishesForTest(); forgetGroupTaskRoomsForTest(); setFinishStateProbe(null) })
+afterEach(() => { forgetReportedFinishesForTest(); forgetPostLookupForTest(); forgetGroupTaskRoomsForTest(); setFinishStateProbe(null) })
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
 const orderOf = (name: string) => ({ workKey: `postgen:${name}@2026-12-14T05:11:00.000Z`, stepNames: ['初判', '正文'], currentStep: '正文' })
@@ -69,13 +71,48 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(seen[0]!.title).toBe('醒醒吧，六年没动的 3,901 枚只是换了地址')
   })
 
-  it('② 显式传入 + 平台有在跑的单：写进上报里（由业务收口时按它发），不退回记录里的旧稿', async () => {
+  it('② 显式传入 + 平台有在跑的单：绑定在跑单（无 room 也走同一绑定顺序），不建合成兜底记录', async () => {
     const order = orderOf(room)
-    const tool = createReportFinishedTool({ orders: () => [order], fallback: recorder().fallback })
-    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room, title: '新标题', body: draft })
-    // 显式内容走兜底记录（不是把旧记录收口）：记录里写明由小道童兜底总结。
+    const { seen, fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [order], fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', title: '新标题', body: draft })
     expect(structured.ok).toBe(true)
     expect(structured.bodySource).toBe('explicit')
+    expect(structured.order).toBe(order.workKey)
+    expect(reportedFinishOf(order.workKey)).toMatchObject({
+      status: 'succeeded', detail: '完', post: { title: '新标题', body: draft }
+    })
+    // 绑定到在跑单，不再走兜底补一条合成群记录。
+    expect(seen).toHaveLength(0)
+  })
+
+  it('②b 显式传入 + 无在跑单但有可查工作记录：用记录的真实群名写兜底，不造合成群', async () => {
+    const { seen, fallback } = recorder()
+    const realKey = `postgen:${room}@2026-12-14T05:11:00.000Z`
+    setPostLookup({
+      latest: () => realKey,
+      byGroup: () => [{ workKey: realKey, groupName: room, at: '2026-12-14T05:11:00.000Z' }],
+      recentGroups: () => [{ workKey: realKey, groupName: room, at: '2026-12-14T05:11:00.000Z' }]
+    })
+    setFinishStateProbe(() => 'running')
+    const tool = createReportFinishedTool({ orders: () => [], ticketOf: () => undefined, fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', title: '新标题', body: draft })
+    expect(structured.ok).toBe(true)
+    expect(structured.syntheticGroup).toBeUndefined()
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.roomName).toBe(room)
+    expect(seen[0]!.syntheticGroup).toBeUndefined()
+  })
+
+  it('②c 显式传入 + 无在跑单且无记录：合成名只作最后兜底不可删标识，并明确标记 syntheticGroup', async () => {
+    const { seen, fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [], fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', title: '新标题', body: draft })
+    expect(structured.ok).toBe(true)
+    expect(structured.syntheticGroup).toBe(true)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.syntheticGroup).toBe(true)
+    expect(seen[0]!.roomName.startsWith('小道童兜底 · ')).toBe(true)
   })
 
   it('③ 不传内容、有在跑的单：按记录收口（内容来源=record）', async () => {
