@@ -84,6 +84,44 @@ describe('§9.45.4 统一证据读口', () => {
     expect(evidence.data?.invalidation).toBeTruthy()
   })
 
+  it('analysis-run 真形状：戌狗/酉鸡工作记录键 trigger:…，结论走 analysisRepository.getSummaryForRun(runId)', async () => {
+    const getSummaryForRun = vi.fn((runId: string) => runId === 'mi-ar-1' ? summaryOf() : undefined)
+    const reader = createPostAnalysisEvidenceReader({
+      analysisRepository: {
+        getRun: () => ({ id: 'mi-ar-1', status: 'succeeded', snapshotId: 'mi-es-1', snapshotHash: 'hash-abc' }),
+        getSnapshot: () => snapshotOf(),
+        getSummaryForRun
+      },
+      workLog: {
+        detail: (workKey) => ({
+          items: workKey === 'trigger:mi-ledger-mi-ar-1'
+            ? [{ workKey, detailRef: { runId: 'mi-ar-1' }, payload: { summary: '运行摘要，不是结论' } }]
+            : []
+        })
+      }
+    })
+    const evidence = await reader('analysis-run:mi-ar-1')
+    expect(getSummaryForRun).toHaveBeenCalledWith('mi-ar-1')
+    expect(evidence).toMatchObject({ status: 'ok', reason: null })
+    expect(evidence.content).toContain('实际利率升到 2.86%')
+    expect(evidence.data?.conclusion).toMatchObject({ summary: '实际利率升到 2.86%，对 BTC 偏空' })
+  })
+
+  it('analysis-run 结论读不到：getSummaryForRun 无结果且 run: 工作记录也没有 → unavailable/archive-unavailable', async () => {
+    const getSummaryForRun = vi.fn(() => undefined)
+    const reader = createPostAnalysisEvidenceReader({
+      analysisRepository: {
+        getRun: () => ({ id: 'mi-ar-1', status: 'succeeded', snapshotId: 'mi-es-1', snapshotHash: 'hash-abc' }),
+        getSnapshot: () => snapshotOf(),
+        getSummaryForRun
+      },
+      workLog: { detail: () => ({ items: [] }) }
+    })
+    const evidence = await reader('analysis-run:mi-ar-1')
+    expect(getSummaryForRun).toHaveBeenCalledTimes(1)
+    expect(evidence).toMatchObject({ status: 'unavailable', reason: 'archive-unavailable', content: null, data: null })
+  })
+
   it('analysis-run 失败态：run 缺失/未成功、snapshot 缺失、指纹不一致、结论归档读不到', async () => {
     const cases: Array<[string, PostAnalysisEvidenceReaderDeps, string, string]> = [
       ['missing', { ...depsWith(), analysisRepository: { getRun: () => undefined, getSnapshot: () => undefined } }, 'unavailable', 'not-found'],

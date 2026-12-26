@@ -172,6 +172,7 @@ function summaryOfWorkLog(detail: unknown): RecordLike | undefined {
 export type PostAnalysisEvidenceAnalysisRepositoryPort = Readonly<{
   getRun?: (id: string) => unknown
   getSnapshot?: (id: string) => unknown
+  getSummaryForRun?: (runId: string) => unknown
 }>
 
 export type PostAnalysisEvidenceWorkLogPort = Readonly<{
@@ -209,10 +210,21 @@ function readAnalysisRun(
     return failure(sourceRef, 'failed', 'snapshot-hash-mismatch', fetchedAt)
   }
   let summary: RecordLike | undefined
-  try {
-    summary = summaryOfWorkLog(deps.workLog?.detail(`run:${runId}`))
-  } catch {
-    return failure(sourceRef, 'unavailable', 'archive-unavailable', fetchedAt)
+  // §9.45.9：结论以分析仓的 getSummaryForRun(runId) 为准——戌狗/酉鸡的工作记录键是
+  // `trigger:mi-ledger-…`（只有 detailRef.runId），不能只按 `run:<runId>` 去找。
+  if (typeof deps.analysisRepository?.getSummaryForRun === 'function') {
+    try {
+      summary = asRecord(deps.analysisRepository.getSummaryForRun(runId))
+    } catch {
+      summary = undefined
+    }
+  }
+  if (summary === undefined) {
+    try {
+      summary = summaryOfWorkLog(deps.workLog?.detail(`run:${runId}`))
+    } catch {
+      summary = undefined
+    }
   }
   if (summary === undefined) return failure(sourceRef, 'unavailable', 'archive-unavailable', fetchedAt)
   const content = readableTextOf(summary, snapshot)
