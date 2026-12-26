@@ -29,8 +29,8 @@ export type NotificationDeeplinkNavigationFields = Pick<
  * 暂时没有生产者发 `productId`，这一支按验收要求先删掉；保留类型是因为壳层还要把映射传进来，
  * 真有产品级通知时再加回分支并配用例——**没有生产者的跳转分支就是假指路**。
  */
-/** 产品条目上的通知命名空间（缺省等于 productId）；deeplink 里的 productId 是命名空间的旧键。 */
-export type ProductMenuEntry = Readonly<{ productId: string; notificationNamespace?: string; routePath: string }>
+/** 产品条目上的通知命名空间（缺省等于 productId）；deeplink 里的 productId 是命名空间的旧键。hidden 页不是读者可见的一级菜单页；order 是产品声明的一级菜单顺序（第一页是产品默认落点）。 */
+export type ProductMenuEntry = Readonly<{ productId: string; notificationNamespace?: string; routePath: string; hidden?: true; order?: number }>
 
 /** 一次跳转最终落到哪里；`null` 表示这个 deeplink 没有可去的地方。 */
 export type NotificationNavigationTarget = Readonly<{
@@ -71,12 +71,20 @@ function routePathOfProduct(
   productMenuEntries: readonly ProductMenuEntry[]
 ): string | null {
   if (deeplink.productId === undefined) return null
-  // 恰好一个才跳：同一产品有多个一级菜单页时，「点哪个」是猜，猜错比不跳更糟。
+  // 隐藏页（由首页能力节点打开）不是一级菜单页，不参与判定。只认可见一级页里产品声明的第一页
+  // （order 最小且唯一）；没有顺序信息或并列第一时，「点哪个」是猜，猜错比不跳更糟。
   const candidates = productMenuEntries.filter(
-    (entry) => entry.productId === deeplink.productId
+    (entry) => entry.hidden !== true
+      && (entry.productId === deeplink.productId
       || (entry.notificationNamespace ?? entry.productId) === deeplink.productId
+      )
   )
-  return candidates.length === 1 ? candidates[0]!.routePath : null
+  if (candidates.length === 1) return candidates[0]!.routePath
+  if (candidates.length === 0) return null
+  if (!candidates.every((entry) => typeof entry.order === 'number' && Number.isFinite(entry.order))) return null
+  const first = Math.min(...candidates.map((entry) => entry.order as number))
+  const primary = candidates.filter((entry) => entry.order === first)
+  return primary.length === 1 ? primary[0]!.routePath : null
 }
 
 /**

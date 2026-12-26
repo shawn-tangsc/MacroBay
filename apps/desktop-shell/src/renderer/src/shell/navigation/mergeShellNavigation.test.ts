@@ -234,10 +234,13 @@ describe('mergeShellNavigation', () => {
   // 用真实生成产物覆盖「内置页 + 产品页」的合并结果，新增页面撞图标会在 CI 直接失败。
   it('gives every top-level menu its own icon in the real shell navigation', () => {
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
+    // 隐藏页不进侧栏/一级菜单（由首页节点按路由打开），不参与「一级菜单图标」判据；
+    // 判据只覆盖读者实际在侧栏看到的一级菜单项。
+    const visibleItems = items.filter((item) => item.hidden !== true)
     const ownerByIcon = new Map<ShellNavItem['icon'], string>()
     const collisions: string[] = []
 
-    for (const item of items) {
+    for (const item of visibleItems) {
       const owner = ownerByIcon.get(item.icon)
       if (owner !== undefined) collisions.push(`${owner} 与 ${item.label}`)
       else ownerByIcon.set(item.icon, item.label)

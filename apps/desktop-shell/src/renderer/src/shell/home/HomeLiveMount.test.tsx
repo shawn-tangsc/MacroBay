@@ -23,6 +23,11 @@ import { HomeLiveMount } from './HomeLiveMount'
 import { mountHomeScene } from './homeScene'
 import { platformText } from '../../i18n/platformText'
 
+// 首页容器自己的逻辑；产品渲染层启动模块（全量能力 UI 动态图）的加载由启动路径单独负责，
+// 不让它的模块求值耗时和首页状态机用例耦合（同 homeCapabilityEntry / homeCapabilitySurface /
+// homeReturnFocus 的现有写法）。
+vi.mock('../bootModules', () => ({ loadRendererBootModules: async () => undefined }))
+
 vi.mock('./homeScene', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./homeScene')>()
   return { ...actual, mountHomeScene: vi.fn(actual.mountHomeScene) }

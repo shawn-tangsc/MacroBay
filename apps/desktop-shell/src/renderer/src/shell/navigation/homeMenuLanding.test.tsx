@@ -12,6 +12,7 @@
  * 也会全绿——那正是这类「字段能写、没人读」最容易混过去的形状。
  */
 import { act, createElement } from 'react'
+vi.mock('../bootModules', () => ({ loadRendererBootModules: async () => undefined }))
 /**
  * 产品页换成一个轻组件：这条用例要验的是**壳层**把快照落成「带页签的宿主」，
  * 不是产品页内部长什么样。挂真实页面会把它变成两百个模块的加载时序测试——

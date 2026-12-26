@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { toWorkspacePageMenuKey } from '@platform/workspace/registry/workspacePageRegistry'
 import { productMenuEntries } from '@products/generated/shellRegistry'
 
-import { resolveNotificationNavigation } from './notificationDeeplink'
+import { visibleProductMenuEntries } from '../navigation/mergeShellNavigation'
+import { resolveNotificationNavigation, type ProductMenuEntry } from './notificationDeeplink'
 
 /**
  * 导航规则的判据是「同一份 deeplink 永远落到同一屏」。
@@ -101,6 +102,20 @@ describe('resolveNotificationNavigation', () => {
     expect(resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, two)).toBeNull()
   })
 
+  it('ignores hidden pages and uses the product first visible page when a second visible page exists', () => {
+    const entries: readonly ProductMenuEntry[] = [
+      { productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/intelligence', order: 10 },
+      { productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/kline', order: 70 },
+      { productId: 'crypto', notificationNamespace: 'market-intelligence', routePath: '/crypto/rooster', order: 65, hidden: true }
+    ]
+    expect(resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, entries)).toEqual({ navKey: '/crypto/intelligence' })
+    // 第一页并列时仍然拒绝猜。
+    expect(resolveNotificationNavigation({ pageId: 'daily-briefing', productId: 'market-intelligence' }, [
+      entries[0]!,
+      { ...entries[1]!, order: 10 }
+    ])).toBeNull()
+  })
+
   it('refuses an entity type it does not know, instead of guessing a panel', () => {
     expect(resolveNotificationNavigation({ entityType: 'mystery', entityId: 'x' }, products)).toBeNull()
   })
@@ -149,11 +164,12 @@ describe('the resolved page key exists in the registry main actually serves', ()
   const briefing = { pageId: 'daily-briefing', productId: 'market-intelligence' } as const
 
   it('lands on the route path the generator publishes, not on a hand-written key', () => {
-    const entries = productMenuEntries.filter(
+    const entries = visibleProductMenuEntries(productMenuEntries).filter(
       (entry) => (entry.notificationNamespace ?? entry.productId) === briefing.productId
     )
-    expect(entries).toHaveLength(1)
-    expect(resolveNotificationNavigation(briefing, productMenuEntries)).toEqual({ navKey: entries[0]!.routePath })
+    expect(entries.length).toBeGreaterThan(0)
+    const expected = [...entries].sort((left, right) => left.order - right.order)[0]!.routePath
+    expect(resolveNotificationNavigation(briefing, productMenuEntries)).toEqual({ navKey: expected })
   })
 
   it('agrees with the main-process menu-key rule for every generated product page', () => {

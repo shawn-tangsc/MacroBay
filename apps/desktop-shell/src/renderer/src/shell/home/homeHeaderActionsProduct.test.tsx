@@ -12,6 +12,10 @@ import { productHomeHeaderActions } from '@products/generated/shellRegistry'
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { HomeLiveMount } from './HomeLiveMount'
 
+// 产品渲染层启动模块（全量能力 UI）不属「页头动作真实加载」判据；不让它的模块求值耗时
+// 拖爆首页首载的 3 秒 waitFor（同 HomeLiveMount / homeCapabilityEntry 等用例的写法）。
+vi.mock('../bootModules', () => ({ loadRendererBootModules: async () => undefined }))
+
 // 注册表的 `load()` 在用例中会动态 import 产品页头组件；单跑冷编译要十几秒，会把 3 秒的
 // waitFor 拖爆。在用例收集期先经真实注册表预加载一遍，用例里仍断言真实加载与真实导出。
 await Promise.all(productHomeHeaderActions.map((entry) => entry.load().catch(() => undefined)))
