@@ -171,6 +171,7 @@ export {
   type PublishDailyStrategyInput,
   type PublishDailyStrategyResult
 } from './records/publishDailyStrategy'
+export type { StrategyCallCall, StrategyCallDraft } from './analysis/strategyCallShape'
 export {
   deriveDailyStrategyRevision,
   dailyStrategyAnalysisOutputOf,
