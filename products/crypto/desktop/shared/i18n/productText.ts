@@ -320,7 +320,7 @@ export const productText = {
                 'fear-greed': '寅虎 · 恐惧贪婪',
                 capital: '未羊 · 资金面',
                 'open-interest': '戌狗 · 永续持仓',
-                scheduledOpen: '酉鸡 · 开盘钟楼'
+                scheduledOpen: '酉鸡 · 跨资产策略师'
               },
               /* 丑牛四个任务的测试按钮（用户 2026-12-15）：与上面六档同一个下拉，但不是分析运行。 */
               ox: {
@@ -1972,7 +1972,7 @@ intelligenceSources: intelligenceSourcesText['zh-CN']
                 'fear-greed': 'Tiger · Fear and greed',
                 capital: 'Goat · Fund flows',
                 'open-interest': 'Dog · Perpetual positions',
-                scheduledOpen: 'Rooster · Session open'
+                scheduledOpen: 'Rooster · Cross-asset strategist'
               },
               /* Ox's four task test buttons (user, 2026-12-15): same dropdown, but not analysis runs. */
               ox: {
