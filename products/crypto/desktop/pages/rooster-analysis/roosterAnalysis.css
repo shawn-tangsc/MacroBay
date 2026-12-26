@@ -373,7 +373,7 @@
 }
 
 .rooster-call__note--bad {
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 85%, var(--text-strong));
 }
 
 .rooster-call__nocall {
@@ -757,7 +757,7 @@
 
 .rooster-banner--bad {
   border-color: var(--danger);
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 85%, var(--text-strong));
 }
 
 .rooster-history {
