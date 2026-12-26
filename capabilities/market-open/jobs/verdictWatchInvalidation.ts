@@ -201,9 +201,10 @@ export async function runInvalidationPhase(input: Readonly<{
         void publishedMs
       }
 
-      if (hit !== undefined) {
-        const levels = levelsOf(instrument)
-        const event = {
+          if (hit !== undefined) {
+            const levels = levelsOf(instrument)
+            const reading = hit.resolved.condition.kind === 'price' ? undefined : hit.resolved.condition.reading
+            const event = {
           recordId: revision.recordId,
           version: revision.version,
           instrument: instrument.instrument,
@@ -216,14 +217,14 @@ export async function runInvalidationPhase(input: Readonly<{
           observedValue: hit.capture.value,
           sourceId: hit.capture.sourceId,
           readable: {
-            'zh-CN': {
-              condition: conditionTriggerPhraseOf(hit.resolved, levels, 'zh-CN'),
-              observed: observedValueLabelOf(hit.confirmation, hit.capture.value, 'zh-CN')
-            },
-            'en-US': {
-              condition: conditionTriggerPhraseOf(hit.resolved, levels, 'en-US'),
-              observed: observedValueLabelOf(hit.confirmation, hit.capture.value, 'en-US')
-            }
+                'zh-CN': {
+                  condition: conditionTriggerPhraseOf(hit.resolved, levels, 'zh-CN'),
+                  observed: observedValueLabelOf(hit.confirmation, hit.capture.value, 'zh-CN', reading)
+                },
+                'en-US': {
+                  condition: conditionTriggerPhraseOf(hit.resolved, levels, 'en-US'),
+                  observed: observedValueLabelOf(hit.confirmation, hit.capture.value, 'en-US', reading)
+                }
           }
         }
         const writeOutcome = deps.store.appendInvalidationEvent(event)

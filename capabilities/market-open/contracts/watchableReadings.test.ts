@@ -17,6 +17,7 @@ describe('酉鸡可监听读数注册表（闭集）', () => {
       expect(entry.reader).toContain('.')
       expect(entry.confirmation).toBe('period-close')
       expect(['1h', '8h', '1d']).toContain(entry.period)
+      expect(['percent', 'usd', 'points', 'vol-points', 'percentage-points']).toContain(entry.unit)
       const key = `${entry.capability}:${entry.metric}:${entry.subject}`
       expect(keys.has(key)).toBe(false)
       keys.add(key)

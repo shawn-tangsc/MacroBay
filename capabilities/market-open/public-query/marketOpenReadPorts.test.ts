@@ -415,4 +415,47 @@ describe('market-open 读口', () => {
     expect(await marketOpenReadPorts.queryMarketOpenReadingSources({ recordId: DAY26, version: 9, refs: ['f1'] }))
       .toEqual({ state: 'missing' })
   })
+
+  it('手动重新判断状态：从分析运行行派生 running / failed + failureCode / none；只认酉鸡自己的手动运行', async () => {
+    const s = createMarketOpenVerdictStore(join(dir, `verdict-manual-${Math.random().toString(36).slice(2)}.sqlite`))
+    store = s
+    type Run = Readonly<{ triggerKey: string; status: string; queuedAt: string; moduleId?: string | null; failureCode?: string | null; failureDetailCode?: string | null }>
+    let runs: Run[] = []
+    let throwOnRuns = false
+    configureMarketOpenReadPorts({
+      store: s, now: () => '2026-12-26T03:10:00.000Z', timeZone: () => 'Asia/Shanghai',
+      repository: { listRuns: () => { if (throwOnRuns) throw new Error('analysis-repository-unavailable'); return runs } }
+    })
+    const publishedAt = '2026-12-26T00:03:00.000Z'
+    s.appendRevision(revision(DAY26, 1, {
+      scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt,
+      instruments: [instrument('btc', 'bullish', verdictExpiresAtOf(publishedAt, '24h'))]
+    }))
+    const statusOf = () => marketOpenReadPorts.queryMarketOpenManualRefreshStatus({ recordId: DAY26 })
+    expect(await statusOf()).toEqual({ state: 'available', status: 'none' })
+
+    runs = [{ triggerKey: 'manual.refresh', status: 'running', queuedAt: '2026-12-26T02:00:00.000Z' }]
+    expect(await statusOf()).toEqual({ state: 'available', status: 'running' })
+    runs = [{ triggerKey: 'manual.initial', status: 'queued', queuedAt: '2026-12-26T02:00:00.000Z' }]
+    expect(await statusOf()).toEqual({ state: 'available', status: 'running' })
+
+    runs = [{ triggerKey: 'manual.refresh', status: 'failed', failureCode: 'analysis-provider-error', queuedAt: '2026-12-26T02:00:00.000Z' }]
+    expect(await statusOf()).toEqual({ state: 'available', status: 'failed', failureCode: 'analysis-provider-error' })
+    runs = [{ triggerKey: 'manual.refresh', status: 'failed', failureDetailCode: 'analysis-timeout', queuedAt: '2026-12-26T02:00:00.000Z' }]
+    expect(await statusOf()).toEqual({ state: 'available', status: 'failed', failureCode: 'analysis-timeout' })
+    runs = [{ triggerKey: 'manual.refresh', status: 'cancelled', queuedAt: '2026-12-26T02:00:00.000Z' }]
+    expect(await statusOf()).toEqual({ state: 'available', status: 'failed', failureCode: 'cancelled' })
+    // 最新一条成功 → 不再停在上一次失败；上一日 / 别的模块 / 自动档的运行都不算。
+    runs = [
+      { triggerKey: 'manual.refresh', status: 'failed', failureCode: 'analysis-provider-error', queuedAt: '2026-12-26T01:00:00.000Z' },
+      { triggerKey: 'manual.refresh', status: 'succeeded', queuedAt: '2026-12-26T02:00:00.000Z' },
+      { triggerKey: 'schedule.daily.open', status: 'failed', failureCode: 'analysis-provider-error', queuedAt: '2026-12-26T02:01:00.000Z' },
+      { triggerKey: 'manual.refresh', status: 'failed', failureCode: 'analysis-provider-error', moduleId: 'ust-rates', queuedAt: '2026-12-26T02:02:00.000Z' },
+      { triggerKey: 'manual.refresh', status: 'failed', failureCode: 'analysis-provider-error', queuedAt: '2026-12-25T02:00:00.000Z' }
+    ]
+    expect(await statusOf()).toEqual({ state: 'available', status: 'none' })
+
+    throwOnRuns = true
+    expect(await statusOf()).toEqual({ state: 'unreadable', reasonCode: 'analysis-runs-unreadable' })
+  })
 })

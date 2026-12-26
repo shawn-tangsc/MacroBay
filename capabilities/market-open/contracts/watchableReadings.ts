@@ -12,6 +12,8 @@ export type WatchableReadingConfirmation = 'period-close'
 
 export type WatchableReadingPeriod = '8h' | '1h' | '1d'
 
+export type WatchableReadingUnit = 'percent' | 'usd' | 'points' | 'vol-points' | 'percentage-points'
+
 export type WatchableReadingLabel = Readonly<{ 'zh-CN': string; 'en-US': string }>
 
 export type WatchableReadingEntry = Readonly<{
@@ -22,6 +24,8 @@ export type WatchableReadingEntry = Readonly<{
   reader: string
   confirmation: WatchableReadingConfirmation
   period: WatchableReadingPeriod
+  /** 该读数的既有单位（读侧渲染数值用：不得裸数、不得拼内部单位枚举）。 */
+  unit: WatchableReadingUnit
   /** 读者面读数名（含主体/口径；不带内部 capability/metric/subject 键）。 */
   label: WatchableReadingLabel
 }>
@@ -32,28 +36,29 @@ const entry = (
   subject: string,
   reader: string,
   period: WatchableReadingPeriod,
+  unit: WatchableReadingUnit,
   labelZh: string,
   labelEn: string
 ): WatchableReadingEntry => Object.freeze({
-  capability, metric, subject, reader, confirmation: 'period-close' as const, period,
+  capability, metric, subject, reader, confirmation: 'period-close' as const, period, unit,
   label: Object.freeze({ 'zh-CN': labelZh, 'en-US': labelEn })
 })
 
 export const watchableReadings: readonly WatchableReadingEntry[] = Object.freeze([
-  entry('derivatives', 'funding-rate-percent', 'BTC', 'derivatives.funding-rate-percent', '8h', 'BTC 资金费率', 'BTC funding rate'),
-  entry('derivatives', 'funding-rate-percent', 'ETH', 'derivatives.funding-rate-percent', '8h', 'ETH 资金费率', 'ETH funding rate'),
-  entry('derivatives', 'open-interest-notional-usd', 'BTC', 'derivatives.open-interest-notional-usd', '1h', 'BTC 永续持仓名义额', 'BTC perpetual open interest'),
-  entry('derivatives', 'open-interest-notional-usd', 'ETH', 'derivatives.open-interest-notional-usd', '1h', 'ETH 永续持仓名义额', 'ETH perpetual open interest'),
-  entry('funds-ledger', 'etf-net-flow-usd', 'BTC', 'funds-ledger.etf-net-flow-usd', '1d', 'BTC ETF 净流入', 'BTC ETF net flow'),
-  entry('funds-ledger', 'etf-net-flow-usd', 'ETH', 'funds-ledger.etf-net-flow-usd', '1d', 'ETH ETF 净流入', 'ETH ETF net flow'),
-  entry('funds-ledger', 'current-usd', 'stablecoins', 'funds-ledger.current-usd', '1d', '稳定币总供给', 'Stablecoin total supply'),
-  entry('sentiment', 'fear-greed-index', 'market', 'sentiment.fear-greed-index', '1d', '恐惧与贪婪指数', 'Fear & Greed index'),
-  entry('sentiment', 'option-skew-risk-reversal-points', 'market', 'sentiment.option-skew-risk-reversal-points', '1d', 'BTC 期权偏斜（25Δ／30 天）', 'BTC option skew (25Δ / 30-day)'),
-  entry('macro-research', 'us-10y-yield', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期收益率', 'US 10-year Treasury yield'),
-  entry('macro-research', 'us-10y-real-yield', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期实际收益率', 'US 10-year real yield'),
-  entry('macro-research', 'us-2y-yield', 'us-treasury', 'macro-research.rates', '1d', '美债 2 年期收益率', 'US 2-year Treasury yield'),
-  entry('macro-research', 'us-10y-breakeven-inflation', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期盈亏平衡通胀', 'US 10-year breakeven inflation'),
-  entry('macro-research', 'us-10y-2y-term-spread', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期与 2 年期利差', 'US 10-year minus 2-year spread')
+  entry('derivatives', 'funding-rate-percent', 'BTC', 'derivatives.funding-rate-percent', '8h', 'percent', 'BTC 资金费率', 'BTC funding rate'),
+  entry('derivatives', 'funding-rate-percent', 'ETH', 'derivatives.funding-rate-percent', '8h', 'percent', 'ETH 资金费率', 'ETH funding rate'),
+  entry('derivatives', 'open-interest-notional-usd', 'BTC', 'derivatives.open-interest-notional-usd', '1h', 'usd', 'BTC 永续未平仓名义额', 'BTC perpetual open interest (notional)'),
+  entry('derivatives', 'open-interest-notional-usd', 'ETH', 'derivatives.open-interest-notional-usd', '1h', 'usd', 'ETH 永续未平仓名义额', 'ETH perpetual open interest (notional)'),
+  entry('funds-ledger', 'etf-net-flow-usd', 'BTC', 'funds-ledger.etf-net-flow-usd', '1d', 'usd', 'BTC 现货 ETF 净流入', 'BTC spot ETF net flow'),
+  entry('funds-ledger', 'etf-net-flow-usd', 'ETH', 'funds-ledger.etf-net-flow-usd', '1d', 'usd', 'ETH 现货 ETF 净流入', 'ETH spot ETF net flow'),
+  entry('funds-ledger', 'current-usd', 'stablecoins', 'funds-ledger.current-usd', '1d', 'usd', '稳定币总供给', 'Stablecoin total supply'),
+  entry('sentiment', 'fear-greed-index', 'market', 'sentiment.fear-greed-index', '1d', 'points', '恐惧与贪婪指数', 'Fear & Greed Index'),
+  entry('sentiment', 'option-skew-risk-reversal-points', 'market', 'sentiment.option-skew-risk-reversal-points', '1d', 'vol-points', 'BTC 期权偏斜（25Δ，30 天）', 'BTC option skew (25Δ, 30d)'),
+  entry('macro-research', 'us-10y-yield', 'us-treasury', 'macro-research.rates', '1d', 'percent', '10 年期美债收益率', '10-year Treasury yield'),
+  entry('macro-research', 'us-10y-real-yield', 'us-treasury', 'macro-research.rates', '1d', 'percent', '10 年期美债实际利率', '10-year real Treasury yield'),
+  entry('macro-research', 'us-2y-yield', 'us-treasury', 'macro-research.rates', '1d', 'percent', '2 年期美债收益率', '2-year Treasury yield'),
+  entry('macro-research', 'us-10y-breakeven-inflation', 'us-treasury', 'macro-research.rates', '1d', 'percent', '10 年期美债盈亏平衡通胀', '10-year breakeven inflation'),
+  entry('macro-research', 'us-10y-2y-term-spread', 'us-treasury', 'macro-research.rates', '1d', 'percentage-points', '10 年期与 2 年期美债利差', '10Y–2Y Treasury spread')
 ])
 
 export function watchableReadingKeyOf(entry: Pick<WatchableReadingEntry, 'capability' | 'metric' | 'subject'>): string {

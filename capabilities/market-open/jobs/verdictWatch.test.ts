@@ -891,10 +891,10 @@ describe('复判结果与失败对账', () => {
       confirmation: 'reading', observedAt: '2026-12-26T21:16:00.000Z',
       triggeredAt: '2026-12-26T21:16:00.000Z', observedValue: 4.6
     })
-    expect(events[0]?.readable?.['zh-CN'].condition).toContain('美债 10 年期收益率')
+    expect(events[0]?.readable?.['zh-CN'].condition).toContain('10 年期美债收益率')
     expect(events[0]?.readable?.['zh-CN'].condition).toContain('每日确认')
     expect(events[0]?.readable?.['zh-CN'].condition).not.toContain('macro-research')
-    expect(events[0]?.readable?.['zh-CN'].observed).toBe('读数 4.6')
+    expect(events[0]?.readable?.['zh-CN'].observed).toBe('读数 4.6%')
 
     // 发布时就已经在快照里的旧期读数（与基准同 observedAt）不算「发布后新读数」
     const hOld = harness()

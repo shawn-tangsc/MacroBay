@@ -2,7 +2,7 @@ import type { CapabilityManifest, CapabilityModuleRef } from './types'
 import type { DiscoveredCapability } from './scan'
 import type { CapabilityAnalysisRoleProjectionEntry } from '@platform/ai/analysis-run/contracts/analysisRoleProjection'
 import type { CapabilityJobRegistryEntry } from '@platform/jobs/contracts/capabilityJobs'
-import { compactPrimitiveArrays } from './renderJson'
+import { compactPrimitiveJson } from './renderJson'
 
 function normalizeDeclaration(manifest: CapabilityManifest): CapabilityManifest {
   return {
@@ -26,7 +26,7 @@ function normalizeDeclaration(manifest: CapabilityManifest): CapabilityManifest 
 
 function renderEntry(entry: DiscoveredCapability): string {
   const { capabilityId, manifest } = entry
-  const declaration = compactPrimitiveArrays(JSON.stringify(normalizeDeclaration(manifest), null, 2))
+  const declaration = compactPrimitiveJson(JSON.stringify(normalizeDeclaration(manifest), null, 2))
     .split('\n')
     .map((line, index) => (index === 0 ? line : `    ${line}`))
     .join('\n')

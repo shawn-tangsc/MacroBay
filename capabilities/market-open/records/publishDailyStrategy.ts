@@ -60,7 +60,18 @@ export async function publishDailyStrategyVerdict(input: PublishDailyStrategyInp
       store.appendReadingsBlock(derived.recordId, version, derived.readings)
       const charts = await buildFrozenChartSeries({
         asOf: derived.revision.dataCutoff,
-        instruments: derived.revision.instruments.map((instrument) => instrument.instrument)
+        instruments: derived.revision.instruments.map((instrument) => instrument.instrument),
+        priceBases: Object.fromEntries(derived.revision.instruments.map((instrument) => [
+          instrument.instrument,
+          {
+            sourceId: instrument.priceBasis.sourceId,
+            symbol: instrument.priceBasis.symbol,
+            kind: instrument.priceBasis.kind,
+            quoteCurrency: instrument.priceBasis.quoteCurrency
+          }
+        ])) as Readonly<Partial<Record<'btc' | 'eth', Readonly<{
+          sourceId: string; symbol: string; kind: 'spot' | 'perp'; quoteCurrency: string
+        }>>>>
       }).catch(() => derived.charts)
       store.appendChartSeriesBlock(derived.recordId, version, charts)
       const lateMinutes = derived.revision.manualRefresh === true

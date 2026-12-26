@@ -176,4 +176,66 @@ describe('market-open 判断记录 store', () => {
     store = createMarketOpenVerdictStore(file)
     expect(store.readRevision('r1', 1)?.version).toBe(1)
   })
+
+  it('schema v1 旧库升级到 v2：旧版本写的行照常读回，新表可用，迁移不丢数据', () => {
+    const file = join(dir, 'verdict-v1-upgrade.sqlite')
+    const recordId = 'zodiac-rooster:open08:2026-12-26'
+    const legacy = revision(recordId, 1)
+    const legacyBlock: ReadingsBlock = {
+      schemaVersion: 1, asOf: '2026-12-25T23:55:00.000Z',
+      domains: [{ domain: 'macro', state: 'available', items: [] }]
+    }
+    const raw = openSqliteDatabase(file)
+    raw.exec(`
+      create table market_open_revisions (
+        record_id text not null, version integer not null, slot_key text not null,
+        scheduled_for text not null, published_at text not null, data_cutoff text not null,
+        payload_json text not null, primary key (record_id, version)
+      );
+      create table market_open_revision_blocks (
+        record_id text not null, version integer not null, kind text not null, payload_json text not null,
+        primary key (record_id, version, kind)
+      );
+      create table market_open_invalidation_events (
+        record_id text not null, version integer not null, instrument text not null, horizon text not null,
+        condition_index integer not null, payload_json text not null,
+        primary key (record_id, version, instrument, horizon, condition_index)
+      );
+      create table market_open_invalidation_checks (
+        record_id text not null, version integer not null, instrument text not null, horizon text not null,
+        condition_index integer not null, checked_at text not null, payload_json text not null,
+        primary key (record_id, version, instrument, horizon, condition_index)
+      );
+      create table market_open_intraday_anomalies (
+        anomaly_id text not null primary key, record_id text not null, version integer not null,
+        rule_id text not null, rule_version text not null, asset text not null, trigger_key text not null,
+        dedupe_key text not null unique, created_at text not null, review_id text, payload_json text not null
+      );
+      create table market_open_intraday_reviews (
+        review_id text not null primary key, record_id text not null, version integer not null,
+        trigger_key text not null, asset_scope text not null, created_at text not null, payload_json text not null
+      );
+    `)
+    raw.prepare(
+      `insert into market_open_revisions
+       (record_id, version, slot_key, scheduled_for, published_at, data_cutoff, payload_json)
+       values (?, ?, ?, ?, ?, ?, ?)`
+    ).run(recordId, 1, legacy.slotKey, legacy.scheduledFor, legacy.publishedAt, legacy.dataCutoff, JSON.stringify(legacy))
+    raw.prepare(
+      'insert into market_open_revision_blocks (record_id, version, kind, payload_json) values (?, ?, ?, ?)'
+    ).run(recordId, 1, 'readings', JSON.stringify(legacyBlock))
+    raw.exec('pragma user_version = 1')
+    raw.close()
+
+    store = createMarketOpenVerdictStore(file)
+    expect(store.readRevision(recordId, 1)?.version).toBe(1)
+    expect(store.readReadingsBlock(recordId, 1)?.asOf).toBe(legacyBlock.asOf)
+    expect(store.readIntradayWatchStatusOutcome(recordId, 1)).toEqual({ state: 'missing' })
+    expect(store.saveIntradayWatchStatus({
+      recordId, version: 1, checkedAt: '2026-12-26T01:00:00.000Z', uncheckedCategories: ['news']
+    })).toBe('inserted')
+    expect(store.readIntradayWatchStatusOutcome(recordId, 1)).toMatchObject({
+      state: 'available', status: { checkedAt: '2026-12-26T01:00:00.000Z' }
+    })
+  })
 })

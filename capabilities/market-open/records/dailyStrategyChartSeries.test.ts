@@ -197,4 +197,52 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
     expect(block.series.find((entry) => entry.key === 'dvol-btc-7d')?.points.map((point) => point.value)).toEqual([55, 57])
     expect(block.series.find((entry) => entry.key === 'dvol-eth-7d')?.points.map((point) => point.value)).toEqual([60, 62])
   })
+
+  it('每条序列带原主 owner / sourceId / observedAt；价格序列按这一版同源价基取数并冻结 priceBasis', async () => {
+    const seen: unknown[] = []
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: ['btc'],
+      priceBases: { btc: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp', quoteCurrency: 'USDT' } },
+      readPorts: lookupOf({
+        'market-watch': {
+          readPriceSeries: (request: { priceBasis?: unknown; instrument?: string; range?: string }) => {
+            seen.push(request)
+            return {
+              ok: true,
+              points: [
+                { at: '2026-12-25T23:00:00.000Z', close: 90000 },
+                { at: '2026-12-26T00:00:00.000Z', close: 91000 }
+              ],
+              priceBasis: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp' },
+              range: request.range
+            }
+          },
+          readIndexPriceSeries: () => ({
+            ok: true, instrument: 'index', indexSource: 'real', proxy: false, symbol: 'USTEC',
+            sourceId: 'realmarketapi-market', range: '7d', asOf: AS_OF,
+            points: [{ at: '2026-12-26T00:00:00.000Z', close: 21560.2 }]
+          })
+        },
+        'derivatives': {},
+        'funds-ledger': {},
+        'sentiment': {}
+      })
+    })
+    expect(seen[0]).toMatchObject({
+      instrument: 'btc', range: '24h',
+      priceBasis: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp' }
+    })
+    expect(block.series.find((entry) => entry.key === 'btc-24h')).toMatchObject({
+      state: 'available', owner: 'market-watch', sourceId: 'binance-futures-positioning', observedAt: AS_OF,
+      priceBasis: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp' }
+    })
+    expect(block.series.find((entry) => entry.key === 'ndx-7d')).toMatchObject({
+      owner: 'market-watch', sourceId: 'realmarketapi-market', observedAt: AS_OF
+    })
+    expect(block.series.find((entry) => entry.key === 'funding-btc-7d')).toMatchObject({
+      state: 'missing', owner: 'derivatives'
+    })
+    expect(block.series.find((entry) => entry.key === 'feargreed-30d')).toMatchObject({ owner: 'sentiment' })
+    expect(block.series.find((entry) => entry.key === 'etf-btc-20d')).toMatchObject({ owner: 'funds-ledger' })
+  })
 })

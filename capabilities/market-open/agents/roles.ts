@@ -1,5 +1,5 @@
 /**
- * 酉鸡（开盘钟楼）的 agent 声明：1 位主代理人，没有常驻小弟。
+ * 酉鸡（跨资产策略师）的 agent 声明：1 位主代理人，没有常驻小弟。
  *
  * **纯数据**：不 import 任何实现、不读环境、不做判断——`capability.manifest.ts` 是数据入口。
  * 角色行在本包 `agents/roles.ts` 维护，manifest 经 `agentDeclarationFromRole` 投影；
@@ -22,14 +22,14 @@ export const marketOpenAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     en: "Rooster",
     agentId: "zodiac-rooster",
     color: "lime",
-    title: "酉鸡 · 开盘钟楼",
+    title: "酉鸡 · 跨资产策略师",
     beastAge: 330,
     formAge: 30,
     heightCm: 145,
-    moduleName: "开盘钟楼",
-    moduleNameEn: "Market bell",
-    description: "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。",
-    skillIds: ["session-open-skill-v2", "intraday-review-skill-v1", "plain-speech-skill-v1"],
+    moduleName: "跨资产策略师",
+    moduleNameEn: "Cross-asset strategist",
+    description: "每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户。",
+    skillIds: ["daily-strategy-skill-v1", "intraday-review-skill-v1", "plain-speech-skill-v1"],
     tools: ["get_cross_asset_snapshot", "get_market_analysis_context", "get_macro_market_snapshot", "query_macro_calendar", "get_latest_conclusion", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
     order: "1000"
   })

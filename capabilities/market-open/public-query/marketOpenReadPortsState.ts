@@ -7,6 +7,7 @@ export type MarketOpenSlotRun = Readonly<{
   triggerKey: string
   status: string
   queuedAt: string
+  moduleId?: string | null
   failureCode?: string | null
   failureDetailCode?: string | null
 }>

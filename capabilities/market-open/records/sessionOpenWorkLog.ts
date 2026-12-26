@@ -11,7 +11,7 @@ import { isScheduledSlotTriggerKey } from '@capabilities/shared-contracts'
  * 2. **不裁句、不改写**：模型写了什么就搬什么，两句就是两行（殿上那格本来就两行截断）；
  * 3. 两段都没有就写一句点名窗口的缺口，不拿「运行状态」冒充盘口读数，也不编。
  *
- * 摘要的字数与窗口口径在 skill 里（`capabilities/market-open/skills/session-open/SKILL.md`），代码只搬事实，
+ * 摘要的字数与窗口口径在 skill 里（`capabilities/market-open/skills/daily-strategy/SKILL.md`），代码只搬事实，
  * 不按措辞判对错。
  */
 

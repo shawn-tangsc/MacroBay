@@ -1,5 +1,5 @@
 /**
- * market-open（酉鸡 · 开盘钟楼）的能力包声明（设计 §11.5 / §4 #10）。
+ * market-open（酉鸡 · 跨资产策略师）的能力包声明（设计 §11.5 / §4 #10）。
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
@@ -38,11 +38,11 @@ export type MarketOpenCapabilityManifest = Readonly<{
 export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketOpenRuntime' }) }),
   id: 'market-open',
-  version: 8,
-  name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
+  version: 9,
+  name: Object.freeze({ 'zh-CN': '跨资产策略师', 'en-US': 'Cross-asset strategist' }),
   summary: Object.freeze({
-    'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
-    'en-US': 'The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do.'
+    'zh-CN': '每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户。',
+    'en-US': 'A daily 08:00 24-hour call for BTC and ETH; no orders, no account access.'
   }),
   // 酉鸡新档：宏观利率/美元黄金/政策路径（macro-research）、同源价与共享币种配置（event-trade）、
   // 新闻确认（intelligence，盘中异动 R4 后续用）。intelligence 已拆掉对 market-open 的旧依赖，无环。

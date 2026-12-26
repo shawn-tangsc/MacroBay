@@ -2,7 +2,8 @@
  * 酉鸡读口：今日 08:00 槽位状态（从 marketOpenReadPorts 抽出，行为不变）。
  */
 import { marketOpenRecordIdOf } from '../contracts/verdictRecord'
-import { dailyOpenInstantOfLocalDay } from '../jobs/dailyOpenSlot'
+import { dailyOpenInstantFor, dailyOpenInstantOfLocalDay } from '../jobs/dailyOpenSlot'
+import { slotDedupeDay } from '../jobs/sessionSlotCoverage'
 import { marketOpenSchedulePolicy } from '../jobs/sessionSlotSchedule'
 import { MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY } from '../contracts/triggerKeys'
 import { horizon24hOf, type MarketOpenSlotStatus } from './marketOpenReadPortsModel'
@@ -25,7 +26,12 @@ export async function queryMarketOpenSlotStatus(input: Readonly<{ from: string; 
     const timeZone = readPortTimeZone()
     const nowIso = readPortNow()
     const nowMs = Date.parse(nowIso)
-    const runs = readPortRuns()
+    let runs: readonly import('./marketOpenReadPortsState').MarketOpenSlotRun[]
+    try {
+      runs = readPortRuns()
+    } catch {
+      return { state: 'unreadable', reasonCode: 'analysis-runs-unreadable' }
+    }
     const dailyRuns = runs.filter((run) => run.triggerKey === MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY)
     const localDays = new Map<string, { year: number; month: number; day: number }>()
     for (let ms = fromMs - 2 * 86_400_000; ms <= toMs + 2 * 86_400_000; ms += 86_400_000) {
@@ -91,4 +97,42 @@ export async function queryMarketOpenSlotStatus(input: Readonly<{ from: string; 
     }
     slots.sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor))
     return { state: 'available', slots }
+ }
+
+/**
+ * 手动重新判断的当前运行态：只认酉鸡自己的手动运行行（`manual.refresh` / `manual.initial`，不带模块），
+ * 按触发时刻所在读者本地日映射到 `zodiac-rooster:open08:<UTC 日>`；最新一条决定 running / failed / none。
+ * 读不到运行行（分析仓尚未登记/抛错）返回 `unreadable`，不当成「没有在跑」。
+ */
+export async function queryMarketOpenManualRefreshStatus(input: Readonly<{ recordId: string }>): Promise<
+    | { state: 'available'; status: 'running' | 'failed' | 'none'; failureCode?: string }
+    | { state: 'unreadable'; reasonCode: string }
+  > {
+    const store = readPortStore()
+    if (store === undefined) return UNREADABLE_MISSING_STORE
+    const timeZone = readPortTimeZone()
+    let runs: readonly import('./marketOpenReadPortsState').MarketOpenSlotRun[]
+    try {
+      runs = readPortRuns()
+    } catch {
+      return { state: 'unreadable', reasonCode: 'analysis-runs-unreadable' }
+    }
+    const matching = runs
+      .filter((run) => (run.triggerKey === 'manual.refresh' || run.triggerKey === 'manual.initial')
+        && (run.moduleId === undefined || run.moduleId === null || run.moduleId === ''))
+      .filter((run) => {
+        const slot = dailyOpenInstantFor(run.queuedAt, timeZone)
+        return slot !== null && marketOpenRecordIdOf(slotDedupeDay(slot.at)) === input.recordId
+      })
+      .sort((left, right) => Date.parse(left.queuedAt) - Date.parse(right.queuedAt))
+    const latest = matching[matching.length - 1]
+    if (latest === undefined) return { state: 'available', status: 'none' }
+    if (latest.status === 'queued' || latest.status === 'running') return { state: 'available', status: 'running' }
+    if (latest.status === 'succeeded') return { state: 'available', status: 'none' }
+    return {
+      state: 'available',
+      status: 'failed',
+      failureCode: latest.failureCode ?? latest.failureDetailCode
+        ?? (latest.status === 'failed' ? 'analysis-failed' : latest.status)
+    }
  }

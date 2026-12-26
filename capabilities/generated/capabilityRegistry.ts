@@ -9,18 +9,12 @@ export const capabilityRegistry = [
     declaration: {
       "id": "briefing",
       "version": 7,
-      "name": {
-        "zh-CN": "日报社",
-        "en-US": "Daily briefing"
-      },
+      "name": { "zh-CN": "日报社", "en-US": "Daily briefing" },
       "dependsOn": ["funds-ledger"],
       "settings": [
         {
           "id": "daily-briefing",
-          "title": {
-            "zh-CN": "日报设置",
-            "en-US": "Brief settings"
-          },
+          "title": { "zh-CN": "日报设置", "en-US": "Brief settings" },
           "component": "./settings/DailyBriefingSettingsPanel.tsx"
         }
       ],
@@ -28,14 +22,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rabbit",
           "role": "lead",
-          "title": {
-            "zh-CN": "卯兔",
-            "en-US": "Rabbit"
-          },
-          "roleTitle": {
-            "zh-CN": "日报社",
-            "en-US": "Daily briefing"
-          },
+          "title": { "zh-CN": "卯兔", "en-US": "Rabbit" },
+          "roleTitle": { "zh-CN": "日报社", "en-US": "Daily briefing" },
           "displayTitle": "卯兔 · 日报社",
           "color": "rose",
           "order": 400,
@@ -48,16 +36,11 @@ export const capabilityRegistry = [
       "windowEntries": [
         {
           "id": "briefing-poster",
-          "component": {
-            "module": "./ui/page/BriefingPosterEntry.tsx",
-            "export": "BriefingPosterEntry"
-          }
+          "component": { "module": "./ui/page/BriefingPosterEntry.tsx", "export": "BriefingPosterEntry" }
         }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.dailyBriefing"
-        }
+        { "id": "market-intelligence.dailyBriefing" }
       ]
     }
   },
@@ -66,18 +49,12 @@ export const capabilityRegistry = [
     declaration: {
       "id": "derivatives",
       "version": 9,
-      "name": {
-        "zh-CN": "合约赌坊",
-        "en-US": "Contract desk"
-      },
+      "name": { "zh-CN": "合约赌坊", "en-US": "Contract desk" },
       "dependsOn": ["market-watch", "funds-ledger", "event-watch"],
       "settings": [
         {
           "id": "contract-sources",
-          "title": {
-            "zh-CN": "合约数据源",
-            "en-US": "Contract data sources"
-          },
+          "title": { "zh-CN": "合约数据源", "en-US": "Contract data sources" },
           "component": "./settings/DerivativesSourcesSettings.tsx",
           "sources": ["binance-futures-positioning", "0xrouter-futures-long-short-ratio", "0xrouter-futures-liquidation-map"]
         }
@@ -86,14 +63,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-dog",
           "role": "lead",
-          "title": {
-            "zh-CN": "戌狗",
-            "en-US": "Dog"
-          },
-          "roleTitle": {
-            "zh-CN": "合约赌坊",
-            "en-US": "Contract desk"
-          },
+          "title": { "zh-CN": "戌狗", "en-US": "Dog" },
+          "roleTitle": { "zh-CN": "合约赌坊", "en-US": "Contract desk" },
           "displayTitle": "戌狗 · 合约赌坊",
           "color": "teal",
           "order": 1100,
@@ -108,108 +79,47 @@ export const capabilityRegistry = [
         {
           "id": "get_open_interest_history",
           "access": "public",
-          "tool": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "openInterestHistoryTool"
-          },
-          "handler": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "handleGetOpenInterestHistory"
-          }
+          "tool": { "module": "./tools/dashboardFactTools.ts", "export": "openInterestHistoryTool" },
+          "handler": { "module": "./tools/dashboardFactTools.ts", "export": "handleGetOpenInterestHistory" }
         },
         {
           "id": "get_funding_rate_history",
           "access": "public",
-          "tool": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "fundingRateHistoryTool"
-          },
-          "handler": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "handleGetFundingRateHistory"
-          }
+          "tool": { "module": "./tools/dashboardFactTools.ts", "export": "fundingRateHistoryTool" },
+          "handler": { "module": "./tools/dashboardFactTools.ts", "export": "handleGetFundingRateHistory" }
         },
-        {
-          "id": "query_funding_rate_history",
-          "access": "public"
-        },
-        {
-          "id": "query_open_interest_history",
-          "access": "public"
-        },
-        {
-          "id": "query_long_short_ratio",
-          "access": "public"
-        },
-        {
-          "id": "query_liquidation_map_reference",
-          "access": "public"
-        },
-        {
-          "id": "query_footprint_density",
-          "access": "public"
-        },
-        {
-          "id": "query_cockpit_readings",
-          "access": "public"
-        },
-        {
-          "id": "query_cockpit_extras",
-          "access": "public"
-        },
-        {
-          "id": "query_futures_crowding_snapshot",
-          "access": "public"
-        }
+        { "id": "query_funding_rate_history", "access": "public" },
+        { "id": "query_open_interest_history", "access": "public" },
+        { "id": "query_long_short_ratio", "access": "public" },
+        { "id": "query_liquidation_map_reference", "access": "public" },
+        { "id": "query_footprint_density", "access": "public" },
+        { "id": "query_cockpit_readings", "access": "public" },
+        { "id": "query_cockpit_extras", "access": "public" },
+        { "id": "query_futures_crowding_snapshot", "access": "public" }
       ],
       "cards": [
-        {
-          "id": "contract-cockpit",
-          "component": "./ui/cockpit/CockpitCard"
-        },
-        {
-          "id": "perpetual-positioning",
-          "component": "./ui/positioning/PositioningPanel"
-        }
+        { "id": "contract-cockpit", "component": "./ui/cockpit/CockpitCard" },
+        { "id": "perpetual-positioning", "component": "./ui/positioning/PositioningPanel" }
       ],
       "surfaces": [
         {
           "id": "contract-cockpit-drawer",
           "kind": "drawer",
-          "title": {
-            "zh-CN": "戌狗 · 合约驾驶舱",
-            "en-US": "Dog · Contract Cockpit"
-          },
+          "title": { "zh-CN": "戌狗 · 合约驾驶舱", "en-US": "Dog · Contract Cockpit" },
           "component": "./ui/cockpit/detail/DogDetailDrawer",
           "primary": true
         }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.collect-futures-crowding-ratio"
-        },
-        {
-          "id": "market-intelligence.collect-futures-crowding-footprint"
-        },
-        {
-          "id": "market-intelligence.collect-futures-crowding-liquidation"
-        },
-        {
-          "id": "market-intelligence.positioning-signals"
-        }
+        { "id": "market-intelligence.collect-futures-crowding-ratio" },
+        { "id": "market-intelligence.collect-futures-crowding-footprint" },
+        { "id": "market-intelligence.collect-futures-crowding-liquidation" },
+        { "id": "market-intelligence.positioning-signals" }
       ],
-      "texts": {
-        "module": "./i18n/index.ts"
-      },
+      "texts": { "module": "./i18n/index.ts" },
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "derivativesAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "derivativesAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "derivativesAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "derivativesAnalysisHooksSwitch" }
       }
     }
   },
@@ -218,20 +128,12 @@ export const capabilityRegistry = [
     declaration: {
       "id": "event-trade",
       "version": 1,
-      "name": {
-        "zh-CN": "事件交易",
-        "en-US": "Event trade"
-      },
-      "summary": {
-        "zh-CN": "事件窗口里的纸面判断：事件工作与判断记录、止损与等确认监听、到期核对与复盘、评分；不下单、不读账户。",
-        "en-US": "Paper judgments around event windows: event work and trade records, stop and wait-for monitoring, expiry checks and reviews, scoring; places no orders and reads no accounts."
-      },
+      "name": { "zh-CN": "事件交易", "en-US": "Event trade" },
+      "summary": { "zh-CN": "事件窗口里的纸面判断：事件工作与判断记录、止损与等确认监听、到期核对与复盘、评分；不下单、不读账户。", "en-US": "Paper judgments around event windows: event work and trade records, stop and wait-for monitoring, expiry checks and reviews, scoring; places no orders and reads no accounts." },
       "dependsOn": ["market-watch", "derivatives", "event-watch", "intelligence", "macro-research"],
       "agents": [],
       "jobs": [
-        {
-          "id": "event-trade.workSweep"
-        }
+        { "id": "event-trade.workSweep" }
       ]
     }
   },
@@ -240,27 +142,18 @@ export const capabilityRegistry = [
     declaration: {
       "id": "event-watch",
       "version": 6,
-      "name": {
-        "zh-CN": "事件监听台",
-        "en-US": "Event Watch"
-      },
+      "name": { "zh-CN": "事件监听台", "en-US": "Event Watch" },
       "dependsOn": [],
       "settings": [
         {
           "id": "calendar-sources",
-          "title": {
-            "zh-CN": "日历源项配置",
-            "en-US": "Calendar source settings"
-          },
+          "title": { "zh-CN": "日历源项配置", "en-US": "Calendar source settings" },
           "component": "./settings/CalendarSourcesSettings",
           "sources": ["macro-calendar-fed", "macro-calendar-bea", "macro-calendar-bls", "macro-calendar-narwhal-economic-data", "macro-calendar-narwhal-financial-events", "macro-calendar-narwhal-central-bank-activities", "macro-calendar-0xrouter-economic-data", "macro-calendar-0xrouter-financial-events", "macro-calendar-0xrouter-central-bank-activities"]
         },
         {
           "id": "calendar-reminder",
-          "title": {
-            "zh-CN": "日历提醒",
-            "en-US": "Calendar reminders"
-          },
+          "title": { "zh-CN": "日历提醒", "en-US": "Calendar reminders" },
           "component": "./settings/CalendarReminderSettings"
         }
       ],
@@ -268,14 +161,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-ox",
           "role": "lead",
-          "title": {
-            "zh-CN": "丑牛",
-            "en-US": "Ox"
-          },
-          "roleTitle": {
-            "zh-CN": "事件监听台",
-            "en-US": "Event desk"
-          },
+          "title": { "zh-CN": "丑牛", "en-US": "Ox" },
+          "roleTitle": { "zh-CN": "事件监听台", "en-US": "Event desk" },
           "displayTitle": "丑牛 · 事件监听台",
           "color": "orange",
           "order": 200,
@@ -288,10 +175,7 @@ export const capabilityRegistry = [
           "id": "ox-division-fetcher",
           "role": "deputy",
           "owner": "zodiac-ox",
-          "title": {
-            "zh-CN": "铁角",
-            "en-US": "Tiejiao"
-          },
+          "title": { "zh-CN": "铁角", "en-US": "Tiejiao" },
           "displayTitle": "铁角 · 取证",
           "color": "orange",
           "order": 801,
@@ -308,10 +192,7 @@ export const capabilityRegistry = [
           "id": "ox-division-checker",
           "role": "deputy",
           "owner": "zodiac-ox",
-          "title": {
-            "zh-CN": "弯角",
-            "en-US": "Wanjiao"
-          },
+          "title": { "zh-CN": "弯角", "en-US": "Wanjiao" },
           "displayTitle": "弯角 · 校验",
           "color": "orange",
           "order": 802,
@@ -328,120 +209,59 @@ export const capabilityRegistry = [
         {
           "id": "query_macro_calendar",
           "access": "public",
-          "tool": {
-            "module": "./tools/calendarCapabilities.ts",
-            "export": "queryMacroCalendarTool"
-          },
-          "handler": {
-            "module": "./tools/calendarToolHandlers.ts",
-            "export": "handleQueryMacroCalendarTool"
-          }
+          "tool": { "module": "./tools/calendarCapabilities.ts", "export": "queryMacroCalendarTool" },
+          "handler": { "module": "./tools/calendarToolHandlers.ts", "export": "handleQueryMacroCalendarTool" }
         },
         {
           "id": "search_release_value",
           "access": "public",
-          "tool": {
-            "module": "./tools/releaseLookupCapability.ts",
-            "export": "searchReleaseValueTool"
-          },
-          "handler": {
-            "module": "./tools/searchReleaseValueToolHandler.ts",
-            "export": "handleSearchReleaseValueTool"
-          }
+          "tool": { "module": "./tools/releaseLookupCapability.ts", "export": "searchReleaseValueTool" },
+          "handler": { "module": "./tools/searchReleaseValueToolHandler.ts", "export": "handleSearchReleaseValueTool" }
         }
       ],
       "internalTools": [
         {
           "id": "get_calendar_state",
           "access": "internal",
-          "tool": {
-            "module": "./tools/calendarCapabilities.ts",
-            "export": "getCalendarStateTool"
-          },
-          "handler": {
-            "module": "./tools/calendarToolHandlers.ts",
-            "export": "handleGetCalendarStateTool"
-          }
+          "tool": { "module": "./tools/calendarCapabilities.ts", "export": "getCalendarStateTool" },
+          "handler": { "module": "./tools/calendarToolHandlers.ts", "export": "handleGetCalendarStateTool" }
         },
         {
           "id": "operate_macro_calendar",
           "access": "internal",
-          "tool": {
-            "module": "./tools/calendarCapabilities.ts",
-            "export": "operateMacroCalendarTool"
-          },
-          "handler": {
-            "module": "./tools/calendarToolHandlers.ts",
-            "export": "handleOperateMacroCalendarTool"
-          }
+          "tool": { "module": "./tools/calendarCapabilities.ts", "export": "operateMacroCalendarTool" },
+          "handler": { "module": "./tools/calendarToolHandlers.ts", "export": "handleOperateMacroCalendarTool" }
         }
       ],
       "cards": [
-        {
-          "id": "market-calendar",
-          "component": "./ui/calendar/MarketCalendarCard"
-        }
+        { "id": "market-calendar", "component": "./ui/calendar/MarketCalendarCard" }
       ],
       "surfaces": [
-        {
-          "id": "calendar-event-detail",
-          "kind": "drawer"
-        },
+        { "id": "calendar-event-detail", "kind": "drawer" },
         {
           "id": "ox-workbench",
           "kind": "drawer",
-          "title": {
-            "zh-CN": "丑牛 · 事件工作台",
-            "en-US": "Ox · Event Workbench"
-          },
+          "title": { "zh-CN": "丑牛 · 事件工作台", "en-US": "Ox · Event Workbench" },
           "component": "./ui/workbench/OxWorkbenchSurface",
           "primary": true
         }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.calendarReleaseAnalysis"
-        },
-        {
-          "id": "market-intelligence.calendar-event-reminder"
-        },
-        {
-          "id": "market-intelligence.calendar-integrity-audit"
-        },
-        {
-          "id": "market-intelligence.refreshNarwhalCalendarTick.automatic"
-        },
-        {
-          "id": "market-intelligence.refreshNarwhalCalendarSweep.automatic"
-        },
-        {
-          "id": "market-intelligence.refreshNarwhalHolidays.automatic"
-        },
-        {
-          "id": "market-intelligence.refreshBeaOfficialReleases.schedule"
-        },
-        {
-          "id": "market-intelligence.syncBlsScheduleAndValues.automatic"
-        },
-        {
-          "id": "market-intelligence.refreshMarketCalendar.automatic.economic-data"
-        },
-        {
-          "id": "market-intelligence.refreshMarketCalendar.automatic.financial-events"
-        },
-        {
-          "id": "market-intelligence.refreshMarketCalendar.automatic.central-bank-activities"
-        }
+        { "id": "market-intelligence.calendarReleaseAnalysis" },
+        { "id": "market-intelligence.calendar-event-reminder" },
+        { "id": "market-intelligence.calendar-integrity-audit" },
+        { "id": "market-intelligence.refreshNarwhalCalendarTick.automatic" },
+        { "id": "market-intelligence.refreshNarwhalCalendarSweep.automatic" },
+        { "id": "market-intelligence.refreshNarwhalHolidays.automatic" },
+        { "id": "market-intelligence.refreshBeaOfficialReleases.schedule" },
+        { "id": "market-intelligence.syncBlsScheduleAndValues.automatic" },
+        { "id": "market-intelligence.refreshMarketCalendar.automatic.economic-data" },
+        { "id": "market-intelligence.refreshMarketCalendar.automatic.financial-events" },
+        { "id": "market-intelligence.refreshMarketCalendar.automatic.central-bank-activities" }
       ],
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "eventWatchAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "eventWatchAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "eventWatchAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "eventWatchAnalysisHooksSwitch" }
       }
     }
   },
@@ -450,18 +270,12 @@ export const capabilityRegistry = [
     declaration: {
       "id": "funds-ledger",
       "version": 9,
-      "name": {
-        "zh-CN": "资金账房",
-        "en-US": "Funds ledger"
-      },
+      "name": { "zh-CN": "资金账房", "en-US": "Funds ledger" },
       "dependsOn": ["event-watch", "market-watch"],
       "settings": [
         {
           "id": "capital",
-          "title": {
-            "zh-CN": "资金面",
-            "en-US": "Capital"
-          },
+          "title": { "zh-CN": "资金面", "en-US": "Capital" },
           "component": "./settings/CapitalSourceSettings.tsx",
           "sources": ["defillama-stablecoins", "cryptoetf-etf-flows", "0xrouter-aggregate-provider"]
         }
@@ -470,14 +284,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-goat",
           "role": "lead",
-          "title": {
-            "zh-CN": "未羊",
-            "en-US": "Goat"
-          },
-          "roleTitle": {
-            "zh-CN": "资金账房",
-            "en-US": "Funds ledger"
-          },
+          "title": { "zh-CN": "未羊", "en-US": "Goat" },
+          "roleTitle": { "zh-CN": "资金账房", "en-US": "Funds ledger" },
           "displayTitle": "未羊 · 资金账房",
           "color": "yellow",
           "order": 800,
@@ -491,47 +299,27 @@ export const capabilityRegistry = [
         {
           "id": "queryCapitalConditionsSnapshot",
           "access": "public",
-          "handler": {
-            "module": "./public-query/capitalConditionsReadPorts.ts",
-            "export": "queryCapitalConditionsSnapshot"
-          }
+          "handler": { "module": "./public-query/capitalConditionsReadPorts.ts", "export": "queryCapitalConditionsSnapshot" }
         }
       ],
       "internalTools": [
         {
           "id": "get_capital_conditions_snapshot",
           "access": "internal",
-          "tool": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "capitalConditionsTool"
-          },
-          "handler": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "handleGetCapitalConditionsSnapshot"
-          }
+          "tool": { "module": "./tools/dashboardFactTools.ts", "export": "capitalConditionsTool" },
+          "handler": { "module": "./tools/dashboardFactTools.ts", "export": "handleGetCapitalConditionsSnapshot" }
         }
       ],
       "cards": [
         {
           "id": "capital-conditions",
-          "component": {
-            "module": "./ui/CapitalConditionsPanel.tsx",
-            "export": "CapitalConditionsPanel"
-          }
+          "component": { "module": "./ui/CapitalConditionsPanel.tsx", "export": "CapitalConditionsPanel" }
         }
       ],
-      "texts": {
-        "module": "./i18n/index.ts"
-      },
+      "texts": { "module": "./i18n/index.ts" },
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "fundsLedgerAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "fundsLedgerAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "fundsLedgerAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "fundsLedgerAnalysisHooksSwitch" }
       }
     }
   },
@@ -540,35 +328,23 @@ export const capabilityRegistry = [
     declaration: {
       "id": "intelligence",
       "version": 11,
-      "name": {
-        "zh-CN": "情报黑市",
-        "en-US": "Intelligence"
-      },
+      "name": { "zh-CN": "情报黑市", "en-US": "Intelligence" },
       "dependsOn": ["briefing", "sentiment", "funds-ledger", "derivatives", "market-watch", "event-watch"],
       "settings": [
         {
           "id": "news-sources",
-          "title": {
-            "zh-CN": "舆情源项配置",
-            "en-US": "News source settings"
-          },
+          "title": { "zh-CN": "舆情源项配置", "en-US": "News source settings" },
           "component": "./settings/NewsSourcesSettings",
           "sources": ["sec-rss", "coindesk-rss", "binance-announcements", "binance-square-news", "okx-latest-announcements", "federal-reserve-rss", "cftc-rss", "x-articles"]
         },
         {
           "id": "content-processing",
-          "title": {
-            "zh-CN": "内容处理",
-            "en-US": "Content processing"
-          },
+          "title": { "zh-CN": "内容处理", "en-US": "Content processing" },
           "component": "./settings/ProcessingSettingsPanel"
         },
         {
           "id": "interest-profile",
-          "title": {
-            "zh-CN": "关注方向",
-            "en-US": "Topics you follow"
-          },
+          "title": { "zh-CN": "关注方向", "en-US": "Topics you follow" },
           "component": "./settings/InterestProfileSettings"
         }
       ],
@@ -576,14 +352,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-monkey",
           "role": "lead",
-          "title": {
-            "zh-CN": "申猴",
-            "en-US": "Monkey"
-          },
-          "roleTitle": {
-            "zh-CN": "情报黑市",
-            "en-US": "Intelligence"
-          },
+          "title": { "zh-CN": "申猴", "en-US": "Monkey" },
+          "roleTitle": { "zh-CN": "情报黑市", "en-US": "Intelligence" },
           "displayTitle": "申猴 · 情报黑市",
           "color": "violet",
           "order": 900,
@@ -596,14 +366,8 @@ export const capabilityRegistry = [
           "id": "zodiac-monkey-fetch",
           "role": "deputy",
           "owner": "zodiac-monkey",
-          "title": {
-            "zh-CN": "青尾",
-            "en-US": "Qingwei"
-          },
-          "roleTitle": {
-            "zh-CN": "取数",
-            "en-US": "Fetch"
-          },
+          "title": { "zh-CN": "青尾", "en-US": "Qingwei" },
+          "roleTitle": { "zh-CN": "取数", "en-US": "Fetch" },
           "displayTitle": "青尾 · 取数",
           "color": "violet",
           "order": 901,
@@ -621,14 +385,8 @@ export const capabilityRegistry = [
           "id": "zodiac-monkey-digest",
           "role": "deputy",
           "owner": "zodiac-monkey",
-          "title": {
-            "zh-CN": "墨尾",
-            "en-US": "Mowei"
-          },
-          "roleTitle": {
-            "zh-CN": "提炼",
-            "en-US": "Distill"
-          },
+          "title": { "zh-CN": "墨尾", "en-US": "Mowei" },
+          "roleTitle": { "zh-CN": "提炼", "en-US": "Distill" },
           "displayTitle": "墨尾 · 提炼",
           "color": "violet",
           "order": 902,
@@ -645,14 +403,8 @@ export const capabilityRegistry = [
           "id": "zodiac-monkey-news-a",
           "role": "deputy",
           "owner": "zodiac-monkey",
-          "title": {
-            "zh-CN": "白尾",
-            "en-US": "Baiwei"
-          },
-          "roleTitle": {
-            "zh-CN": "新闻分析",
-            "en-US": "News analysis"
-          },
+          "title": { "zh-CN": "白尾", "en-US": "Baiwei" },
+          "roleTitle": { "zh-CN": "新闻分析", "en-US": "News analysis" },
           "displayTitle": "白尾 · 新闻分析",
           "color": "violet",
           "order": 903,
@@ -669,14 +421,8 @@ export const capabilityRegistry = [
           "id": "zodiac-monkey-news-b",
           "role": "deputy",
           "owner": "zodiac-monkey",
-          "title": {
-            "zh-CN": "朱尾",
-            "en-US": "Zhuwei"
-          },
-          "roleTitle": {
-            "zh-CN": "新闻分析",
-            "en-US": "News analysis"
-          },
+          "title": { "zh-CN": "朱尾", "en-US": "Zhuwei" },
+          "roleTitle": { "zh-CN": "新闻分析", "en-US": "News analysis" },
           "displayTitle": "朱尾 · 新闻分析",
           "color": "violet",
           "order": 904,
@@ -694,282 +440,140 @@ export const capabilityRegistry = [
         {
           "id": "get_square_hot_topics",
           "access": "public",
-          "tool": {
-            "module": "./tools/squareHotTopicsTool.ts",
-            "export": "squareHotTopicsTool"
-          },
-          "handler": {
-            "module": "./square-hot-topics/squareHotTopicsTool.ts",
-            "export": "handleGetSquareHotTopics"
-          }
+          "tool": { "module": "./tools/squareHotTopicsTool.ts", "export": "squareHotTopicsTool" },
+          "handler": { "module": "./square-hot-topics/squareHotTopicsTool.ts", "export": "handleGetSquareHotTopics" }
         },
         {
           "id": "explain_figure",
           "access": "public",
-          "tool": {
-            "module": "./tools/explainFigure.ts",
-            "export": "explainFigureTool"
-          },
-          "handler": {
-            "module": "./tools/explainFigure.ts",
-            "export": "handleExplainFigure"
-          }
+          "tool": { "module": "./tools/explainFigure.ts", "export": "explainFigureTool" },
+          "handler": { "module": "./tools/explainFigure.ts", "export": "handleExplainFigure" }
         },
         {
           "id": "get_daily_pulse",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceReadTools.ts",
-            "export": "dailyPulseTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceReadTools.ts",
-            "export": "handleGetDailyPulseTool"
-          }
+          "tool": { "module": "./tools/intelligenceReadTools.ts", "export": "dailyPulseTool" },
+          "handler": { "module": "./tools/intelligenceReadTools.ts", "export": "handleGetDailyPulseTool" }
         },
         {
           "id": "get_evidence_excerpt",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "evidenceExcerptTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "handleGetEvidenceExcerptTool"
-          }
+          "tool": { "module": "./tools/intelligenceQueryTools.ts", "export": "evidenceExcerptTool" },
+          "handler": { "module": "./tools/intelligenceQueryTools.ts", "export": "handleGetEvidenceExcerptTool" }
         },
         {
           "id": "get_intelligence_timeline",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceReadTools.ts",
-            "export": "intelligenceTimelineTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceReadTools.ts",
-            "export": "handleGetIntelligenceTimelineTool"
-          }
+          "tool": { "module": "./tools/intelligenceReadTools.ts", "export": "intelligenceTimelineTool" },
+          "handler": { "module": "./tools/intelligenceReadTools.ts", "export": "handleGetIntelligenceTimelineTool" }
         },
         {
           "id": "get_latest_conclusion",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceReadTools.ts",
-            "export": "latestConclusionTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceReadTools.ts",
-            "export": "handleGetLatestConclusionTool"
-          }
+          "tool": { "module": "./tools/intelligenceReadTools.ts", "export": "latestConclusionTool" },
+          "handler": { "module": "./tools/intelligenceReadTools.ts", "export": "handleGetLatestConclusionTool" }
         },
         {
           "id": "get_news_material",
           "access": "public",
-          "tool": {
-            "module": "./tools/newsTools.ts",
-            "export": "newsMaterialTool"
-          },
-          "handler": {
-            "module": "./tools/newsTools.ts",
-            "export": "handleGetNewsMaterial"
-          }
+          "tool": { "module": "./tools/newsTools.ts", "export": "newsMaterialTool" },
+          "handler": { "module": "./tools/newsTools.ts", "export": "handleGetNewsMaterial" }
         },
         {
           "id": "get_blogger_posts",
           "access": "public",
-          "tool": {
-            "module": "./tools/bloggerPostsTool.ts",
-            "export": "bloggerPostsTool"
-          },
-          "handler": {
-            "module": "./tools/bloggerPostsTool.ts",
-            "export": "handleGetBloggerPosts"
-          }
+          "tool": { "module": "./tools/bloggerPostsTool.ts", "export": "bloggerPostsTool" },
+          "handler": { "module": "./tools/bloggerPostsTool.ts", "export": "handleGetBloggerPosts" }
         },
         {
           "id": "get_news_sentiment_item",
           "access": "public",
-          "tool": {
-            "module": "./tools/newsTools.ts",
-            "export": "newsSentimentItemTool"
-          },
-          "handler": {
-            "module": "./tools/newsTools.ts",
-            "export": "handleGetNewsSentimentItem"
-          }
+          "tool": { "module": "./tools/newsTools.ts", "export": "newsSentimentItemTool" },
+          "handler": { "module": "./tools/newsTools.ts", "export": "handleGetNewsSentimentItem" }
         },
         {
           "id": "get_source_health",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "sourceHealthTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "handleGetSourceHealthTool"
-          }
+          "tool": { "module": "./tools/intelligenceQueryTools.ts", "export": "sourceHealthTool" },
+          "handler": { "module": "./tools/intelligenceQueryTools.ts", "export": "handleGetSourceHealthTool" }
         },
         {
           "id": "query_impact_timeline",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "queryImpactTimelineTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "handleQueryImpactTimelineTool"
-          }
+          "tool": { "module": "./tools/intelligenceQueryTools.ts", "export": "queryImpactTimelineTool" },
+          "handler": { "module": "./tools/intelligenceQueryTools.ts", "export": "handleQueryImpactTimelineTool" }
         },
         {
           "id": "query_news_sentiment",
           "access": "public",
-          "tool": {
-            "module": "./tools/newsTools.ts",
-            "export": "queryNewsSentimentTool"
-          },
-          "handler": {
-            "module": "./tools/newsTools.ts",
-            "export": "handleQueryNewsSentiment"
-          }
+          "tool": { "module": "./tools/newsTools.ts", "export": "queryNewsSentimentTool" },
+          "handler": { "module": "./tools/newsTools.ts", "export": "handleQueryNewsSentiment" }
         },
         {
           "id": "query_related_events",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "queryRelatedEventsTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceQueryTools.ts",
-            "export": "handleQueryRelatedEventsTool"
-          }
+          "tool": { "module": "./tools/intelligenceQueryTools.ts", "export": "queryRelatedEventsTool" },
+          "handler": { "module": "./tools/intelligenceQueryTools.ts", "export": "handleQueryRelatedEventsTool" }
         },
         {
           "id": "get_operations_health",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "operationsHealthTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "handleGetOperationsHealthTool"
-          }
+          "tool": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "operationsHealthTool" },
+          "handler": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "handleGetOperationsHealthTool" }
         },
         {
           "id": "list_intelligence_sources",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "listSourcesTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "handleListIntelligenceSourcesTool"
-          }
+          "tool": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "listSourcesTool" },
+          "handler": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "handleListIntelligenceSourcesTool" }
         },
         {
           "id": "get_source_detail",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "sourceDetailTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "handleGetSourceDetailTool"
-          }
+          "tool": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "sourceDetailTool" },
+          "handler": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "handleGetSourceDetailTool" }
         },
         {
           "id": "get_translation_status",
           "access": "public",
-          "tool": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "translationStatusTool"
-          },
-          "handler": {
-            "module": "./tools/intelligenceSourceOpsTools.ts",
-            "export": "handleGetTranslationStatusTool"
-          }
+          "tool": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "translationStatusTool" },
+          "handler": { "module": "./tools/intelligenceSourceOpsTools.ts", "export": "handleGetTranslationStatusTool" }
         },
         {
           "id": "describe_intelligence_capabilities",
           "access": "public",
-          "tool": {
-            "module": "./tools/describeCapabilitiesTool.ts",
-            "export": "describeCapabilitiesTool"
-          },
-          "handler": {
-            "module": "./tools/describeCapabilitiesTool.ts",
-            "export": "handleDescribeIntelligenceCapabilitiesTool"
-          }
+          "tool": { "module": "./tools/describeCapabilitiesTool.ts", "export": "describeCapabilitiesTool" },
+          "handler": { "module": "./tools/describeCapabilitiesTool.ts", "export": "handleDescribeIntelligenceCapabilitiesTool" }
         }
       ],
       "cards": [
-        {
-          "id": "news-sentiment",
-          "component": "./ui/news-sentiment/NewsSentimentCard"
-        }
+        { "id": "news-sentiment", "component": "./ui/news-sentiment/NewsSentimentCard" }
       ],
       "surfaces": [
         {
           "id": "bazaar",
           "kind": "drawer",
-          "title": {
-            "zh-CN": "申猴 · 情报黑市",
-            "en-US": "Monkey · Intelligence Bazaar"
-          },
+          "title": { "zh-CN": "申猴 · 情报黑市", "en-US": "Monkey · Intelligence Bazaar" },
           "component": "./ui/bazaar/BazaarSurface",
           "primary": true
         }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.collectSquareHotTopics"
-        },
-        {
-          "id": "market-intelligence.enrichNewsDocuments"
-        },
-        {
-          "id": "market-intelligence.scoreNewsSentiment"
-        },
-        {
-          "id": "market-intelligence.sweepNewsAnalysisDispatch"
-        },
-        {
-          "id": "market-intelligence.sendMonkeyDailyDigest"
-        },
-        {
-          "id": "market-intelligence.judgeBloggerPostValue"
-        },
-        {
-          "id": "market-intelligence.notifyBloggerHighGrowth"
-        },
-        {
-          "id": "market-intelligence.assessChangedItems"
-        },
-        {
-          "id": "market-intelligence.refreshSentimentAggregates"
-        },
-        {
-          "id": "market-intelligence.reevaluateClusters"
-        },
-        {
-          "id": "market-intelligence.reevaluateSentimentScopes"
-        }
+        { "id": "market-intelligence.collectSquareHotTopics" },
+        { "id": "market-intelligence.enrichNewsDocuments" },
+        { "id": "market-intelligence.scoreNewsSentiment" },
+        { "id": "market-intelligence.sweepNewsAnalysisDispatch" },
+        { "id": "market-intelligence.sendMonkeyDailyDigest" },
+        { "id": "market-intelligence.judgeBloggerPostValue" },
+        { "id": "market-intelligence.notifyBloggerHighGrowth" },
+        { "id": "market-intelligence.assessChangedItems" },
+        { "id": "market-intelligence.refreshSentimentAggregates" },
+        { "id": "market-intelligence.reevaluateClusters" },
+        { "id": "market-intelligence.reevaluateSentimentScopes" }
       ],
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "intelligenceAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "intelligenceAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "intelligenceAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "intelligenceAnalysisHooksSwitch" }
       }
     }
   },
@@ -978,26 +582,17 @@ export const capabilityRegistry = [
     declaration: {
       "id": "macro-research",
       "version": 5,
-      "name": {
-        "zh-CN": "宏观研究所",
-        "en-US": "Macro research"
-      },
+      "name": { "zh-CN": "宏观研究所", "en-US": "Macro research" },
       "dependsOn": ["briefing", "derivatives", "event-watch", "funds-ledger", "intelligence", "market-watch", "sentiment"],
       "settings": [
         {
           "id": "core-indicators",
-          "title": {
-            "zh-CN": "核心指标",
-            "en-US": "Core indicators"
-          },
+          "title": { "zh-CN": "核心指标", "en-US": "Core indicators" },
           "component": "./settings/CoreIndicatorsSourcesSettings.tsx"
         },
         {
           "id": "policy-treasury-sources",
-          "title": {
-            "zh-CN": "利率与美债数据源",
-            "en-US": "Policy path and Treasury data sources"
-          },
+          "title": { "zh-CN": "利率与美债数据源", "en-US": "Policy path and Treasury data sources" },
           "component": "./settings/MacroSourceCellsSettings.tsx",
           "sources": ["policy-path-market", "fred-rates-liquidity"]
         }
@@ -1006,14 +601,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-dragon",
           "role": "lead",
-          "title": {
-            "zh-CN": "辰龙",
-            "en-US": "Dragon"
-          },
-          "roleTitle": {
-            "zh-CN": "宏观研究所",
-            "en-US": "Macro research"
-          },
+          "title": { "zh-CN": "辰龙", "en-US": "Dragon" },
+          "roleTitle": { "zh-CN": "宏观研究所", "en-US": "Macro research" },
           "displayTitle": "辰龙 · 宏观研究所",
           "color": "periwinkle",
           "order": 500,
@@ -1027,74 +616,37 @@ export const capabilityRegistry = [
         {
           "id": "get_macro_rates_snapshot",
           "access": "public",
-          "tool": {
-            "module": "./tools/macroRatesSnapshotTool.ts",
-            "export": "macroRatesSnapshotTool"
-          },
-          "handler": {
-            "module": "./tools/macroRatesSnapshotTool.ts",
-            "export": "handleGetMacroRatesSnapshot"
-          }
+          "tool": { "module": "./tools/macroRatesSnapshotTool.ts", "export": "macroRatesSnapshotTool" },
+          "handler": { "module": "./tools/macroRatesSnapshotTool.ts", "export": "handleGetMacroRatesSnapshot" }
         },
         {
           "id": "get_policy_path",
           "access": "public",
-          "tool": {
-            "module": "./tools/policyPathTool.ts",
-            "export": "policyPathTool"
-          },
-          "handler": {
-            "module": "./tools/policyPathTool.ts",
-            "export": "handleGetPolicyPath"
-          }
+          "tool": { "module": "./tools/policyPathTool.ts", "export": "policyPathTool" },
+          "handler": { "module": "./tools/policyPathTool.ts", "export": "handleGetPolicyPath" }
         }
       ],
       "cards": [
-        {
-          "id": "macro-indicator-cards",
-          "component": "./ui/macro-indicator/IndicatorCards"
-        },
-        {
-          "id": "policy-path-card",
-          "component": "./ui/policy-path/PolicyPathCard"
-        }
+        { "id": "macro-indicator-cards", "component": "./ui/macro-indicator/IndicatorCards" },
+        { "id": "policy-path-card", "component": "./ui/policy-path/PolicyPathCard" }
       ],
       "surfaces": [
-        {
-          "id": "macro-indicator-drawer",
-          "kind": "drawer",
-          "primary": true
-        },
+        { "id": "macro-indicator-drawer", "kind": "drawer", "primary": true },
         {
           "id": "policy-path-drawer",
           "kind": "drawer",
-          "title": {
-            "zh-CN": "辰龙 · 利率路径",
-            "en-US": "Dragon · Policy Path"
-          },
+          "title": { "zh-CN": "辰龙 · 利率路径", "en-US": "Dragon · Policy Path" },
           "component": "./ui/policy-path/PolicyPathSurface"
         }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.dailyMacroAnalysis"
-        },
-        {
-          "id": "market-intelligence.collect-policy-path"
-        }
+        { "id": "market-intelligence.dailyMacroAnalysis" },
+        { "id": "market-intelligence.collect-policy-path" }
       ],
-      "texts": {
-        "module": "./i18n/index.ts"
-      },
+      "texts": { "module": "./i18n/index.ts" },
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "macroResearchAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "macroResearchAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "macroResearchAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "macroResearchAnalysisHooksSwitch" }
       }
     }
   },
@@ -1102,54 +654,32 @@ export const capabilityRegistry = [
     id: "market-open",
     declaration: {
       "id": "market-open",
-      "version": 8,
-      "name": {
-        "zh-CN": "开盘钟楼",
-        "en-US": "Market bell"
-      },
-      "summary": {
-        "zh-CN": "三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。",
-        "en-US": "The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do."
-      },
+      "version": 9,
+      "name": { "zh-CN": "跨资产策略师", "en-US": "Cross-asset strategist" },
+      "summary": { "zh-CN": "每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户。", "en-US": "A daily 08:00 24-hour call for BTC and ETH; no orders, no account access." },
       "dependsOn": ["briefing", "market-watch", "derivatives", "funds-ledger", "sentiment", "event-watch", "macro-research", "event-trade", "intelligence"],
       "agents": [
         {
           "id": "zodiac-rooster",
           "role": "lead",
-          "title": {
-            "zh-CN": "酉鸡",
-            "en-US": "Rooster"
-          },
-          "roleTitle": {
-            "zh-CN": "开盘钟楼",
-            "en-US": "Market bell"
-          },
-          "displayTitle": "酉鸡 · 开盘钟楼",
+          "title": { "zh-CN": "酉鸡", "en-US": "Rooster" },
+          "roleTitle": { "zh-CN": "跨资产策略师", "en-US": "Cross-asset strategist" },
+          "displayTitle": "酉鸡 · 跨资产策略师",
           "color": "lime",
           "order": 1000,
           "persona": "./agents/persona.ts",
-          "skills": ["session-open", "intraday-review", "plain-speech"],
+          "skills": ["daily-strategy", "intraday-review", "plain-speech"],
           "tools": ["get_cross_asset_snapshot", "get_market_analysis_context", "get_macro_market_snapshot", "query_macro_calendar", "get_latest_conclusion", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
-          "description": "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。"
+          "description": "每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户。"
         }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.analysisSessionSlots"
-        },
-        {
-          "id": "market-intelligence.marketOpenVerdictWatch"
-        }
+        { "id": "market-intelligence.analysisSessionSlots" },
+        { "id": "market-intelligence.marketOpenVerdictWatch" }
       ],
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "marketOpenAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "marketOpenAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "marketOpenAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "marketOpenAnalysisHooksSwitch" }
       }
     }
   },
@@ -1158,18 +688,12 @@ export const capabilityRegistry = [
     declaration: {
       "id": "market-watch",
       "version": 11,
-      "name": {
-        "zh-CN": "行情观察台",
-        "en-US": "Market watch"
-      },
+      "name": { "zh-CN": "行情观察台", "en-US": "Market watch" },
       "dependsOn": ["event-watch"],
       "settings": [
         {
           "id": "quotes",
-          "title": {
-            "zh-CN": "行情源项",
-            "en-US": "Market quote sources"
-          },
+          "title": { "zh-CN": "行情源项", "en-US": "Market quote sources" },
           "component": "./settings/QuotesSourceSettings.tsx",
           "sources": ["realmarketapi-market", "twelve-data-market", "binance-xau-futures", "binance-xau-spot"]
         }
@@ -1178,14 +702,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rat",
           "role": "lead",
-          "title": {
-            "zh-CN": "子鼠",
-            "en-US": "Rat"
-          },
-          "roleTitle": {
-            "zh-CN": "行情观察台",
-            "en-US": "Market watch"
-          },
+          "title": { "zh-CN": "子鼠", "en-US": "Rat" },
+          "roleTitle": { "zh-CN": "行情观察台", "en-US": "Market watch" },
           "displayTitle": "子鼠 · 行情观察台",
           "color": "sky",
           "order": 100,
@@ -1199,182 +717,97 @@ export const capabilityRegistry = [
         {
           "id": "get_cross_asset_snapshot",
           "access": "public",
-          "tool": {
-            "module": "./tools/crossAssetSnapshotTool.ts",
-            "export": "crossAssetSnapshotTool"
-          },
-          "handler": {
-            "module": "./tools/marketWatchToolHandlers.ts",
-            "export": "handleGetCrossAssetSnapshotTool"
-          }
+          "tool": { "module": "./tools/crossAssetSnapshotTool.ts", "export": "crossAssetSnapshotTool" },
+          "handler": { "module": "./tools/marketWatchToolHandlers.ts", "export": "handleGetCrossAssetSnapshotTool" }
         },
         {
           "id": "get_market_analysis_context",
           "access": "public",
-          "tool": {
-            "module": "./tools/marketAnalysisContextTool.ts",
-            "export": "marketAnalysisContextTool"
-          },
-          "handler": {
-            "module": "./tools/marketWatchToolHandlers.ts",
-            "export": "handleGetMarketAnalysisContextTool"
-          }
+          "tool": { "module": "./tools/marketAnalysisContextTool.ts", "export": "marketAnalysisContextTool" },
+          "handler": { "module": "./tools/marketWatchToolHandlers.ts", "export": "handleGetMarketAnalysisContextTool" }
         },
         {
           "id": "get_price_candles",
           "access": "public",
-          "tool": {
-            "module": "./tools/priceCandlesTool.ts",
-            "export": "priceCandlesTool"
-          },
-          "handler": {
-            "module": "./tools/priceCandlesTool.ts",
-            "export": "handleGetPriceCandles"
-          }
+          "tool": { "module": "./tools/priceCandlesTool.ts", "export": "priceCandlesTool" },
+          "handler": { "module": "./tools/priceCandlesTool.ts", "export": "handleGetPriceCandles" }
         },
         {
           "id": "get_market_quote",
           "access": "public",
-          "tool": {
-            "module": "./tools/marketQuoteTool.ts",
-            "export": "marketQuoteTool"
-          },
-          "handler": {
-            "module": "./tools/marketQuoteTool.ts",
-            "export": "handleGetMarketQuote"
-          }
+          "tool": { "module": "./tools/marketQuoteTool.ts", "export": "marketQuoteTool" },
+          "handler": { "module": "./tools/marketQuoteTool.ts", "export": "handleGetMarketQuote" }
         },
         {
           "id": "get_dashboard_feed_status",
           "access": "public",
-          "tool": {
-            "module": "./tools/dashboardFeedStatusTool.ts",
-            "export": "dashboardFeedStatusTool"
-          },
-          "handler": {
-            "module": "./tools/dashboardFeedStatusTool.ts",
-            "export": "handleGetDashboardFeedStatus"
-          }
+          "tool": { "module": "./tools/dashboardFeedStatusTool.ts", "export": "dashboardFeedStatusTool" },
+          "handler": { "module": "./tools/dashboardFeedStatusTool.ts", "export": "handleGetDashboardFeedStatus" }
         },
         {
           "id": "get_macro_market_snapshot",
           "access": "public",
-          "tool": {
-            "module": "./tools/macroMarketSnapshotTool.ts",
-            "export": "macroMarketSnapshotTool"
-          },
-          "handler": {
-            "module": "./tools/macroMarketSnapshotTool.ts",
-            "export": "handleGetMacroMarketSnapshot"
-          }
+          "tool": { "module": "./tools/macroMarketSnapshotTool.ts", "export": "macroMarketSnapshotTool" },
+          "handler": { "module": "./tools/macroMarketSnapshotTool.ts", "export": "handleGetMacroMarketSnapshot" }
         },
         {
           "id": "queryCrossAssetSnapshot",
           "access": "public",
-          "handler": {
-            "module": "./public-query/marketWatchReadPorts.ts",
-            "export": "queryCrossAssetSnapshot"
-          }
+          "handler": { "module": "./public-query/marketWatchReadPorts.ts", "export": "queryCrossAssetSnapshot" }
         },
         {
           "id": "getCrossAssetQueryFailure",
           "access": "public",
-          "handler": {
-            "module": "./public-query/marketWatchReadPorts.ts",
-            "export": "getCrossAssetQueryFailure"
-          }
+          "handler": { "module": "./public-query/marketWatchReadPorts.ts", "export": "getCrossAssetQueryFailure" }
         },
         {
           "id": "queryMarketDivergence",
           "access": "public",
-          "handler": {
-            "module": "./public-query/marketWatchReadPorts.ts",
-            "export": "queryMarketDivergence"
-          }
+          "handler": { "module": "./public-query/marketWatchReadPorts.ts", "export": "queryMarketDivergence" }
         },
         {
           "id": "queryUsEquityQuote",
           "access": "public",
-          "handler": {
-            "module": "./public-query/marketWatchReadPorts.ts",
-            "export": "queryUsEquityQuote"
-          }
+          "handler": { "module": "./public-query/marketWatchReadPorts.ts", "export": "queryUsEquityQuote" }
         },
         {
           "id": "queryMacroMarketSnapshot",
           "access": "public",
-          "handler": {
-            "module": "./public-query/marketWatchReadPorts.ts",
-            "export": "queryMacroMarketSnapshot"
-          }
+          "handler": { "module": "./public-query/marketWatchReadPorts.ts", "export": "queryMacroMarketSnapshot" }
         },
         {
           "id": "dashboardFeedStatus",
           "access": "public",
-          "handler": {
-            "module": "./public-query/marketWatchReadPorts.ts",
-            "export": "dashboardFeedStatus"
-          }
+          "handler": { "module": "./public-query/marketWatchReadPorts.ts", "export": "dashboardFeedStatus" }
         }
       ],
       "internalTools": [
         {
           "id": "configure_cross_asset_interface",
           "access": "internal",
-          "tool": {
-            "module": "./tools/crossAssetWriteTool.ts",
-            "export": "configureCrossAssetInterfaceTool"
-          },
-          "handler": {
-            "module": "./tools/marketWatchToolHandlers.ts",
-            "export": "handleConfigureCrossAssetInterfaceTool"
-          }
+          "tool": { "module": "./tools/crossAssetWriteTool.ts", "export": "configureCrossAssetInterfaceTool" },
+          "handler": { "module": "./tools/marketWatchToolHandlers.ts", "export": "handleConfigureCrossAssetInterfaceTool" }
         },
         {
           "id": "get_market_divergence",
           "access": "internal",
-          "tool": {
-            "module": "./tools/marketDivergenceTool.ts",
-            "export": "marketDivergenceTool"
-          },
-          "handler": {
-            "module": "./tools/marketDivergenceTool.ts",
-            "export": "handleGetMarketDivergence"
-          }
+          "tool": { "module": "./tools/marketDivergenceTool.ts", "export": "marketDivergenceTool" },
+          "handler": { "module": "./tools/marketDivergenceTool.ts", "export": "handleGetMarketDivergence" }
         }
       ],
       "cards": [
-        {
-          "id": "cross-asset-observation",
-          "component": "./ui/CrossAssetObservationPanel"
-        }
+        { "id": "cross-asset-observation", "component": "./ui/CrossAssetObservationPanel" }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.marketStateWeekly"
-        },
-        {
-          "id": "market-intelligence.retain-market-candles"
-        },
-        {
-          "id": "market-intelligence.collect-market-kline"
-        },
-        {
-          "id": "market-intelligence.retain-market-kline-candles"
-        }
+        { "id": "market-intelligence.marketStateWeekly" },
+        { "id": "market-intelligence.retain-market-candles" },
+        { "id": "market-intelligence.collect-market-kline" },
+        { "id": "market-intelligence.retain-market-kline-candles" }
       ],
-      "texts": {
-        "module": "./i18n/index.ts"
-      },
+      "texts": { "module": "./i18n/index.ts" },
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "marketWatchAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "marketWatchAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "marketWatchAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "marketWatchAnalysisHooksSwitch" }
       }
     }
   },
@@ -1383,22 +816,13 @@ export const capabilityRegistry = [
     declaration: {
       "id": "retrospect",
       "version": 8,
-      "name": {
-        "zh-CN": "持仓复盘台",
-        "en-US": "Position review desk"
-      },
-      "summary": {
-        "zh-CN": "只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。",
-        "en-US": "Read-only access to the reader's own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades."
-      },
+      "name": { "zh-CN": "持仓复盘台", "en-US": "Position review desk" },
+      "summary": { "zh-CN": "只读接入读者自己的交易所账户（币安、OKX），查看当前持仓与敞口、进行中与已平仓交易，并对单笔已平仓交易做复盘；不交易。", "en-US": "Read-only access to the reader's own exchange accounts (Binance, OKX): current positions and exposure, open and closed trades, and a review of a single closed trade; never trades." },
       "dependsOn": [],
       "settings": [
         {
           "id": "exchange-connections",
-          "title": {
-            "zh-CN": "交易所账户与同步",
-            "en-US": "Exchange accounts and sync"
-          },
+          "title": { "zh-CN": "交易所账户与同步", "en-US": "Exchange accounts and sync" },
           "component": "./settings/ExchangeConnectionPanel.tsx"
         }
       ],
@@ -1406,14 +830,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-horse",
           "role": "lead",
-          "title": {
-            "zh-CN": "午马",
-            "en-US": "Horse"
-          },
-          "roleTitle": {
-            "zh-CN": "持仓复盘",
-            "en-US": "Position review"
-          },
+          "title": { "zh-CN": "午马", "en-US": "Horse" },
+          "roleTitle": { "zh-CN": "持仓复盘", "en-US": "Position review" },
           "displayTitle": "午马 · 持仓复盘台",
           "color": "brown",
           "order": 700,
@@ -1427,10 +845,7 @@ export const capabilityRegistry = [
         {
           "id": "portfolio-cockpit",
           "kind": "drawer",
-          "title": {
-            "zh-CN": "午马 · 持仓复盘",
-            "en-US": "Horse · Position review"
-          },
+          "title": { "zh-CN": "午马 · 持仓复盘", "en-US": "Horse · Position review" },
           "component": "./ui/portfolio/PortfolioDrawer",
           "primary": true,
           "data": {
@@ -1439,22 +854,12 @@ export const capabilityRegistry = [
         }
       ],
       "jobs": [
-        {
-          "id": "retrospect.snapshot-refresh"
-        },
-        {
-          "id": "retrospect.trade-sync"
-        },
-        {
-          "id": "retrospect.trade-reconcile"
-        },
-        {
-          "id": "retrospect.retention-prune"
-        }
+        { "id": "retrospect.snapshot-refresh" },
+        { "id": "retrospect.trade-sync" },
+        { "id": "retrospect.trade-reconcile" },
+        { "id": "retrospect.retention-prune" }
       ],
-      "texts": {
-        "module": "./i18n/index.ts"
-      }
+      "texts": { "module": "./i18n/index.ts" }
     }
   },
   {
@@ -1462,18 +867,12 @@ export const capabilityRegistry = [
     declaration: {
       "id": "sentiment",
       "version": 4,
-      "name": {
-        "zh-CN": "情绪交易所",
-        "en-US": "Sentiment exchange"
-      },
+      "name": { "zh-CN": "情绪交易所", "en-US": "Sentiment exchange" },
       "dependsOn": ["market-watch", "derivatives", "funds-ledger", "event-watch"],
       "settings": [
         {
           "id": "fear-greed-sources",
-          "title": {
-            "zh-CN": "恐惧与防跌溢价",
-            "en-US": "Fear & Greed and Downside Premium"
-          },
+          "title": { "zh-CN": "恐惧与防跌溢价", "en-US": "Fear & Greed and Downside Premium" },
           "component": "./settings/FearGreedSourcesSettings.tsx",
           "sources": ["alternative-fear-greed", "deribit-options"]
         }
@@ -1482,14 +881,8 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-tiger",
           "role": "lead",
-          "title": {
-            "zh-CN": "寅虎",
-            "en-US": "Tiger"
-          },
-          "roleTitle": {
-            "zh-CN": "情绪交易所",
-            "en-US": "Sentiment exchange"
-          },
+          "title": { "zh-CN": "寅虎", "en-US": "Tiger" },
+          "roleTitle": { "zh-CN": "情绪交易所", "en-US": "Sentiment exchange" },
           "displayTitle": "寅虎 · 情绪交易所",
           "color": "red",
           "order": 300,
@@ -1503,100 +896,53 @@ export const capabilityRegistry = [
         {
           "id": "query_sentiment_snapshot",
           "access": "public",
-          "tool": {
-            "module": "./tools/sentimentQueryTools.ts",
-            "export": "querySentimentSnapshotTool"
-          },
-          "handler": {
-            "module": "./tools/sentimentQueryTools.ts",
-            "export": "handleQuerySentimentSnapshot"
-          }
+          "tool": { "module": "./tools/sentimentQueryTools.ts", "export": "querySentimentSnapshotTool" },
+          "handler": { "module": "./tools/sentimentQueryTools.ts", "export": "handleQuerySentimentSnapshot" }
         },
         {
           "id": "query_sentiment_series",
           "access": "public",
-          "tool": {
-            "module": "./tools/sentimentQueryTools.ts",
-            "export": "querySentimentSeriesTool"
-          },
-          "handler": {
-            "module": "./tools/sentimentQueryTools.ts",
-            "export": "handleQuerySentimentSeries"
-          }
+          "tool": { "module": "./tools/sentimentQueryTools.ts", "export": "querySentimentSeriesTool" },
+          "handler": { "module": "./tools/sentimentQueryTools.ts", "export": "handleQuerySentimentSeries" }
         },
         {
           "id": "queryFearGreedSnapshot",
           "access": "public",
-          "handler": {
-            "module": "./public-query/sentimentReadPorts.ts",
-            "export": "queryFearGreedSnapshot"
-          }
+          "handler": { "module": "./public-query/sentimentReadPorts.ts", "export": "queryFearGreedSnapshot" }
         },
         {
           "id": "querySentimentOptionsCard",
           "access": "public",
-          "handler": {
-            "module": "./public-query/sentimentReadPorts.ts",
-            "export": "querySentimentOptionsCard"
-          }
+          "handler": { "module": "./public-query/sentimentReadPorts.ts", "export": "querySentimentOptionsCard" }
         }
       ],
       "internalTools": [
         {
           "id": "get_fear_greed_snapshot",
           "access": "internal",
-          "tool": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "fearGreedSnapshotTool"
-          },
-          "handler": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "handleGetFearGreedSnapshot"
-          }
+          "tool": { "module": "./tools/dashboardFactTools.ts", "export": "fearGreedSnapshotTool" },
+          "handler": { "module": "./tools/dashboardFactTools.ts", "export": "handleGetFearGreedSnapshot" }
         },
         {
           "id": "get_sentiment_options_card",
           "access": "internal",
-          "tool": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "sentimentOptionsCardTool"
-          },
-          "handler": {
-            "module": "./tools/dashboardFactTools.ts",
-            "export": "handleGetSentimentOptionsCard"
-          }
+          "tool": { "module": "./tools/dashboardFactTools.ts", "export": "sentimentOptionsCardTool" },
+          "handler": { "module": "./tools/dashboardFactTools.ts", "export": "handleGetSentimentOptionsCard" }
         }
       ],
       "cards": [
-        {
-          "id": "sentiment-options",
-          "component": "./ui/market-sentiment/SentimentOptionsCard"
-        }
+        { "id": "sentiment-options", "component": "./ui/market-sentiment/SentimentOptionsCard" }
       ],
       "surfaces": [
-        {
-          "id": "fear-greed-detail",
-          "kind": "drawer",
-          "primary": true
-        }
+        { "id": "fear-greed-detail", "kind": "drawer", "primary": true }
       ],
       "jobs": [
-        {
-          "id": "market-intelligence.collect-option-skew"
-        }
+        { "id": "market-intelligence.collect-option-skew" }
       ],
-      "texts": {
-        "module": "./i18n/index.ts"
-      },
+      "texts": { "module": "./i18n/index.ts" },
       "analysis": {
-        "hooks": {
-          "module": "./analysis/hooks.ts",
-          "export": "sentimentAnalysisHookContributions"
-        },
-        "hooksSwitch": {
-          "module": "./analysis/hooksSwitch.ts",
-          "export": "sentimentAnalysisHooksSwitch"
-        }
+        "hooks": { "module": "./analysis/hooks.ts", "export": "sentimentAnalysisHookContributions" },
+        "hooksSwitch": { "module": "./analysis/hooksSwitch.ts", "export": "sentimentAnalysisHooksSwitch" }
       }
     }
   },
@@ -1605,27 +951,15 @@ export const capabilityRegistry = [
     declaration: {
       "id": "trading-desk",
       "version": 1,
-      "name": {
-        "zh-CN": "交易厅",
-        "en-US": "Trading floor"
-      },
-      "summary": {
-        "zh-CN": "做量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、在历史上扣完成本去验、算预测市场的价差；不下单、不承诺收益。",
-        "en-US": "Builds testable trading rules, backtests them net of costs, and prices Polymarket spreads; places no orders and promises no returns."
-      },
+      "name": { "zh-CN": "交易厅", "en-US": "Trading floor" },
+      "summary": { "zh-CN": "做量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、在历史上扣完成本去验、算预测市场的价差；不下单、不承诺收益。", "en-US": "Builds testable trading rules, backtests them net of costs, and prices Polymarket spreads; places no orders and promises no returns." },
       "dependsOn": [],
       "agents": [
         {
           "id": "zodiac-pig",
           "role": "lead",
-          "title": {
-            "zh-CN": "亥猪",
-            "en-US": "Pig"
-          },
-          "roleTitle": {
-            "zh-CN": "交易厅",
-            "en-US": "Trading floor"
-          },
+          "title": { "zh-CN": "亥猪", "en-US": "Pig" },
+          "roleTitle": { "zh-CN": "交易厅", "en-US": "Trading floor" },
           "displayTitle": "亥猪 · 交易厅",
           "color": "magenta",
           "order": 1200,
@@ -1642,23 +976,14 @@ export const capabilityRegistry = [
     declaration: {
       "id": "we-media",
       "version": 1,
-      "name": {
-        "zh-CN": "新闻编辑部",
-        "en-US": "Newsroom"
-      },
+      "name": { "zh-CN": "新闻编辑部", "en-US": "Newsroom" },
       "dependsOn": ["intelligence"],
       "agents": [
         {
           "id": "zodiac-snake",
           "role": "lead",
-          "title": {
-            "zh-CN": "巳蛇",
-            "en-US": "Snake"
-          },
-          "roleTitle": {
-            "zh-CN": "新闻编辑部",
-            "en-US": "Newsroom"
-          },
+          "title": { "zh-CN": "巳蛇", "en-US": "Snake" },
+          "roleTitle": { "zh-CN": "新闻编辑部", "en-US": "Newsroom" },
           "displayTitle": "巳蛇 · 新闻编辑部",
           "color": "green",
           "order": 600,
@@ -1672,10 +997,7 @@ export const capabilityRegistry = [
           "id": "publish-writer-bailin",
           "role": "deputy",
           "owner": "zodiac-snake",
-          "title": {
-            "zh-CN": "白鳞",
-            "en-US": "Bailin"
-          },
+          "title": { "zh-CN": "白鳞", "en-US": "Bailin" },
           "displayTitle": "白鳞 · 选题",
           "color": "green",
           "order": 601,
@@ -1689,10 +1011,7 @@ export const capabilityRegistry = [
           "id": "publish-writer-qinglin",
           "role": "deputy",
           "owner": "zodiac-snake",
-          "title": {
-            "zh-CN": "青鳞",
-            "en-US": "Qinglin"
-          },
+          "title": { "zh-CN": "青鳞", "en-US": "Qinglin" },
           "displayTitle": "青鳞 · 快讯",
           "color": "green",
           "order": 602,
@@ -1706,10 +1025,7 @@ export const capabilityRegistry = [
           "id": "publish-writer-molin",
           "role": "deputy",
           "owner": "zodiac-snake",
-          "title": {
-            "zh-CN": "墨鳞",
-            "en-US": "Molin"
-          },
+          "title": { "zh-CN": "墨鳞", "en-US": "Molin" },
           "displayTitle": "墨鳞 · 观点评论",
           "color": "green",
           "order": 603,
@@ -1723,10 +1039,7 @@ export const capabilityRegistry = [
           "id": "publish-writer-jinlin",
           "role": "deputy",
           "owner": "zodiac-snake",
-          "title": {
-            "zh-CN": "金鳞",
-            "en-US": "Jinlin"
-          },
+          "title": { "zh-CN": "金鳞", "en-US": "Jinlin" },
           "displayTitle": "金鳞 · 盘口",
           "color": "green",
           "order": 604,
@@ -1740,10 +1053,7 @@ export const capabilityRegistry = [
           "id": "publish-writer-yinlin",
           "role": "deputy",
           "owner": "zodiac-snake",
-          "title": {
-            "zh-CN": "银鳞",
-            "en-US": "Yinlin"
-          },
+          "title": { "zh-CN": "银鳞", "en-US": "Yinlin" },
           "displayTitle": "银鳞 · 深评",
           "color": "green",
           "order": 605,
@@ -1757,10 +1067,7 @@ export const capabilityRegistry = [
           "id": "publish-material-canglin",
           "role": "deputy",
           "owner": "zodiac-snake",
-          "title": {
-            "zh-CN": "苍鳞",
-            "en-US": "Canglin"
-          },
+          "title": { "zh-CN": "苍鳞", "en-US": "Canglin" },
           "displayTitle": "苍鳞 · 素材",
           "color": "green",
           "order": 606,
@@ -1773,43 +1080,19 @@ export const capabilityRegistry = [
         }
       ],
       "entrypoints": [
-        {
-          "id": "generate_post",
-          "access": "public"
-        },
-        {
-          "id": "get_post_candidate",
-          "access": "public"
-        },
-        {
-          "id": "read_post_candidate",
-          "access": "public"
-        },
-        {
-          "id": "list_post_candidate_context",
-          "access": "public"
-        },
-        {
-          "id": "decide_post_candidate",
-          "access": "public"
-        },
-        {
-          "id": "score_post_candidates",
-          "access": "public"
-        },
-        {
-          "id": "review_post_candidate_timeliness",
-          "access": "public"
-        }
+        { "id": "generate_post", "access": "public" },
+        { "id": "get_post_candidate", "access": "public" },
+        { "id": "read_post_candidate", "access": "public" },
+        { "id": "list_post_candidate_context", "access": "public" },
+        { "id": "decide_post_candidate", "access": "public" },
+        { "id": "score_post_candidates", "access": "public" },
+        { "id": "review_post_candidate_timeliness", "access": "public" }
       ],
       "surfaces": [
         {
           "id": "newsroom",
           "kind": "drawer",
-          "title": {
-            "zh-CN": "巳蛇 · 新闻编辑部",
-            "en-US": "Snake · Newsroom"
-          },
+          "title": { "zh-CN": "巳蛇 · 新闻编辑部", "en-US": "Snake · Newsroom" },
           "component": "./ui/newsroom/NewsroomSurface",
           "primary": true
         }
@@ -1817,105 +1100,51 @@ export const capabilityRegistry = [
       "jobs": [
         {
           "id": "we-media.candidate-gate",
-          "title": {
-            "zh-CN": "候选初读",
-            "en-US": "Candidate gate"
-          },
+          "title": { "zh-CN": "候选初读", "en-US": "Candidate gate" },
           "audience": "internal",
-          "trigger": {
-            "kind": "manual"
-          },
-          "handler": {
-            "module": "./candidates/candidateGateJob.ts",
-            "export": "handleCandidateGateJob"
-          },
+          "trigger": { "kind": "manual" },
+          "handler": { "module": "./candidates/candidateGateJob.ts", "export": "handleCandidateGateJob" },
           "concurrencyKey": "we-media.candidate-gate",
           "timeoutMs": 60000
         },
         {
           "id": "we-media.candidate-expiry",
-          "title": {
-            "zh-CN": "候选到期移出",
-            "en-US": "Candidate expiry"
-          },
+          "title": { "zh-CN": "候选到期移出", "en-US": "Candidate expiry" },
           "audience": "internal",
-          "trigger": {
-            "kind": "interval",
-            "intervalMs": 60000,
-            "anchor": "lastComplete"
-          },
-          "handler": {
-            "module": "./candidates/candidateExpiryJob.ts",
-            "export": "handleCandidateExpiryJob"
-          },
+          "trigger": { "kind": "interval", "intervalMs": 60000, "anchor": "lastComplete" },
+          "handler": { "module": "./candidates/candidateExpiryJob.ts", "export": "handleCandidateExpiryJob" },
           "timeoutMs": 60000
         },
         {
           "id": "we-media.candidate-source-sync",
-          "title": {
-            "zh-CN": "候选来源同步",
-            "en-US": "Candidate source sync"
-          },
+          "title": { "zh-CN": "候选来源同步", "en-US": "Candidate source sync" },
           "audience": "internal",
-          "trigger": {
-            "kind": "interval",
-            "intervalMs": 300000,
-            "anchor": "lastComplete"
-          },
-          "handler": {
-            "module": "./candidates/candidateSourceSyncStreamJob.ts",
-            "export": "handleCandidateSourceSyncStreamJob"
-          },
+          "trigger": { "kind": "interval", "intervalMs": 300000, "anchor": "lastComplete" },
+          "handler": { "module": "./candidates/candidateSourceSyncStreamJob.ts", "export": "handleCandidateSourceSyncStreamJob" },
           "timeoutMs": 60000
         },
         {
           "id": "we-media.candidate-score",
-          "title": {
-            "zh-CN": "候选补评分",
-            "en-US": "Candidate backfill score"
-          },
+          "title": { "zh-CN": "候选补评分", "en-US": "Candidate backfill score" },
           "audience": "internal",
-          "trigger": {
-            "kind": "manual"
-          },
-          "handler": {
-            "module": "./candidates/candidateScoreJob.ts",
-            "export": "handleCandidateScoreJob"
-          },
+          "trigger": { "kind": "manual" },
+          "handler": { "module": "./candidates/candidateScoreJob.ts", "export": "handleCandidateScoreJob" },
           "timeoutMs": 60000
         },
         {
           "id": "we-media.candidate-timeliness-review",
-          "title": {
-            "zh-CN": "候选时效复评",
-            "en-US": "Candidate timeliness review"
-          },
+          "title": { "zh-CN": "候选时效复评", "en-US": "Candidate timeliness review" },
           "audience": "internal",
-          "trigger": {
-            "kind": "manual"
-          },
-          "handler": {
-            "module": "./candidates/candidateTimelinessJob.ts",
-            "export": "handleCandidateTimelinessJob"
-          },
+          "trigger": { "kind": "manual" },
+          "handler": { "module": "./candidates/candidateTimelinessJob.ts", "export": "handleCandidateTimelinessJob" },
           "timeoutMs": 60000
         },
         {
           "id": "we-media.candidate-pool-trim",
-          "title": {
-            "zh-CN": "候选池 30 条整理",
-            "en-US": "Candidate pool trim"
-          },
+          "title": { "zh-CN": "候选池 30 条整理", "en-US": "Candidate pool trim" },
           "audience": "internal",
-          "trigger": {
-            "kind": "interval",
-            "intervalMs": 30000,
-            "anchor": "lastComplete"
-          },
-          "handler": {
-            "module": "./candidates/candidatePoolTrimJob.ts",
-            "export": "handleCandidatePoolTrimJob"
-          },
+          "trigger": { "kind": "interval", "intervalMs": 30000, "anchor": "lastComplete" },
+          "handler": { "module": "./candidates/candidatePoolTrimJob.ts", "export": "handleCandidatePoolTrimJob" },
           "timeoutMs": 60000
         }
       ]

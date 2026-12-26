@@ -24,7 +24,7 @@ import {
   queryMarketOpenReadingSources,
   queryMarketOpenReadings
 } from './marketOpenReadPortsIntraday'
-import { queryMarketOpenSlotStatus } from './marketOpenReadPortsSlots'
+import { queryMarketOpenManualRefreshStatus, queryMarketOpenSlotStatus } from './marketOpenReadPortsSlots'
 import type {
   MarketOpenIntradayReviewView,
   MarketOpenReadingSourceView,
@@ -53,6 +53,7 @@ const marketOpenReadPortsObject = Object.freeze({
   queryMarketOpenInvalidationChecks,
   queryMarketOpenIntradayReviews,
   queryMarketOpenSlotStatus,
+  queryMarketOpenManualRefreshStatus,
   queryMarketOpenNextVersion,
   queryMarketOpenPreviousForNewRevision,
   queryMarketOpenIntradayReviewForRun,

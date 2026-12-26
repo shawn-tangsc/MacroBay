@@ -58,7 +58,10 @@ export function verdictInvalidatedPushCopyOf(input: Readonly<{
   const observed = (language: Lang): string =>
     event.readable !== undefined
       ? event.readable[language].observed
-      : observedValueLabelOf(event.confirmation, event.observedValue, language)
+      : observedValueLabelOf(
+        event.confirmation, event.observedValue, language,
+        resolved?.condition.kind === 'price' ? undefined : resolved?.condition.reading
+      )
   const phrase = (language: Lang): string => event.readable !== undefined
     ? event.readable[language].condition
     : resolved === undefined

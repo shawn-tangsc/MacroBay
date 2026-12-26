@@ -379,9 +379,13 @@ export type ChartSeriesBlock = Readonly<{
     key: string
     state: ChartSeriesState
     reasonCode?: string
+    /** 原主能力 id（market-watch / macro-research / event-trade / derivatives / funds-ledger / sentiment）。 */
+    owner?: string
     sourceId?: string
     observedAt?: string
     resolution?: string
+    /** 价格序列与这一版判断同源的价基（spot / perp、symbol、sourceId）；只对价格图序列出现。 */
+    priceBasis?: Readonly<{ sourceId: string; symbol: string; kind: 'spot' | 'perp' }>
     flags?: Readonly<{ synthetic?: boolean; proxy?: boolean; estimated?: boolean }>
     points: readonly Readonly<{ at: string; value: number }>[]
   }>[]

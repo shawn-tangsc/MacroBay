@@ -12,7 +12,10 @@ import type { InstrumentVerdict, RecordRevision, VerdictDirection } from '../con
 import { VERDICT_HORIZON_MS } from '../contracts/verdictRecord'
 
 type Lang = 'zh-CN' | 'en-US'
-const CALENDAR_METRICS = new Set(['scheduled-at', 'scheduled-date', 'event-name', 'importance', 'lifecycle-state'])
+const CALENDAR_METRICS = new Set([
+  'scheduled-at', 'scheduled-date', 'event-name', 'importance', 'lifecycle-state',
+  'actual', 'reader-entered-actual'
+])
 
 export type VerdictReadyPushCopy = Readonly<{
   'zh-CN': Readonly<{ title: string; body: string; reason: string }>
@@ -92,10 +95,20 @@ function previousDirectionOf(facts: readonly AgentFact[], instrument: Instrument
   return value === 'bullish' || value === 'bearish' || value === 'range' ? value : undefined
 }
 
-type FocusEvent = Readonly<{ scheduledAt?: string; scheduledDate?: string; name: string; importance: string }>
+type FocusEvent = Readonly<{
+  scheduledAt?: string
+  scheduledDate?: string
+  name: string
+  importance: string
+  /** 已发布（有 actual / 生命周期已 released）的不再进「今日关注」。 */
+  published: boolean
+}>
 
 function calendarEventsOf(facts: readonly AgentFact[]): readonly FocusEvent[] {
-  const groups = new Map<string, { scheduledAt?: string; scheduledDate?: string; name?: string; importance?: string }>()
+  const groups = new Map<string, {
+    scheduledAt?: string; scheduledDate?: string; name?: string; importance?: string
+    actual?: boolean; released?: boolean
+  }>()
   for (const fact of facts) {
     if (fact.domain !== 'macro' || !CALENDAR_METRICS.has(fact.metric)) continue
     const key = fact.evidenceRefId ?? ''
@@ -104,6 +117,9 @@ function calendarEventsOf(facts: readonly AgentFact[]): readonly FocusEvent[] {
     if (fact.metric === 'scheduled-at' && typeof fact.value === 'string' && Number.isFinite(Date.parse(fact.value))) group.scheduledAt = fact.value
     if (fact.metric === 'scheduled-date' && typeof fact.value === 'string') group.scheduledDate = fact.value
     if (fact.metric === 'importance' && typeof fact.value === 'string') group.importance = fact.value
+    if (fact.metric === 'lifecycle-state' && fact.value === 'released') group.released = true
+    if ((fact.metric === 'actual' || fact.metric === 'reader-entered-actual')
+      && fact.value !== null && fact.value !== undefined && String(fact.value).trim() !== '') group.actual = true
     if (fact.metric === 'event-name' && fact.subjectLabel !== undefined && fact.subjectLabel.trim() !== '') group.name = fact.subjectLabel
     if (group.name === undefined && fact.subjectLabel !== undefined && fact.subjectLabel.trim() !== '') group.name = fact.subjectLabel
     groups.set(key, group)
@@ -113,7 +129,8 @@ function calendarEventsOf(facts: readonly AgentFact[]): readonly FocusEvent[] {
       ...(group.scheduledAt === undefined ? {} : { scheduledAt: group.scheduledAt }),
       ...(group.scheduledDate === undefined ? {} : { scheduledDate: group.scheduledDate }),
       name: group.name ?? '',
-      importance: group.importance ?? ''
+      importance: group.importance ?? '',
+      published: group.actual === true || group.released === true
     }))
     .filter((event) => event.name !== '')
 }
@@ -137,6 +154,7 @@ function todayFocusLine(snapshot: DerivationSnapshot, revision: RecordRevision, 
   const upcoming: Array<Readonly<{ event: FocusEvent; sortMs: number }>> = []
   for (const event of events) {
     if (event.importance !== 'high') continue
+    if (event.published) continue
     if (event.scheduledAt !== undefined) {
       const ms = Date.parse(event.scheduledAt)
       if (Number.isFinite(ms) && ms > asOfMs && ms <= windowEnd) upcoming.push({ event, sortMs: ms })

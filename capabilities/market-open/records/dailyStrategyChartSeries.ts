@@ -22,6 +22,10 @@ import {
 export async function buildFrozenChartSeries(input: Readonly<{
   asOf: string
   instruments: readonly ('btc' | 'eth')[]
+  /** 这一版判断的同源价基（与 RecordRevision 的 priceBasis 同一份）；价格序列按它取数并冻结同源映射。 */
+  priceBases?: Readonly<Partial<Record<'btc' | 'eth', Readonly<{
+    sourceId: string; symbol: string; kind: 'spot' | 'perp'; quoteCurrency: string
+  }>>>>
   readPorts?: Lookup | undefined
 }>): Promise<ChartSeriesBlock> {
   const lookup = input.readPorts ?? marketOpenRuntimePorts()?.readPorts
@@ -36,26 +40,37 @@ export async function buildFrozenChartSeries(input: Readonly<{
   for (const instrument of input.instruments) {
     for (const range of ['24h', '7d'] as const) {
       const key = `${instrument}-${range}`
+      const basis = input.priceBases?.[instrument]
+      const priceBasisOf = (sourceId: string | undefined, symbol: string | undefined, kind: 'spot' | 'perp' | undefined) => {
+        const resolvedSource = sourceId ?? basis?.sourceId
+        const resolvedSymbol = symbol ?? basis?.symbol
+        const resolvedKind = kind ?? basis?.kind
+        return resolvedSource === undefined || resolvedSymbol === undefined || resolvedKind === undefined
+          ? {}
+          : { priceBasis: { sourceId: resolvedSource, symbol: resolvedSymbol, kind: resolvedKind } }
+      }
       if (readPriceSeries === undefined) {
-        series.push({ key, state: 'missing', reasonCode: 'not-wired', points: [] })
+        series.push({ key, owner: 'market-watch', state: 'missing', reasonCode: 'not-wired', ...priceBasisOf(undefined, undefined, undefined), points: [] })
         continue
       }
       try {
-        const reading = await readPriceSeries({ instrument, range, asOf })
+        const reading = await readPriceSeries({ instrument, range, asOf, ...(basis === undefined ? {} : { priceBasis: basis }) })
         if (reading.ok && Array.isArray(reading.points) && reading.points.length > 0) {
           series.push({
             key,
+            owner: 'market-watch',
             state: 'available',
             points: reading.points.map((point) => ({ at: point.at, value: point.close })),
             ...(reading.priceBasis?.sourceId === undefined ? {} : { sourceId: reading.priceBasis.sourceId }),
+            ...priceBasisOf(reading.priceBasis?.sourceId, reading.priceBasis?.symbol, reading.priceBasis?.kind),
             observedAt: asOf,
             resolution: range === '24h' ? '5m' : '1h'
           })
         } else {
-          series.push({ key, state: 'missing', reasonCode: reading.reason ?? 'series-empty', points: [] })
+          series.push({ key, owner: 'market-watch', state: 'missing', reasonCode: reading.reason ?? 'series-empty', ...priceBasisOf(undefined, undefined, undefined), points: [] })
         }
       } catch {
-        series.push({ key, state: 'missing', reasonCode: 'reader-threw', points: [] })
+        series.push({ key, owner: 'market-watch', state: 'missing', reasonCode: 'reader-threw', ...priceBasisOf(undefined, undefined, undefined), points: [] })
       }
     }
   }
@@ -402,5 +417,21 @@ export async function buildFrozenChartSeries(input: Readonly<{
     }
   }
 
-  return { schemaVersion: 1, asOf, series }
+  return {
+    schemaVersion: 1,
+    asOf,
+    series: series.map((entry) => ({ ...entry, owner: entry.owner ?? ownerOfSeriesKey(entry.key) }))
+  }
+}
+
+/** 每条冻结序列的原主能力（面页/通知据此显示真实来源名，不用通用兜底）。 */
+function ownerOfSeriesKey(key: string): string {
+  if (/^(?:btc|eth)-(?:24h|7d)$/u.test(key)) return 'market-watch'
+  if (key.startsWith('ust10-')) return 'macro-research'
+  if (key.startsWith('dxy-')) return 'market-watch'
+  if (key.startsWith('gold-') || key.startsWith('ndx-')) return 'market-watch'
+  if (key.startsWith('funding-') || key.startsWith('oi-') || key.startsWith('liquidation-')) return 'derivatives'
+  if (key.startsWith('etf-') || key.startsWith('stablecoin-')) return 'funds-ledger'
+  if (key.startsWith('feargreed-') || key.startsWith('skew-') || key.startsWith('dvol-')) return 'sentiment'
+  return 'market-open'
 }

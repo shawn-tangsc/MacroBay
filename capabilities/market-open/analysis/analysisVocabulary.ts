@@ -9,7 +9,7 @@ import type { MarketAnalysisVocabularyFragment } from '@capabilities/shared-cont
  */
 export const marketOpenAnalysisVocabulary = Object.freeze({
   term: Object.freeze({
-    'scheduledOpen': '开盘钟楼',
+    'scheduledOpen': '跨资产策略师',
     'session-open': '定时盘口',
     asia: '亚洲盘',
     europe: '欧洲盘',

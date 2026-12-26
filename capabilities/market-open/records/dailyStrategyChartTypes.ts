@@ -9,7 +9,7 @@ export const fnOf = <T>(value: unknown): T | undefined => (typeof value === 'fun
 export type PriceSeriesReadingLike = Readonly<{
   ok: boolean
   points?: readonly Readonly<{ at: string; close: number }>[]
-  priceBasis?: Readonly<{ sourceId?: string }>
+  priceBasis?: Readonly<{ sourceId?: string; symbol?: string; kind?: 'spot' | 'perp' }>
   range?: string
   reason?: string
 }>

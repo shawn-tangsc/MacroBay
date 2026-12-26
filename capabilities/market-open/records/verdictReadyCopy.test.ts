@@ -146,4 +146,35 @@ describe('开盘定调推送文案（产品 §17）', () => {
     expect(copy['en-US'].body.split('\n')).toContain("Today's focus: tomorrow 美国 11 月 PCE (Tier 1)")
     expect(copy['zh-CN'].body).not.toContain('今天没有重要日程')
   })
+
+  it('已发布的一级日程不再进今日关注：有 actual 或已 released 的跳过，其余照常', () => {
+    const publishedByActual: AgentFact[] = [
+      fact('economic-indicator', 'event-name', 'us.pce', { subjectLabel: '美国 11 月 PCE', evidenceRefId: 'macro-calendar:x:actual' }),
+      fact('economic-indicator', 'scheduled-date', '2026-12-27', { evidenceRefId: 'macro-calendar:x:actual' }),
+      fact('economic-indicator', 'importance', 'high', { evidenceRefId: 'macro-calendar:x:actual' }),
+      fact('economic-indicator', 'actual', '2.4%', { evidenceRefId: 'macro-calendar:x:actual' })
+    ]
+    const onlyPublished = verdictReadyPushCopyOf({
+      revision: revisionOf(), snapshot: snapshotOf(publishedByActual), timeZone: 'Asia/Shanghai', lateMinutes: 0
+    })
+    expect(onlyPublished['zh-CN'].body.split('\n')).toContain('今日关注：今天没有重要日程')
+
+    const publishedByLifecycle: AgentFact[] = [
+      fact('economic-indicator', 'event-name', 'us.pce', { subjectLabel: '美国 11 月 PCE', evidenceRefId: 'macro-calendar:x:released' }),
+      fact('economic-indicator', 'scheduled-date', '2026-12-27', { evidenceRefId: 'macro-calendar:x:released' }),
+      fact('economic-indicator', 'importance', 'high', { evidenceRefId: 'macro-calendar:x:released' }),
+      fact('economic-indicator', 'lifecycle-state', 'released', { evidenceRefId: 'macro-calendar:x:released' })
+    ]
+    const withUpcoming: AgentFact[] = [
+      ...publishedByLifecycle,
+      fact('economic-indicator', 'event-name', 'us.gdp', { subjectLabel: '美国三季度 GDP', evidenceRefId: 'macro-calendar:x:upcoming' }),
+      fact('economic-indicator', 'scheduled-date', '2026-12-27', { evidenceRefId: 'macro-calendar:x:upcoming' }),
+      fact('economic-indicator', 'importance', 'high', { evidenceRefId: 'macro-calendar:x:upcoming' })
+    ]
+    const mixed = verdictReadyPushCopyOf({
+      revision: revisionOf(), snapshot: snapshotOf(withUpcoming), timeZone: 'Asia/Shanghai', lateMinutes: 0
+    })
+    expect(mixed['zh-CN'].body.split('\n')).toContain('今日关注：明天 美国三季度 GDP（一级）')
+    expect(mixed['zh-CN'].body).not.toContain('美国 11 月 PCE')
+  })
 })
