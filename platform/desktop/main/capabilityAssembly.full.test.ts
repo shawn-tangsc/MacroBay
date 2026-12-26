@@ -58,7 +58,8 @@ describe('full capability assembly', () => {
     // 2026-12-26 §9.34：成稿/发送新增 weMedia.sendPostToChannels（+1）；同时 HEAD 已有 14 条别线路由漂移
     // 未同步到本断言（实际 182），本收尾一并对齐到实测 183。
     // 2026-12-26 行情 K 线模块新增 intelligence.kline.query / intelligence.kline.drawings（+2）。
-    expect(expected).toHaveLength(185)
+    // 2026-12-27 酉鸡读模型新增 roosterAnalysis.today.query / revision.query / records.query / refresh.request（+4）。
+    expect(expected).toHaveLength(189)
     const registered = register.mock.calls.map(([productId, method]) => `${productId}:${method}`)
     expect(new Set(registered).size).toBe(registered.length)
     expect(registered.sort()).toEqual(expected.sort())
