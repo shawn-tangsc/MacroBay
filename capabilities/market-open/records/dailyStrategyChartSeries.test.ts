@@ -81,4 +81,120 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       state: 'available', resolution: '5m', flags: { synthetic: true }
     })
   })
+
+  it('缺读口时：资金费率/OI/爆仓/ETF/稳定币/恐贪/偏斜/DVOL 各自显式标缺并写明能力，不画假线', async () => {
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [], readPorts: lookupOf({
+        'derivatives': {},
+        'funds-ledger': {},
+        'sentiment': {}
+      })
+    })
+    for (const key of [
+      'funding-btc-7d', 'funding-eth-7d', 'oi-btc-7d', 'oi-eth-7d', 'liquidation-btc-24h', 'liquidation-eth-24h',
+      'etf-btc-20d', 'etf-eth-20d', 'stablecoin-30d', 'feargreed-30d', 'skew-7d', 'dvol-btc-7d', 'dvol-eth-7d'
+    ]) {
+      const entry = block.series.find((series) => series.key === key)
+      expect(entry?.state).toBe('missing')
+      expect(entry?.points).toEqual([])
+      expect(entry?.reasonCode).toBeDefined()
+    }
+    expect(block.series.find((entry) => entry.key === 'funding-btc-7d')?.reasonCode).toContain('derivatives')
+    expect(block.series.find((entry) => entry.key === 'etf-btc-20d')?.reasonCode).toContain('funds-ledger')
+    expect(block.series.find((entry) => entry.key === 'feargreed-30d')?.reasonCode).toContain('sentiment')
+    expect(block.series.find((entry) => entry.key === 'dvol-btc-7d')?.reasonCode).toContain('sentiment')
+  })
+
+  it('四组新序列成功：映射真实点、源与粒度；形状不合的读口落 missing 不抛', async () => {
+    const fundingPoints = [
+      { observedAt: '2026-12-25T16:00:00.000Z', ratePercent: 0.01 },
+      { observedAt: '2026-12-26T00:00:00.000Z', ratePercent: -0.02 }
+    ]
+    const oiPoints = [
+      { observedAt: '2026-12-25T22:00:00.000Z', notionalUsd: 1000 },
+      { observedAt: '2026-12-25T23:00:00.000Z', notionalUsd: 1100 },
+      { observedAt: '2026-12-26T00:00:00.000Z', notionalUsd: 1200 }
+    ]
+    const liquidationBars = [
+      { bucketAt: '2026-12-25T23:00:00.000Z', longUsd: 10, shortUsd: 5 },
+      { bucketAt: '2026-12-26T00:00:00.000Z', longUsd: 20, shortUsd: 30 }
+    ]
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [],
+      readPorts: lookupOf({
+        'derivatives': {
+          funding: {
+            queryFundingRateHistory: async () => ({ state: 'available', btc: fundingPoints, eth: fundingPoints }),
+            queryOpenInterestHistory: async () => ({ state: 'available', btc: oiPoints, eth: oiPoints })
+          },
+          readLiquidationBars: async ({ asset }: { asset: 'btc' | 'eth' }) => asset === 'btc'
+            ? { state: 'available', stale: false, value: liquidationBars }
+            : { state: 'unavailable' }
+        },
+        'funds-ledger': {
+          queryCapitalConditionsSnapshot: async () => ({
+            state: 'available',
+            etf: {
+              state: 'available', sourceId: 'cryptoetf-etf-flows',
+              btc: { rows: [
+                { tradingDate: '2026-12-23', netFlowUsd: 100, observedAt: '2026-12-24T00:00:00.000Z' },
+                { tradingDate: '2026-12-24', netFlowUsd: -50, observedAt: '2026-12-25T00:00:00.000Z' }
+              ] },
+              eth: { rows: [
+                { tradingDate: '2026-12-24', netFlowUsd: 25, observedAt: '2026-12-25T00:00:00.000Z' }
+              ] }
+            },
+            coreStablecoins: {
+              observedAt: '2026-12-26T00:00:00.000Z',
+              dailyFlows: [
+                { tradingDate: '2026-12-24', netFlowUsd: 10, totalUsd: 2000 },
+                { tradingDate: '2026-12-25', netFlowUsd: 20, totalUsd: 2020 }
+              ]
+            }
+          })
+        },
+        'sentiment': {
+          querySentimentOptionsCard: async () => ({
+            fearGreed: { state: 'available', points: [
+              { day: '2026-12-25', observedAt: '2026-12-25T00:00:00.000Z', score: 55 },
+              { day: '2026-12-26', observedAt: '2026-12-26T00:00:00.000Z', score: 61 }
+            ] },
+            optionSkew: { state: 'available', points: [
+              { day: '2026-12-25', observedAt: '2026-12-25T00:00:00.000Z', riskReversal: 1.2 },
+              { day: '2026-12-26', observedAt: '2026-12-26T00:00:00.000Z', riskReversal: 1.5 }
+            ] }
+          }),
+          readDvolSeries: async ({ index }: { index: 'BTC' | 'ETH' }) => ({
+            state: 'available', points: [
+              { day: '2026-12-25', observedAt: '2026-12-25T00:00:00.000Z', value: index === 'BTC' ? 55 : 60 },
+              { day: '2026-12-26', observedAt: '2026-12-26T00:00:00.000Z', value: index === 'BTC' ? 57 : 62 }
+            ]
+          })
+        }
+      })
+    })
+    expect(block.series.find((entry) => entry.key === 'funding-btc-7d')).toMatchObject({
+      state: 'available', sourceId: 'binance-futures-positioning', resolution: '8h'
+    })
+    expect(block.series.find((entry) => entry.key === 'funding-btc-7d')?.points.map((point) => point.value)).toEqual([0.01, -0.02])
+    expect(block.series.find((entry) => entry.key === 'oi-btc-7d')).toMatchObject({ state: 'available', resolution: '1h' })
+    expect(block.series.find((entry) => entry.key === 'oi-btc-7d')?.points.map((point) => point.value)).toEqual([1000, 1100, 1200])
+    expect(block.series.find((entry) => entry.key === 'liquidation-btc-24h')).toMatchObject({ state: 'available', resolution: '1h' })
+    expect(block.series.find((entry) => entry.key === 'liquidation-btc-24h')?.points.map((point) => point.value)).toEqual([15, 50])
+    expect(block.series.find((entry) => entry.key === 'liquidation-eth-24h')).toMatchObject({ state: 'missing', reasonCode: 'derivatives-liquidation-unavailable' })
+    expect(block.series.find((entry) => entry.key === 'etf-btc-20d')).toMatchObject({
+      state: 'available', sourceId: 'cryptoetf-etf-flows', resolution: '1d'
+    })
+    expect(block.series.find((entry) => entry.key === 'etf-btc-20d')?.points.map((point) => point.value)).toEqual([100, -50])
+    expect(block.series.find((entry) => entry.key === 'stablecoin-30d')).toMatchObject({
+      state: 'available', sourceId: 'defillama-stablecoins', resolution: '1d'
+    })
+    expect(block.series.find((entry) => entry.key === 'stablecoin-30d')?.points.map((point) => point.value)).toEqual([2000, 2020])
+    expect(block.series.find((entry) => entry.key === 'feargreed-30d')).toMatchObject({ state: 'available', sourceId: 'alternative-fear-greed' })
+    expect(block.series.find((entry) => entry.key === 'feargreed-30d')?.points.map((point) => point.value)).toEqual([55, 61])
+    expect(block.series.find((entry) => entry.key === 'skew-7d')).toMatchObject({ state: 'available', sourceId: 'deribit-options' })
+    expect(block.series.find((entry) => entry.key === 'dvol-btc-7d')).toMatchObject({ state: 'available', sourceId: 'deribit-options' })
+    expect(block.series.find((entry) => entry.key === 'dvol-btc-7d')?.points.map((point) => point.value)).toEqual([55, 57])
+    expect(block.series.find((entry) => entry.key === 'dvol-eth-7d')?.points.map((point) => point.value)).toEqual([60, 62])
+  })
 })
