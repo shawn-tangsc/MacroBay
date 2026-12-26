@@ -29,7 +29,7 @@ export const marketOpenAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     moduleName: "开盘钟楼",
     moduleNameEn: "Market bell",
     description: "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。",
-    skillIds: ["session-open-skill-v1", "plain-speech-skill-v1"],
+    skillIds: ["session-open-skill-v2", "intraday-review-skill-v1", "plain-speech-skill-v1"],
     tools: ["get_cross_asset_snapshot", "get_market_analysis_context", "get_macro_market_snapshot", "query_macro_calendar", "get_latest_conclusion", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
     order: "1000"
   })
