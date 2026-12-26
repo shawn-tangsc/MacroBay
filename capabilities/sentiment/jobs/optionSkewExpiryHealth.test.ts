@@ -106,6 +106,11 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
     // 取值走**线上那一个函数**（`optionSkewWiring` 也调它）：字段选错，这里先红。
     const fetchFailureCode = readFetchFailureCode(state)
     const storage = databaseWithTwoLegs()
+    // 读口按「当前时刻」判这个到期日是否尚未过去（已过去的照自己那一轮出数，不按失败码盖成
+    // 暂时读不到）。这里要验的是「尚未过去」这一格，所以把时钟钉在用例的逻辑时刻，不拿真实
+    // 日期碰运气——DAY 一过期这条用例就会假红。
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW_MS)
     try {
       const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY], optionsExpirySourceState({
         enabled: true, fetchFailureCode
@@ -122,7 +127,10 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
       expect(readOptionsExpiryPageEntries(storage.database, [DAY], optionsExpirySourceState({
         enabled: true, fetchFailureCode: state.lastFailureCode
       }))[0]?.state).toBe('unreadable')
-    } finally { storage.close() }
+    } finally {
+      vi.useRealTimers()
+      storage.close()
+    }
   })
 
   it('records the fetch failure when the chain really could not be fetched, and clears it on the next good round', async () => {
