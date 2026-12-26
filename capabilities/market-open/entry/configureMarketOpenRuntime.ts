@@ -110,18 +110,20 @@ function readPortOf<T>(ports: MarketOpenPlatformRuntimePorts, capabilityId: stri
 function requestGroupCorrectionOf(
   ports: MarketOpenPlatformRuntimePorts
 ): VerdictWatchDeps['requestGroupCorrection'] {
-  const runtime = currentPlatformAnalysisRuntime<AnalysisRuntimeLike>()
-  if (typeof runtime?.runtime.requestGroupCorrection === 'function') {
-    const command = runtime.runtime.requestGroupCorrection
-    return (eventGroupId, triggerKey, moduleId, retryOfRunId, triggeredEventKey) =>
-      command.call(runtime.runtime, eventGroupId, triggerKey, moduleId, retryOfRunId, triggeredEventKey)
+  // 平台 AR 运行时在能力全部 configure 之后才登记（见 capabilityAssembly）：必须调用时晚取，不在装配时捕获。
+  return (eventGroupId, triggerKey, moduleId, retryOfRunId, triggeredEventKey) => {
+    const runtime = currentPlatformAnalysisRuntime<AnalysisRuntimeLike>()
+    if (typeof runtime?.runtime.requestGroupCorrection === 'function') {
+      return runtime.runtime.requestGroupCorrection(
+        eventGroupId, triggerKey, moduleId, retryOfRunId, triggeredEventKey
+      )
+    }
+    const fallback = ports.analysisCommands?.requestGroupCorrection
+    if (fallback !== undefined) {
+      return fallback(eventGroupId, triggerKey, moduleId, retryOfRunId)
+    }
+    return Promise.reject(new Error('market-open:analysis-commands-unavailable'))
   }
-  const fallback = ports.analysisCommands?.requestGroupCorrection
-  if (fallback !== undefined) {
-    return (eventGroupId, triggerKey, moduleId, retryOfRunId) =>
-      fallback(eventGroupId, triggerKey, moduleId, retryOfRunId)
-  }
-  return undefined
 }
 
 function watcherOf(ports: MarketOpenPlatformRuntimePorts, store: MarketOpenVerdictStore): ReturnType<typeof createVerdictWatcher> {
@@ -223,11 +225,9 @@ function watcherOf(ports: MarketOpenPlatformRuntimePorts, store: MarketOpenVerdi
     repository: ports.analysisRepository === undefined
       ? undefined
       : {
-        getEventGroup: ports.analysisRepository.getEventGroup,
-        appendEventGroup: ports.analysisRepository.appendEventGroup,
-        listRuns: ports.analysisRepository.listRuns === undefined
-          ? undefined
-          : () => (ports.analysisRepository!.listRuns!() as readonly VerdictWatchRunRow[])
+        getEventGroup: (id) => ports.analysisRepository!.getEventGroup?.(id),
+        appendEventGroup: (group) => { ports.analysisRepository!.appendEventGroup?.(group) },
+        listRuns: () => (ports.analysisRepository!.listRuns?.() ?? []) as readonly VerdictWatchRunRow[]
       },
     requestGroupCorrection: requestGroupCorrectionOf(ports),
     notifyVerdictInvalidated: (input) => notifyMarketOpenVerdictInvalidated(input),

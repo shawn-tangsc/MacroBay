@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { configureMarketOpenRuntime, marketOpenVerdictStoreConfigured } from './configureMarketOpenRuntime'
 import { marketOpenReadPorts } from '../public-query/marketOpenReadPorts'
+import { marketOpenVerdictWatchJobDefinition } from '../jobs/verdictWatchJobDefinition'
 
 const readPorts = { get: () => undefined } as never
 
@@ -34,6 +35,31 @@ describe('market-open 统一装配：store + 读口，未配 fail-closed', () =>
     expect(log).toHaveBeenCalledWith('warn', 'MARKET_OPEN_VERDICT_STORE_UNAVAILABLE', expect.anything())
     expect(await marketOpenReadPorts.queryMarketOpenRecord({ recordId: 'x' }))
       .toEqual({ state: 'unreadable', reasonCode: 'store-unconfigured' })
+    configureMarketOpenRuntime(undefined)
+  })
+
+  it('监听作业：store 可用时注册 handler 并排期，dispose 后撤销排期；store 不可用时不排', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'mb-market-open-watch-'))
+    const handlers = new Map<string, unknown>()
+    const scheduled: Array<{ id: string; audience: string; trigger: unknown }> = []
+    const removed: string[] = []
+    const jobRuntime = {
+      registerHandler: (id: string, handler: unknown) => { handlers.set(id, handler) },
+      setSchedule: (definition: { id: string; audience: string; trigger: unknown }) => { scheduled.push(definition) },
+      removeSchedule: (id: string) => { removed.push(id) }
+    } as never
+    const handle = configureMarketOpenRuntime({ now: () => '2026-12-26T00:00:00.000Z', readPorts, dataDir, jobRuntime })
+    const definition = marketOpenVerdictWatchJobDefinition()
+    expect(scheduled.map((entry) => entry.id)).toEqual([definition.id])
+    expect(scheduled[0]).toMatchObject({ audience: 'internal', trigger: { kind: 'interval', intervalMs: 60_000 } })
+    expect(handlers.has(definition.handlerId)).toBe(true)
+    handle!.dispose()
+    expect(removed).toEqual([definition.id])
+
+    const bad = join(mkdtempSync(join(tmpdir(), 'mb-market-open-watch-bad-')), 'file')
+    writeFileSync(bad, 'x', 'utf8')
+    configureMarketOpenRuntime({ now: () => '2026-12-26T00:00:00.000Z', readPorts, dataDir: bad, jobRuntime, log: vi.fn() })
+    expect(scheduled).toHaveLength(1)
     configureMarketOpenRuntime(undefined)
   })
 })
