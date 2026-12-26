@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidateStatus } from '../contracts/candidate'
 import { CANDIDATE_GATE_MAX_ATTEMPTS } from '../contracts/candidateJobIds'
+import { internalAnalysisGateSql } from '../candidates/candidatePriority'
 
 /**
  * 初读作业的存储操作（S3）：FIFO 占用、超时/失败清扫、会话查询。
@@ -79,15 +80,34 @@ export function claimNextPendingGates(
   if (sessionIds.length === 0) return []
   database.exec('begin immediate')
   try {
+    const total = sessionIds.length
+    const predicate = internalAnalysisGateSql()
+    const baseSelect = `select id, content_kind, image_state, image_error, gate_attempts
+        from we_media_candidate
+       where status = 'pending_gate' and gate_session_id is null`
+    const readRows = (clause: string, limit: number): GateCandidateRow[] => database.prepare(
+      `${baseSelect} ${clause} order by entered_at asc, id asc limit ?`
+    ).all(...predicate.params, limit) as unknown as GateCandidateRow[]
+    const internalRows = readRows(`and ${predicate.sql}`, total)
+    const ordinaryRows = readRows(`and not coalesce(${predicate.sql}, 0)`, total)
+    let selected: GateCandidateRow[]
+    if (internalRows.length === 0) {
+      selected = ordinaryRows.slice(0, total)
+    } else if (ordinaryRows.length === 0) {
+      selected = internalRows.slice(0, total)
+    } else if (total === 1) {
+      // N=1 时内部分析优先（普通只有一条队列时也遵守这一条，不饿死由 N>1 的留席保证）。
+      selected = internalRows.slice(0, 1)
+    } else {
+      // 同时有内部分析与普通：内部分析最多占 N-1 席，至少留 1 席给普通；内部分析不足用普通补满。
+      const internalTake = Math.min(internalRows.length, total - 1)
+      const ordinaryTake = Math.min(ordinaryRows.length, total - internalTake)
+      selected = [...internalRows.slice(0, internalTake), ...ordinaryRows.slice(0, ordinaryTake)]
+    }
     const out: GateBatchClaim[] = []
-    for (const sessionId of sessionIds) {
-      const row = database.prepare(
-        `select id, content_kind, image_state, image_error, gate_attempts
-           from we_media_candidate
-          where status = 'pending_gate' and gate_session_id is null
-          order by entered_at asc, id asc limit 1`
-      ).get() as GateCandidateRow | undefined
-      if (row === undefined) break
+    for (let index = 0; index < selected.length; index += 1) {
+      const row = selected[index]!
+      const sessionId = sessionIds[index]!
       const changed = database.prepare(
         `update we_media_candidate
             set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1,

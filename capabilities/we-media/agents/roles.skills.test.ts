@@ -448,3 +448,17 @@ describe('§9.42/§9.45 report_finished(failed) 上报说明（2026-12-26）', (
     expect(origin).toContain('巳蛇 · 新闻编辑部')
   })
 })
+
+
+describe('§9.46 内部分析送稿高门槛与初读高优先级技能（2026-12-26）', () => {
+  it('gate 技能与生成物写明六条高门槛/不送清单/宁缺毋滥、高优先级标记与同批普通不遗漏，判据不放宽', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    for (const phrase of [
+      '宁缺毋滥', '同时满足', '明确判断', '2–4 个可核读数', '失效条件', '影响面至少到 BTC/ETH 或美股/宏观级',
+      '与上次比有变化', '读者今天可能因此动钱', '震荡', '轻仓等确认', '只复述读数', '单币种小币', '同判断且无变化',
+      '【高优先级 · 内部分析】', '先读先判', '不得漏掉同批普通候选', '同一六维', '不因来源放宽'
+    ]) expect(gate).toContain(phrase)
+    const generated = readFileSync(resolve(here, '../skills/postgen/0-initial/SKILL.md'), 'utf8')
+    for (const phrase of ['宁缺毋滥', '2–4 个可核读数', '【高优先级 · 内部分析】']) expect(generated).toContain(phrase)
+  })
+})

@@ -8,6 +8,7 @@ import { SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf } from './str
 import type { CandidateDetail } from '../contracts/candidate'
 import { CANDIDATE_GATE_BATCH_MAX } from '../contracts/candidateJobIds'
 import { currentCandidateJobPort, requestCandidateGate, type CandidateJobPort } from './candidateJobPorts'
+import { isInternalAnalysisGateCandidate } from './candidatePriority'
 
 type JobLog = Pick<JobContext, 'log'>
 
@@ -61,7 +62,10 @@ export function candidateGateWakeTextOf(items: readonly CandidateGateWakeItem[])
       ...(candidate.eventAt === undefined ? [] : [`- 事件时间：${isoOf(candidate.eventAt)}`]),
       ...(candidate.sourcePublishedAt === undefined ? [] : [`- 来源发布时间：${isoOf(candidate.sourcePublishedAt)}`]),
       ...(candidate.userRequest === undefined ? [] : [`- 用户口头要求（原话，照读不改写）：${candidate.userRequest}`]),
-      `- 本次初读会话 gateSessionId：${item.sessionId}`
+      `- 本次初读会话 gateSessionId：${item.sessionId}`,
+      ...(isInternalAnalysisGateCandidate(candidate)
+        ? ['- 【高优先级 · 内部分析】先读先判（仍按同一六维与硬判据，不因来源放宽）']
+        : [])
     )
     if (!single) lines.push('')
   })
@@ -73,7 +77,7 @@ export function candidateGateWakeTextOf(items: readonly CandidateGateWakeItem[])
     '看完直接调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind, validityHours?, validUntil?, reason, score:{audience,hook,wallet,timing,source,writable}, timingUntil? })` 给出结论、有效期、理由与六维评分；accept 与 reject 都必须给整数六维 score（audience 0-5，其余 0-3），failed 不评分。'
       + '「时效与势能」这一维若有时效窗口（正在热/本周见分晓/硬期限/热点势能），同时给可选 timingUntil（这个档位到什么时候为止还成立，ISO 或毫秒，通常不晚于 validUntil）；慢变量/无期限可省略（缺省用有效期终点兜底）。'
       + '已公布数据实际值类（宏观数据实际读数、财报已公布实际数字等）公布时刻起 3 小时内才可 accept，并给 timelinessKind:\'released-actual\' 与 timelinessAnchorAt（公布/事件时刻，ISO 或毫秒）；超 3h 或算不出公布时刻不写；只复述实际值无未来预期/炒冷饭也不写；预期/前瞻/政策决议不标此类。',
-    '每条用自己的 gateSessionId、候选之间互不影响、不混用 session；列表顺序只是 FIFO 顺序，不要求等前一条判完。读不到/看不了图就用 outcome `failed` 如实记，不猜；不传或传错 gateSessionId 会被拒；已判的不要重复判。'
+    '每条用自己的 gateSessionId、候选之间互不影响、不混用 session；带【高优先级 · 内部分析】标记的先处理，其余按 FIFO；不要求等前一条判完。读不到/看不了图就用 outcome `failed` 如实记，不猜；不传或传错 gateSessionId 会被拒；已判的不要重复判。'
   )
   return lines.join('\n')
 }
