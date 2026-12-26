@@ -15,7 +15,7 @@ import type {
   RoosterTapeView,
   RoosterTodayView
 } from '../shared/rooster/roosterAnalysis'
-import { mapCalls, mapCharts, mapIntraday, mapReadings, readableSources } from './roosterReadModelMap'
+import { mapCalls, mapCharts, mapIntraday, mapReadings, readableSources, readingSourceLabelOf } from './roosterReadModelMap'
 import { revisionDiffLinesOf } from './roosterRevisionDiff'
 import {
   localDayKey,
@@ -144,7 +144,9 @@ export async function readRoosterRevision(
   const revision = revisionOutcome.revision
   const previous = previousOutcome.state === 'available' ? previousOutcome.revision : null
   const now = deps.now()
-  const calls = mapCalls(revision, previous, previousOutcome.state === 'unreadable', revisionOutcome.invalidations, revisionOutcome.invalidationChecks, language, now)
+  const readingFacts = readingsOutcome.state === 'available' ? (readingsOutcome.readings.facts ?? []) : []
+  const sourceByRef = new Map(readingFacts.map((fact) => [fact.factRef, readingSourceLabelOf(fact, language, deps.timeZone)]))
+  const calls = mapCalls(revision, previous, previousOutcome.state === 'unreadable', revisionOutcome.invalidations, revisionOutcome.invalidationChecks, language, now, sourceByRef)
   const readings = mapReadings(
     readingsOutcome.state === 'available' ? readingsOutcome.readings : null,
     readingsOutcome.state === 'unreadable' ? readingsOutcome.reasonCode : 'missing-block',
@@ -161,7 +163,12 @@ export async function readRoosterRevision(
       fallbackChecked: revisionOutcome.invalidationChecks.length > 0,
       fallbackLastCheckedAt: revisionOutcome.invalidationChecks.map((check) => check.checkedAt).sort().at(-1) ?? null,
       ...(intradayOutcome.checked === undefined ? {} : { portChecked: intradayOutcome.checked }),
-      ...(intradayOutcome.lastCheckedAt === undefined ? {} : { portLastCheckedAt: intradayOutcome.lastCheckedAt }),
+      ...(intradayOutcome.lastCheckedAt === undefined && intradayOutcome.checkedAt === undefined
+        ? {}
+        : { portLastCheckedAt: intradayOutcome.lastCheckedAt ?? intradayOutcome.checkedAt ?? null }),
+      ...(intradayOutcome.checked === undefined && (intradayOutcome.lastCheckedAt ?? intradayOutcome.checkedAt) != null
+        ? { portChecked: true }
+        : {}),
       ...(intradayOutcome.uncheckedCategories === undefined ? {} : { uncheckedCategories: intradayOutcome.uncheckedCategories })
     }
     : { fallbackChecked: revisionOutcome.invalidationChecks.length > 0, fallbackLastCheckedAt: null }
@@ -177,8 +184,8 @@ export async function readRoosterRevision(
     ? { state: 'unavailable', links: [], dominantDriver: null, impacts: [], reasonCode: 'no-transmission' }
     : {
       state: 'available',
-      links: revision.transmission.links.map((link) => ({ text: link.text, sources: readableSources(link.readingRefs, language) })),
-      dominantDriver: { text: revision.transmission.dominantDriver.text, sources: readableSources(revision.transmission.dominantDriver.readingRefs, language) },
+      links: revision.transmission.links.map((link) => ({ text: link.text, sources: readableSources(link.readingRefs, language, sourceByRef) })),
+      dominantDriver: { text: revision.transmission.dominantDriver.text, sources: readableSources(revision.transmission.dominantDriver.readingRefs, language, sourceByRef) },
       impacts: revision.instruments.flatMap((instrument) =>
         instrument.impactOnInstrument === undefined
           ? []

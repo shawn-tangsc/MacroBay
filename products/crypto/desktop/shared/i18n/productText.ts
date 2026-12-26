@@ -167,7 +167,7 @@ export const productText = {
              * 两份词表由 analysisModelVocabulary.test.ts 逐年比对，禁止各说各话。
              */
             readableNames: {
-              domain: { macro: '宏观', capital: '资金面', sentiment: '情绪', funding: '资金费率', 'cross-asset': '跨资产' },
+              domain: { macro: '宏观', capital: '资金面', sentiment: '情绪', funding: '资金费率', 'cross-asset': '跨资产', calendar: '日程', rates: '利率', usd: '美元', gold: '黄金', nasdaq: '纳指' },
               metric: {
                 'current-usd': '当前值', 'change-1d-usd': '1 日变化', 'change-7d-usd': '7 日变化', 'change-30d-usd': '30 日变化',
                 'etf-net-flow-usd': 'ETF 净流入', 'etf-net-flow-3d-usd': 'ETF 3 日累计净流入', 'etf-net-flow-5d-usd': 'ETF 5 日累计净流入', 'etf-net-flow-20d-usd': 'ETF 20 日累计净流入', 'funding-rate-percent': '资金费率', 'fear-greed-index': '恐惧与贪婪指数',
@@ -1827,7 +1827,7 @@ intelligenceSources: intelligenceSourcesText['zh-CN']
              * analysisModelVocabulary.test.ts compares both so they cannot drift apart.
              */
             readableNames: {
-              domain: { macro: 'Macro', capital: 'Capital', sentiment: 'Sentiment', funding: 'Funding', 'cross-asset': 'Cross-asset' },
+              domain: { macro: 'Macro', capital: 'Capital', sentiment: 'Sentiment', funding: 'Funding', 'cross-asset': 'Cross-asset', calendar: 'Calendar', rates: 'Rates', usd: 'US dollar', gold: 'Gold', nasdaq: 'Nasdaq' },
               metric: {
                 'current-usd': 'Current', 'change-1d-usd': '1 day change', 'change-7d-usd': '7 day change', 'change-30d-usd': '30 day change',
                 'etf-net-flow-usd': 'ETF net flow', 'etf-net-flow-3d-usd': 'ETF 3-day cumulative net flow', 'etf-net-flow-5d-usd': 'ETF 5-day cumulative net flow', 'etf-net-flow-20d-usd': 'ETF 20-day cumulative net flow', 'funding-rate-percent': 'Funding rate', 'fear-greed-index': 'Fear & Greed',

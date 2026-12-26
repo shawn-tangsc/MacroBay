@@ -21,6 +21,10 @@ export type InvalidationEventShape = Readonly<{
   observedAt: string
   observedValue: number
   sourceId: string
+  readable?: Readonly<{
+    'zh-CN': Readonly<{ condition: string; observed: string }>
+    'en-US': Readonly<{ condition: string; observed: string }>
+  }>
 }>
 
 export type InvalidationCheckShape = Readonly<{
@@ -89,7 +93,18 @@ export type ReadingsBlockShape = Readonly<{
       sourceId?: string
       sourceLabel?: string
       caveat?: string
+      factRef?: string
     }>[]
+  }>[]
+  facts?: readonly Readonly<{
+    factRef: string
+    group: string
+    metric: string
+    subject: string
+    owner?: string
+    sourceId: string
+    sourceLabel?: string
+    observedAt?: string
   }>[]
 }>
 
@@ -147,7 +162,7 @@ export type MarketOpenReadPortShape = Readonly<{
     | { state: 'unreadable'; reasonCode: string }
   >
   queryMarketOpenIntradayReviews?: (input: Readonly<{ recordId: string; version: number }>) => Promise<
-    | { state: 'available'; count: number; anomalies: readonly AnomalyShape[]; reviews: readonly IntradayReviewViewShape[]; checked?: boolean; lastCheckedAt?: string | null; uncheckedCategories?: readonly string[] }
+    | { state: 'available'; count: number; anomalies: readonly AnomalyShape[]; reviews: readonly IntradayReviewViewShape[]; checked?: boolean; lastCheckedAt?: string | null; checkedAt?: string | null; uncheckedCategories?: readonly string[] }
     | { state: 'unreadable'; reasonCode: string }
   >
   /** 手动刷新运行态（可选读口；未提供时读模型只按每日槽位判断 generating）。 */

@@ -55,12 +55,7 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
       : resolveText(`${BASE}.more.compare.${call.changeSinceLast.kind}`)
   const observedText = call.statusDetail === null
     ? ''
-    : call.statusDetail.observedValue === null
-      ? resolveText(`${BASE}.call.noData`)
-      : resolveText(
-        call.statusDetail.observedKind === 'reading' ? `${BASE}.call.observedReading` : `${BASE}.call.observedPrice`,
-        { value: formatRoosterPrice(call.statusDetail.observedValue, locale) }
-      )
+    : call.statusDetail.observedText ?? resolveText(`${BASE}.call.noData`)
   return (
     <article className={`rooster-call rooster-call--${call.direction24h}`}>
       <div className="rooster-call__head">

@@ -67,12 +67,7 @@ function DrawerCall({ call, resolveText }: Readonly<{ call: RoosterCallView; res
   }
   const observedText = call.statusDetail === null
     ? ''
-    : call.statusDetail.observedValue === null
-      ? resolveText(`${BASE}.call.noData`)
-      : resolveText(
-        call.statusDetail.observedKind === 'reading' ? `${BASE}.call.observedReading` : `${BASE}.call.observedPrice`,
-        { value: priceText(call.statusDetail.observedValue) }
-      )
+    : call.statusDetail.observedText ?? resolveText(`${BASE}.call.noData`)
   return (
     <section className={`rooster-drawer-call rooster-call--${call.direction24h}`}>
       <div className="rooster-call__head">

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import type { RoosterChartsView, RoosterDomainChartView, RoosterDomainSeriesView, RoosterReadingsView } from '../../shared/rooster/roosterAnalysis'
+import { useRoosterTime } from '../../shared/rooster/roosterFormat'
 import { RoosterSparkline, type RoosterTone } from './RoosterChartParts'
 
 const BASE = 'pages.roosterAnalysis'
@@ -37,7 +38,7 @@ function DomainCard({ domain, resolveText }: Readonly<{ domain: RoosterDomainCha
               {series.state === 'available' && series.points.length >= 2 ? (
                 <RoosterSparkline points={series.points} tone={seriesTone(series)} />
               ) : (
-                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: series.reasonText ?? resolveText(`${BASE}.domains.noReason`) })}</div>
+                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.seriesMissing`)}</div>
               )}
             </div>
           ))}
@@ -47,6 +48,65 @@ function DomainCard({ domain, resolveText }: Readonly<{ domain: RoosterDomainCha
         {resolveText(`${BASE}.domains.source`, {
           source: domain.sourceLabel ?? resolveText(`${BASE}.common.frozenSource`)
         })}
+      </div>
+    </div>
+  )
+}
+
+function CalendarCard({ calendar, resolveText }: Readonly<{
+  calendar: Extract<RoosterReadingsView, { state: 'available' }>['domains'][number]
+  resolveText: ResolveText
+}>): ReactElement {
+  const time = useRoosterTime()
+  const groups = new Map<string, Readonly<{ metric: string; value: string }>[]>()
+  for (const item of calendar.items) {
+    const at = item.key.indexOf(':')
+    const metric = at < 0 ? item.key : item.key.slice(0, at)
+    const subject = at < 0 ? '' : item.key.slice(at + 1)
+    const list = groups.get(subject) ?? []
+    list.push({ metric, value: item.value })
+    groups.set(subject, list)
+  }
+  const rows = [...groups.entries()].map(([subject, items]) => {
+    const read = (metric: string): string | undefined => items.find((item) => item.metric === metric)?.value
+    const rawTime = read('scheduled-at')
+    const parsed = rawTime === undefined ? NaN : Date.parse(rawTime)
+    const when = Number.isFinite(parsed) ? time.compact(rawTime as string) : (read('scheduled-date') ?? '')
+    const importance = read('importance')
+    const tier = importance === 'high' || importance === 'medium' || importance === 'low'
+      ? resolveText(`${BASE}.calendar.tier.${importance}`)
+      : importance ?? ''
+    return {
+      key: subject,
+      when,
+      name: read('event-name') ?? subject,
+      tier,
+      source: calendar.items.find((item) => item.key.endsWith(`:${subject}`))?.sourceLabel ?? null
+    }
+  })
+  return (
+    <div className="rooster-domain-card">
+      <div className="rooster-domain-card__title">{calendar.label}</div>
+      {/* state-ternary: reviewed — 日程按读数域状态分别画列表或缺失说明，缺失原因来自读模型 */}
+      {calendar.state !== 'available' ? (
+        <div className="rooster-panel__missing">
+          {resolveText(`${BASE}.domains.missing`, { reason: calendar.reasonText ?? resolveText(`${BASE}.domains.noReason`) })}
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.empty`)}</div>
+      ) : (
+        <ul className="rooster-calendar">
+          {rows.map((row) => (
+            <li key={row.key} className="rooster-calendar__row">
+              <span className="rooster-panel__meta">{row.when}</span>
+              <b>{row.name}</b>
+              {row.tier === '' ? null : <span className="rooster-panel__meta">{row.tier}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="rooster-panel__source">
+        {resolveText(`${BASE}.calendar.source`, { source: rows[0]?.source ?? resolveText(`${BASE}.common.frozenSource`) })}
       </div>
     </div>
   )
@@ -77,26 +137,7 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
             <DomainCard key={domain.domain} domain={domain} resolveText={resolveText} />
           ))}
           {calendar === undefined ? null : (
-            <div className="rooster-domain-card">
-              <div className="rooster-domain-card__title">{calendar.label}</div>
-              {/* state-ternary: reviewed — 日程按读数域状态分别画列表或缺失说明，缺失原因来自读模型 */}
-              {calendar.state !== 'available' ? (
-                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: calendar.reasonText ?? resolveText(`${BASE}.domains.noReason`) })}</div>
-              ) : calendar.items.length === 0 ? (
-                <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.empty`)}</div>
-              ) : (
-                <div className="rooster-domain-card__series">
-                  {calendar.items.map((item) => (
-                    <div className="rooster-domain-series" key={item.key}>
-                      <div className="rooster-domain-series__head">
-                        <b>{item.label}</b>
-                        <span>{item.value}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <CalendarCard calendar={calendar} resolveText={resolveText} />
           )}
         </div>
       )}

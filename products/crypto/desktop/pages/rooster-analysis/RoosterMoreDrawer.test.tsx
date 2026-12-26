@@ -56,7 +56,7 @@ function revision(): RoosterRevisionView {
     mainline: { state: 'unavailable', links: [], dominantDriver: null, impacts: [] },
     tape: { state: 'unavailable', reasonCode: 'x' },
     meeting: { state: 'empty' },
-    readings: { state: 'available', asOf: at, domains: [] },
+    readings: { state: 'available', asOf: at, domains: [], cards: [] },
     charts: { state: 'available', asOf: at, price: [], domains: [] },
     intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [], reviews: [] },
     reviewSummary: { state: 'illustrative' },
@@ -78,7 +78,7 @@ describe('酉鸡版本与记录抽屉', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     const text = document.body.textContent ?? ''
     expect(text).toContain('rec-1')
-    expect(text).toContain('scheduled')
+    expect(text).toContain('slot')
     expect(text).toContain('旧理由')
     expect(text).toContain('新理由')
     expect(text).not.toContain('BTC：24 小时 看跌 → 看涨')

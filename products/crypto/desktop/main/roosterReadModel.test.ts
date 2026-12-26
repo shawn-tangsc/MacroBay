@@ -335,6 +335,85 @@ describe('酉鸡产品读模型', () => {
     }
   })
 
+  it('引用出处：factRef 映射到真实来源名，不再只写通用冻结读数', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, domains: [], facts: [
+        { factRef: 'f1', group: 'rates', metric: 'us-10y-yield', subject: 'us-treasury', owner: 'macro-research', sourceId: 'fred', observedAt: at },
+        { factRef: 'f2', group: 'funding', metric: 'funding-rate-percent', subject: 'BTC', owner: 'derivatives', sourceId: 'binance', observedAt: at }
+      ] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.mainline.links[0]?.sources).toEqual(['辰龙 · 利率 · 截至 08:00'])
+    expect(view?.calls[0]?.counterEvidence?.sources).toEqual(['戌狗 · 衍生品 · 截至 08:00'])
+  })
+
+  it('新读数块：7 张卡直接按域分组，跨资产事实只进来源索引', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, facts: [], domains: [
+        { domain: 'rates', state: 'available', items: [{ metric: 'us-10y-yield', subject: 'us-treasury', value: 4.2, unit: '%' }] },
+        { domain: 'usd', state: 'available', items: [{ metric: 'dollar-index-level', subject: 'usd-index', value: 103.4 }] },
+        { domain: 'gold', state: 'available', items: [{ metric: 'gold-price-usd-oz', subject: 'gold', value: 2650 }] },
+        { domain: 'nasdaq', state: 'missing', items: [] },
+        { domain: 'funding', state: 'available', items: [{ metric: 'funding-rate-percent', subject: 'BTC', value: 0.01 }] },
+        { domain: 'capital', state: 'available', items: [{ metric: 'etf-net-flow-usd', subject: 'BTC', value: 100 }] },
+        { domain: 'sentiment', state: 'available', items: [{ metric: 'fear-greed-index', subject: 'market', value: 50 }] },
+        { domain: 'calendar', state: 'available', items: [{ metric: 'event-name', subject: 'cpi', value: 'CPI' }] }
+      ] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    if (view?.readings.state === 'available') {
+      expect(view.readings.cards.map((card) => card.key)).toEqual(['rates', 'usd', 'gold', 'ndx', 'derivatives', 'funds', 'sentiment'])
+      expect(view.readings.cards.find((card) => card.key === 'ndx')?.state).toBe('missing')
+      expect(view.readings.cards.find((card) => card.key === 'rates')?.label).toBe('利率')
+      expect(view.readings.domains.find((domain) => domain.domain === 'calendar')?.label).toBe('日程')
+    }
+  })
+
+  it('依据 7 张读数卡按事实分组，不丢未归类读数，日程域独立', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, domains: [
+        { domain: 'macro', state: 'available', items: [
+          { metric: 'us-10y-yield', subject: 'us-treasury', value: 4.2, unit: '%' },
+          { metric: 'dollar-index-level', subject: 'usd-index', value: 103.4 },
+          { metric: 'gold-price-usd-oz', subject: 'gold', value: 2650, unit: 'USD/oz' },
+          { metric: 'ndx-7d-return', subject: 'ndx', value: 0.01, unit: 'ratio' }
+        ] },
+        { domain: 'funding', state: 'available', items: [{ metric: 'funding-rate-percent', subject: 'BTC', value: 0.01, unit: '%' }] },
+        { domain: 'capital', state: 'available', items: [{ metric: 'etf-net-flow-usd', subject: 'BTC', value: 100, unit: 'USD' }] },
+        { domain: 'sentiment', state: 'available', items: [{ metric: 'fear-greed-index', subject: 'market', value: 50 }] },
+        { domain: 'cross-asset', state: 'available', items: [{ metric: 'start-price', subject: 'BTC', value: 90000, unit: 'USDT' }] },
+        { domain: 'calendar', state: 'available', items: [
+          { metric: 'event-name', subject: 'consumer-price-index', value: 'CPI', observedAt: at },
+          { metric: 'scheduled-at', subject: 'consumer-price-index', value: at },
+          { metric: 'importance', subject: 'consumer-price-index', value: 'high' }
+        ] }
+      ] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.readings.state).toBe('available')
+    if (view?.readings.state === 'available') {
+      expect(view.readings.cards.map((card) => card.key)).toEqual(['rates', 'usd', 'gold', 'ndx', 'derivatives', 'funds', 'sentiment', 'other'])
+      expect(view.readings.cards.find((card) => card.key === 'rates')?.items).toHaveLength(1)
+      expect(view.readings.cards.find((card) => card.key === 'usd')?.items).toHaveLength(1)
+      expect(view.readings.cards.find((card) => card.key === 'gold')?.items).toHaveLength(1)
+      expect(view.readings.cards.find((card) => card.key === 'ndx')?.items).toHaveLength(1)
+      expect(view.readings.cards.find((card) => card.key === 'other')?.items[0]?.label).toContain('BTC')
+      expect(view.readings.domains.find((domain) => domain.domain === 'calendar')?.label).toBe('日程')
+    }
+  })
+
   it('缺价 no-call：startPrice 缺失时读模型给 null，不补 0', async () => {
     const missing = JSON.parse(JSON.stringify(revision())) as RecordRevision
     const instrument = missing.instruments[0] as unknown as { startPrice?: number }
@@ -407,11 +486,11 @@ describe('酉鸡产品读模型', () => {
     expect(view?.mainline.links[0]?.sources).toEqual(['这一版冻结读数'])
     expect(view?.calls[0]?.counterEvidence?.sources).toEqual(['这一版冻结读数'])
     if (view?.readings.state === 'available') {
-      expect(view.readings.domains[0]?.reasonText).toBe('读不到')
+      expect(view.readings.domains[0]?.reasonText).toBe('这一次没读到')
       expect(view.readings.domains[0]?.reasonCode).toBeUndefined()
     }
     if (view?.charts.state === 'available') {
-      expect(view.charts.domains[0]?.reasonText).toBe('这版快照没有这条序列')
+      expect(view.charts.domains[0]?.reasonText).toBe('这一版没接这个数据')
     }
     expect(view?.missingData.every((gap) => gap.reasonText !== undefined)).toBe(true)
   })
@@ -445,8 +524,12 @@ describe('酉鸡产品读模型', () => {
       queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
       queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
     }), { recordId: 'rec-1', version: 1 })
-    expect(view?.calls[0]?.invalidation[0]?.sentence).toBe('恐惧与贪婪指数（每日确认）高于 80 就不算数')
-    expect(view?.calls[0]?.statusDetail).toMatchObject({ observedKind: 'reading', observedValue: 85 })
+    const sentence = view?.calls[0]?.invalidation[0]?.sentence ?? ''
+    expect(sentence).toContain('恐惧与贪婪指数')
+    expect(sentence).toContain('每日确认')
+    expect(sentence).not.toContain('sentiment')
+    expect(sentence).not.toContain('fear-greed-index')
+    expect(view?.calls[0]?.statusDetail).toMatchObject({ observedKind: 'reading', observedValue: 85, observedText: '读数 85' })
   })
 
   it('手动刷新运行态：读口给出 running 时 generating 为真且不可刷新', async () => {

@@ -9,7 +9,11 @@ export const roosterAnalysisText = {
     nav: { hall: '← 十二生肖殿', past: '往期定调', backToAnalysis: '← 完整分析' },
     page: { title: '完整分析', brand: '酉鸡' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', frozenSource: '这一版冻结读数' },
+    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', listSeparator: '、', frozenSource: '这一版冻结读数', sourceAt: '{owner} · 截至 {time}', sourceNoTime: '{owner}' },
+    reason: {
+      notWired: '这一版没接这个数据', readFailed: '这一次没读到', noSeries: '这版快照没有这条序列',
+      empty: '确实没有', closed: '休市', disabled: '未启用', unknown: '没读到（原因没记录）'
+    },
     state: {
       loading: '正在读取开盘定调…',
       notYetTitle: '今天 08:00 的定调还没出',
@@ -34,12 +38,12 @@ export const roosterAnalysisText = {
     refresh: {
       button: '重新判断',
       confirmTitle: '重新判断一次？',
-      confirmBody: '会用现在能拿到的最新数据再出一版，可能和现在不一样；原来的版本会保留。完成后这一页会显示最新版，并按你的通知设置发一条通知。',
+      confirmBody: '会用现在能拿到的最新数据再出一版，可能和现在不一样；原来的版本会保留。完成后这里会显示最新版，并按你的通知设置发一条通知。',
       cancel: '先不',
       confirm: '重新判断',
       running: '正在重新判断',
       keep: '完成后会显示新版；现在看到的是第 {version} 版',
-      failed: '这次重新判断没成功 · 原因：{reason} · 第 {version} 版没有变',
+      failed: '这次重新判断没成，原因：{reason}。第 {version} 版没有变。',
       failure: { notEnabled: '分析总开关没开', modelNoResponse: '模型没回应', incompleteContent: '生成的内容不完整', timeout: '这次重新判断没有在限定时间内完成', unknown: '内部出错' },
       success: '新版本已发布',
       unavailable: '现在不能重新判断'
@@ -94,6 +98,7 @@ export const roosterAnalysisText = {
     },
     tape: { title: '行情带', sub: '{count} 块 · 数据到 {time}', source: '出处：{source}', missing: '读不到', empty: '没有这一块的读数' },
     labels: { btc: 'BTC', eth: 'ETH', sol: 'SOL', dxy: '美元指数', ust10: '10 年期美债', gold: '黄金', ndx: '纳指', total: '加密总市值', dom: 'BTC 市占率' },
+    calendar: { tier: { high: '一级', medium: '二级', low: '三级' }, source: '出处：{source}' },
     chartLabels: {
       domains: {
         funding: '资金费率', oi: '未平仓合约', liquidation: '爆仓', etf: 'ETF 净流', stablecoin: '稳定币总供给',
@@ -132,7 +137,7 @@ export const roosterAnalysisText = {
     },
     domains: {
       title: '跨资产走势', sub: '各域最近的走势，只画这一版生成时冻结的真实序列；缺的按缺的数据显示',
-      missing: '缺的数据：{reason}', empty: '这一域没有真实序列', source: '出处：{source}', noReason: '这版快照没有这条序列'
+      missing: '缺的数据：{reason}', seriesMissing: '走势：缺', empty: '这一域没有真实序列', source: '出处：{source}', noReason: '这版快照没有这条序列'
     },
     mainline: {
       title: '今天的主线', sub: '从宏观到 BTC / ETH 是怎么传过来的 · 完整链带出处',
@@ -163,8 +168,8 @@ export const roosterAnalysisText = {
       drawerTitle: '版本与记录',
       evidence: {
         title: '依据', sub: '这一版生成时冻结的读数，不是模型引用清单', asOf: '数据到 {time}',
-        missing: '读不到：{reason}', states: { missing: '读不到', empty: '确实没有', closed: '休市', disabled: '未启用' },
-        unavailable: '这一版的冻结读数没读到', noReason: '原因没记录'
+        missing: '读不到：{reason}', cards: { rates: '利率', usd: '美元', gold: '黄金', ndx: '纳指', derivatives: '衍生品', funds: '资金流', sentiment: '情绪', other: '其他读数' },
+        unavailable: '这一版的冻结读数没读到', noReason: '没读到（原因没记录）'
       },
       counter: { title: '最有力的反证 + 为什么仍然这么看', label: '最有力的反证', weigh: '为什么仍然这么看', none: '这一版没有反证' },
       flip: { title: '反过来会怎样', sub: '只影响下一次定调，不会改写今天这条，也不会因此通知', to: '→ 下次改{direction}', none: '这一版没有改口条件' },
@@ -183,19 +188,19 @@ export const roosterAnalysisText = {
         diff: '第 {to} 版与第 {from} 版的差异', current: '当前查看'
       },
       record: {
-        title: '判断记录', id: '记录', scheduled: '定调', pub: '发布', data: '数据到', exp: '到期', snap: '快照', start: '起点价',
+        title: '判断记录', id: '记录', slot: '定调', pub: '发布', data: '数据到', exp: '到期', snap: '快照', start: '起点价',
         note: '到期按同源价核对；只追加核对结果，不改这条判断。', manual: '手动刷新', daily: '每天 08:00'
       },
-      gaps: { title: '缺的数据', none: '这一版没有缺的数据。' },
+      gaps: { title: '缺的数据', item: '{label}：{reason}', none: '这一版没有缺的数据。' },
       boundary: { title: '边界与免责', text: '策略师只给怎么看和条件，执行归你。上下方价位只作区间参照，不是目标价。仅供参考，不构成投资建议。' }
     },
     intraday: {
-      title: '盘中异动', sub: '盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。',
-      none: '今天没有触发盘中异动。', notChecked: '还没检查。', failed: '复判没出来', unavailable: '盘中异动没读到',
+      title: '盘中异动', blockSentence: '盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。',
+      failed: '复判没出来', unavailable: '盘中异动没读到',
       failedReason: '复判没出来 · 原因：{reason}',
-      unchanged: '原判断没有改', noneChecked: '到 {time} 没有需要复判的异动', noneNotChecked: '还没检查', uncheckedSuffix: '（{categories}没检查）',
-      failedAt: '{time} 有异动，复判没出来 · 原因：{reason}',
-      categories: { news: '新闻', macro: '宏观数据', price: '价格', positioning: '仓位' },
+      unchanged: '原判断没有改', none: '到 {time} 没有需要复判的异动', noneWithUnchecked: '到 {time} 没有需要复判的异动（{categories}没检查）',
+      notChecked: '还没检查', failedLine: '{time} 有异动，复判没出来 · 原因：{reason}',
+      categories: { price: '价格', data: '数据', positioning: '仓位读数', news: '新闻' },
       failure: {
         reviewOutputMissing: '复判结果没写回来',
         reviewEnqueueLost: '复判没排上队',
@@ -246,7 +251,11 @@ export const roosterAnalysisText = {
     nav: { hall: '← Twelve zodiac hall', past: 'Past calls', backToAnalysis: '← Full analysis' },
     page: { title: 'Full analysis', brand: 'Rooster' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', frozenSource: 'frozen readings in this version' },
+    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}' },
+    reason: {
+      notWired: 'not connected in this version', readFailed: 'could not be read this time', noSeries: 'this version’s snapshot has no such series',
+      empty: 'nothing there', closed: 'market closed', disabled: 'not enabled', unknown: 'not read (no reason recorded)'
+    },
     state: {
       loading: 'Reading the opening call…',
       notYetTitle: 'Today’s 08:00 call is not out yet',
@@ -271,12 +280,12 @@ export const roosterAnalysisText = {
     refresh: {
       button: 'Re-judge',
       confirmTitle: 'Re-judge now?',
-      confirmBody: 'It will use the latest data available now to produce a new version, which may differ from the current one; the existing versions are kept. When it is done this page will show the latest version and a notification will be sent according to your notification settings.',
+      confirmBody: 'A new version will be produced from the latest data available now; it may differ from this one, and the existing version stays. When it is done, the latest version will appear here and a notification will be sent according to your notification settings.',
       cancel: 'Not now',
       confirm: 'Re-judge',
       running: 'Re-judging',
-      keep: 'The new version will appear when done; you are seeing version {version} now',
-      failed: 'This re-judge did not succeed · Reason: {reason} · Version {version} is unchanged',
+      keep: 'The new version will appear here when done; you are viewing version {version}.',
+      failed: 'This re-judge did not go through: {reason}. Version {version} is unchanged.',
       failure: { notEnabled: 'the analysis switch is off', modelNoResponse: 'the model did not respond', incompleteContent: 'the generated content was incomplete', timeout: 'the re-judge did not finish in time', unknown: 'an internal error occurred' },
       success: 'New version published',
       unavailable: 'Cannot re-judge right now'
@@ -331,6 +340,7 @@ export const roosterAnalysisText = {
     },
     tape: { title: 'Market strip', sub: '{count} tiles · data as of {time}', source: 'Source: {source}', missing: 'Could not read', empty: 'No reading for this tile' },
     labels: { btc: 'BTC', eth: 'ETH', sol: 'SOL', dxy: 'US dollar index', ust10: '10-year UST', gold: 'Gold', ndx: 'Nasdaq', total: 'Crypto total cap', dom: 'BTC dominance' },
+    calendar: { tier: { high: 'Tier 1', medium: 'Tier 2', low: 'Tier 3' }, source: 'Source: {source}' },
     chartLabels: {
       domains: {
         funding: 'Funding rate', oi: 'Open interest', liquidation: 'Liquidations', etf: 'ETF flows', stablecoin: 'Stablecoin supply',
@@ -369,7 +379,7 @@ export const roosterAnalysisText = {
     },
     domains: {
       title: 'Cross-asset paths', sub: 'Recent path of each domain, drawn only from real series frozen when this version was made; missing ones are shown as missing data',
-      missing: 'Missing data: {reason}', empty: 'No real series in this domain', source: 'Source: {source}', noReason: 'this version’s snapshot has no such series'
+      missing: 'Missing data: {reason}', seriesMissing: 'Path: missing', empty: 'No real series in this domain', source: 'Source: {source}', noReason: 'this version’s snapshot has no such series'
     },
     mainline: {
       title: 'Today’s main line', sub: 'How it transmits from macro to BTC / ETH · full chain with sources',
@@ -400,8 +410,8 @@ export const roosterAnalysisText = {
       drawerTitle: 'Versions & record',
       evidence: {
         title: 'Evidence', sub: 'Readings frozen when this version was made, not a list of model citations', asOf: 'Data as of {time}',
-        missing: 'Could not read: {reason}', states: { missing: 'Could not read', empty: 'Nothing to report', closed: 'Market closed', disabled: 'Not enabled' },
-        unavailable: 'The frozen readings for this version could not be read', noReason: 'no reason recorded'
+        missing: 'Could not read: {reason}', cards: { rates: 'Rates', usd: 'US dollar', gold: 'Gold', ndx: 'Nasdaq', derivatives: 'Derivatives', funds: 'Flows', sentiment: 'Sentiment', other: 'Other readings' },
+        unavailable: 'The frozen readings for this version could not be read', noReason: 'not read (no reason recorded)'
       },
       counter: { title: 'Strongest counter-evidence + why the call still stands', label: 'Strongest counter-evidence', weigh: 'Why the call still stands', none: 'No counter-evidence in this version' },
       flip: { title: 'What would flip it', sub: 'Affects the next call only; today’s call is not rewritten and no notification is sent', to: '→ next call turns {direction}', none: 'No flip conditions in this version' },
@@ -420,19 +430,19 @@ export const roosterAnalysisText = {
         diff: 'Difference between version {to} and version {from}', current: 'Viewing'
       },
       record: {
-        title: 'Call record', id: 'Record', scheduled: 'Call', pub: 'Published', data: 'Data as of', exp: 'Window ends', snap: 'Snapshot', start: 'Starting price',
+        title: 'Call record', id: 'Record', slot: 'Call', pub: 'Published', data: 'Data as of', exp: 'Window ends', snap: 'Snapshot', start: 'Starting price',
         note: 'Checked against the same price source at expiry; results are only appended, this call is not changed.', manual: 'Manual refresh', daily: 'Daily 08:00'
       },
-      gaps: { title: 'Missing data', none: 'Nothing is missing in this version.' },
+      gaps: { title: 'Missing data', item: '{label}: {reason}', none: 'Nothing is missing in this version.' },
       boundary: { title: 'Limits and disclaimer', text: 'The strategist only gives a view and conditions; execution is yours. Upper and lower levels are range references, not targets. For information only, not investment advice.' }
     },
     intraday: {
-      title: 'Intraday moves', sub: 'Intraday re-reads are annotations only and do not change the original call; whether it still counts is decided by the invalidation conditions.',
-      none: 'No intraday moves triggered today.', notChecked: 'Not checked yet.', failed: 'Re-read not produced', unavailable: 'Intraday moves could not be read',
+      title: 'Intraday moves', blockSentence: 'Intraday re-reads are annotations only: the original call is not changed, and whether it no longer counts is still decided by its invalidation conditions.',
+      failed: 'Re-read not produced', unavailable: 'Intraday moves could not be read',
       failedReason: 'Re-read not produced · Reason: {reason}',
-      unchanged: 'The original call is unchanged', noneChecked: 'No move needed a re-read as of {time}', noneNotChecked: 'Not checked yet', uncheckedSuffix: ' ({categories} not checked)',
-      failedAt: '{time}: a move triggered, but the re-read was not produced · Reason: {reason}',
-      categories: { news: 'news', macro: 'macro data', price: 'price', positioning: 'positioning' },
+      unchanged: 'The original call is unchanged', none: 'No intraday move has needed a re-read by {time}', noneWithUnchecked: 'No intraday move has needed a re-read by {time} ({categories} not checked)',
+      notChecked: 'Not checked yet', failedLine: '{time}: an intraday move occurred; the re-read was not produced · Reason: {reason}',
+      categories: { price: 'price', data: 'data', positioning: 'positioning readings', news: 'news' },
       failure: {
         reviewOutputMissing: 'the re-read result was not recorded',
         reviewEnqueueLost: 'the re-read was not queued',

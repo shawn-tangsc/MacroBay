@@ -33,7 +33,7 @@ function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntraday
     return (
       <div className="rooster-intraday__review rooster-intraday__review--failed">
         <div className="rooster-intraday__trigger">
-          {resolveText(`${BASE}.intraday.failedAt`, {
+          {resolveText(`${BASE}.intraday.failedLine`, {
             time: time.compact(review.triggeredAt),
             reason: resolveText(`${BASE}.intraday.failure.${reviewFailureKey(review.failureCode)}`)
           })}
@@ -93,15 +93,13 @@ export function RoosterIntradaySection({ intraday, resolveText }: Readonly<{
     : []
   const emptyText = intraday.state === 'available'
     ? (() => {
-      const suffix = intraday.uncheckedCategories.length === 0
-        ? ''
-        : resolveText(`${BASE}.intraday.uncheckedSuffix`, {
-          categories: intraday.uncheckedCategories.join(resolveText(`${BASE}.common.separator`))
-        })
-      if (!intraday.checked || intraday.lastCheckedAt === null) {
-        return `${resolveText(`${BASE}.intraday.noneNotChecked`)}${suffix}`
-      }
-      return `${resolveText(`${BASE}.intraday.noneChecked`, { time: time.time(intraday.lastCheckedAt) })}${suffix}`
+      if (!intraday.checked || intraday.lastCheckedAt === null) return resolveText(`${BASE}.intraday.notChecked`)
+      const at = time.time(intraday.lastCheckedAt)
+      if (intraday.uncheckedCategories.length === 0) return resolveText(`${BASE}.intraday.none`, { time: at })
+      return resolveText(`${BASE}.intraday.noneWithUnchecked`, {
+        time: at,
+        categories: intraday.uncheckedCategories.join(resolveText(`${BASE}.common.listSeparator`))
+      })
     })()
     : ''
   return (
@@ -109,7 +107,7 @@ export function RoosterIntradaySection({ intraday, resolveText }: Readonly<{
       <div className="rooster-panel__head">
         <div>
           <h2>{resolveText(`${BASE}.intraday.title`)}</h2>
-          <span className="rooster-panel__meta">{resolveText(`${BASE}.intraday.sub`)}</span>
+          <span className="rooster-panel__meta">{resolveText(`${BASE}.intraday.blockSentence`)}</span>
         </div>
       </div>
       {intraday.state === 'unavailable' ? (

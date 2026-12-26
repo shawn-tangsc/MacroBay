@@ -12,8 +12,15 @@ import { directionTone } from '../../shared/rooster/roosterTone'
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
 
-function stateMessage(state: Exclude<RoosterDataState, 'available'>, _reasonCode: string | undefined, resolveText: ResolveText): string {
-  return resolveText(`${BASE}.more.evidence.states.${state}`)
+function stateMessage(state: Exclude<RoosterDataState, 'available'>, reasonText: string | undefined, resolveText: ResolveText): string {
+  if (state === 'missing') {
+    return resolveText(`${BASE}.more.evidence.missing`, {
+      reason: reasonText ?? resolveText(`${BASE}.more.evidence.noReason`)
+    })
+  }
+  if (state === 'empty') return resolveText(`${BASE}.more.evidence.empty`)
+  if (state === 'closed') return resolveText(`${BASE}.more.evidence.closed`)
+  return resolveText(`${BASE}.more.evidence.disabled`)
 }
 
 function EvidenceSection({ readings, resolveText }: Readonly<{ readings: RoosterReadingsView; resolveText: ResolveText }>): ReactElement {
@@ -30,23 +37,27 @@ function EvidenceSection({ readings, resolveText }: Readonly<{ readings: Rooster
           {readings.asOf === null ? null : (
             <div className="rooster-more__meta">{resolveText(`${BASE}.more.evidence.asOf`, { time: time.time(readings.asOf) })}</div>
           )}
-          {readings.domains.map((domain) => (
-            <div className="rooster-more__domain" key={domain.domain}>
-              <h4>{domain.label}</h4>
-              {/* state-ternary: reviewed — 按域状态分别画读数列表或缺失说明，缺失原因来自读模型 */}
-              {domain.state === 'available' ? (
-                <ul className="rooster-more__readings">
-                  {domain.items.map((item) => (
-                    <li key={item.key}>
-                      <span className="rooster-more__reading-label">{item.label}</span>
-                      <b>{item.value}</b>
-                      {item.sourceLabel === null ? null : <span className="rooster-panel__meta">{item.sourceLabel}</span>}
-                      {item.observedAt === null ? null : <span className="rooster-panel__meta">{time.time(item.observedAt)}</span>}
-                    </li>
-                  ))}
-                </ul>
+          {readings.cards.map((card) => (
+            <div className="rooster-more__domain" key={card.key}>
+              <h4>{card.label}</h4>
+              {/* state-ternary: reviewed — 按读数卡状态分别画读数列表或缺失说明，缺失原因来自读模型 */}
+              {card.state === 'available' ? (
+                card.items.length === 0 ? (
+                  <div className="rooster-panel__missing">{resolveText(`${BASE}.more.evidence.empty`)}</div>
+                ) : (
+                  <ul className="rooster-more__readings">
+                    {card.items.map((item) => (
+                      <li key={item.key}>
+                        <span className="rooster-more__reading-label">{item.label}</span>
+                        <b>{item.value}</b>
+                        {item.sourceLabel === null ? null : <span className="rooster-panel__meta">{item.sourceLabel}</span>}
+                        {item.observedAt === null ? null : <span className="rooster-panel__meta">{time.time(item.observedAt)}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )
               ) : (
-                <div className="rooster-panel__missing">{stateMessage(domain.state, domain.reasonCode, resolveText)}</div>
+                <div className="rooster-panel__missing">{stateMessage(card.state, card.reasonText, resolveText)}</div>
               )}
             </div>
           ))}
@@ -252,7 +263,7 @@ function RecordSection({ revision, resolveText }: Readonly<{ revision: RoosterRe
       <dl className="rooster-more__record">
         <dt>{resolveText(`${BASE}.more.record.id`)}</dt>
         <dd>{revision.recordId}</dd>
-        <dt>{resolveText(`${BASE}.more.record.scheduled`)}</dt>
+        <dt>{resolveText(`${BASE}.more.record.slot`)}</dt>
         <dd>{time.full(revision.scheduledFor)}</dd>
         <dt>{resolveText(`${BASE}.more.record.pub`)}</dt>
         <dd>{time.full(revision.publishedAt)}</dd>
@@ -286,9 +297,10 @@ function GapsSection({ revision, resolveText }: Readonly<{ revision: RoosterRevi
         <ul className="rooster-more__gaps">
           {revision.missingData.map((gap, index) => (
             <li key={index}>
-              {gap.label}
-              {resolveText(`${BASE}.common.colon`)}
-              {gap.reasonText ?? resolveText(`${BASE}.more.evidence.states.${gap.state}`)}
+              {resolveText(`${BASE}.more.gaps.item`, {
+                label: gap.label,
+                reason: gap.reasonText ?? resolveText(`${BASE}.more.evidence.noReason`)
+              })}
             </li>
           ))}
         </ul>

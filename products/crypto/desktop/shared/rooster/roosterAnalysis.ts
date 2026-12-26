@@ -44,6 +44,7 @@ export type RoosterTriggeredView = Readonly<{
   observedValue: number | null
   observedAt: string | null
   observedKind: 'price' | 'reading'
+  observedText: string | null
 }>
 
 export type RoosterCompareSideView = Readonly<{
@@ -117,8 +118,16 @@ export type RoosterReadingDomainView = Readonly<{
   reasonText?: string
 }>
 
+export type RoosterEvidenceCardView = Readonly<{
+  key: 'rates' | 'usd' | 'gold' | 'ndx' | 'derivatives' | 'funds' | 'sentiment' | 'other'
+  label: string
+  state: RoosterDataState
+  reasonText?: string
+  items: readonly RoosterReadingItemView[]
+}>
+
 export type RoosterReadingsView =
-  | Readonly<{ state: 'available'; asOf: string | null; domains: readonly RoosterReadingDomainView[] }>
+  | Readonly<{ state: 'available'; asOf: string | null; domains: readonly RoosterReadingDomainView[]; cards: readonly RoosterEvidenceCardView[] }>
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
 
 export type RoosterChartPoint = Readonly<{ at: string; value: number }>

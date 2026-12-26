@@ -98,7 +98,7 @@ function revision(overrides: Partial<RoosterRevisionView> = {}): RoosterRevision
     mainline: { state: 'available', links: [{ text: '利率上行 → 美元走强', sources: ['辰龙'] }], dominantDriver: { text: '实际利率', sources: ['辰龙'] }, impacts: [{ instrument: 'btc', text: '承压' }] },
     tape: { state: 'available', asOf: at, sourceLabel: '子鼠', tiles: [] },
     meeting: { state: 'empty' },
-    readings: { state: 'available', asOf: at, domains: [] },
+    readings: { state: 'available', asOf: at, domains: [], cards: [] },
     charts: { state: 'available', asOf: at, price: [], domains: [] },
     intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [], reviews: [] },
     reviewSummary: { state: 'illustrative' },
@@ -176,6 +176,30 @@ describe('酉鸡 · 完整分析页', () => {
     await flush()
     expect(dom.querySelector('.rooster-call__levels')).toBeNull()
     expect(dom.textContent).toContain('priceUnavailable')
+  })
+
+  it('跨资产走势渲染独立日程卡：事件名、时间与级别', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        readings: {
+          state: 'available', asOf: at, cards: [],
+          domains: [{
+            domain: 'calendar', label: '日程', state: 'available',
+            items: [
+              { key: 'event-name:consumer-price-index', label: '事件 · 消费者物价指数', value: 'CPI', observedAt: at, sourceLabel: 'event-watch', state: 'available' },
+              { key: 'scheduled-at:consumer-price-index', label: '计划时间 · 消费者物价指数', value: at, observedAt: at, sourceLabel: 'event-watch', state: 'available' },
+              { key: 'importance:consumer-price-index', label: '重要性 · 消费者物价指数', value: 'high', observedAt: at, sourceLabel: 'event-watch', state: 'available' }
+            ]
+          }]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.textContent).toContain('日程')
+    expect(dom.textContent).toContain('CPI')
+    expect(dom.textContent).toContain('一级')
   })
 
   it('已发布：渲染行情带/主线/盘中异动/价格与跨资产区；可刷新时显示重新判断', async () => {
@@ -309,7 +333,7 @@ describe('酉鸡 · 完整分析页', () => {
     })
     const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
     await flush()
-    expect(dom.textContent).toContain('这次重新判断没成功')
+    expect(dom.textContent).toContain('这次重新判断没成')
     expect(dom.textContent).toContain('模型没回应')
     expect(dom.textContent).toContain('第 1 版没有变')
   })
