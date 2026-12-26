@@ -56,6 +56,18 @@ describe('酉鸡 08:00 主 skill（跨资产策略师）', () => {
   it('不引辰龙宏观解读成品（只引利率读数）', () => {
     expect(SKILL).toContain('不引用辰龙的「宏观解读」成品')
   })
+
+  it('可选 postCard：只在明确判断或有变化时送，约 300 字五件，送不送自判、收不收由巳蛇初读判', () => {
+    expect(SKILL).toContain('postCard')
+    expect(SKILL).toContain('观点池')
+    expect(SKILL).toContain('约 300 字')
+    expect(SKILL).toContain('巳蛇初读')
+    expect(SKILL).toContain('不冒充分析师本人持仓')
+    expect(SKILL).toContain('不新造 @handle')
+    expect(SKILL).toContain('不贴整篇报告')
+    // 输出示例必须是顶层 strategyCall（+ 可选 postCard），不是裸 schemaVersion。
+    expect(SKILL).toContain('"strategyCall": {')
+  })
 })
 
 describe('酉鸡 盘中复判 skill（只作附注）', () => {
@@ -77,5 +89,15 @@ describe('酉鸡 盘中复判 skill（只作附注）', () => {
   it('规定每段 1–2 句、不写概率/仓位/目标价/止损', () => {
     expect(INTRADAY).toContain('每段 1–2 句')
     for (const forbidden of ['概率', '仓位百分比', '目标价', '止损']) expect(INTRADAY).toContain(forbidden)
+  })
+
+  it('可选 postCard：只在明确判断时送，约 300 字五件，不把不成立写成已不算数', () => {
+    expect(INTRADAY).toContain('postCard')
+    expect(INTRADAY).toContain('观点池')
+    expect(INTRADAY).toContain('约 300 字')
+    expect(INTRADAY).toContain('巳蛇初读')
+    expect(INTRADAY).toContain('不冒充分析师本人持仓')
+    expect(INTRADAY).toContain('不新造 @handle')
+    expect(INTRADAY).toContain('不能把「不成立」写成「已不算数 / 已失效」')
   })
 })

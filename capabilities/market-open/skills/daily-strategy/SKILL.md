@@ -50,16 +50,17 @@
 
 ## 3 输出（唯一）
 
-只交一个顶层 `strategyCall`（JSON，`schemaVersion: 1`）；不要写正文段落、不要写额外顶层键、不要写代码块以外的解释。字段名以本次题面附的输出契约为准，语义如下：
+只交一个 JSON 对象：顶层必须有 `strategyCall`（`schemaVersion: 1`），**可选**再带一个 `postCard`（见下）；不要写正文段落、不要写其他顶层键、不要写代码块以外的解释。字段名以本次题面附的输出契约为准，语义如下：
 
 ```json
 {
-  "schemaVersion": 1,
-  "transmission": {
-    "links": [{ "text": "一环传导（人话）", "readingRefs": ["f1"] }],
-    "dominantDriver": { "text": "主导今天的那一个 + 为什么", "readingRefs": ["f1"] }
-  },
-  "calls": [{
+  "strategyCall": {
+    "schemaVersion": 1,
+    "transmission": {
+      "links": [{ "text": "一环传导（人话）", "readingRefs": ["f1"] }],
+      "dominantDriver": { "text": "主导今天的那一个 + 为什么", "readingRefs": ["f1"] }
+    },
+    "calls": [{
     "instrument": "btc",
     "impactOnInstrument": "这条链落到 BTC 身上最关键的一环",
     "direction24h": "bearish",
@@ -85,13 +86,29 @@
     ],
     "changeSinceLast": { "verdict": "maintain", "changed": [], "why": "为什么维持", "readingRefs": ["f3"] }
   }]
+  },
+  "postCard": { "text": "（可选；只在有明确判断或与上次比有变化时写，见 §3.1）" }
 }
 ```
 
-- 顶层只允许 `schemaVersion`、`transmission`、`calls`（不要加额外顶层键 / `conclusion` 等旧字段）。
+- `strategyCall` 里只允许 `schemaVersion`、`transmission`、`calls`（不要加额外顶层键 / `conclusion` 等旧字段）；整个输出顶层只允许 `strategyCall` 和可选的 `postCard`。
 - 配置里有几只标的就写几条 `calls`，`instrument` 与配置一一对应（当前只有 `btc` / `eth`）；未配置的标的不写。
 - `no-call` 的周期：`noCallReason24h` / `noCallReason7d` / `noCallReason30d` 必填（具名原因）；24h 为 `no-call` 时 `allocation24h` 必须是 `null`，且 `invalidation24h` 为空数组。
 - 语言跟题面给的语言（中 / 英）；读者面文案一律大白话，行话只留在底稿说明。
+
+### 3.1 可选：内部分析观点卡 `postCard`
+
+`postCard?: { text: string }` 是**可选**的顶层键（与 `strategyCall` 并列）：**存在 = 你决定送观点池；缺席或空 = 不送**。只做形状校验（可选字符串），不设字数 / 措辞内容门禁；送不送由你自判，**收不收由巳蛇初读判**（不豁免、不直通、不自动发）。
+
+- **何时送**：只在有明确判断（看涨 / 看跌 / 震荡里给出明确结论），或与上次比有变化（改口、投入 / 关键位 / 主要依据变化）时写；**不送**「震荡、轻仓等确认」这类没有明确判断、没有变化的每场常规话。今天不判断（no-call）、证据不足或只是维持且无变化时，可以不写这个键。
+- **内容（约 300 字、五件）**：
+  1. 一句判断 + 管到什么时候 / 什么位置（酉鸡这盘约 8 小时的有效窗口，初读按窗口定有效期，不套 12 小时默认）；
+  2. 2–4 个关键读数（带截至时刻与出处）；
+  3. 失效条件 / 关键位（按结构化条件的人话写，带确认方式；不写价位数字以外的编造）；
+  4. 接下来盯什么来验证；
+  5. 来源：哪条分析 / 时刻 / 署名「酉鸡 · 跨资产策略师」（或产品定稿的署名与栏目）。
+- **写法**：判断式短文，开头第一句就是判断与期限 / 位置；不贴整篇报告、不写研报套话、不堆表格、不写铺垫；数字与口径必须与本次已发布判断一致（不改写、不新编、不把预测写成事实）。
+- **身份与出处**：不冒充分析师本人持仓 / 身份；不新造 @handle / 外链；不露内部 runId、记录 id、快照哈希、模型名；不写「已失效 / 已不算数」这类状态词。
 
 ## 4 硬边界（不许做）
 
