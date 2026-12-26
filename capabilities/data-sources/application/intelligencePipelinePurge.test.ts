@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
+import { createIntelligencePipeline } from '../index'
 import type {
   PipelineAssessment,
   PipelineImpact,
@@ -11,6 +11,24 @@ import type {
 import type { IntelligenceItemRevision } from '../schema/intelligenceRecord'
 
 const AT = '2026-12-25T00:00:00.000Z'
+
+/**
+ * 本用例只测 purgeDerivedForRawRecords 对内存快照的增删与持久化，不跑采集/判读/适配器。
+ * 直接走 data-sources 自己的公开入口（不在 data-sources 里 import tools 或别的能力包，G11）；
+ * 构造函数只读 bindings.productId，其余依赖在本用例里不会被调用。
+ */
+function createPurgeTestPipeline(deps: Readonly<{
+  stateStorage: { read: () => Promise<PipelineSnapshot>; write: (next: PipelineSnapshot) => Promise<void> }
+  snapshot?: PipelineSnapshot
+}>) {
+  return createIntelligencePipeline({
+    bindings: { productId: 'test-product', judgement: {}, queuedJobsForNewItems: [] } as never,
+    profileStore: {} as never,
+    rawRecordStore: {} as never,
+    snapshot: deps.snapshot ?? snapshot(),
+    stateStorage: deps.stateStorage
+  })
+}
 
 const item = (itemId: string, rawRecordId: string): PipelineItem => ({
   itemId,
@@ -59,7 +77,7 @@ function snapshot(): PipelineSnapshot {
 describe('intelligencePipeline.purgeDerivedForRawRecords（r55 博主帖 drop 清理）', () => {
   it('按 primaryRawRecordId 精确清 items 及 revisions/assessments/impacts/signals，只清命中项并持久化；幂等', async () => {
     const writes: PipelineSnapshot[] = []
-    const pipeline = createIntelligencePipeline({
+    const pipeline = createPurgeTestPipeline({
       snapshot: snapshot(),
       stateStorage: { read: async () => snapshot(), write: async (next) => { writes.push(next) } }
     })
@@ -91,7 +109,7 @@ describe('intelligencePipeline.purgeDerivedForRawRecords（r55 博主帖 drop �
   })
 
   it('持久化失败：回滚内存（含顺序），不留下半清状态', async () => {
-    const pipeline = createIntelligencePipeline({
+    const pipeline = createPurgeTestPipeline({
       snapshot: snapshot(),
       stateStorage: { read: async () => snapshot(), write: async () => { throw new Error('disk-full') } }
     })
