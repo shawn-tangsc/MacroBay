@@ -169,6 +169,16 @@
   color: var(--text);
   white-space: nowrap;
 }
+.mi-kline__readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0 10px 4px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  color: var(--muted);
+  white-space: nowrap;
+}
 .mi-kline__card-sub {
   margin-left: 6px;
   font-size: var(--font-meta);

@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import type { IChartApi, Logical, LogicalRange } from 'lightweight-charts'
+import type { IChartApi, Logical, LogicalRange, MouseEventParams, Time } from 'lightweight-charts'
 import {
   defaultStyleFor,
   type DrawingKind,
@@ -15,6 +15,7 @@ import { IndicatorPane } from './KlineIndicatorPane'
 import { PricePane } from './KlinePricePane'
 import { VolumePane } from './KlineVolumePane'
 import { LibraryIndicatorPane } from './LibraryIndicatorPane'
+import type { CrosshairTarget } from './klinePaneSupport'
 import { computeKlineIndicators } from './klineIndicators'
 import {
   KLINE_FAVORITE_CONFIG_DEFAULTS,
@@ -69,6 +70,8 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
   const entriesRef = useRef(new Map<string, { chart: IChartApi; off: () => void }>())
   const rangeRef = useRef<LogicalRange | null>(null)
   const applyingRef = useRef(false)
+  const applyingCrosshairRef = useRef(false)
+  const crosshairTargetsRef = useRef(new Map<string, CrosshairTarget>())
   const followRef = useRef(true)
   const barCountRef = useRef(0)
   const [width, setWidth] = useState(0)
@@ -181,9 +184,35 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
       }
       applyingRef.current = false
     }
+    const crosshairHandler = (param: MouseEventParams): void => {
+      if (applyingCrosshairRef.current) return
+      const time = param.time
+      applyingCrosshairRef.current = true
+      try {
+        if (typeof time !== 'number') {
+          for (const [otherKey, entry] of entriesRef.current) {
+            if (otherKey === key) continue
+            try { entry.chart.clearCrosshairPosition() } catch { /* chart may be gone */ }
+          }
+          return
+        }
+        for (const [otherKey, entry] of entriesRef.current) {
+          if (otherKey === key) continue
+          const target = crosshairTargetsRef.current.get(otherKey)
+          if (target === undefined) continue
+          try {
+            entry.chart.setCrosshairPosition(target.valueAt(time) ?? 0, time as Time, target.series)
+          } catch { /* chart may be gone */ }
+        }
+      } finally {
+        applyingCrosshairRef.current = false
+      }
+    }
     chart.timeScale().subscribeVisibleLogicalRangeChange(handler)
+    chart.subscribeCrosshairMove(crosshairHandler)
     const off = (): void => {
       try { chart.timeScale().unsubscribeVisibleLogicalRangeChange(handler) } catch { /* chart may be gone */ }
+      try { chart.unsubscribeCrosshairMove(crosshairHandler) } catch { /* chart may be gone */ }
     }
     entriesRef.current.set(key, { chart, off })
     setChartVersion(value => value + 1)
@@ -195,6 +224,11 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
     entriesRef.current.delete(key)
     try { entry.off() } catch { /* chart may be gone */ }
     setChartVersion(value => value + 1)
+  }, [])
+
+  const registerCrosshairTarget = useCallback((key: string, target: CrosshairTarget | undefined): void => {
+    if (target === undefined) crosshairTargetsRef.current.delete(key)
+    else crosshairTargetsRef.current.set(key, target)
   }, [])
 
   // 数据长度/可视根数（窗口大小）变化时：仍在跟随最新就重算显示根数；用户手动平移走了就不打扰他。
@@ -228,6 +262,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
         showTimeAxis={false}
         managerRef={managerRef}
         registerChart={registerChart}
+        registerCrosshairTarget={registerCrosshairTarget}
         unregisterChart={unregisterChart}
         resolveText={resolveText}
       />
@@ -238,6 +273,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
         timeZone={props.timeZone}
         showTimeAxis={subIndicators.length === 0 && renderableLibrarySubs.length === 0}
         registerChart={registerChart}
+        registerCrosshairTarget={registerCrosshairTarget}
         unregisterChart={unregisterChart}
         resolveText={resolveText}
       />
@@ -255,6 +291,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
             timeZone={props.timeZone}
             showTimeAxis={index === subIndicators.length - 1 && renderableLibrarySubs.length === 0}
             registerChart={registerChart}
+            registerCrosshairTarget={registerCrosshairTarget}
             unregisterChart={unregisterChart}
             resolveText={resolveText}
           />

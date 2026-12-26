@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { useEffect, useRef, useState } from 'react'
+import { HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi, type MouseEventParams } from 'lightweight-charts'
 
 import { readKlineChartPalette, type KlineChartPalette } from './klineChartTheme'
 import {
@@ -9,6 +9,7 @@ import {
   lineDataOf,
   timeOf,
   type RegisterChart,
+  type RegisterCrosshairTarget,
   type ResolveText,
   type UnregisterChart
 } from './klinePaneSupport'
@@ -22,6 +23,7 @@ type VolumePaneProps = Readonly<{
   timeZone: string
   showTimeAxis: boolean
   registerChart: RegisterChart
+  registerCrosshairTarget?: RegisterCrosshairTarget
   unregisterChart: UnregisterChart
   resolveText: ResolveText
 }>
@@ -31,6 +33,9 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
   const chartRef = useRef<IChartApi | undefined>(undefined)
   const seriesRef = useRef<ISeriesApi<'Histogram'> | undefined>(undefined)
   const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
+  const barsRef = useRef(props.chartBars)
+  barsRef.current = props.chartBars
+  const [hoverTime, setHoverTime] = useState<number | undefined>(undefined)
   const paletteRef = useRef<KlineChartPalette | undefined>(undefined)
 
   useEffect(() => {
@@ -47,7 +52,17 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
     overlayRef.current = new Map()
     paletteRef.current = palette
     props.registerChart('volume', chart)
+    props.registerCrosshairTarget?.('volume', {
+      series,
+      valueAt: time => barsRef.current.find(bar => timeOf(bar.openMs) === time)?.volume
+    })
+    const crosshairHandler = (param: MouseEventParams): void => {
+      setHoverTime(typeof param.time === 'number' ? param.time : undefined)
+    }
+    chart.subscribeCrosshairMove(crosshairHandler)
     return () => {
+      chart.unsubscribeCrosshairMove(crosshairHandler)
+      props.registerCrosshairTarget?.('volume', undefined)
       props.unregisterChart('volume')
       chart.remove()
       chartRef.current = undefined
@@ -108,7 +123,12 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
     <section className="mi-kline__card mi-kline__card--volume">
       <header className="mi-kline__card-head">
         <div className="mi-kline__card-title">{props.resolveText('cardVolume')}</div>
-        <IndicatorLegend lines={props.overlayLines} resolveText={props.resolveText} language={props.language} />
+        <IndicatorLegend
+          lines={props.overlayLines}
+          time={hoverTime}
+          resolveText={props.resolveText}
+          language={props.language}
+        />
       </header>
       <div className="mi-kline__canvas-wrap mi-kline__canvas-wrap--volume">
         <div ref={containerRef} className="mi-kline__canvas" data-test="kline-volume-canvas" />

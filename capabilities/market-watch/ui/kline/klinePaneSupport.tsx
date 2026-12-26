@@ -1,9 +1,9 @@
 import type { IChartApi, UTCTimestamp, HistogramData, LineData, WhitespaceData } from 'lightweight-charts'
-import { ColorType } from 'lightweight-charts'
+import { ColorType, CrosshairMode, LineStyle } from 'lightweight-charts'
 import type { Drawing } from 'lightweight-charts-drawing'
 
 import type { KlineChartPalette } from './klineChartTheme'
-import { lastIndicatorValue, type KlineIndicatorLine } from './klineIndicators'
+import { indicatorValueAt, lastIndicatorValue, type KlineIndicatorLine } from './klineIndicators'
 import {
   formatKlinePrice,
   type KlineLanguage,
@@ -13,6 +13,11 @@ import {
 export type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
 export type RegisterChart = (key: string, chart: IChartApi) => void
 export type UnregisterChart = (key: string) => void
+export type CrosshairTarget = Readonly<{
+  series: Parameters<IChartApi['setCrosshairPosition']>[2]
+  valueAt: (timeSeconds: number) => number | undefined
+}>
+export type RegisterCrosshairTarget = (key: string, target: CrosshairTarget | undefined) => void
 
 export const pluginDrawingOf = (drawing: Drawing): KlinePluginDrawing => ({
   id: drawing.id,
@@ -40,7 +45,11 @@ export function chartOptions(palette: KlineChartPalette, showTimeAxis: boolean) 
     grid: { vertLines: { color: palette.grid }, horzLines: { color: palette.grid } },
     rightPriceScale: { borderColor: palette.grid, minimumWidth: 64 },
     timeScale: { borderColor: palette.grid, visible: showTimeAxis, timeVisible: true, secondsVisible: false },
-    crosshair: { vertLine: { color: palette.muted }, horzLine: { color: palette.muted } }
+    crosshair: {
+      mode: CrosshairMode.Normal,
+      vertLine: { color: palette.muted, labelVisible: true, style: LineStyle.Dashed },
+      horzLine: { color: palette.muted, labelVisible: true, style: LineStyle.Dashed }
+    }
   }
 }
 
@@ -76,13 +85,14 @@ export function histogramDataOf(
 
 export function IndicatorLegend(props: Readonly<{
   lines: readonly KlineIndicatorLine[]
+  time?: number
   resolveText: ResolveText
   language: KlineLanguage
 }>): React.ReactElement {
   return (
     <div className="mi-kline__legend">
       {props.lines.map(line => {
-        const value = lastIndicatorValue(line)
+        const value = props.time === undefined ? lastIndicatorValue(line) : indicatorValueAt(line, props.time)
         return (
           <span key={line.key} className="mi-kline__legend-item">
             <i className="mi-kline__swatch" data-ind={line.colorIndex} aria-hidden="true" />

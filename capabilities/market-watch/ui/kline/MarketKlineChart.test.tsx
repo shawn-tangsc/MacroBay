@@ -23,6 +23,8 @@ vi.mock('lightweight-charts', () => {
     LineSeries,
     HistogramSeries,
     ColorType: { Solid: 'solid' },
+    CrosshairMode: { Normal: 0 },
+    LineStyle: { Dashed: 0 },
     createChart: () => {
       const record = { series: [] as Array<{ definition: unknown; options: unknown }> }
       chartCalls.charts.push(record)
@@ -45,6 +47,10 @@ vi.mock('lightweight-charts', () => {
           setVisibleLogicalRange: () => undefined,
           applyOptions: () => undefined
         }),
+        subscribeCrosshairMove: () => undefined,
+        unsubscribeCrosshairMove: () => undefined,
+        setCrosshairPosition: () => undefined,
+        clearCrosshairPosition: () => undefined,
         remove: () => undefined
       }
     }

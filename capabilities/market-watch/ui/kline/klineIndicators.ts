@@ -235,3 +235,9 @@ export function lastIndicatorValue(line: KlineIndicatorLine): number | null {
   }
   return null
 }
+
+/** 某一时刻的指标值（十字线读数）；没有该点返回 null。 */
+export function indicatorValueAt(line: KlineIndicatorLine, time: number): number | null {
+  const point = line.points.find(item => item.time === time)
+  return point?.value === null || point?.value === undefined ? null : point.value
+}

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { useEffect, useRef, useState } from 'react'
+import { HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi, type MouseEventParams } from 'lightweight-charts'
 
 import { readKlineChartPalette, type KlineChartPalette } from './klineChartTheme'
 import {
@@ -9,6 +9,7 @@ import {
   indicatorLineColor,
   lineDataOf,
   type RegisterChart,
+  type RegisterCrosshairTarget,
   type ResolveText,
   type UnregisterChart
 } from './klinePaneSupport'
@@ -24,6 +25,7 @@ type IndicatorPaneProps = Readonly<{
   timeZone: string
   showTimeAxis: boolean
   registerChart: RegisterChart
+  registerCrosshairTarget?: RegisterCrosshairTarget
   unregisterChart: UnregisterChart
   resolveText: ResolveText
 }>
@@ -33,6 +35,7 @@ export function IndicatorPane(props: IndicatorPaneProps): React.ReactElement {
   const chartRef = useRef<IChartApi | undefined>(undefined)
   const seriesRef = useRef(new Map<string, ISeriesApi<'Line'> | ISeriesApi<'Histogram'>>())
   const paletteRef = useRef<KlineChartPalette | undefined>(undefined)
+  const [hoverTime, setHoverTime] = useState<number | undefined>(undefined)
   const paneKey = `ind-${props.indicatorId}`
   const formingBar = props.chartBars[props.chartBars.length - 1]
   const formingTime = formingBar?.forming === true ? Math.floor(formingBar.openMs / 1000) : undefined
@@ -47,7 +50,13 @@ export function IndicatorPane(props: IndicatorPaneProps): React.ReactElement {
     paletteRef.current = palette
     seriesRef.current = new Map()
     props.registerChart(paneKey, chart)
+    const crosshairHandler = (param: MouseEventParams): void => {
+      setHoverTime(typeof param.time === 'number' ? param.time : undefined)
+    }
+    chart.subscribeCrosshairMove(crosshairHandler)
     return () => {
+      chart.unsubscribeCrosshairMove(crosshairHandler)
+      props.registerCrosshairTarget?.(paneKey, undefined)
       props.unregisterChart(paneKey)
       chart.remove()
       chartRef.current = undefined
@@ -91,6 +100,19 @@ export function IndicatorPane(props: IndicatorPaneProps): React.ReactElement {
   }, [props.computation, formingTime, props.indicatorId, props.language, props.timeZone])
 
   useEffect(() => {
+    const series = seriesRef.current.values().next().value
+    const line = props.computation.lines[0]
+    if (series === undefined || line === undefined) return
+    props.registerCrosshairTarget?.(paneKey, {
+      series,
+      valueAt: time => {
+        const point = line.points.find(item => item.time === time)
+        return point?.value ?? undefined
+      }
+    })
+  }, [props.computation, paneKey, props.registerCrosshairTarget])
+
+  useEffect(() => {
     chartRef.current?.timeScale().applyOptions({ visible: props.showTimeAxis })
   }, [props.showTimeAxis])
 
@@ -98,7 +120,12 @@ export function IndicatorPane(props: IndicatorPaneProps): React.ReactElement {
     <section className="mi-kline__card mi-kline__card--indicator">
       <header className="mi-kline__card-head">
         <div className="mi-kline__card-title">{props.resolveText(props.titleKey)}</div>
-        <IndicatorLegend lines={props.computation.lines} resolveText={props.resolveText} language={props.language} />
+        <IndicatorLegend
+          lines={props.computation.lines}
+          time={hoverTime}
+          resolveText={props.resolveText}
+          language={props.language}
+        />
       </header>
       <div className="mi-kline__canvas-wrap mi-kline__canvas-wrap--indicator">
         <div ref={containerRef} className="mi-kline__canvas" data-test={`kline-indicator-canvas-${props.indicatorId}`} />

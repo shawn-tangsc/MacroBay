@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { CandlestickSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { useEffect, useRef, useState } from 'react'
+import { CandlestickSeries, LineSeries, createChart, type IChartApi, type ISeriesApi, type MouseEventParams } from 'lightweight-charts'
 import { IndicatorRenderer } from 'lightweight-charts-indicators/render'
 import {
   DrawingManager,
@@ -22,10 +22,12 @@ import {
   pluginDrawingOf,
   timeOf,
   type RegisterChart,
+  type RegisterCrosshairTarget,
   type ResolveText,
   type UnregisterChart
 } from './klinePaneSupport'
 import {
+  formatKlineTime,
   formatKlinePrice,
   pluginDrawingsOf,
   pluginKindOf,
@@ -61,6 +63,7 @@ type PricePaneProps = Readonly<{
   showTimeAxis: boolean
   managerRef: { current: DrawingManager | undefined }
   registerChart: RegisterChart
+  registerCrosshairTarget?: RegisterCrosshairTarget
   unregisterChart: UnregisterChart
   resolveText: ResolveText
 }>
@@ -72,6 +75,9 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
   const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
   const bollFillRef = useRef<Readonly<{ primitive: KlineBandFillPrimitive; series: ISeriesApi<'Line'> }> | undefined>(undefined)
   const libraryRendererRef = useRef(new Map<string, IndicatorRenderer>())
+  const barsRef = useRef(props.chartBars)
+  barsRef.current = props.chartBars
+  const [hoverTime, setHoverTime] = useState<number | undefined>(undefined)
   const suppressRef = useRef(false)
   const lastPluginJsonRef = useRef('[]')
   const drawingsRef = useRef(props.drawings)
@@ -114,6 +120,17 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     props.managerRef.current = manager
     lastPluginJsonRef.current = '[]'
     props.registerChart('price', chart)
+    props.registerCrosshairTarget?.('price', {
+      series: candles,
+      valueAt: time => {
+        const bar = barsRef.current.find(item => timeOf(item.openMs) === time)
+        return bar?.close
+      }
+    })
+    const crosshairHandler = (param: MouseEventParams): void => {
+      setHoverTime(typeof param.time === 'number' ? param.time : undefined)
+    }
+    chart.subscribeCrosshairMove(crosshairHandler)
 
     const offChange = manager.on('change', () => {
       if (suppressRef.current) return
@@ -130,6 +147,8 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       offChange()
       offSelection()
       offTool()
+      chart.unsubscribeCrosshairMove(crosshairHandler)
+      props.registerCrosshairTarget?.('price', undefined)
       props.unregisterChart('price')
       if (bollFillRef.current !== undefined) {
         const fill = bollFillRef.current
@@ -291,6 +310,24 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     ? ((lastBar.close - previousBar.close) / previousBar.close) * 100
     : undefined
   const symbolLabel = props.resolveText(props.symbol === 'BTCUSDT' ? 'symbolBtc' : 'symbolEth')
+  const readoutIndex = hoverTime === undefined
+    ? -1
+    : props.chartBars.findIndex(bar => timeOf(bar.openMs) === hoverTime)
+  const readoutBar = readoutIndex >= 0 ? props.chartBars[readoutIndex] : lastBar
+  const readoutPrevious = readoutIndex > 0 ? props.chartBars[readoutIndex - 1] : previousBar
+  const readoutPct = readoutBar !== undefined && readoutPrevious !== undefined &&
+    readoutPrevious.close !== 0
+    ? ((readoutBar.close - readoutPrevious.close) / readoutPrevious.close) * 100
+    : undefined
+  const formatReadoutVolume = (value: number): string => {
+    try {
+      return new Intl.NumberFormat(props.language === 'zh-CN' ? 'zh-CN' : 'en-US', {
+        notation: 'compact', maximumFractionDigits: 2
+      }).format(value)
+    } catch {
+      return String(value)
+    }
+  }
 
   return (
     <section className="mi-kline__card mi-kline__card--price">
@@ -308,8 +345,24 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
         {formingBar?.forming === true
           ? <StatusPill tone="info" labelKey="kline.statusLive" resolveText={props.resolveText} />
           : null}
-        <IndicatorLegend lines={props.mainLines} resolveText={props.resolveText} language={props.language} />
+        <IndicatorLegend
+          lines={props.mainLines}
+          time={hoverTime}
+          resolveText={props.resolveText}
+          language={props.language}
+        />
       </header>
+      {readoutBar === undefined ? null : (
+        <div className="mi-kline__readout" data-test="kline-readout">
+          <span>{formatKlineTime(readoutBar.openMs, props.timeZone, props.language)}</span>
+          <span>{props.resolveText('readoutOpen')} {formatKlinePrice(readoutBar.open, props.language)}</span>
+          <span>{props.resolveText('readoutHigh')} {formatKlinePrice(readoutBar.high, props.language)}</span>
+          <span>{props.resolveText('readoutLow')} {formatKlinePrice(readoutBar.low, props.language)}</span>
+          <span>{props.resolveText('readoutClose')} {formatKlinePrice(readoutBar.close, props.language)}</span>
+          <span>{props.resolveText('readoutChange')} {readoutPct === undefined ? props.resolveText('noData') : `${readoutPct >= 0 ? '+' : ''}${readoutPct.toFixed(2)}%`}</span>
+          <span>{props.resolveText('readoutVolume')} {formatReadoutVolume(readoutBar.volume)}</span>
+        </div>
+      )}
       <div className="mi-kline__canvas-wrap mi-kline__canvas-wrap--price">
         <div ref={containerRef} className="mi-kline__canvas" data-test="kline-price-canvas" />
       </div>
