@@ -3,7 +3,7 @@
  *
  * 为什么必须放 worker：DSH 的 `usage.sqlite` 里 `calls` 只有主键与 `calls_session` 索引，
  * `time` 没索引；按时间范围查会全表扫。主进程同步扫表会卡住首页首载，所以这里只做
- * 「打开只读库 → SELECT → 回传行」，主进程 `Promise.race` 500ms 硬超时后 terminate。
+ * 「打开只读库 → SELECT → 回传行」，主进程 `Promise.race` 3000ms 硬超时后 terminate。
  *
  * 只读边界：走统一的 `openSqliteDatabase(path, { readOnly: true, busyTimeoutMs: 200 })`；
  * 不切 journal_mode、不建表、不迁移；只 SELECT `time,input,cache_read,cache_write,output,calls`，

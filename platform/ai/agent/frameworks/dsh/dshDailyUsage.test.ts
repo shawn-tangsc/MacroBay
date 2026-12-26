@@ -161,6 +161,21 @@ describe('DSH 全天用量读口：口径、日期边界与失败闭集', () => 
     expect(terminate).toHaveBeenCalledTimes(1)
   })
 
+  it('默认硬超时放宽到 3000ms：高负载下 700ms 才返回的查询仍 available（原 500ms 会误判超时）', async () => {
+    const home = homeOf()
+    createUsageDb(home, [])
+    const result = await readDshDailyUsage({ timeZone: 'UTC', days: ['2026-01-01'] }, {
+      dshHome: home,
+      queryRunner: () => ({
+        promise: new Promise((resolve) => {
+          setTimeout(() => resolve({ ok: true, rows: [] }), 700)
+        }),
+        terminate: () => {}
+      })
+    })
+    expect(result).toEqual({ state: 'available', days: [{ day: '2026-01-01', totalTokens: 0, calls: 0 }] })
+  })
+
   it('默认查询走 spawnWorker：workerData 收到查询窗口，message 回传结果；error 事件 → usage-query-failed', async () => {
     const home = homeOf()
     createUsageDb(home, [])

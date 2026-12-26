@@ -8,8 +8,8 @@
  * 四条硬边界：
  * 1. **只读**：只走 `openSqliteDatabase(path, { readOnly: true, busyTimeoutMs: 200 })`，
  *    不切 journal_mode、不建表、不迁移；不 SELECT session/provider/model/kind。
- * 2. **`time` 无索引**：查询在 worker 线程里做，主进程 500ms 硬超时并 terminate，
- *    超时返回 `usage-query-timeout`，不拖住首页首载。
+ * 2. **`time` 无索引**：查询在 worker 线程里做，主进程 3000ms 硬超时并 terminate，
+ *    超时返回 `usage-query-timeout`，不拖住首页首载；高负载下比原 500ms 更不易误判。
  * 3. **日期是读者时区**：入参 `timeZone` + `YYYY-MM-DD` 列表，用 `instantForWallClock`
  *    算每个本地日 `[00:00, 次日 00:00)` 左闭右开，跨 DST 正确；一次查
  *    `min(start)..max(end)`，再按 `time` 落入哪个日区间累加。
@@ -56,7 +56,7 @@ export type DailyUsageQueryHandle = Readonly<{
 export type DshDailyUsageDeps = Readonly<{
   /** 默认从 `dshProcessAccess()?.dshHome` 取；测试注入临时目录。 */
   dshHome?: string | undefined
-  /** 硬超时；默认 500ms。 */
+  /** 硬超时；默认 3000ms（worker 在独立线程，主进程只异步等待，不阻塞首帧）。 */
   queryTimeoutMs?: number
   /** 默认在 `__dirname/dshDailyUsageWorker.js` 起 worker；测试注入假 worker。 */
   spawnWorker?: (path: string, input: DailyUsageQueryInput) => DailyUsageWorkerLike
@@ -65,7 +65,7 @@ export type DshDailyUsageDeps = Readonly<{
   log?: DshDailyUsageLog
 }>
 
-const DEFAULT_QUERY_TIMEOUT_MS = 500
+const DEFAULT_QUERY_TIMEOUT_MS = 3000
 const MAX_DAYS = 366
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u
 
