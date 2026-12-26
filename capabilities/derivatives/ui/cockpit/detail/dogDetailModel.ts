@@ -4,7 +4,7 @@ import type { DashboardFundingRateHistoryState, DashboardFundingRateHistoryPoint
 import type { DashboardPositioningPoint, DashboardPositioningViewState } from '../../../model/dashboardOpenInterestModel'
 import { formatDashboardNotional } from '../../../model/dashboardOpenInterestModel'
 import { usd } from '../cockpitExtrasFormat'
-import { percentDigitsAtLeastFive } from '../../shared/percentDigits'
+import { percentFixedFive } from '../../shared/percentDigits'
 
 /**
  * 戌狗详情页的纯模型：区块表、两档画布、数值格式化与读数投影。
@@ -62,18 +62,20 @@ export function dogDetailFit(containerWidth: number, containerHeight: number): D
   }
 }
 
-/** 带符号百分比（详情页）：正数带 +、负数带 −，真 0 写 0.00000%；至少 5 位小数。 */
+/** 带符号百分比（详情页）：固定 5 位小数；正数带 +、负数带 −，四舍五入成 0 时不带负号。 */
 export function formatSignedPercent(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return ''
-  if (value === 0) return '0.00000%'
-  return `${value > 0 ? '+' : '−'}${percentDigitsAtLeastFive(value)}%`
+  const digits = percentFixedFive(value)
+  if (digits === '0.00000') return '0.00000%'
+  return `${value > 0 ? '+' : '−'}${digits}%`
 }
 
-/** 资金费率（详情页）：库里已是百分数；至少 5 位小数、源值更精细时保留，真 0 写 0.00000%（不乘 100）。 */
+/** 资金费率（详情页）：库里已是百分数；固定 5 位小数，四舍五入成 0 时不带负号（不乘 100）。 */
 export function formatFundingRate(value: number | undefined): string | undefined {
   if (value === undefined || !Number.isFinite(value)) return undefined
-  if (value === 0) return '0.00000%'
-  return `${value > 0 ? '+' : '−'}${percentDigitsAtLeastFive(value)}%`
+  const digits = percentFixedFive(value)
+  if (digits === '0.00000') return '0.00000%'
+  return `${value > 0 ? '+' : '−'}${digits}%`
 }
 
 /** 价格：千分位、最多两位小数（设计稿列表里的 46,596.78 / 46,626.4）。 */
