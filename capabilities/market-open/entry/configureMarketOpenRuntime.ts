@@ -10,6 +10,7 @@ import type { CapabilityRuntimePorts } from '@platform/capability-registry/runti
 
 import { configureMarketOpenRuntime as configureLegacySessionOpenRuntime } from '../analysis/sessionOpenSnapshot'
 import { configureMarketOpenReadPorts } from '../public-query/marketOpenReadPorts'
+import { configureMarketOpenNotifications } from '../notifications/verdictReadyNotifier'
 import {
   createMarketOpenVerdictStore,
   marketOpenVerdictStorePolicy,
@@ -17,7 +18,7 @@ import {
 } from '../store/marketOpenVerdictStore'
 
 export type MarketOpenPlatformRuntimePorts = Pick<CapabilityRuntimePorts, 'now' | 'readPorts' | 'dataDir'>
-  & Partial<Pick<CapabilityRuntimePorts, 'log' | 'registerDisposer' | 'getTimeZone'>>
+  & Partial<Pick<CapabilityRuntimePorts, 'log' | 'registerDisposer' | 'getTimeZone' | 'notifications'>>
   & Readonly<{
     /** 槽位状态读口用它读 `schedule.daily.open` 的运行行；窄测试替身可缺席。 */
     analysisRepository?: Readonly<{ listRuns?: () => readonly Readonly<{
@@ -35,8 +36,13 @@ export function configureMarketOpenRuntime(
   verdictStore = undefined
   if (ports === undefined) {
     configureMarketOpenReadPorts(undefined)
+    configureMarketOpenNotifications(undefined)
     return undefined
   }
+  configureMarketOpenNotifications({
+    ...(ports.notifications?.submit === undefined ? {} : { submit: ports.notifications.submit }),
+    ...(ports.log === undefined ? {} : { log: ports.log })
+  })
   try {
     verdictStore = createMarketOpenVerdictStore(join(ports.dataDir, marketOpenVerdictStorePolicy.fileName))
     configureMarketOpenReadPorts({
@@ -56,6 +62,7 @@ export function configureMarketOpenRuntime(
   }
   const dispose = (): void => {
     configureMarketOpenReadPorts(undefined)
+    configureMarketOpenNotifications(undefined)
     verdictStore?.close()
     verdictStore = undefined
   }

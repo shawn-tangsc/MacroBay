@@ -190,7 +190,9 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   eventTradeSuddenConclusion: 'market-intelligence.event-trade.sudden-conclusion',
   eventTradeStopTriggered: 'market-intelligence.event-trade.stop-triggered',
   eventTradeWaitTriggered: 'market-intelligence.event-trade.wait-triggered',
-  eventTradeExpiryReview: 'market-intelligence.event-trade.expiry-review'
+  eventTradeExpiryReview: 'market-intelligence.event-trade.expiry-review',
+  /** 酉鸡 · 跨资产策略师（2026-12-26）：08:00 开盘定调；独立事件、默认开、可单独关。 */
+  marketOpenVerdictReady: 'market-intelligence.market-open.verdict.ready'
 })
 
 /**

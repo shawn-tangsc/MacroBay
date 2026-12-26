@@ -29,9 +29,9 @@ describe('盘口读数的归属与读口接线', () => {
     expect(sessionOpenReadingOwnerOf('not-a-metric')).toBeUndefined()
   })
 
-  it('dependsOn = 五个读数归属能力 + briefing（导读正文）', () => {
+  it('dependsOn = 五个读数归属能力 + briefing + 酉鸡新档三依赖（macro-research/event-trade/intelligence）', () => {
     expect([...marketOpenCapabilityManifest.dependsOn].sort())
-      .toEqual([...sessionOpenReadingCapabilities, 'briefing'].sort())
+      .toEqual([...sessionOpenReadingCapabilities, 'briefing', 'macro-research', 'event-trade', 'intelligence'].sort())
   })
 
   it('每个归属能力的公开入口都导出对应的读口', () => {

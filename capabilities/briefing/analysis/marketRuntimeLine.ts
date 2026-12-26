@@ -119,7 +119,7 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
     // 酉鸡 08:00 新档（daily-strategy）：消费 `{ strategyCall }` + 冻结快照 + 共享配置 → RecordRevision
     // 落 market-open 自己的库（页面读口读它）；运行仓仍记一份由已冻结版本派生的摘要/时间轴。
     if (isStrategyCallOutput(output)) {
-      const published = publishDailyStrategyVerdict({
+      const published = await publishDailyStrategyVerdict({
         run: { id: run.id, triggerKey: run.triggerKey, queuedAt: run.queuedAt },
         output,
         snapshot: deps.snapshot as never,

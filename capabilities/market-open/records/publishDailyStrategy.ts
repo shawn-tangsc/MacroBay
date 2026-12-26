@@ -15,6 +15,9 @@ import { currentMarketOpenVerdictStore } from '../entry/configureMarketOpenRunti
 import { dailyOpenInstantFor } from '../jobs/dailyOpenSlot'
 import { slotDedupeDay } from '../jobs/sessionSlotCoverage'
 import { deriveDailyStrategyRevision, type DerivationSnapshot } from './dailyStrategyDerivation'
+import { buildFrozenChartSeries } from './dailyStrategyChartSeries'
+import { lateMinutesOf } from '../contracts/verdictRecord'
+import { notifyMarketOpenVerdictReady } from '../notifications/verdictReadyNotifier'
 
 export type PublishDailyStrategyInput = Readonly<{
   run: Pick<AnalysisRun, 'id' | 'triggerKey' | 'queuedAt'>
@@ -34,7 +37,7 @@ export function isStrategyCallOutput(value: unknown): value is Readonly<{ strate
   return typeof value === 'object' && value !== null && 'strategyCall' in value
 }
 
-export function publishDailyStrategyVerdict(input: PublishDailyStrategyInput): PublishDailyStrategyResult {
+export async function publishDailyStrategyVerdict(input: PublishDailyStrategyInput): Promise<PublishDailyStrategyResult> {
   const store = currentMarketOpenVerdictStore()
   if (store === undefined) throw new Error('market-open-publish-store-unconfigured')
   if (!isStrategyCallOutput(input.output)) throw new Error('market-open-publish-output-not-strategy-call')
@@ -55,7 +58,15 @@ export function publishDailyStrategyVerdict(input: PublishDailyStrategyInput): P
     if (outcome === 'unavailable') throw new Error('market-open-publish-store-write-failed')
     if (outcome === 'inserted') {
       store.appendReadingsBlock(derived.recordId, version, derived.readings)
-      store.appendChartSeriesBlock(derived.recordId, version, derived.charts)
+      const charts = await buildFrozenChartSeries({
+        asOf: derived.revision.dataCutoff,
+        instruments: derived.revision.instruments.map((instrument) => instrument.instrument)
+      }).catch(() => derived.charts)
+      store.appendChartSeriesBlock(derived.recordId, version, charts)
+      const lateMinutes = lateMinutesOf(derived.revision.publishedAt, derived.revision.scheduledFor)
+      await notifyMarketOpenVerdictReady({
+        revision: derived.revision, snapshot: input.snapshot, timeZone: input.timeZone, lateMinutes
+      }).catch(() => false)
       return { recordId: derived.recordId, version, revision: derived.revision }
     }
     // 版本号被并发写占掉：重新取下一版号再写一次（最多三次）。

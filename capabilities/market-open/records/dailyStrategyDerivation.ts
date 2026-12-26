@@ -37,6 +37,7 @@ import { marketOpenSchedulePolicy } from '../jobs/sessionSlotSchedule'
 export type DerivationSnapshot = Pick<EvidenceSnapshot, 'id' | 'snapshotHash' | 'asOf' | 'facts'> & Readonly<{
   missingDomains?: readonly string[]
   evidenceRefs?: readonly AgentEvidenceRef[]
+  caveats?: readonly string[]
 }>
 
 export type DailyStrategyRunIdentity = Readonly<{ id: string; triggerKey: string; queuedAt: string }>

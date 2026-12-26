@@ -61,7 +61,7 @@ describe('market-open 判断记录 store', () => {
     expect(store.readRevision(recordId, 1)?.runId).toBe('run-1')
     expect(store.latestRevisionOf(recordId)?.version).toBe(2)
     expect(store.versionsOf(recordId).map((entry) => entry.version)).toEqual([1, 2])
-    expect(store.listRevisions({ recordId }).map((entry) => entry.version)).toEqual([1, 2])
+    expect(store.listRevisions({ recordId })?.map((entry) => entry.version)).toEqual([1, 2])
   })
 
   it('形状不合的记录判 unavailable，不落库', () => {

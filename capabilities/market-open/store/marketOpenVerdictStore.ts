@@ -256,7 +256,7 @@ export function createMarketOpenVerdictStore(filePath: string) {
   function listRevisionsOutcomeImpl(input?: Readonly<{ from?: string; to?: string; recordId?: string }>): ReadRevisionsOutcome {
     try {
       const clauses: string[] = []
-      const params: unknown[] = []
+      const params: string[] = []
       if (input?.recordId !== undefined) { clauses.push('record_id = ?'); params.push(input.recordId) }
       if (input?.from !== undefined) { clauses.push('scheduled_for >= ?'); params.push(input.from) }
       if (input?.to !== undefined) { clauses.push('scheduled_for < ?'); params.push(input.to) }

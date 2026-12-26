@@ -215,6 +215,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.eventTradeExpiryReview)]: '🐉 辰龙 · 到期复盘 · {eventName}',
     [BODY(IDS.eventTradeExpiryReview)]: '{instrument} 的窗口已经走完，复盘出来了；点开看结果和不足。',
     [REASON(IDS.eventTradeExpiryReview)]: '你打开了辰龙事件交易的到期复盘提醒。',
+    // 酉鸡（跨资产策略师，2026-12-26）：08:00 开盘定调。成品句由 market-open 侧 rendered 覆盖（含日期/迟到/手动版/每只标的块），这三格是模板/回退。
+    [TITLE(IDS.marketOpenVerdictReady)]: '🐔 酉鸡 · 开盘定调',
+    [BODY(IDS.marketOpenVerdictReady)]: '今天的开盘定调已发布。',
+    [REASON(IDS.marketOpenVerdictReady)]: '你打开了酉鸡开盘定调提醒。',
     // 分析额度那条正文里的线名：句子属于产品自己的分析线，平台文案表里不再寄存（v2.59）。
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
@@ -328,6 +332,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.eventTradeExpiryReview)]: '🐉 Dragon · Expiry review · {eventName}',
     [BODY(IDS.eventTradeExpiryReview)]: 'The window for {instrument} has ended and the review is ready; open it for the outcome and lessons.',
     [REASON(IDS.eventTradeExpiryReview)]: 'You turned on expiry-review alerts for Dragon event trades.',
+    // 酉鸡（跨资产策略师）：08:00 开盘定调；成品句由 rendered 覆盖，这三格是模板/回退。
+    [TITLE(IDS.marketOpenVerdictReady)]: '🐔 Rooster · Opening Call',
+    [BODY(IDS.marketOpenVerdictReady)]: "Today's opening call has been published.",
+    [REASON(IDS.marketOpenVerdictReady)]: 'You turned on Rooster opening-call alerts.',
     // Line names used inside the analysis-quota sentence: they belong to this product's analysis lines,
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',

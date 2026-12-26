@@ -17,6 +17,7 @@ import {
   MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration
 } from './agents/roles'
 import { MARKET_OPEN_SESSION_SLOTS_JOB } from './jobs/jobIds'
+import { marketOpenNotificationEvents } from './notifications/events'
 
 export { MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration }
 
@@ -28,6 +29,7 @@ export type MarketOpenCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly MarketOpenAgentDeclaration[]
   analysis?: CapabilityAnalysisDeclaration
+  notifications?: Readonly<{ events?: readonly import('@platform/notifications/contracts/notificationEventCatalog').NotificationEventDeclaration[] }>
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
   readPorts?: Readonly<{ module: string; export: string }>
   jobs?: readonly Readonly<{ id: string }>[]
@@ -36,7 +38,7 @@ export type MarketOpenCapabilityManifest = Readonly<{
 export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketOpenRuntime' }) }),
   id: 'market-open',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
   summary: Object.freeze({
     'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
@@ -51,6 +53,8 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
   agents: marketOpenAgentDeclarations,
   /** 进程内读口（产品读模型/复盘经 readPorts.get('market-open') 消费）。 */
   readPorts: Object.freeze({ module: './public-query/marketOpenReadPorts.ts', export: 'marketOpenReadPorts' }),
+  /** 通知事件声明（能力侧；批准行由签署人加到产品批准表）。 */
+  notifications: Object.freeze({ events: marketOpenNotificationEvents }),
   /** 第 2 类能力分析钩子槽位贡献（`analysis/hooks.ts`）。 */
   analysis: Object.freeze({
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketOpenAnalysisHookContributions' }),

@@ -85,11 +85,17 @@ const strategyOutput = {
 let dispose: (() => void) | undefined
 afterEach(() => { dispose?.(); dispose = undefined })
 
-function setup(timeZone = 'Asia/Shanghai', now = NOW) {
+function setup(timeZone = 'Asia/Shanghai', now = NOW, options: Readonly<{
+  extraReadPorts?: Readonly<Record<string, unknown>>
+  submit?: (request: unknown) => Promise<unknown>
+}> = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'mb-market-open-publish-'))
   const handle = configureMarketOpenRuntime({
     now: () => now,
-    readPorts: { get: (id: string) => (id === 'market-open' ? marketOpenReadPorts : undefined) } as never,
+    readPorts: {
+      get: (id: string) => (id === 'market-open' ? marketOpenReadPorts : options.extraReadPorts?.[id])
+    } as never,
+    ...(options.submit === undefined ? {} : { notifications: { submit: options.submit } as never }),
     dataDir,
     getTimeZone: () => timeZone,
     analysisRepository: { listRuns: () => [] }
@@ -108,7 +114,7 @@ const readDeps = (now = NOW): RoosterReadDeps => ({
 describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision → 页面读模型）', () => {
   it('发布 v1 后可读：读口、槽位状态、殿开发读模型 today/revision 都拿到真实记录', async () => {
     setup()
-    const published = publishDailyStrategyVerdict({
+    const published = await publishDailyStrategyVerdict({
       run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
       output: strategyOutput, snapshot: snapshotOf(), now: NOW, timeZone: 'Asia/Shanghai'
     })
@@ -154,14 +160,14 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
 
   it('手动刷新另起 version 并标 manualRefresh；上一版按同记录上一版查', async () => {
     setup()
-    publishDailyStrategyVerdict({
+    await publishDailyStrategyVerdict({
       run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
       output: strategyOutput, snapshot: snapshotOf(), now: NOW, timeZone: 'Asia/Shanghai'
     })
     expect(await marketOpenReadPorts.queryMarketOpenPreviousForNewRevision({ recordId: RECORD_ID }))
       .toMatchObject({ state: 'available', revision: { version: 1 } })
 
-    const manual = publishDailyStrategyVerdict({
+    const manual = await publishDailyStrategyVerdict({
       run: { id: 'run-2', triggerKey: 'manual.refresh', queuedAt: '2026-12-26T04:00:05.000Z' },
       output: strategyOutput, snapshot: snapshotOf(), now: '2026-12-26T04:01:00.000Z', timeZone: 'Asia/Shanghai'
     })
@@ -210,5 +216,94 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
         slots: [expect.objectContaining({ state: 'failed', failureCode: 'invalid-output-schema' })]
       })
     } finally { handle?.dispose() }
+  })
+
+  it('通知：发布成功后发一条 verdict.ready（一次发布一条，rendered 中英齐全，含标题/期限/每只块/不算数句/价位/为什么/免责）', async () => {
+    const submitted: Array<Record<string, unknown>> = []
+    setup('Asia/Shanghai', NOW, {
+      submit: async (request) => { submitted.push(request as Record<string, unknown>); return { kind: 'accepted' } }
+    })
+    await publishDailyStrategyVerdict({
+      run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
+      output: strategyOutput, snapshot: snapshotOf(), now: NOW, timeZone: 'Asia/Shanghai'
+    })
+    expect(submitted).toHaveLength(1)
+    const request = submitted[0]!
+    expect(request.eventTypeId).toBe('market-intelligence.market-open.verdict.ready')
+    expect(request.dedupeVars).toEqual({ builder: 'template', vars: { recordId: RECORD_ID, version: '1' } })
+    const rendered = request.rendered as Record<string, { title: string; body: string; reason: string }>
+    // NOW = 00:01:30Z，相对 08:00 慢 1.5 分钟 → 晚 1 分钟。
+    expect(rendered['zh-CN']!.title).toBe('🐔 酉鸡 · 开盘定调 · 12-26 08:01 · 晚 1 分钟')
+    const zhLines = rendered['zh-CN']!.body.split('\n')
+    expect(zhLines[0]).toBe('看多久 24 小时')
+    expect(zhLines).toContain('BTC 看涨 · 投入照常 · 1 小时收在 93,000 以上就不算数')
+    expect(zhLines).toContain('上方 93,000 · 下方 88,000')
+    expect(zhLines.some((line) => line.startsWith('为什么这么看：'))).toBe(true)
+    expect(zhLines.some((line) => line.startsWith('有多确定：'))).toBe(true)
+    expect(zhLines.some((line) => line.startsWith('今日关注：'))).toBe(true)
+    expect(zhLines[zhLines.length - 1]).toBe('仅供参考，不构成投资建议')
+    expect(rendered['en-US']!.title).toContain('🐔 Rooster · Opening Call')
+    expect(rendered['en-US']!.body).toContain('For reference only; not investment advice.')
+    // 失败不推：不在这里走到（publish 抛错不会调用 submit）——用缺价场景钉住。
+    const before = submitted.length
+    const missingPrice = snapshotOf().facts.filter((f: AgentFact) => !(f.subject === 'BTC' && f.metric === 'start-price'))
+    await expect(publishDailyStrategyVerdict({
+      run: { id: 'run-2', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-27T00:00:05.000Z' },
+      output: strategyOutput, snapshot: { ...snapshotOf(), facts: missingPrice }, now: '2026-12-27T00:01:00.000Z', timeZone: 'Asia/Shanghai'
+    })).rejects.toThrow('market-open-publish-core-price-missing:btc')
+    expect(submitted).toHaveLength(before)
+  })
+
+  it('冻结图表序列：BTC/ETH 24h·7d、10Y、DXY、黄金取真实读口；纳指/读不到显式标缺不画假线', async () => {
+    const priceCalls: string[] = []
+    const extraReadPorts = {
+      'market-watch': {
+        readPriceSeries: async (request: { instrument: string; range: string }) => {
+          priceCalls.push(`${request.instrument}-${request.range}`)
+          if (request.instrument === 'eth') return { ok: false, reason: 'no-bar-at-or-before' }
+          return {
+            ok: true, priceBasis: { sourceId: 'binance-spot-market' },
+            points: [{ at: '2026-12-25T23:55:00.000Z', close: 89900 }, { at: '2026-12-26T00:00:00.000Z', close: 90050 }]
+          }
+        },
+        readMacroMarketSeries: (request: { seriesId: string }) => request.seriesId === 'xau-usd'
+          ? { ok: true, seriesId: 'xau-usd', synthetic: false, points: [{ at: '2026-12-20T00:00:00.000Z', value: 2650 }, { at: '2026-12-25T00:00:00.000Z', value: 2660 }] }
+          : { ok: false, seriesId: request.seriesId, reason: 'instrument-unsupported' }
+      },
+      'macro-research': {
+        queryMacroRatesSnapshot: () => ({
+          state: 'available',
+          readings: [{ seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', window: [
+            { period: '2026-12-23', value: 4.2 }, { period: '2026-12-24', value: 4.25 }, { period: '2026-12-25', value: 4.3 }
+          ] }]
+        })
+      },
+      'event-trade': {
+        queryDxyHistory: () => ({
+          state: 'available', seriesId: 'dxy-real', synthetic: false, to: '2026-12-26T00:00:00.000Z',
+          points: [{ at: '2026-12-20T00:00:00.000Z', value: 100.1 }, { at: '2026-12-25T00:00:00.000Z', value: 100.4 }]
+        })
+      }
+    }
+    setup('Asia/Shanghai', NOW, { extraReadPorts })
+    await publishDailyStrategyVerdict({
+      run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
+      output: strategyOutput, snapshot: snapshotOf(), now: NOW, timeZone: 'Asia/Shanghai'
+    })
+    expect(priceCalls.sort()).toEqual(['btc-24h', 'btc-7d', 'eth-24h', 'eth-7d'])
+    const charts = await marketOpenReadPorts.queryMarketOpenChartSeries({ recordId: RECORD_ID, version: 1 })
+    expect(charts.state).toBe('available')
+    if (charts.state !== 'available') return
+    const series = charts.charts.series
+    const btc24 = series.find((entry) => entry.key === 'btc-24h')!
+    expect(btc24).toMatchObject({ state: 'available', sourceId: 'binance-spot-market', resolution: '5m' })
+    expect(btc24.points.map((point) => point.value)).toEqual([89900, 90050])
+    expect(series.find((entry) => entry.key === 'btc-7d')?.state).toBe('available')
+    expect(series.find((entry) => entry.key === 'eth-24h')).toMatchObject({ state: 'missing', reasonCode: 'no-bar-at-or-before' })
+    expect(series.find((entry) => entry.key === 'ust10-30d')).toMatchObject({ state: 'available', resolution: '1d' })
+    expect(series.find((entry) => entry.key === 'ust10-30d')?.points.map((point) => point.value)).toEqual([4.2, 4.25, 4.3])
+    expect(series.find((entry) => entry.key === 'dxy-7d')).toMatchObject({ state: 'available', sourceId: 'dxy-real', flags: { synthetic: false } })
+    expect(series.find((entry) => entry.key === 'gold-7d')).toMatchObject({ state: 'available', sourceId: 'xau-usd' })
+    expect(series.find((entry) => entry.key === 'ndx-7d')).toMatchObject({ state: 'missing', reasonCode: 'index-level-series-unavailable' })
   })
 })

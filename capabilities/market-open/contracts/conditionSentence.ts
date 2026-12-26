@@ -1,0 +1,87 @@
+/**
+ * 酉鸡 · 失效条件读者面固定句（中英各一套，唯一一处）。
+ *
+ * 按结构化条件 + 代码解析出的价位生成；确认方式必须与字段一一对应（1h-close / quote /
+ * utc-day-close），读数类按读数名 + 阈值。推送、抽屉「触发哪条」、复盘回放共用这一份。
+ */
+import type { InvalidationCondition, PriceConfirmation } from './verdictRecord'
+
+export type ConditionSentenceLanguage = 'zh-CN' | 'en-US'
+
+export type ResolvedConditionForSentence = Readonly<{
+  condition: InvalidationCondition
+  resolvedLevel?: number
+}>
+
+export type ConditionLevelsForSentence = Readonly<{
+  above: Readonly<{ price: number }> | null
+  below: Readonly<{ price: number }> | null
+  startPrice: number
+}>
+
+function formatPrice(value: number, language: ConditionSentenceLanguage): string {
+  const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
+  try {
+    return new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value)
+  } catch {
+    return String(value)
+  }
+}
+
+function priceOf(resolved: ResolvedConditionForSentence, levels: ConditionLevelsForSentence): number | null {
+  if (resolved.condition.kind !== 'price') return null
+  if (typeof resolved.resolvedLevel === 'number' && Number.isFinite(resolved.resolvedLevel)) return resolved.resolvedLevel
+  const ref = resolved.condition.levelRef
+  if (ref === 'start-price') return levels.startPrice
+  if (ref === '24h-high' || ref === '7d-high' || ref === 'prior-high') return levels.above?.price ?? null
+  if (ref === '24h-low' || ref === '7d-low' || ref === 'prior-low') return levels.below?.price ?? null
+  return null
+}
+
+const CONFIRMATION_WORD_ZH: Readonly<Record<PriceConfirmation, (above: boolean, value: string) => string>> = Object.freeze({
+  '1h-close': (above, value) => above ? `1 小时收在 ${value} 以上就不算数` : `1 小时收在 ${value} 以下就不算数`,
+  quote: (above, value) => above ? `碰到 ${value} 就不算数` : `碰到 ${value} 以下就不算数`,
+  'utc-day-close': (above, value) => above ? `UTC 日线收在 ${value} 以上就不算数` : `UTC 日线收在 ${value} 以下就不算数`
+})
+
+const CONFIRMATION_WORD_EN: Readonly<Record<PriceConfirmation, (above: boolean, value: string) => string>> = Object.freeze({
+  '1h-close': (above, value) => above
+    ? `no longer counts if a 1-hour close is above ${value}`
+    : `no longer counts if a 1-hour close is below ${value}`,
+  quote: (above, value) => above
+    ? `no longer counts once price touches ${value}`
+    : `no longer counts once price touches ${value} or below`,
+  'utc-day-close': (above, value) => above
+    ? `no longer counts if a UTC daily close is above ${value}`
+    : `no longer counts if a UTC daily close is below ${value}`
+})
+
+function readingName(condition: Extract<InvalidationCondition, { kind: 'reading-level' | 'reading-change' }>): string {
+  const reading = condition.reading
+  return `${reading.capability} · ${reading.metric} · ${reading.subject}`
+}
+
+export function conditionSentenceOf(
+  resolved: ResolvedConditionForSentence,
+  levels: ConditionLevelsForSentence,
+  language: ConditionSentenceLanguage
+): string {
+  const condition = resolved.condition
+  const above = condition.comparator === 'above'
+  if (condition.kind === 'price') {
+    const price = priceOf(resolved, levels)
+    const value = price === null ? '—' : formatPrice(price, language)
+    const confirmation: PriceConfirmation = condition.confirmation ?? 'quote'
+    const words = language === 'zh-CN' ? CONFIRMATION_WORD_ZH : CONFIRMATION_WORD_EN
+    return words[confirmation](above, value)
+  }
+  const name = readingName(condition)
+  if (condition.kind === 'reading-level') {
+    const level = typeof condition.level === 'number' ? String(condition.level) : '—'
+    if (language === 'en-US') return above ? `${name} above ${level} means it no longer counts` : `${name} below ${level} means it no longer counts`
+    return above ? `${name} 高于 ${level} 就不算数` : `${name} 低于 ${level} 就不算数`
+  }
+  const delta = typeof condition.delta === 'number' ? String(condition.delta) : '—'
+  if (language === 'en-US') return above ? `${name} moves up by ${delta} or more and it no longer counts` : `${name} moves down by ${delta} or more and it no longer counts`
+  return above ? `${name} 上行达到 ${delta} 就不算数` : `${name} 下行达到 ${delta} 就不算数`
+}
