@@ -6,6 +6,7 @@ import type {
 } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { MARKET_OPEN_ROOSTER_AGENT_ID } from '../agents/roles'
+import { MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY } from '../contracts/triggerKeys'
 import { marketOpenAnalysisVocabulary } from './analysisVocabulary'
 import { buildDailyStrategyPrompt, dailyStrategyReadableNames, matchDailyStrategyTrigger, DAILY_STRATEGY_ANALYSIS_ID, DAILY_STRATEGY_PROFILE_ID, DAILY_STRATEGY_PROMPT_VERSION } from './dailyStrategyBase'
 import { validateDailyStrategyOutput } from './dailyStrategyValidate'
@@ -30,7 +31,7 @@ export const marketOpenAnalysisHookContributions = Object.freeze([
     slots: Object.freeze({
       triggerKeys: Object.freeze([
         Object.freeze({
-          prefix: 'schedule.daily.open',
+          prefix: MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY,
           category: 'scheduledOpen',
           moduleId: null
         })
@@ -41,7 +42,7 @@ export const marketOpenAnalysisHookContributions = Object.freeze([
       profiles: Object.freeze([
         Object.freeze({
           id: DAILY_STRATEGY_PROFILE_ID,
-          triggerKeys: Object.freeze(['schedule.daily.open', 'manual.refresh', 'manual.initial']),
+          triggerKeys: Object.freeze([MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY, 'manual.refresh', 'manual.initial']),
           promptVersion: DAILY_STRATEGY_PROMPT_VERSION
         })
       ]),

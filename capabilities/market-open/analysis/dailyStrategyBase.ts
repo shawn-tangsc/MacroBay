@@ -9,13 +9,14 @@ import type {
 
 import { DEFAULT_EVENT_TRADE_ASSET_CONFIG } from '@capabilities/event-trade'
 
+import { MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY } from '../contracts/triggerKeys'
 import { marketOpenAnalysisVocabulary } from './analysisVocabulary'
 
 export const DAILY_STRATEGY_PROFILE_ID = 'daily-strategy' as const
 export const DAILY_STRATEGY_ANALYSIS_ID = 'daily-strategy' as const
 export const DAILY_STRATEGY_PROMPT_VERSION = 'daily-strategy@1' as const
 export const DAILY_STRATEGY_SKILL_VERSION = 'daily-strategy-skill-v1' as const
-export const DAILY_STRATEGY_TRIGGER_KEY = 'schedule.daily.open' as const
+export const DAILY_STRATEGY_TRIGGER_KEY = MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY
 
 /** 08:00 单档 + 不带 moduleId 的手动刷新（「重新判断」）都归这一档。 */
 export function isDailyStrategyTrigger(triggerKey: string, moduleId?: string | null): boolean {

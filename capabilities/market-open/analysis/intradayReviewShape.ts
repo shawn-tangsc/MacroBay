@@ -6,19 +6,15 @@
  * 不查措辞、不做内容门禁；不改判断记录、不写「已失效/已不算数」、不出新版本。
  */
 
+import type { IntradayReviewOutput, StandingValue, VerdictInstrument } from '../contracts/verdictRecord'
+
 export const intradayStandingValues = Object.freeze(['holds', 'not-holds', 'unclear'] as const)
-export type IntradayStandingValue = 'holds' | 'not-holds' | 'unclear'
-export type IntradayReviewInstrument = 'btc' | 'eth'
+export type IntradayStandingValue = StandingValue
+export type IntradayReviewInstrument = VerdictInstrument
 
 export type IntradayReviewStanding = Readonly<{ instrument: IntradayReviewInstrument; value: IntradayStandingValue }>
 
-export type IntradayReviewDraft = Readonly<{
-  schemaVersion: 1
-  happened: Readonly<{ text: string; readingRefs: readonly string[] }>
-  implication: Readonly<{ text: string; readingRefs: readonly string[] }>
-  standing: readonly IntradayReviewStanding[]
-  watchNext: Readonly<{ text: string }>
-}>
+export type IntradayReviewDraft = IntradayReviewOutput
 
 export type IntradayReviewValidationContext = Readonly<{
   /** 该版有 24 小时判断的标的（今天不判断的不在此列）。 */

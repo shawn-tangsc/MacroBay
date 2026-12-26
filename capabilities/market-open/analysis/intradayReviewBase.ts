@@ -5,6 +5,7 @@ import type {
   AnalysisTriggerMatch
 } from '@platform/ai/analysis-run/contracts/hooks'
 
+import { MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY } from '../contracts/triggerKeys'
 import { marketOpenAnalysisVocabulary } from './analysisVocabulary'
 import { dailyStrategyReadableNames } from './dailyStrategyBase'
 
@@ -12,7 +13,7 @@ export const INTRADAY_REVIEW_PROFILE_ID = 'intraday-review' as const
 export const INTRADAY_REVIEW_ANALYSIS_ID = 'intraday-review' as const
 export const INTRADAY_REVIEW_PROMPT_VERSION = 'intraday-review@1' as const
 export const INTRADAY_REVIEW_SKILL_VERSION = 'intraday-review-skill-v1' as const
-export const INTRADAY_REVIEW_TRIGGER_KEY = 'market-open.intraday-review' as const
+export const INTRADAY_REVIEW_TRIGGER_KEY = MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY
 
 export function matchIntradayReviewTrigger(input: AnalysisTriggerInput): AnalysisTriggerMatch | undefined {
   if (input.triggerKey.trim() !== INTRADAY_REVIEW_TRIGGER_KEY) return undefined

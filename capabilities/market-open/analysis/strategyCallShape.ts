@@ -6,62 +6,53 @@
  * 不读句子、不做词表/句式/内容门禁；内容问题由运行层按「先问一次、仍不对照发带注」处理。
  */
 
-export const strategyCallDirections = Object.freeze(['bullish', 'bearish', 'range', 'no-call'] as const)
-export type StrategyCallDirection = typeof strategyCallDirections[number]
+import {
+  PRICE_CONFIRMATIONS,
+  PRICE_LEVEL_REFS,
+  VERDICT_ALLOCATIONS,
+  VERDICT_DIRECTIONS,
+  VERDICT_HORIZONS,
+  type FlipCondition,
+  type InvalidationCondition,
+  type PriceConfirmation,
+  type PriceLevelRef,
+  type ReadingRef,
+  type VerdictAllocation,
+  type VerdictDirection,
+  type VerdictHorizon,
+  type VerdictInstrument,
+  type VerdictTransmission
+} from '../contracts/verdictRecord'
 
-export const strategyCallAllocations = Object.freeze(['less', 'normal', 'more'] as const)
-export type StrategyCallAllocation = typeof strategyCallAllocations[number]
+export const strategyCallDirections = VERDICT_DIRECTIONS
+export type StrategyCallDirection = VerdictDirection
 
-export const strategyCallHorizons = Object.freeze(['24h', '7d', '30d'] as const)
-export type StrategyCallHorizon = typeof strategyCallHorizons[number]
+export const strategyCallAllocations = VERDICT_ALLOCATIONS
+export type StrategyCallAllocation = VerdictAllocation
 
-export const priceConfirmations = Object.freeze(['quote', '1h-close', 'utc-day-close'] as const)
-export type PriceConfirmation = typeof priceConfirmations[number]
+export const strategyCallHorizons = VERDICT_HORIZONS
+export type StrategyCallHorizon = VerdictHorizon
 
-export const priceLevelRefs = Object.freeze([
-  'start-price', '24h-high', '24h-low', '7d-high', '7d-low', 'prior-high', 'prior-low'
-] as const)
-export type PriceLevelRef = typeof priceLevelRefs[number]
+export const priceConfirmations = PRICE_CONFIRMATIONS
+export type { PriceConfirmation }
+
+export const priceLevelRefs = PRICE_LEVEL_REFS
+export type { PriceLevelRef }
 
 /** `prior-high` / `prior-low` 只在 market-watch 前高前低算法落地后开放。 */
 export const initiallyOpenPriceLevelRefs: readonly PriceLevelRef[] = Object.freeze([
   'start-price', '24h-high', '24h-low', '7d-high', '7d-low'
 ])
 
-export type StrategyCallInstrument = 'btc' | 'eth'
+export type StrategyCallInstrument = VerdictInstrument
 
-export type StrategyCallReadingRef = Readonly<{ capability: string; metric: string; subject: string }>
+export type StrategyCallReadingRef = ReadingRef
 
-export type StrategyCallInvalidationCondition =
-  | Readonly<{
-    kind: 'price'
-    instrument: StrategyCallInstrument
-    confirmation: PriceConfirmation
-    comparator: 'above' | 'below'
-    levelRef: PriceLevelRef
-    windowEnd: string
-  }>
-  | Readonly<{
-    kind: 'reading-level'
-    reading: StrategyCallReadingRef
-    comparator: 'above' | 'below'
-    level: number
-    windowEnd: string
-  }>
-  | Readonly<{
-    kind: 'reading-change'
-    reading: StrategyCallReadingRef
-    comparator: 'above' | 'below'
-    delta: number
-    windowEnd: string
-  }>
+export type StrategyCallInvalidationCondition = InvalidationCondition
 
-export type StrategyCallTransmissionLink = Readonly<{ text: string; readingRefs: readonly string[] }>
+export type StrategyCallTransmissionLink = VerdictTransmission['links'][number]
 
-export type StrategyCallTransmission = Readonly<{
-  links: readonly StrategyCallTransmissionLink[]
-  dominantDriver: StrategyCallTransmissionLink
-}>
+export type StrategyCallTransmission = VerdictTransmission
 
 export const changeSinceLastVerdicts = Object.freeze(['maintain', 'changed'] as const)
 export type ChangeSinceLastVerdict = typeof changeSinceLastVerdicts[number]
@@ -76,22 +67,18 @@ export type StrategyCallChangeSinceLast = Readonly<{
   readingRefs: readonly string[]
 }>
 
-export type StrategyCallFlipCondition = Readonly<{
-  text: string
-  toDirection: 'bullish' | 'bearish' | 'range'
-  readingRefs: readonly string[]
-}>
+export type StrategyCallFlipCondition = FlipCondition
 
-export type StrategyCallWatchpoint = Readonly<{ horizon: StrategyCallHorizon; text: string }>
+export type StrategyCallWatchpoint = Readonly<{ horizon: VerdictHorizon; text: string }>
 
 export type StrategyCallCall = Readonly<{
-  instrument: StrategyCallInstrument
-  direction24h: StrategyCallDirection
-  allocation24h: StrategyCallAllocation | null
+  instrument: VerdictInstrument
+  direction24h: VerdictDirection
+  allocation24h: VerdictAllocation | null
   noCallReason24h?: string
-  direction7d: StrategyCallDirection
+  direction7d: VerdictDirection
   noCallReason7d?: string
-  direction30d: StrategyCallDirection
+  direction30d: VerdictDirection
   noCallReason30d?: string
   impactOnInstrument: string
   why: Readonly<{ text: string; readingRefs: readonly string[] }>
@@ -213,7 +200,7 @@ function parseCondition(
     if (firstClose === undefined || windowMs < firstClose) return undefined
     return Object.freeze({
       kind: 'price' as const,
-      instrument: value.instrument as StrategyCallInstrument,
+      instrument: value.instrument as VerdictInstrument,
       confirmation: value.confirmation as PriceConfirmation,
       comparator: value.comparator,
       levelRef: value.levelRef as PriceLevelRef,
@@ -308,7 +295,7 @@ function parseCall(value: unknown, context: StrategyCallValidationContext, publi
     if (!nonEmptyString(raw.text)) return undefined
     if (seenHorizons.has(raw.horizon)) return undefined
     seenHorizons.add(raw.horizon)
-    watchpoints.push(Object.freeze({ horizon: raw.horizon as StrategyCallHorizon, text: raw.text }))
+    watchpoints.push(Object.freeze({ horizon: raw.horizon as VerdictHorizon, text: raw.text }))
   }
   if (!strategyCallHorizons.every(horizon => seenHorizons.has(horizon))) return undefined
 
@@ -356,13 +343,13 @@ function parseCall(value: unknown, context: StrategyCallValidationContext, publi
   }
 
   return Object.freeze({
-    instrument: instrument as StrategyCallInstrument,
+    instrument: instrument as VerdictInstrument,
     direction24h: direction24h as StrategyCallDirection,
-    allocation24h: allocation as StrategyCallAllocation | null,
+    allocation24h: allocation as VerdictAllocation | null,
     ...(value.noCallReason24h === undefined ? {} : { noCallReason24h: value.noCallReason24h as string }),
-    direction7d: direction7d as StrategyCallDirection,
+    direction7d: direction7d as VerdictDirection,
     ...(value.noCallReason7d === undefined ? {} : { noCallReason7d: value.noCallReason7d as string }),
-    direction30d: direction30d as StrategyCallDirection,
+    direction30d: direction30d as VerdictDirection,
     ...(value.noCallReason30d === undefined ? {} : { noCallReason30d: value.noCallReason30d as string }),
     impactOnInstrument: value.impactOnInstrument,
     why: Object.freeze({

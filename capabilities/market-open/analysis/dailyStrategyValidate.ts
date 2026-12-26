@@ -2,6 +2,7 @@ import type { AnalysisValidateContext, AnalysisValidationVerdict } from '@platfo
 import { ANALYSIS_ERROR_CODES } from '@platform/ai/analysis-run/contracts/analysisErrorCodes'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import { VERDICT_HORIZON_MS } from '../contracts/verdictRecord'
 
 import { dailyStrategyInstruments } from './dailyStrategyBase'
 import {
@@ -50,7 +51,7 @@ export function dailyStrategyValidationContextOf(input: Readonly<{
   allowPriorLevels?: boolean
 }>): StrategyCallValidationContext {
   const publishedAt = input.now
-  const expiresAt24h = new Date(Date.parse(publishedAt) + 24 * 60 * 60 * 1_000).toISOString()
+  const expiresAt24h = new Date(Date.parse(publishedAt) + VERDICT_HORIZON_MS['24h']).toISOString()
   return {
     instruments: input.instruments ?? dailyStrategyInstruments(),
     publishedAt,
