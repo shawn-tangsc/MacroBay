@@ -68,6 +68,21 @@ describe('酉鸡 08:00 主 skill（跨资产策略师）', () => {
     // 输出示例必须是顶层 strategyCall（+ 可选 postCard），不是裸 schemaVersion。
     expect(SKILL).toContain('"strategyCall": {')
   })
+
+  it('postCard 高门槛（§9.46.1 / PRD v73）：六条同时满足才送，不送清单与宁缺毋滥写进技能', () => {
+    expect(SKILL).toContain('六条同时满足')
+    expect(SKILL).toContain('宁缺毋滥')
+    for (const rule of [
+      '有明确判断', '管到什么时候', '2–4 个可核读数', '截至时刻与出处', '失效条件', '什么算看错',
+      '影响面', 'BTC / ETH', '美股 / 宏观级', '正在发生具体的大风险 / 大机会',
+      '与上次比有变化', '新催化', '反常识', '读者今天可能因此动钱 / 防亏 / 改判断'
+    ]) {
+      expect(SKILL, `缺高门槛条款：${rule}`).toContain(rule)
+    }
+    for (const nope of ['震荡、轻仓等确认', '没有方向或没有失效条件', '日报式更新', '单币种小币', '同判断且没有变化']) {
+      expect(SKILL, `缺不送条款：${nope}`).toContain(nope)
+    }
+  })
 })
 
 describe('酉鸡 盘中复判 skill（只作附注）', () => {
@@ -99,5 +114,20 @@ describe('酉鸡 盘中复判 skill（只作附注）', () => {
     expect(INTRADAY).toContain('不冒充分析师本人持仓')
     expect(INTRADAY).toContain('不新造 @handle')
     expect(INTRADAY).toContain('不能把「不成立」写成「已不算数 / 已失效」')
+  })
+
+  it('postCard 高门槛（§9.46.1 / PRD v73）：六条同时满足才送，不送清单与宁缺毋滥写进技能', () => {
+    expect(INTRADAY).toContain('六条同时满足')
+    expect(INTRADAY).toContain('宁缺毋滥')
+    for (const rule of [
+      '有明确判断', '管到什么时候', '2–4 个可核读数', '截至时刻与出处', '失效条件', '什么算看错',
+      '影响面', 'BTC / ETH', '美股 / 宏观级', '正在发生具体的大风险 / 大机会',
+      '与上次比有变化', '新催化', '反常识', '读者今天可能因此动钱 / 防亏 / 改判断'
+    ]) {
+      expect(INTRADAY, `缺高门槛条款：${rule}`).toContain(rule)
+    }
+    for (const nope of ['震荡、轻仓等确认', '没有方向或没有失效条件', '日报式更新', '单币种小币', '同判断且没有变化']) {
+      expect(INTRADAY, `缺不送条款：${nope}`).toContain(nope)
+    }
   })
 })
