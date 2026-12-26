@@ -115,10 +115,16 @@ const signalAndManualEntries = [
 
 describe('戌狗线智能体任务入口：平台通用换段机制回归', () => {
   it('本线 hook 声明两个信号前缀，且信号与手动入口都路由到 zodiac-dog/open-interest', () => {
-    expect(HOOK_TRIGGERS.map((trigger) => trigger.prefix).sort()).toEqual([
+    const signalPrefixes = [...new Set(HOOK_TRIGGERS.map((trigger) => trigger.prefix)
+      .filter((prefix) => prefix.startsWith('signal.')))].sort()
+    expect(signalPrefixes).toEqual([
       'signal.funding-rate.',
       'signal.open-interest.'
     ])
+    // 资金费率结算点快速点评：两个身份各声明一次，按 moduleId 路由。
+    expect(new Set(HOOK_TRIGGERS
+      .filter((trigger) => trigger.prefix === 'schedule.positioning.settlement')
+      .map((trigger) => trigger.moduleId))).toEqual(new Set(['open-interest', 'funding-rate']))
     for (const entry of signalAndManualEntries) {
       expect(analysisAuthorFor({ triggerKey: entry.triggerKey, moduleId: entry.moduleId })).toBeDefined()
     }

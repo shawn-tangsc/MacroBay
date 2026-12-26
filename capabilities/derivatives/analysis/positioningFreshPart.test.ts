@@ -19,7 +19,7 @@ import { positioningProfile } from './positioningProfile'
  * 戌狗这条线（资金费率与永续持仓同用 positioning 档）走平台通用入口
  * `createAnalysisInvocation`：一次分析运行（runId）= 一个任务。这里钉住：
  * 1. 每单第一问之前换一次干净 part，第一问显式发到新段；
- * 2. 链内四问 + 超时重试共用这一段（只有一次换段、同一个 taskId = runId）；
+ * 2. 链内三问 + 超时重试共用这一段（只有一次换段、同一个 taskId = runId）；
  * 3. 下一单（换一条任务）再换新段，两单 taskId 与段互不相交；
  * 4. 回滚开关 `MACROBAY_FRESH_PART_BEFORE_TASK=0` 时不换段、照常调用。
  */
@@ -52,18 +52,16 @@ const FACTS: readonly SessionDialogueEngineFact[] = [
 ]
 
 const ANSWERS: Readonly<Record<string, string>> = {
-  previous: 'BTC 新多：别追多；有多单的降杠杆；空仓等 OI 转减。ETH 新多，同法。',
-  judgement: 'BTC 新多：持仓 52.54 亿美元、24 小时 +1.66%，价格 24 小时 +3.7%；费率 0.007514% 偏松；大户持仓比 1.6476。ETH 同向。',
-  expectation: '下一次结算时间这次没给到（具名缺口）；盯持仓 24 小时 +1.66% 与价格 24 小时 +3.7% 是否同向；强平带距离这次没给到（具名缺口）。',
-  plan: '持仓或价格任一转向：由加仓转去杠杆，或价格由涨转跌，就改口。'
+  reasoning: 'BTC、ETH 都是新多：持仓 24 小时 +1.66%，价格 24 小时 +3.7%，费率偏松。',
+  invalidation: '最密带在 44,400–44,700；强平带是估算，下一次结算没给到。',
+  report: 'BTC、ETH 同为新多：别追多，降杠杆；持仓 24 小时 +1.66% 与价格 24 小时 +3.7% 同向。'
 }
 
-/** 题面认问（四段标题就是题面开头）；认不出返回 unknown（用例会红）。 */
+/** 题面认问（三问题面就是题面开头）；认不出返回 unknown（用例会红）。 */
 function questionIdOf(message: string): string {
-  if (message.includes('第一段给**建议**')) return 'previous'
-  if (message.includes('第二段写**依据（仓位状态）**')) return 'judgement'
-  if (message.includes('第三段列**要盯的三件事**')) return 'expectation'
-  if (message.includes('第四段写**什么情况下改口**')) return 'plan'
+  if (message.includes('第 1 问（内部，不展示）：仓位在说什么')) return 'reasoning'
+  if (message.includes('第 2 问（内部，不展示）：最近的风险在哪')) return 'invalidation'
+  if (message.includes('第 3 问（唯一展示：页面与推送正文）')) return 'report'
   return 'unknown'
 }
 
@@ -88,8 +86,8 @@ function portHarness() {
     order.push(`call:${request.botId}`)
     sessions.push(request.sessionId)
     const questionId = questionIdOf(request.text)
-    // 第三问第一次超时：同一 run 内的同问重试必须继续用同一段。
-    if (questionId === 'expectation' && !retried) {
+    // 第二问第一次超时：同一 run 内的同问重试必须继续用同一段。
+    if (questionId === 'invalidation' && !retried) {
       retried = true
       return {
         outcome: { state: 'timeout' as const, runId: 'run-timeout', code: 'dsh-run-timeout' as const },
@@ -160,7 +158,7 @@ afterEach(() => {
 })
 
 describe('戌狗：每单第一问前换干净 part，链内（含重试）共用，下一单再换', () => {
-  it('第一单：换一次段 → 四问 + 重试都发到新段、同一个 taskId', async () => {
+  it('第一单：换一次段 → 三问 + 重试都发到新段、同一个 taskId', async () => {
     const port = portHarness()
     const author = authorOf(port)
     const taskIds: string[] = []
