@@ -65,13 +65,19 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(bloggers?.catalog?.readiness).toBe('live')
     expect(bloggers?.provider.readiness).toBe('live')
     const bloggerAccounts = bloggers?.catalog?.adapterConfig.accounts as ReadonlyArray<{ restId: string; handle: string }>
+    expect(bloggerAccounts).toHaveLength(8)
     expect(bloggerAccounts.map((account) => account.handle)).toEqual([
-      'ki_young_ju', 'EmberCN', 'nic_carter', 'LynAldenContact', 'CryptoHayes', 'VitalikButerin', 'hasufl'
+      'ki_young_ju', 'EmberCN', 'nic_carter', 'LynAldenContact', 'CryptoHayes', 'VitalikButerin', 'hasufl', 'thankUcrypto'
     ])
     expect(bloggerAccounts.map((account) => account.restId)).toEqual([
       '302505363', '1499656309565657089', '420308365', '823766058909761536',
-      '983993370048630785', '295218901', '566534886'
+      '983993370048630785', '295218901', '566534886', '705564530936418304'
     ])
+    expect(bloggerAccounts.find((account) => account.handle === 'thankUcrypto')).toMatchObject({
+      restId: '705564530936418304', handle: 'thankUcrypto', label: '熬鹰资本', tier: 'kol'
+    })
+    expect(bloggers?.catalog?.readinessNote).toContain('8 个白名单博主')
+    expect(bloggers?.catalog?.readinessNote).toContain('只覆盖带图/视频且有文字的原帖')
     expect(bloggers?.catalog?.adapterConfig.maxAgeDays).toBe(7)
     expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')
   })
