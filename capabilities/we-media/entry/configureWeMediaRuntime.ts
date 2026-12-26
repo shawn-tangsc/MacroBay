@@ -11,6 +11,16 @@ import {
 
 import type { PostNewsReadPort } from '../contracts/newsPort'
 import {
+  setPostAnalysisEvidenceReader,
+  type PostAnalysisEvidenceEventWatchPort
+} from '../contracts/postAnalysisEvidence'
+import type {
+  PostAnalysisEvidenceAnalysisRepositoryPort,
+  PostAnalysisEvidenceReaderDeps,
+  PostAnalysisEvidenceWorkLogPort
+} from '../evidence/postAnalysisEvidenceReader'
+import { createPostAnalysisEvidenceReader } from '../evidence/postAnalysisEvidenceReader'
+import {
   registerPostCandidateSourceReadPort,
   type PostCandidateSourceBloggerGrowthAlertsQuery,
   type PostCandidateSourceBloggerGrowthAlertsView,
@@ -47,6 +57,10 @@ type ConfiguredWeMediaRuntime = Readonly<{
   /** 候选来源读口：热点 worthy / 博主帖（intelligence 的 `postCandidateSourceReadPort`）。 */
   candidateSourceReadPort?: PostCandidateSourceReadPort
   askOtherBot?: (goal: { botName: string; goal: string }) => Promise<import('@platform/ai/agent/capabilities/askBot').AskOtherResult>
+  now?: () => string
+  analysisRepository?: PostAnalysisEvidenceAnalysisRepositoryPort
+  /** 晚绑定 event-watch 的公开证据读口（未接线/未实现时证据读口如实回 archive-unavailable）。 */
+  eventWatchEvidencePort?: () => PostAnalysisEvidenceEventWatchPort | undefined
 }>
 
 let configuredRuntime: ConfiguredWeMediaRuntime | undefined
@@ -60,8 +74,15 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     setPostCandidatePickRequest(undefined)
     setPostCandidateDirectStart(undefined)
     setCandidatePoolTrimScheduleSync(undefined)
+    setPostAnalysisEvidenceReader(undefined)
     return
   }
+  setPostAnalysisEvidenceReader(createPostAnalysisEvidenceReader({
+    ...(ports.analysisRepository === undefined ? {} : { analysisRepository: ports.analysisRepository }),
+    ...(ports.workLog === undefined ? {} : { workLog: ports.workLog as PostAnalysisEvidenceWorkLogPort }),
+    ...(ports.eventWatchEvidencePort === undefined ? {} : { eventWatch: ports.eventWatchEvidencePort }),
+    ...(ports.now === undefined ? {} : { now: ports.now })
+  }))
   const withLog = ports.log === undefined ? {} : { log: ports.log }
   // §9.37 manual 定义常驻注册要先于候选写口/启动入队，否则 enqueueManual 找不到定义。
   applyCandidateJobSchedules(ports.jobRuntime)
@@ -121,6 +142,9 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefine
     ...(ports.log === undefined ? {} : { log: ports.log }),
     submitNotification: (request) => ports.notifications.submit(request),
     registerIpc: ports.ipc.register,
+    now: () => ports.now(),
+    analysisRepository: ports.analysisRepository,
+    eventWatchEvidencePort: () => ports.readPorts.get('event-watch'),
     ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort }),
     ...(candidateSourceReadPort === undefined ? {} : { candidateSourceReadPort }),
     ...(ports.webSearch?.askOtherBot === undefined ? {} : { askOtherBot: ports.webSearch.askOtherBot })

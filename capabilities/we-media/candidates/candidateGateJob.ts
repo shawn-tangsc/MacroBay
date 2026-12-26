@@ -67,8 +67,8 @@ export function candidateGateWakeTextOf(items: readonly CandidateGateWakeItem[])
   })
   lines.push(
     single
-      ? '请只处理这一条：先调 `read_post_candidate({ gateSessionId, candidateId })` 看全文、来源、图片与链接正文；返回里同时带 `context`（池/在编/已发的同题线索 sections + 顶层 `hotTopics` 当前热点榜/势能，同题与热点判断规则见技能）。初读只看这一份 context，普通情况不再单独调其它上下文工具。'
-      : '请逐条独立处理这 ' + String(items.length) + ' 条：每条都调自己的 `read_post_candidate({ gateSessionId, candidateId })` 看全文、来源、图片与链接正文；返回里同时带 `context`（池/在编/已发的同题线索 sections + 顶层 `hotTopics` 当前热点榜/势能，同题与热点判断规则见技能）。每条只看自己的 context，普通情况不再单独调其它上下文工具。',
+      ? '请只处理这一条：先调 `read_post_candidate({ gateSessionId, candidateId })` 看全文、来源、图片与链接正文；返回里同时带 `context`（池/在编/已发的同题线索 sections + 顶层 `hotTopics` 当前热点榜/势能，同题与热点判断规则见技能）；内部分析候选另带只读 `analysisEvidence`（核数字/口径/冻结证据）。初读只看这一份 context，普通情况不再单独调其它上下文工具。'
+      : '请逐条独立处理这 ' + String(items.length) + ' 条：每条都调自己的 `read_post_candidate({ gateSessionId, candidateId })` 看全文、来源、图片与链接正文；返回里同时带 `context`（池/在编/已发的同题线索 sections + 顶层 `hotTopics` 当前热点榜/势能，同题与热点判断规则见技能）；内部分析候选另带只读 `analysisEvidence`（核数字/口径/冻结证据）。每条只看自己的 context，普通情况不再单独调其它上下文工具。',
     '**仅当**返回的 `context.sections` 里有任一区带 `nextCursor` 时，才允许用旧的 `list_post_candidate_context({ gateSessionId, candidateId, section: <该区名>, cursor: <nextCursor> })` 带同一 section+cursor 继续翻那一页；没有 `nextCursor` 不要调旧工具。',
     '看完直接调 `decide_post_candidate({ gateSessionId, candidateId, outcome, canWrite, validityKind, validityHours?, validUntil?, reason, score:{audience,hook,wallet,timing,source,writable}, timingUntil? })` 给出结论、有效期、理由与六维评分；accept 与 reject 都必须给整数六维 score（audience 0-5，其余 0-3），failed 不评分。'
       + '「时效与势能」这一维若有时效窗口（正在热/本周见分晓/硬期限/热点势能），同时给可选 timingUntil（这个档位到什么时候为止还成立，ISO 或毫秒，通常不晚于 validUntil）；慢变量/无期限可省略（缺省用有效期终点兜底）。'

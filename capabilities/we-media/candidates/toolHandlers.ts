@@ -7,6 +7,11 @@ import {
 } from '../contracts/candidateContext'
 import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
 import type { CandidateDecisionOutcome, CandidateSubmitResult } from '../contracts/candidateWrite'
+import {
+  currentPostAnalysisEvidenceReader,
+  isInternalAnalysisSourceRef,
+  type PostAnalysisEvidence
+} from '../contracts/postAnalysisEvidence'
 import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
 import { readHotBoardForCandidates } from './candidateHotBoard'
@@ -265,6 +270,7 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
       ...(candidate.judgedAt === undefined ? {} : { judgedAt: candidate.judgedAt })
     },
     read: { text: candidate.text.trim() !== '' ? 'available' : 'empty', image, link },
+    ...(await analysisEvidenceOf(candidate.sourceKind, candidate.sourceRef)),
     context
   })
   if (imageBlock === undefined) return envelope
@@ -274,6 +280,36 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
       { type: 'image', data: imageBlock.data, mimeType: imageBlock.mimeType }
     ],
     structuredContent: envelope
+  }
+}
+
+/**
+ * §9.45.4：内部分析四来源候选追加只读证据（同一证据读口；不写候选表、不上屏）。
+ * 热点候选也标 sourceKind='analysis'，但以 square-hot-topic: 开头，不在这里误读。
+ */
+async function analysisEvidenceOf(
+  sourceKind: string,
+  sourceRef: string | undefined
+): Promise<Readonly<{ analysisEvidence?: PostAnalysisEvidence }>> {
+  if (sourceKind !== 'analysis' || !isInternalAnalysisSourceRef(sourceRef) || sourceRef === undefined) return {}
+  const reader = currentPostAnalysisEvidenceReader()
+  if (reader === undefined) {
+    return {
+      analysisEvidence: Object.freeze({
+        sourceRef, status: 'unavailable' as const, reason: 'archive-unavailable' as const,
+        title: null, publishedAt: null, fetchedAt: new Date().toISOString(), content: null, data: null
+      })
+    }
+  }
+  try {
+    return { analysisEvidence: await reader(sourceRef) }
+  } catch {
+    return {
+      analysisEvidence: Object.freeze({
+        sourceRef, status: 'unavailable' as const, reason: 'archive-unavailable' as const,
+        title: null, publishedAt: null, fetchedAt: new Date().toISOString(), content: null, data: null
+      })
+    }
   }
 }
 

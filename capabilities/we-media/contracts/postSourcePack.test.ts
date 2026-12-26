@@ -83,6 +83,29 @@ describe('§9.36.2 原文/素材包 sourcePack v1', () => {
     expect(text).toContain('不重试')
   })
 
+  it('§9.45.4 sourcePack 新增 analysis-evidence kind 与固定证据失败 reason；旧 kind/旧记录不变', () => {
+    const pack = normalizeSourcePack({
+      version: 1,
+      items: [
+        { ref: 'analysis-run:mi-ar-1', kind: 'analysis-evidence', status: 'ok', content: '证据全文', data: { facts: [1] } },
+        { ref: 'analysis-run:missing', kind: 'analysis-evidence', status: 'unavailable', reason: 'snapshot-missing' },
+        { ref: 'analysis-run:mismatch', kind: 'analysis-evidence', status: 'failed', reason: 'snapshot-hash-mismatch' },
+        { ref: 'analysis-run:archive', kind: 'analysis-evidence', status: 'unavailable', reason: 'archive-unavailable' },
+        { ref: 'news:n1', kind: 'article', status: 'ok', content: '旧新闻原样' }
+      ]
+    })
+    expect(pack?.items.map((item) => [item.kind, item.status, item.reason])).toEqual([
+      ['analysis-evidence', 'ok', null],
+      ['analysis-evidence', 'unavailable', 'snapshot-missing'],
+      ['analysis-evidence', 'failed', 'snapshot-hash-mismatch'],
+      ['analysis-evidence', 'unavailable', 'archive-unavailable'],
+      ['article', 'ok', null]
+    ])
+    expect(pack?.items[0]?.content).toBe('证据全文')
+    expect(pack?.items[0]?.data).toEqual({ facts: [1] })
+    expect(sourcePackHandoffTextOf(pack!)).toContain('analysis-evidence')
+  })
+
   it('抓取时未过期、handoff 读时已过 expiresAt → 交接块标 stale（validity-window-passed），不给正文', () => {
     const pack = normalizeSourcePack({
       version: 1,

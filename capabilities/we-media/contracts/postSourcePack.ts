@@ -7,7 +7,7 @@
 export const POST_SOURCE_PACK_VERSION = 1 as const
 
 export const POST_SOURCE_PACK_KINDS = [
-  'article', 'link', 'reading', 'hot-topic', 'blogger-post'
+  'article', 'link', 'reading', 'hot-topic', 'blogger-post', 'analysis-evidence'
 ] as const
 export type PostSourcePackKind = typeof POST_SOURCE_PACK_KINDS[number]
 
@@ -19,7 +19,7 @@ export type PostSourcePackStatus = typeof POST_SOURCE_PACK_STATUSES[number]
 /** 固定原因码（不写人话原因）。`invalid-shape` / `unknown` 是结构兜底，不冒充具体抓取原因。 */
 export const POST_SOURCE_PACK_REASONS = [
   'fetch-failed', 'timeout', 'blocked', 'no-original', 'not-found', 'validity-window-passed',
-  'invalid-shape', 'unknown'
+  'invalid-shape', 'unknown', 'snapshot-missing', 'snapshot-hash-mismatch', 'archive-unavailable'
 ] as const
 export type PostSourcePackReason = typeof POST_SOURCE_PACK_REASONS[number]
 
