@@ -90,6 +90,11 @@ const ALLOWED_PRODUCT_ID_TEMPLATES: readonly Readonly<{ path: string; contains: 
     reason: '事件总线幂等键随当前产品身份走'
   })),
   {
+    path: 'capabilities/intelligence/application/intelligenceEventPublisher.ts',
+    contains: ':monkey.handoff:',
+    reason: '事件总线幂等键随当前产品身份走（交接指针事件与其余 intelligence 事件同口径）'
+  },
+  {
     path: 'capabilities/intelligence/news-sentiment/newsSentimentIdentity.ts',
     contains: '.news-sentiment',
     reason: '舆情任务 id 前缀随当前产品身份走'
