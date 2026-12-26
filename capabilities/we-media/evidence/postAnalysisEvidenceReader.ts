@@ -135,8 +135,10 @@ function readableTextOf(summary: RecordLike, snapshot: RecordLike): string {
     for (const fact of facts) {
       const subject = textOf(fact.subjectLabel) ?? textOf(fact.subject) ?? textOf(fact.domain)
       const metric = textOf(fact.metric)
-      const value = fact.value === null || fact.value === undefined ? null : `${String(fact.value)}${textOf(fact.unit) ?? ''}`
-      if (value === null) continue
+      const unit = textOf(fact.unit)
+      const rawValue = fact.value === null || fact.value === undefined ? null : String(fact.value)
+      if (rawValue === null) continue
+      const value = unit === null || rawValue.trim().endsWith(unit) ? rawValue : `${rawValue}${unit}`
       const observed = textOf(fact.observedAt) ?? textOf(fact.asOf)
       const source = textOf(fact.sourceLabel) ?? textOf(fact.sourceId)
       const extra = [
