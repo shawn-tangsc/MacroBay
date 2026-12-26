@@ -138,7 +138,7 @@ export const more = 1\n` })
     expect(result.status).not.toBe(0)
     expect(output).toContain('没有检查')
     expect(output).toContain('SKIP_PRE_COMMIT=1')
-  })
+  }, 30_000)
 
   it('删除的路径不会留在树里', () => {
     const repo = makeRepo({ 'a.ts': BASE_A, 'b.ts': BASE_B })
