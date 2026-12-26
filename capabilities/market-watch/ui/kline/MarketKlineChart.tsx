@@ -176,7 +176,8 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
 
   const registerChart = useCallback((key: string, chart: IChartApi): void => {
     const handler = (range: LogicalRange | null): void => {
-      if (applyingRef.current || range === null) return
+      // 首次跟随区间还没应用前，图表自动报上来的初始区间不算“用户移走了”，否则留白会被误判成手动平移。
+      if (applyingRef.current || range === null || rangeRef.current === null) return
       rangeRef.current = range
       followRef.current = range.to >= barCountRef.current - 1 + rightMarginRef.current - 1.5
       applyingRef.current = true

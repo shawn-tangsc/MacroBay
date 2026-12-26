@@ -11,7 +11,9 @@ import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel
 const chartCalls = vi.hoisted(() => ({
   charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }>,
   primitives: [] as unknown[],
-  ranges: [] as Array<{ from: number; to: number }>
+  ranges: [] as Array<{ from: number; to: number }>,
+  rangeHandlers: [] as Array<(range: { from: number; to: number }) => void>,
+  autoRangeFired: false
 }))
 const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
@@ -34,7 +36,12 @@ vi.mock('lightweight-charts', () => {
           const entry = { definition, options }
           record.series.push(entry)
           return {
-            setData: () => undefined,
+            setData: () => {
+              if (!chartCalls.autoRangeFired) {
+                chartCalls.autoRangeFired = true
+                for (const handler of chartCalls.rangeHandlers) handler({ from: 0, to: 40 })
+              }
+            },
             priceScale: () => ({ applyOptions: () => undefined }),
             applyOptions: () => undefined,
             attachPrimitive: (primitive: unknown) => { chartCalls.primitives.push(primitive) },
@@ -43,7 +50,9 @@ vi.mock('lightweight-charts', () => {
         },
         removeSeries: () => undefined,
         timeScale: () => ({
-          subscribeVisibleLogicalRangeChange: () => undefined,
+          subscribeVisibleLogicalRangeChange: (handler: (range: { from: number; to: number }) => void) => {
+            chartCalls.rangeHandlers.push(handler)
+          },
           unsubscribeVisibleLogicalRangeChange: () => undefined,
           setVisibleLogicalRange: (range: { from: number; to: number }) => { chartCalls.ranges.push(range) },
           applyOptions: () => undefined
@@ -112,6 +121,8 @@ afterEach(async () => {
   chartCalls.charts.length = 0
   chartCalls.primitives.length = 0
   chartCalls.ranges.length = 0
+  chartCalls.rangeHandlers.length = 0
+  chartCalls.autoRangeFired = false
   libraryRenderCalls.items.length = 0
 })
 
