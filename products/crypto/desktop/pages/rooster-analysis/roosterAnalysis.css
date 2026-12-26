@@ -20,60 +20,75 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 6px;
   gap: 16px;
-  min-height: 44px;
+  min-height: 56px;
   border-bottom: 1px solid var(--border);
 }
 
-.rooster-topbar__left,
 .rooster-topbar__right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   min-width: 0;
-}
-
-.rooster-topbar__title {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.35;
-  font-weight: 650;
-  color: var(--text-strong);
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .rooster-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-left: 8px;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .rooster-brand__mark {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   object-fit: cover;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 75%, var(--border-strong));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent);
+  flex: 0 0 auto;
 }
 
 .rooster-brand__text {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.rooster-brand__text h1,
-.rooster-brand__name {
+.rooster-brand__text h1 {
   margin: 0;
   font-size: 16px;
   line-height: 1.35;
   font-weight: 650;
+  letter-spacing: .02em;
   color: var(--text-strong);
+  white-space: nowrap;
 }
 
 .rooster-brand__text em {
   font-style: normal;
+  color: var(--accent);
+  font-weight: 500;
+  margin-left: 8px;
   font-size: var(--font-meta);
+  letter-spacing: .08em;
+}
+
+.rooster-brand__sub {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rooster-version-label {
@@ -114,6 +129,7 @@
   height: 96px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: 50% 8%;
   border: 1px solid var(--border);
 }
 
@@ -748,6 +764,14 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.rooster-history__title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 650;
+  color: var(--text-strong);
 }
 
 .rooster-history__filters {

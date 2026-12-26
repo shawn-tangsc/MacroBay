@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ConfirmProvider } from '@platform/ui/components/confirm'
+import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
+import { MARKET_OPEN_ROOSTER_HERO_URL } from '@capabilities/market-open/ui'
 
 import type {
   RoosterCallView,
@@ -130,20 +132,23 @@ function mount(node: ReactElement): HTMLDivElement {
 }
 
 describe('酉鸡 · 完整分析页', () => {
-  it('今天还没出：显示「今天 08:00 的定调还没出」，不出现重新判断；返回十二生肖殿走 home', async () => {
+  it('今天还没出：品牌页头照辰龙/巳蛇，没有回退链接与箭头，页面切换在右侧，不出现重新判断', async () => {
     const client = fakeClient({ today: { state: 'not-yet', scheduledFor: at } })
-    const dom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client }))
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
     await flush()
-    expect(dom.textContent).toContain('notYetTitle')
-    expect(dom.textContent).not.toContain('refresh')
-    const listener = vi.fn()
-    window.addEventListener('app-shell:navigate', listener)
-    const back = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes('hall'))
-    expect(back).toBeDefined()
-    act(() => { back?.click() })
-    expect(listener).toHaveBeenCalledTimes(1)
-    expect((listener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ navKey: 'home' })
-    window.removeEventListener('app-shell:navigate', listener)
+    expect(dom.textContent).toContain('今天 08:00 的定调还没出')
+    expect(dom.textContent).not.toContain('←')
+    expect(dom.textContent).not.toContain('十二生肖殿')
+    expect(dom.textContent).not.toContain('重新判断')
+    expect(dom.querySelectorAll('h1')).toHaveLength(1)
+    expect(dom.querySelector('h1')?.textContent).toContain('酉鸡 · 跨资产策略师')
+    expect(dom.querySelector('h1')?.textContent).toContain('CROSS-ASSET STRATEGIST')
+    expect(dom.querySelector('.rooster-brand__sub')?.textContent).toBe('每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户')
+    const mark = dom.querySelector<HTMLImageElement>('.rooster-brand__mark')
+    expect(mark?.getAttribute('src')).toBe(agentAvatarUrlOf('zodiac-rooster'))
+    expect(mark?.getAttribute('src')).toBeTruthy()
+    expect(dom.querySelector('.rooster-topbar__left')).toBeNull()
+    expect(dom.querySelector('.rooster-topbar__right')?.textContent).toContain('往期定调')
   })
 
   it('正在生成/正在再试：显示等待态，不出现重新判断', async () => {
@@ -215,6 +220,11 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.querySelector('.rooster-domains')).not.toBeNull()
     expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes('button'))).toBe(true)
     expect(dom.querySelector('.rooster-more')).toBeNull()
+    expect(dom.querySelector<HTMLImageElement>('.rooster-brand__mark')?.getAttribute('src')).toBe(agentAvatarUrlOf('zodiac-rooster'))
+    expect(dom.querySelector<HTMLImageElement>('.rooster-rail__portrait img')?.getAttribute('src')).toBe(MARKET_OPEN_ROOSTER_HERO_URL)
+    const topButtons = [...dom.querySelectorAll('.rooster-topbar button')]
+    expect(topButtons.length).toBeGreaterThan(0)
+    expect(topButtons.every((button) => dom.querySelector('.rooster-topbar__right')?.contains(button))).toBe(true)
   })
 
   it('查看旧版或生成中：canRefresh=false 时不出现重新判断', async () => {
@@ -258,12 +268,18 @@ describe('酉鸡 · 完整分析页', () => {
         nextCursor: null
       }
     })
-    const dom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client }))
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
     await flush()
-    const past = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes('past'))
+    const past = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes('往期定调'))
     expect(past).toBeDefined()
+    expect(dom.querySelector('.rooster-topbar__right')?.contains(past ?? null)).toBe(true)
     act(() => { past?.click() })
     await flush()
+    expect(dom.querySelectorAll('h1')).toHaveLength(1)
+    expect(dom.querySelector('h1')?.textContent).toContain('酉鸡 · 跨资产策略师')
+    expect(dom.querySelector('h2.rooster-history__title')?.textContent).toBe('往期定调')
+    expect(dom.querySelector('.rooster-topbar__right')?.textContent).toContain('完整分析')
+    expect(dom.textContent).not.toContain('←')
     const row = dom.querySelector<HTMLButtonElement>('.rooster-history__row')
     expect(row).not.toBeNull()
     act(() => { row?.click() })

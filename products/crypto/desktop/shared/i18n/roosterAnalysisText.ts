@@ -6,8 +6,8 @@
  */
 export const roosterAnalysisText = {
   'zh-CN': {
-    nav: { hall: '← 十二生肖殿', past: '往期定调', backToAnalysis: '← 完整分析' },
-    page: { title: '完整分析', brand: '酉鸡' },
+    nav: { past: '往期定调', analysis: '完整分析' },
+    page: { brand: '酉鸡 · 跨资产策略师', badge: 'CROSS-ASSET STRATEGIST', sub: '每天 08:00 给 BTC / ETH 一份 24 小时定调，不下单、不读账户' },
     asset: { btc: 'BTC', eth: 'ETH' },
     common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', listSeparator: '、', frozenSource: '这一版冻结读数', sourceAt: '{owner} · 截至 {time}', sourceNoTime: '{owner}', sourceMissing: '来源没读到' },
     reason: {
@@ -248,8 +248,8 @@ export const roosterAnalysisText = {
     }
   },
   'en-US': {
-    nav: { hall: '← Twelve zodiac hall', past: 'Past calls', backToAnalysis: '← Full analysis' },
-    page: { title: 'Full analysis', brand: 'Rooster' },
+    nav: { past: 'Past calls', analysis: 'Full analysis' },
+    page: { brand: 'Rooster · Cross-asset strategist', badge: 'CROSS-ASSET STRATEGIST', sub: 'A 24-hour BTC / ETH call every day at 08:00; no orders, no account access' },
     asset: { btc: 'BTC', eth: 'ETH' },
     common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}', sourceMissing: 'source not read' },
     reason: {

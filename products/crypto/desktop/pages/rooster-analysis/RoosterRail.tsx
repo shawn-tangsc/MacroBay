@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { MARKET_OPEN_AGENT_AVATAR_URL } from '@capabilities/market-open/ui'
+import { MARKET_OPEN_ROOSTER_HERO_URL } from '@capabilities/market-open/ui'
 import { StatusPill } from '@platform/ui/components/status-pill'
 
 import type {
@@ -153,7 +153,7 @@ export function RoosterRail({ revision, resolveText }: Readonly<{
   return (
     <aside className="rooster-rail">
       <div className="rooster-rail__portrait">
-        <img src={MARKET_OPEN_AGENT_AVATAR_URL} alt="" />
+        <img src={MARKET_OPEN_ROOSTER_HERO_URL} alt="" />
       </div>
       <Watchpoints revision={revision} resolveText={resolveText} />
       <Periods revision={revision} resolveText={resolveText} />

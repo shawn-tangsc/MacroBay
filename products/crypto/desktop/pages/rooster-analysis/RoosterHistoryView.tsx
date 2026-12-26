@@ -79,6 +79,7 @@ export function RoosterHistoryView({ client, resolveText, onOpenRecord }: Readon
 
   return (
     <div className="rooster-history">
+      <h2 className="rooster-history__title">{resolveText(`${BASE}.history.title`)}</h2>
       <section className="rooster-panel rooster-history__summary">
         <div className="rooster-panel__head">
           <div>

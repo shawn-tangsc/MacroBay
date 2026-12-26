@@ -8,7 +8,6 @@ import type {
   RoosterRevisionView,
   RoosterTodayView
 } from '../../shared/rooster/roosterAnalysis'
-import { navigateAppShell } from '../../shared/navigation/productShellNavigation'
 import { roosterClient, type RoosterClient } from '../../shared/rooster/roosterClient'
 import { RoosterAnalysisView } from './RoosterAnalysisView'
 import { RoosterHistoryView } from './RoosterHistoryView'
@@ -153,9 +152,8 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
     return () => { cancelled = true; window.clearInterval(timer) }
   }, [refreshRunning, active, client])
 
-  const onBackToHall = useCallback(() => { navigateAppShell({ navKey: 'home' }) }, [])
   const onOpenHistory = useCallback(() => { setView('history') }, [])
-  const onBackToAnalysis = useCallback(() => { setView('analysis') }, [])
+  const onOpenAnalysis = useCallback(() => { setView('analysis') }, [])
   const onOpenRecord = useCallback((next: Target) => {
     setTarget(next)
     setView('analysis')
@@ -195,8 +193,7 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
         <RoosterTopBar
           resolveText={resolveText}
           view="history"
-          onBackToHall={onBackToHall}
-          onBackToAnalysis={onBackToAnalysis}
+          onOpenAnalysis={onOpenAnalysis}
           onOpenHistory={onOpenHistory}
           canRefresh={false}
           refreshRunning={false}
@@ -226,8 +223,7 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
       <RoosterTopBar
         resolveText={resolveText}
         view="analysis"
-        onBackToHall={onBackToHall}
-        onBackToAnalysis={onBackToAnalysis}
+        onOpenAnalysis={onOpenAnalysis}
         onOpenHistory={onOpenHistory}
         {...(revision === null ? {} : {
           version: {
