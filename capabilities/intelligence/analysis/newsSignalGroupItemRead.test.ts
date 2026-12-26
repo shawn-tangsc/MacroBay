@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { emptyAnalysisModelVocabulary } from '@capabilities/shared-contracts'
@@ -177,5 +177,199 @@ describe('#103 新信号组（eventRefs=[]）按 item 读判读', () => {
     expect(result).toMatchObject({ state: 'available', runId: 'mi-ar-1', summaryId: 'mi-as-1' })
     if (result.state !== 'available') throw new Error('expected available')
     expect(result.currentEvidenceFingerprintReason ?? '').not.toBe('no-group')
+  })
+})
+
+describe('#103 复核返工：性能受控 / 快照异常隔离 / 多组与孤儿边界', () => {
+  it('性能：锚定组只读候选组快照；30 个无关组（快照会抛错）一个都不读；重复读只重取匹配那一条', () => {
+    const anchored = groupOf()
+    const itemRun = runOf()
+    const irrelevant = Array.from({ length: 30 }, (_, index) => ({
+      group: groupOf({ id: `mi-eg-other-${index}`, mergeKey: `signal|news-sentiment|item:item-other-${index}` }),
+      run: runOf({ id: `mi-ar-other-${index}`, eventGroupId: `mi-eg-other-${index}`, snapshotId: `mi-es-other-${index}` })
+    }))
+    const calls: string[] = []
+    const repo = {
+      listEventGroups: () => [anchored, ...irrelevant.map(entry => entry.group)],
+      listRuns: () => [itemRun, ...irrelevant.map(entry => entry.run)],
+      getSnapshot: (id: string) => {
+        calls.push(id)
+        // 无关组的快照故意坏掉：候选组优先时它们根本不会被读，不能把详情拖垮。
+        if (id.startsWith('mi-es-other')) throw new Error('unrelated snapshot is corrupt')
+        return snapshotOf(ITEM)
+      }
+    }
+    const lookup = newsInterpretationRunLookup(repo, ITEM)
+    expect(lookup.group?.id).toBe('mi-eg-1')
+    expect(lookup.matchedRuns.map(entry => entry.run.id)).toEqual(['mi-ar-1'])
+    expect(calls).toEqual(['mi-es-1'])
+    const again = newsInterpretationRunLookup(repo, ITEM)
+    expect(again.matchedRuns.map(entry => entry.run.id)).toEqual(['mi-ar-1'])
+    // 重复读：除了为返回匹配快照对象重取 mi-es-1 一次，30 个无关快照始终没被读到
+    expect(calls.every(id => id === 'mi-es-1')).toBe(true)
+    expect(calls.length).toBeLessThanOrEqual(2)
+  })
+
+  it('性能：story 组非锚点条目退到新闻组扫描时，快照 trigger 读一次写不可变缓存；重复读增量 ≤1 次', () => {
+    const story = groupOf({ id: 'mi-eg-story', mergeKey: 'signal|news-sentiment|story:2026-12-26:anchor-item' })
+    const anchorRun = runOf({ id: 'mi-ar-anchor', eventGroupId: story.id, snapshotId: 'mi-es-anchor' })
+    const targetRun = runOf({ id: 'mi-ar-target', eventGroupId: story.id, snapshotId: 'mi-es-target' })
+    const others = Array.from({ length: 15 }, (_, index) => ({
+      group: groupOf({ id: `mi-eg-s-${index}`, mergeKey: `signal|news-sentiment|story:2026-12-26:anchor-${index}` }),
+      run: runOf({ id: `mi-ar-s-${index}`, eventGroupId: `mi-eg-s-${index}`, snapshotId: `mi-es-s-${index}` })
+    }))
+    const calls: string[] = []
+    const repo = {
+      listEventGroups: () => [story, ...others.map(entry => entry.group)],
+      listRuns: () => [anchorRun, targetRun, ...others.map(entry => entry.run)],
+      getSnapshot: (id: string) => {
+        calls.push(id)
+        if (id === 'mi-es-s-0') throw new Error('one unrelated corrupt snapshot')
+        if (id === 'mi-es-anchor') return snapshotOf('anchor-item', 'mi-es-anchor', story.id)
+        if (id === 'mi-es-target') return snapshotOf(ITEM, 'mi-es-target', story.id)
+        return snapshotOf(`other-${id}`, id, 'mi-eg-any')
+      }
+    }
+    const lookup = newsInterpretationRunLookup(repo, ITEM)
+    expect(lookup.group?.id).toBe('mi-eg-story')
+    expect(lookup.matchedRuns.map(entry => entry.run.id)).toEqual(['mi-ar-target'])
+    expect(lookup.snapshotUnreadable).toBe(false)
+    const firstCount = calls.length
+    const again = newsInterpretationRunLookup(repo, ITEM)
+    expect(again.matchedRuns.map(entry => entry.run.id)).toEqual(['mi-ar-target'])
+    // 缓存生效：第二次不再解析其它新闻组快照；只剩两端——为返回匹配快照对象重取 target 那一次，
+    // 以及上次抛错的坏快照（失败不写缓存，下次还会重试，但只有它自己）。
+    const secondCalls = calls.slice(firstCount)
+    expect(secondCalls.every(id => id === 'mi-es-target' || id === 'mi-es-s-0')).toBe(true)
+    expect(secondCalls.length).toBeLessThanOrEqual(2)
+  })
+
+  it('异常隔离：候选组该条快照全坏 → snapshotUnreadable；详情读口 failed（不静默 none）；reader 明说读不到', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const corrupt = (): EvidenceSnapshot => { throw new Error('bad JSON snapshot') }
+    const repo = {
+      listEventGroups: () => [groupOf()],
+      listRuns: () => [runOf()],
+      getSnapshot: corrupt
+    }
+    const lookup = newsInterpretationRunLookup(repo, ITEM)
+    expect(lookup.group?.id).toBe('mi-eg-1')
+    expect(lookup.matchedRuns).toEqual([])
+    expect(lookup.snapshotUnreadable).toBe(true)
+    expect((console.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls.some(
+      call => String(call[0]).includes('MI_NEWS_INTERPRETATION_SNAPSHOT_UNREADABLE')
+    )).toBe(true)
+    const detail = await readNewsAnalysisForItem({
+      repository: { listEventGroups: () => [groupOf()], listRuns: () => [runOf()], getSnapshot: corrupt, getSummaryForRun: () => undefined },
+      vocabulary: emptyAnalysisModelVocabulary
+    }, ITEM)
+    expect(detail).toEqual({ state: 'failed', reason: 'news-interpretation-snapshot-unreadable' })
+
+    const catalog = createSourceCatalog(sourceCatalogEntries)
+    const now = '2026-12-26T06:56:00.000Z'
+    const reader = createNewsInterpretationReader({
+      catalog,
+      prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'evidence-missing' }),
+      pipeline: {
+        listItems: () => [{
+          itemId: ITEM, sourceId: 'binance-square-news', title: 'Manta 创始人回应', summary: 's',
+          publishedAt: '2026-12-26T06:30:00.000Z', detectedAt: '2026-12-26T06:31:00.000Z',
+          sourceCategory: 'news', sourceTrust: 'medium', eventType: 'news', primaryRawRecordId: 'raw-1',
+          canonicalDedupeKey: 'k', severityHint: 'info', timelineStatus: 'evaluated', normalizerVersion: 'v1'
+        }]
+      } as never,
+      repository: {
+        listEventGroups: () => [groupOf()], listRuns: () => [runOf()], getSnapshot: corrupt, getSummaryForRun: () => undefined
+      } as never,
+      now: () => now,
+      latestNewsSentiment: () => ({
+        itemId: ITEM, sourceId: 'binance-square-news', publishedAt: '2026-12-26T06:30:00.000Z', scoredAt: now,
+        polarity: 'neutral', strength: 3, confidence: 80, symbols: [], reasonCode: 'c', engine: 'model', caveats: []
+      }) as never
+    })
+    const read = await reader(ITEM)
+    expect(read).toMatchObject({ state: 'none', currentEvidenceFingerprintReason: 'snapshot-unreadable' })
+    vi.restoreAllMocks()
+  })
+
+  it('异常隔离：候选组里一条坏快照不拖垮同组另一条可读匹配；无关坏快照不拖垮详情', async () => {
+    const g = groupOf()
+    const good = runOf({ id: 'mi-ar-good', snapshotId: 'mi-es-good' })
+    const bad = runOf({ id: 'mi-ar-bad', snapshotId: 'mi-es-bad', status: 'failed' })
+    const repo = {
+      listEventGroups: () => [g],
+      listRuns: () => [good, bad],
+      getSnapshot: (id: string) => {
+        if (id === 'mi-es-bad') throw new Error('bad snapshot')
+        return snapshotOf(ITEM, 'mi-es-good', g.id)
+      }
+    }
+    const lookup = newsInterpretationRunLookup(repo, ITEM)
+    expect(lookup.matchedRuns.map(entry => entry.run.id)).toEqual(['mi-ar-good'])
+    expect(lookup.snapshotUnreadable).toBe(false)
+    const detail = await readNewsAnalysisForItem({
+      repository: { ...repo, getSummaryForRun: () => summaryOf(interpretation) },
+      judgementOf: () => ({ titleZh: 'Manta 创始人回应', audience: '交易者', eventKind: 'corporate', entities: ['MANTA'], quotes: [] }),
+      magnitudeOf: () => ({ s1: 2, s2: 1, s3: 0, s4: 0, s5: 3, score: 15, magnitude: 4, systemic: false, sensitivity: 'medium' }),
+      vocabulary: emptyAnalysisModelVocabulary
+    }, ITEM)
+    expect(detail.state).toBe('available')
+  })
+
+  it('多组匹配：旧 eventRefs 组与新 item 锚组同含该 item 时按最新完成/入场选组；running 最新 → reader 报 in-flight', async () => {
+    const oldGroup = groupOf({ id: 'mi-eg-old', eventRefs: [ITEM], mergeKey: `sentiment|${ITEM}` })
+    const newGroup = groupOf({ id: 'mi-eg-new' })
+    const oldRun = runOf({ id: 'mi-ar-old', eventGroupId: oldGroup.id, status: 'succeeded', completedAt: '2026-12-26T06:50:00.000Z', snapshotId: 'mi-es-old' })
+    const runningRun = runOf({
+      id: 'mi-ar-running', eventGroupId: newGroup.id, status: 'running', snapshotId: 'mi-es-new',
+      queuedAt: '2026-12-26T06:55:00.000Z', startedAt: '2026-12-26T06:55:01.000Z', completedAt: null
+    })
+    const repo = {
+      listEventGroups: () => [oldGroup, newGroup],
+      listRuns: () => [oldRun, runningRun],
+      getSnapshot: (id: string) => snapshotOf(ITEM, id, id === 'mi-es-old' ? oldGroup.id : newGroup.id)
+    }
+    const lookup = newsInterpretationRunLookup(repo, ITEM)
+    expect(lookup.group?.id).toBe('mi-eg-new')
+    expect(lookup.matchedRuns.map(entry => entry.run.id)).toEqual(['mi-ar-running', 'mi-ar-old'])
+    expect(lookup.groupRuns.map(entry => entry.id)).toEqual(['mi-ar-running'])
+
+    const catalog = createSourceCatalog(sourceCatalogEntries)
+    const now = '2026-12-26T06:56:00.000Z'
+    const reader = createNewsInterpretationReader({
+      catalog,
+      prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'evidence-missing' }),
+      pipeline: {
+        listItems: () => [{
+          itemId: ITEM, sourceId: 'binance-square-news', title: 'Manta 创始人回应', summary: 's',
+          publishedAt: '2026-12-26T06:30:00.000Z', detectedAt: '2026-12-26T06:31:00.000Z',
+          sourceCategory: 'news', sourceTrust: 'medium', eventType: 'news', primaryRawRecordId: 'raw-1',
+          canonicalDedupeKey: 'k', severityHint: 'info', timelineStatus: 'evaluated', normalizerVersion: 'v1'
+        }]
+      } as never,
+      repository: { ...repo, getSummaryForRun: () => undefined } as never,
+      now: () => now,
+      latestNewsSentiment: () => ({
+        itemId: ITEM, sourceId: 'binance-square-news', publishedAt: '2026-12-26T06:30:00.000Z', scoredAt: now,
+        polarity: 'neutral', strength: 3, confidence: 80, symbols: [], reasonCode: 'c', engine: 'model', caveats: []
+      }) as never
+    })
+    const result = await reader(ITEM)
+    expect(result).toMatchObject({ state: 'in-flight', runId: 'mi-ar-running' })
+  })
+
+  it('孤儿 run（组已删）：即使快照 trigger 指向该 item 也报 none，不凭孤儿 run 声称有判读', async () => {
+    const orphanRepo = {
+      listEventGroups: () => [],
+      listRuns: () => [runOf()],
+      getSnapshot: () => snapshotOf(ITEM),
+      getSummaryForRun: () => summaryOf(interpretation)
+    }
+    const lookup = newsInterpretationRunLookup(orphanRepo, ITEM)
+    expect(lookup.group).toBeUndefined()
+    expect(lookup.matchedRuns).toEqual([])
+    expect(lookup.snapshotUnreadable).toBe(false)
+    const detail = await readNewsAnalysisForItem({ repository: orphanRepo, vocabulary: emptyAnalysisModelVocabulary }, ITEM)
+    expect(detail).toEqual({ state: 'none' })
   })
 })

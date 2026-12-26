@@ -8,7 +8,7 @@ import {
   type NewsAnalysisJudgementSource,
   type NewsAnalysisMagnitudeSource
 } from '../store/newsAnalysisDetailProjection'
-import { latestSucceededNewsInterpretationRun } from './analysisNewsInterpretationRead'
+import { newsInterpretationRunLookup } from './analysisNewsInterpretationRead'
 
 export type { NewsAnalysisJudgementSource, NewsAnalysisMagnitudeSource } from '../store/newsAnalysisDetailProjection'
 
@@ -59,8 +59,14 @@ export async function readNewsAnalysisForItem(
 ): Promise<NewsAnalysisReadView> {
   try {
     if (itemId.trim() === '') return { state: 'none' }
-    const answered = latestSucceededNewsInterpretationRun(deps.repository, itemId)
-    if (answered === undefined) return { state: 'none' }
+    const lookup = newsInterpretationRunLookup(deps.repository, itemId)
+    const answered = lookup.matchedRuns.find(entry => entry.run.status === 'succeeded')
+    if (answered === undefined) {
+      // 候选快照读不出来且没有可确认的匹配：按明确失败处理，不静默成「没有判读」。
+      return lookup.snapshotUnreadable
+        ? { state: 'failed', reason: 'news-interpretation-snapshot-unreadable' }
+        : { state: 'none' }
+    }
     // 摘要行会被保留策略删掉而运行行留下：成功但空节不是「有分析」，与判读读口同一口径。
     const summary = deps.repository.getSummaryForRun(answered.run.id)
     if (summary === undefined) return { state: 'none' }
