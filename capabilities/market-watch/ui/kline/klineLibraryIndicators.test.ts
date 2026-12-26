@@ -84,6 +84,14 @@ describe('K 线指标库目录', () => {
     expect(computed[0]?.inputs.src).toBe('close')
     expect(computed[0]?.failure).toBeUndefined()
   })
+
+  it('用户改过的库指标绘图颜色作为 plot 覆盖项带给渲染器', () => {
+    const computed = computeLibraryIndicators(
+      bars, ['rsi'], 'BTCUSDT', '5m', {}, { rsi: { plot0: '#ff0000' } }
+    )
+    expect(computed[0]?.plotOverrides.plot0).toEqual({ color: '#ff0000' })
+    expect(computed[0]?.failure).toBeUndefined()
+  })
 })
 
 describe('画线工具目录与后端许可', () => {

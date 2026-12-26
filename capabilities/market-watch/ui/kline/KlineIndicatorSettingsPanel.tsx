@@ -12,9 +12,18 @@ export type KlineIndicatorSettingsPanelProps = Readonly<{
   title: string
   subtitle?: string
   fields: readonly KlineSettingField[]
+  colorFields?: readonly KlinePlotColorField[]
+  colors?: Readonly<Record<string, string>>
   values: Readonly<Record<string, unknown>>
   onChange: (field: KlineSettingField, value: unknown) => void
+  onColorChange?: (plotId: string, color: string) => void
   onReset?: () => void
+}>
+
+export type KlinePlotColorField = Readonly<{
+  id: string
+  title: string
+  defaultColor: string
 }>
 
 function fieldValue(field: KlineSettingField, values: Readonly<Record<string, unknown>>): unknown {
@@ -133,13 +142,13 @@ export function KlineIndicatorSettingsPanel(props: KlineIndicatorSettingsPanelPr
             <span className="mi-kline-settings__subtitle">{props.subtitle}</span>
           )}
         </div>
-        {props.fields.length === 0 || props.onReset === undefined ? null : (
+        {(props.fields.length === 0 && (props.colorFields ?? []).length === 0) || props.onReset === undefined ? null : (
           <button type="button" className="mi-kline__secondary" onClick={props.onReset}>
             {resolve('resetDefaults')}
           </button>
         )}
       </div>
-      {props.fields.length === 0 ? (
+      {props.fields.length === 0 && (props.colorFields ?? []).length === 0 ? (
         <p className="mi-kline-settings__empty">{resolve('indicatorNoSettings')}</p>
       ) : (
         <div className="mi-kline-settings__fields">
@@ -169,6 +178,24 @@ export function KlineIndicatorSettingsPanel(props: KlineIndicatorSettingsPanelPr
               </div>
             )
           })}
+          {(props.colorFields ?? []).length === 0 ? null : (
+            <div className="mi-kline-settings__field-wrap">
+              <h5 className="mi-kline-settings__group">{resolve('settingsColorsGroup')}</h5>
+              {(props.colorFields ?? []).map(field => (
+                <label key={field.id} className="mi-kline-setting">
+                  <span className="mi-kline-setting__label">{field.title || field.id}</span>
+                  <input
+                    type="color"
+                    className="mi-kline-setting__color"
+                    data-test={`kline-plot-color-${field.id}`}
+                    value={props.colors?.[field.id] || field.defaultColor || 'black'}
+                    onChange={event => props.onColorChange?.(field.id, event.target.value)}
+                    onInput={event => props.onColorChange?.(field.id, event.currentTarget.value)}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

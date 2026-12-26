@@ -457,6 +457,11 @@
 .mi-kline-setting__input:focus-visible,
 .mi-kline-setting__color:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mi-kline-setting--toggle { justify-content: flex-start; gap: 8px; cursor: pointer; }
+.mi-kline-settings__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mi-kline-settings__line .mi-kline-setting { flex: 1 1 0; gap: 4px; }
+.mi-kline-settings__line .mi-kline-setting__label { flex: 0 0 auto; }
+.mi-kline-settings__line .mi-kline-setting__input { flex: 1 1 auto; width: auto; min-width: 0; }
+.mi-kline-settings__line-add { display: flex; justify-content: flex-start; }
 
 @media (max-width: 1100px) {
   .mi-kline__group-label { display: none; }

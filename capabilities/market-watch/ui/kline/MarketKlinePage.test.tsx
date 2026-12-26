@@ -32,8 +32,9 @@ vi.mock('./MarketKlineChart', async () => {
       forming?: unknown
       indicators?: Record<string, boolean>
       standardIndicators?: readonly string[]
-      favoriteInputs?: { MA?: { fast?: number } }
+      favoriteConfigs?: { MA?: { kind: string; lines?: Array<{ period: number; color?: string }> } }
       standardInputs?: Record<string, Record<string, unknown>>
+      standardColors?: Record<string, Record<string, string>>
       tool?: string | null
     }, _ref: unknown) {
       return React.createElement('div', {
@@ -41,8 +42,11 @@ vi.mock('./MarketKlineChart', async () => {
         'data-forming': props.forming === undefined ? '0' : '1',
         'data-indicators': Object.entries(props.indicators ?? {}).filter(([, on]) => on).map(([key]) => key).join(','),
         'data-standard': (props.standardIndicators ?? []).join(','),
-        'data-ma-fast': String(props.favoriteInputs?.MA?.fast ?? ''),
+        'data-ma-fast': String(props.favoriteConfigs?.MA?.lines?.[0]?.period ?? ''),
+        'data-ma-lines': String(props.favoriteConfigs?.MA?.lines?.length ?? ''),
+        'data-ma-color': String(props.favoriteConfigs?.MA?.lines?.[0]?.color ?? ''),
         'data-rsi-length': String(props.standardInputs?.rsi?.length ?? ''),
+        'data-rsi-plot-color': String(props.standardColors?.rsi?.plot0 ?? ''),
         'data-tool': props.tool ?? ''
       })
     })
@@ -201,7 +205,7 @@ describe('行情 K 线页面', () => {
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-standard')).toBe('rsi')
   })
 
-  it('常用预设 MA 有自己的设置项：改快线周期立刻传给图组件，恢复默认回到 5', async () => {
+  it('常用预设 MA 有周期和颜色、可加线；改完立刻传给图组件，恢复默认回到初始值', async () => {
     mocks.query.mockResolvedValue(availableResult)
     const host = await mount()
     const entry = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-entry"]')
@@ -212,8 +216,10 @@ describe('行情 K 线页面', () => {
     await act(async () => { gear!.click() })
     await flush()
     expect(document.body.querySelector('[data-test="kline-indicator-settings"]')).not.toBeNull()
-    const fast = document.body.querySelector<HTMLInputElement>('[data-test="kline-setting-fast"]')
+    const fast = document.body.querySelector<HTMLInputElement>('[data-test="kline-setting-line-0"]')
     expect(fast?.value).toBe('5')
+    const color = document.body.querySelector<HTMLInputElement>('[data-test="kline-setting-line-0-color"]')
+    expect(color).not.toBeNull()
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
     await act(async () => {
       setter.call(fast, '7')
@@ -221,12 +227,26 @@ describe('行情 K 线页面', () => {
     })
     await flush()
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-fast')).toBe('7')
+    await act(async () => {
+      setter.call(color, '#ff0000')
+      color!.dispatchEvent(new Event('input', { bubbles: true }))
+      color!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-color')).toBe('#ff0000')
+    const addLine = document.body.querySelector<HTMLButtonElement>('[data-test="kline-add-line-MA"]')
+    expect(addLine).not.toBeNull()
+    await act(async () => { addLine!.click() })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-lines')).toBe('3')
     const reset = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button'))
       .find(button => button.textContent === '恢复默认')
     expect(reset).not.toBeUndefined()
     await act(async () => { reset!.click() })
     await flush()
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-fast')).toBe('5')
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-lines')).toBe('2')
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-color')).toBe('')
   })
 
   it('指标库指标也有自己的设置项：RSI 的 length 可改并传给图组件', async () => {
@@ -253,6 +273,16 @@ describe('行情 K 线页面', () => {
     })
     await flush()
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-rsi-length')).toBe('7')
+    const plotColor = document.body.querySelector<HTMLInputElement>('[data-test="kline-plot-color-plot0"]')
+    expect(plotColor).not.toBeNull()
+    const colorSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      colorSetter.call(plotColor, '#00ff00')
+      plotColor!.dispatchEvent(new Event('input', { bubbles: true }))
+      plotColor!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-rsi-plot-color')).toBe('#00ff00')
   })
 
   it('「画图」入口打开工具弹窗，列出 70 种几何工具，选中后工具栏显示当前工具', async () => {

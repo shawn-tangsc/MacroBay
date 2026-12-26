@@ -12,8 +12,8 @@ import { VolumePane } from './KlineVolumePane'
 import { LibraryIndicatorPane } from './LibraryIndicatorPane'
 import { computeKlineIndicators } from './klineIndicators'
 import {
-  KLINE_FAVORITE_INPUT_DEFAULTS,
-  type KlineFavoriteInputs
+  KLINE_FAVORITE_CONFIG_DEFAULTS,
+  type KlineFavoriteConfigs
 } from './klineIndicatorSettings'
 import { computeLibraryIndicators } from './klineLibraryIndicators'
 import {
@@ -31,6 +31,7 @@ export type MarketKlineChartHandle = Readonly<{ deleteSelected: () => void }>
 
 const NO_STANDARD_INDICATORS: readonly string[] = Object.freeze([])
 const NO_STANDARD_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Object.freeze({})
+const NO_STANDARD_COLORS: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.freeze({})
 
 type Props = Readonly<{
   bars: readonly KlineBarValues[]
@@ -41,8 +42,9 @@ type Props = Readonly<{
   timeZone: string
   indicators: KlineIndicatorState
   standardIndicators?: readonly string[]
-  favoriteInputs?: KlineFavoriteInputs
+  favoriteConfigs?: KlineFavoriteConfigs
   standardInputs?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  standardColors?: Readonly<Record<string, Readonly<Record<string, string>>>>
   drawings: readonly KlineUserDrawing[]
   tool: string | null
   onToolChange: (tool: string | null) => void
@@ -67,21 +69,23 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
     () => computeKlineIndicators(
       props.bars,
       props.indicators,
-      props.favoriteInputs ?? KLINE_FAVORITE_INPUT_DEFAULTS
+      props.favoriteConfigs ?? KLINE_FAVORITE_CONFIG_DEFAULTS
     ),
-    [props.bars, props.indicators, props.favoriteInputs]
+    [props.bars, props.indicators, props.favoriteConfigs]
   )
   const standardIndicators = props.standardIndicators ?? NO_STANDARD_INDICATORS
   const standardInputs = props.standardInputs ?? NO_STANDARD_INPUTS
+  const standardColors = props.standardColors ?? NO_STANDARD_COLORS
   const libraryComputations = useMemo(
     () => computeLibraryIndicators(
       props.bars,
       standardIndicators,
       props.symbol,
       props.interval,
-      standardInputs
+      standardInputs,
+      standardColors
     ),
-    [props.bars, standardIndicators, props.symbol, props.interval, standardInputs]
+    [props.bars, standardIndicators, props.symbol, props.interval, standardInputs, standardColors]
   )
   const mainLines = useMemo(
     () => KLINE_INDICATORS

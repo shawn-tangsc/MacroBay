@@ -10,6 +10,7 @@ import { klineNumberFormat, readKlineChartPalette } from './klineChartTheme'
 import {
   IndicatorLegend,
   chartOptions,
+  indicatorLineColor,
   lineDataOf,
   pluginDrawingOf,
   timeOf,
@@ -155,6 +156,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       try {
         renderer.render(computation.entry, computation.result, [...computation.bars], {
           inputs: { ...computation.inputs },
+          plots: { ...computation.plotOverrides },
           reuseSeries: true,
           lastValueVisible: true,
           titleVisible: true,
@@ -187,7 +189,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       let series = overlayRef.current.get(line.key)
       if (series === undefined) {
         series = chart.addSeries(LineSeries, {
-          color: palette.indicator[line.colorIndex - 1] || palette.text,
+          color: indicatorLineColor(line, palette),
           priceScaleId: 'right',
           lineWidth: 1,
           priceLineVisible: false,
@@ -195,6 +197,9 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
           crosshairMarkerVisible: false
         })
         overlayRef.current.set(line.key, series)
+      }
+      if (typeof series.applyOptions === 'function') {
+        series.applyOptions({ color: indicatorLineColor(line, palette) })
       }
       series.setData(lineDataOf(line.points, formingTime))
     }

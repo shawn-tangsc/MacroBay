@@ -2,10 +2,11 @@ import { ATR, BollingerBands, EMA, KDJ, MACD, RSI, SMA } from 'lightweight-chart
 
 import type { KlineBarValues, KlineIndicatorId, KlineIndicatorState } from './klineModel'
 import {
-  KLINE_FAVORITE_INPUT_DEFAULTS,
+  KLINE_FAVORITE_CONFIG_DEFAULTS,
+  KLINE_FAVORITE_LINE_DEFAULT_COLORS,
   positiveFactor,
   positivePeriod,
-  type KlineFavoriteInputs
+  type KlineFavoriteConfigs
 } from './klineIndicatorSettings'
 
 /**
@@ -21,6 +22,8 @@ export type KlineIndicatorLine = Readonly<{
   colorIndex: number
   kind: 'line' | 'histogram'
   points: readonly KlineIndicatorPoint[]
+  /** 用户给这条线选的颜色；没有就用 colorIndex 对应的主题调色板。 */
+  color?: string
 }>
 
 export type KlineIndicatorComputation = Readonly<{
@@ -53,104 +56,144 @@ const line = (
   colorIndex: number,
   raw: readonly LibraryPoint[] | undefined,
   labelParams?: Readonly<Record<string, string | number>>,
-  kind: 'line' | 'histogram' = 'line'
+  kind: 'line' | 'histogram' = 'line',
+  color?: string
 ): KlineIndicatorLine => ({
   key,
   labelKey,
   ...(labelParams === undefined ? {} : { labelParams }),
   colorIndex,
   kind,
+  ...(color === undefined || color === '' ? {} : { color }),
   points: pointsOf(raw)
 })
+
+const colorIndexOf = (id: KlineIndicatorId, index: number): number =>
+  KLINE_FAVORITE_LINE_DEFAULT_COLORS[id]?.[index] ?? (index % 6) + 1
 
 export function computeKlineIndicators(
   bars: readonly KlineBarValues[],
   state: KlineIndicatorState,
-  inputs: KlineFavoriteInputs = KLINE_FAVORITE_INPUT_DEFAULTS
+  configs: KlineFavoriteConfigs = KLINE_FAVORITE_CONFIG_DEFAULTS
 ): Partial<Record<KlineIndicatorId, KlineIndicatorComputation>> {
   if (bars.length === 0) return {}
   const source = barsOf(bars)
   const result: Partial<Record<KlineIndicatorId, KlineIndicatorComputation>> = {}
 
   if (state.MA) {
-    const fastPeriod = positivePeriod(inputs.MA.fast, 5)
-    const slowPeriod = positivePeriod(inputs.MA.slow, 10)
-    const fast = SMA.calculate(source, { len: fastPeriod })
-    const slow = SMA.calculate(source, { len: slowPeriod })
-    result.MA = {
-      id: 'MA', lines: [
-        line(`ma${fastPeriod}`, 'lineMa', 1, fast.plots.plot0, { period: fastPeriod }),
-        line(`ma${slowPeriod}`, 'lineMa', 2, slow.plots.plot0, { period: slowPeriod })
-      ]
+    const config = configs.MA
+    if (config.kind === 'lines') {
+      result.MA = {
+        id: 'MA',
+        lines: config.lines.map((item, index) => {
+          const period = positivePeriod(item.period, 5)
+          const computed = SMA.calculate(source, { len: period })
+          return line(
+            `ma-${index}-${period}`, 'lineMa', colorIndexOf('MA', index),
+            computed.plots.plot0, { period }, 'line', item.color
+          )
+        })
+      }
     }
   }
 
   if (state.EMA) {
-    const fastPeriod = positivePeriod(inputs.EMA.fast, 12)
-    const slowPeriod = positivePeriod(inputs.EMA.slow, 26)
-    const fast = EMA.calculate(source, { length: fastPeriod })
-    const slow = EMA.calculate(source, { length: slowPeriod })
-    result.EMA = {
-      id: 'EMA', lines: [
-        line(`ema${fastPeriod}`, 'lineEma', 3, fast.plots.plot0, { period: fastPeriod }),
-        line(`ema${slowPeriod}`, 'lineEma', 4, slow.plots.plot0, { period: slowPeriod })
-      ]
+    const config = configs.EMA
+    if (config.kind === 'lines') {
+      result.EMA = {
+        id: 'EMA',
+        lines: config.lines.map((item, index) => {
+          const period = positivePeriod(item.period, 12)
+          const computed = EMA.calculate(source, { length: period })
+          return line(
+            `ema-${index}-${period}`, 'lineEma', colorIndexOf('EMA', index),
+            computed.plots.plot0, { period }, 'line', item.color
+          )
+        })
+      }
     }
   }
 
   if (state.BOLL) {
-    const period = positivePeriod(inputs.BOLL.period, 20)
-    const mult = positiveFactor(inputs.BOLL.mult, 2)
-    const boll = BollingerBands.calculate(source, { length: period, mult })
-    result.BOLL = {
-      id: 'BOLL', lines: [
-        line('boll-mid', 'lineBoll', 5, boll.plots.plot0, { period }),
-        line('boll-up', 'lineUpper', 6, boll.plots.plot1),
-        line('boll-low', 'lineLower', 6, boll.plots.plot2)
-      ]
+    const config = configs.BOLL
+    if (config.kind === 'boll') {
+      const period = positivePeriod(config.period, 20)
+      const mult = positiveFactor(config.mult, 2)
+      const boll = BollingerBands.calculate(source, { length: period, mult })
+      result.BOLL = {
+        id: 'BOLL', lines: [
+          line('boll-mid', 'lineBoll', 5, boll.plots.plot0, { period }, 'line', config.colors.mid),
+          line('boll-up', 'lineUpper', 6, boll.plots.plot1, undefined, 'line', config.colors.upper),
+          line('boll-low', 'lineLower', 6, boll.plots.plot2, undefined, 'line', config.colors.lower)
+        ]
+      }
     }
   }
 
   if (state.MACD) {
-    const fast = positivePeriod(inputs.MACD.fast, 12)
-    const slow = positivePeriod(inputs.MACD.slow, 26)
-    const signal = positivePeriod(inputs.MACD.signal, 9)
-    const macd = MACD.calculate(source, { fastLength: fast, slowLength: slow, signalLength: signal })
-    result.MACD = {
-      id: 'MACD', lines: [
-        line('macd-hist', 'lineMacd', 1, macd.plots.plot0, undefined, 'histogram'),
-        line('macd-dif', 'lineDif', 1, macd.plots.plot1),
-        line('macd-dea', 'lineDea', 2, macd.plots.plot2)
-      ]
+    const config = configs.MACD
+    if (config.kind === 'macd') {
+      const fast = positivePeriod(config.fast, 12)
+      const slow = positivePeriod(config.slow, 26)
+      const signal = positivePeriod(config.signal, 9)
+      const macd = MACD.calculate(source, { fastLength: fast, slowLength: slow, signalLength: signal })
+      result.MACD = {
+        id: 'MACD', lines: [
+          line('macd-hist', 'lineMacd', 1, macd.plots.plot0, undefined, 'histogram', config.colors.hist),
+          line('macd-dif', 'lineDif', 1, macd.plots.plot1, undefined, 'line', config.colors.dif),
+          line('macd-dea', 'lineDea', 2, macd.plots.plot2, undefined, 'line', config.colors.dea)
+        ]
+      }
     }
   }
 
   if (state.RSI) {
-    const period = positivePeriod(inputs.RSI.period, 14)
-    const rsi = RSI.calculate(source, { length: period })
-    result.RSI = {
-      id: 'RSI', lines: [line(`rsi${period}`, 'lineRsi', 3, rsi.plots.plot0, { period })]
+    const config = configs.RSI
+    if (config.kind === 'lines') {
+      result.RSI = {
+        id: 'RSI',
+        lines: config.lines.map((item, index) => {
+          const period = positivePeriod(item.period, 14)
+          const computed = RSI.calculate(source, { length: period })
+          return line(
+            `rsi-${index}-${period}`, 'lineRsi', colorIndexOf('RSI', index),
+            computed.plots.plot0, { period }, 'line', item.color
+          )
+        })
+      }
     }
   }
 
   if (state.KDJ) {
-    const period = positivePeriod(inputs.KDJ.period, 9)
-    const signal = positivePeriod(inputs.KDJ.signal, 3)
-    const kdj = KDJ.calculate(source, { period, signal })
-    result.KDJ = {
-      id: 'KDJ', lines: [
-        line('kdj-k', 'lineK', 1, kdj.plots.plot0),
-        line('kdj-d', 'lineD', 2, kdj.plots.plot1),
-        line('kdj-j', 'lineJ', 3, kdj.plots.plot2)
-      ]
+    const config = configs.KDJ
+    if (config.kind === 'kdj') {
+      const period = positivePeriod(config.period, 9)
+      const signal = positivePeriod(config.signal, 3)
+      const kdj = KDJ.calculate(source, { period, signal })
+      result.KDJ = {
+        id: 'KDJ', lines: [
+          line('kdj-k', 'lineK', 1, kdj.plots.plot0, undefined, 'line', config.colors.k),
+          line('kdj-d', 'lineD', 2, kdj.plots.plot1, undefined, 'line', config.colors.d),
+          line('kdj-j', 'lineJ', 3, kdj.plots.plot2, undefined, 'line', config.colors.j)
+        ]
+      }
     }
   }
 
   if (state.ATR) {
-    const period = positivePeriod(inputs.ATR.period, 14)
-    const atr = ATR.calculate(source, { length: period })
-    result.ATR = {
-      id: 'ATR', lines: [line(`atr${period}`, 'lineAtr', 4, atr.plots.plot0, { period })]
+    const config = configs.ATR
+    if (config.kind === 'lines') {
+      result.ATR = {
+        id: 'ATR',
+        lines: config.lines.map((item, index) => {
+          const period = positivePeriod(item.period, 14)
+          const computed = ATR.calculate(source, { length: period })
+          return line(
+            `atr-${index}-${period}`, 'lineAtr', colorIndexOf('ATR', index),
+            computed.plots.plot0, { period }, 'line', item.color
+          )
+        })
+      }
     }
   }
 

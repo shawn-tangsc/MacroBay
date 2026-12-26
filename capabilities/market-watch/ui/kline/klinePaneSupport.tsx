@@ -24,6 +24,10 @@ export const pluginDrawingOf = (drawing: Drawing): KlinePluginDrawing => ({
 
 export const timeOf = (ms: number): UTCTimestamp => Math.floor(ms / 1000) as UTCTimestamp
 
+export function indicatorLineColor(line: KlineIndicatorLine, palette: KlineChartPalette): string {
+  return line.color || palette.indicator[line.colorIndex - 1] || palette.text
+}
+
 export function chartOptions(palette: KlineChartPalette, showTimeAxis: boolean) {
   return {
     autoSize: true,
@@ -55,12 +59,17 @@ export function lineDataOf(
 export function histogramDataOf(
   points: readonly Readonly<{ time: number; value: number | null }>[],
   formingTime: number | undefined,
-  palette: KlineChartPalette
+  palette: KlineChartPalette,
+  colorOverride?: string
 ): (HistogramData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] {
   const data: (HistogramData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] = points.map(point =>
     point.value === null
       ? { time: point.time as UTCTimestamp }
-      : { time: point.time as UTCTimestamp, value: point.value, color: point.value >= 0 ? palette.up : palette.down })
+      : {
+        time: point.time as UTCTimestamp,
+        value: point.value,
+        color: colorOverride || (point.value >= 0 ? palette.up : palette.down)
+      })
   if (formingTime !== undefined) data.push({ time: formingTime as UTCTimestamp })
   return data
 }

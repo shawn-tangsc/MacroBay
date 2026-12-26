@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import { KLINE_LIBRARY_INDICATORS } from './klineLibraryIndicatorCatalog'
 import {
-  KLINE_FAVORITE_INPUT_DEFAULTS,
-  KLINE_FAVORITE_SETTING_FIELDS,
+  KLINE_FAVORITE_CONFIG_DEFAULTS,
+  KLINE_FAVORITE_LINE_DEFAULT_COLORS,
+  KLINE_FAVORITE_LINES_IDS,
+  KLINE_FAVORITE_MAX_LINES,
   coerceSettingValue,
-  effectiveFavoriteInputs,
   effectiveLibraryInputs,
   librarySettingFields,
+  nextFavoriteLinePeriod,
   positiveFactor,
   positivePeriod
 } from './klineIndicatorSettings'
@@ -33,17 +35,20 @@ describe('单个指标设置项', () => {
     expect(empty).toHaveLength(8)
   })
 
-  it('常用预设每个都有设置字段，默认值与字段 defval 一致', () => {
-    for (const [id, fields] of Object.entries(KLINE_FAVORITE_SETTING_FIELDS)) {
-      expect(fields.length).toBeGreaterThan(0)
-      for (const field of fields) {
-        expect(KLINE_FAVORITE_INPUT_DEFAULTS[id as keyof typeof KLINE_FAVORITE_INPUT_DEFAULTS][field.id]).toBe(field.defval)
-      }
+  it('常用预设每个都有默认配置；MA/EMA/RSI/ATR 是可增删线的多线指标', () => {
+    expect(KLINE_FAVORITE_CONFIG_DEFAULTS.MA).toEqual({ kind: 'lines', lines: [{ period: 5 }, { period: 10 }] })
+    expect(KLINE_FAVORITE_CONFIG_DEFAULTS.BOLL).toMatchObject({ kind: 'boll', period: 20, mult: 2 })
+    expect(KLINE_FAVORITE_CONFIG_DEFAULTS.MACD).toMatchObject({ kind: 'macd', fast: 12, slow: 26, signal: 9 })
+    expect(KLINE_FAVORITE_CONFIG_DEFAULTS.KDJ).toMatchObject({ kind: 'kdj', period: 9, signal: 3 })
+    for (const id of ['MA', 'EMA', 'RSI', 'ATR'] as const) {
+      expect(KLINE_FAVORITE_LINES_IDS.has(id)).toBe(true)
+      expect(KLINE_FAVORITE_LINE_DEFAULT_COLORS[id]?.length).toBe(KLINE_FAVORITE_MAX_LINES)
     }
+    expect(nextFavoriteLinePeriod('MA', [{ period: 5 }, { period: 10 }])).toBe(20)
+    expect(nextFavoriteLinePeriod('EMA', [{ period: 12 }, { period: 26 }])).toBe(50)
   })
 
-  it('用户覆盖值叠加在默认值上，恢复默认就是空覆盖', () => {
-    expect(effectiveFavoriteInputs('MA', { fast: 7 })).toEqual({ fast: 7, slow: 10 })
+  it('指标库的覆盖值叠加在默认值上', () => {
     expect(effectiveLibraryInputs({ length: 14, src: 'close' }, { length: 7 })).toEqual({ length: 7, src: 'close' })
   })
 

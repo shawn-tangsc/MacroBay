@@ -35,6 +35,8 @@ export type KlineLibraryComputation = Readonly<{
   bars: readonly LibraryBar[]
   /** 本次计算实际用的参数（库默认值 + 用户覆盖）。 */
   inputs: Readonly<Record<string, unknown>>
+  /** 用户给库指标各 plot 选的颜色；渲染时交给 IndicatorRenderer 的 plots 覆盖项。 */
+  plotOverrides: Readonly<Record<string, Readonly<{ color: string }>>>
   /** 计算成功时是库的原始结果（plots / fills / markers / drawings 原样交给库的渲染器）。 */
   result?: ReturnType<IndicatorRegistryEntry['calculate']>
   /** 计算失败时是库/指标给出的原始原因（第三方的英文错误，作为数据展示，不翻译也不改写）。 */
@@ -103,7 +105,8 @@ export function computeLibraryIndicators(
   ids: readonly string[],
   symbol: MarketKlineSymbol,
   interval: MarketKlineInterval,
-  overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {}
+  overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {},
+  plotColors: Readonly<Record<string, Readonly<Record<string, string>>>> = {}
 ): readonly KlineLibraryComputation[] {
   if (ids.length === 0 || bars.length === 0) return []
   const sourceBars = libraryBarsOf(bars)
@@ -114,11 +117,15 @@ export function computeLibraryIndicators(
     const calculate: IndicatorRegistryEntry['calculate'] | undefined = KLINE_LIBRARY_CALCULATORS[id]
     if (entry === undefined || calculate === undefined) continue
     const inputs = effectiveLibraryInputs(entry.defaultInputs, overrides[id])
+    const plotOverrides = Object.fromEntries(
+      Object.entries(plotColors[id] ?? {}).filter(([, color]) => typeof color === 'string' && color !== '')
+        .map(([plotId, color]) => [plotId, { color }])
+    )
     try {
       const result = calculate(sourceBars as never, inputs, chart)
-      computations.push({ id, entry, bars: sourceBars, inputs, result })
+      computations.push({ id, entry, bars: sourceBars, inputs, plotOverrides, result })
     } catch (error) {
-      computations.push({ id, entry, bars: sourceBars, inputs, failure: failureMessage(error) })
+      computations.push({ id, entry, bars: sourceBars, inputs, plotOverrides, failure: failureMessage(error) })
     }
   }
   return computations

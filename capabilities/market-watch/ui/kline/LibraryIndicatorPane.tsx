@@ -56,6 +56,7 @@ export function LibraryIndicatorPane(props: LibraryIndicatorPaneProps): React.Re
     try {
       renderer.render(computation.entry, computation.result, [...computation.bars], {
         inputs: { ...computation.inputs },
+        plots: { ...computation.plotOverrides },
         reuseSeries: true,
         lastValueVisible: true,
         titleVisible: true,

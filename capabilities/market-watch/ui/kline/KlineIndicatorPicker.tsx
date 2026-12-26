@@ -17,25 +17,28 @@ import {
   type KlineLibraryIndicatorEntry
 } from './klineLibraryIndicatorCatalog'
 import {
-  KLINE_FAVORITE_SETTING_FIELDS,
-  effectiveFavoriteInputs,
   effectiveLibraryInputs,
   librarySettingFields,
-  type KlineFavoriteInputs,
+  type KlineFavoriteConfig,
+  type KlineFavoriteConfigs,
   type KlineSettingField
 } from './klineIndicatorSettings'
+import { readKlineChartPalette } from './klineChartTheme'
+import { KlineFavoriteSettingsPanel } from './KlineFavoriteSettingsPanel'
 import { KlineIndicatorSettingsPanel } from './KlineIndicatorSettingsPanel'
 
 export type KlineIndicatorPickerProps = Readonly<{
   open: boolean
   indicators: KlineIndicatorState
   standardIndicators: readonly string[]
-  favoriteInputs: KlineFavoriteInputs
+  favoriteConfigs: KlineFavoriteConfigs
   standardInputs: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  standardColors: Readonly<Record<string, Readonly<Record<string, string>>>>
   onToggleIndicator: (id: KlineIndicatorId) => void
   onToggleStandard: (id: string) => void
-  onFavoriteInputChange: (id: KlineIndicatorId, key: string, value: number) => void
+  onFavoriteConfigChange: (id: KlineIndicatorId, config: KlineFavoriteConfig) => void
   onStandardInputChange: (id: string, key: string, value: unknown) => void
+  onStandardColorChange: (id: string, plotId: string, color: string) => void
   onResetFavoriteInputs: (id: KlineIndicatorId) => void
   onResetStandardInputs: (id: string) => void
   onClose: () => void
@@ -163,34 +166,35 @@ export function KlineIndicatorPicker(props: KlineIndicatorPickerProps): ReactEle
   const editingFavorite = editing?.scope === 'favorite'
     ? KLINE_INDICATORS.find(indicator => indicator.id === editing.id)
     : undefined
-  const settingsFields: readonly KlineSettingField[] = editing === null
-    ? []
-    : editing.scope === 'favorite'
-      ? KLINE_FAVORITE_SETTING_FIELDS[editing.id].map(field => ({ ...field, title: '' }))
-      : librarySettingFields(editingEntry?.inputConfig)
-  const settingsValues: Readonly<Record<string, unknown>> = editing === null
-    ? {}
-    : editing.scope === 'favorite'
-      ? effectiveFavoriteInputs(editing.id, props.favoriteInputs[editing.id])
-      : effectiveLibraryInputs(editingEntry?.defaultInputs ?? {}, props.standardInputs[editing.id])
+  const palette = useMemo(
+    () => readKlineChartPalette(typeof document === 'undefined' ? null : document.querySelector('.mi-kline')).indicator,
+    [props.open]
+  )
+  const settingsFields: readonly KlineSettingField[] = editing?.scope === 'library'
+    ? librarySettingFields(editingEntry?.inputConfig)
+    : []
+  const settingsValues: Readonly<Record<string, unknown>> = editing?.scope === 'library'
+    ? effectiveLibraryInputs(editingEntry?.defaultInputs ?? {}, props.standardInputs[editing.id])
+    : {}
+  const settingsColorFields = editing?.scope === 'library' && editingEntry !== undefined
+    ? (editingEntry.plotConfig ?? [])
+      .filter(plot => plot.color !== undefined && plot.color !== '')
+      .map(plot => ({ id: plot.id, title: plot.title || plot.id, defaultColor: String(plot.color ?? '') }))
+    : []
   const settingsTitle = editing === null
     ? ''
-    : editing.scope === 'favorite'
-      ? resolve(editingFavorite?.labelKey ?? 'indicatorsLabel')
-      : (editingEntry?.name ?? editing.id)
+    : editing.scope === 'favorite' ? resolve(editingFavorite?.labelKey ?? 'indicatorsLabel') : (editingEntry?.name ?? editing.id)
   const settingsSubtitle = editing?.scope === 'library' ? editingEntry?.shortName : undefined
   const onSettingChange = (field: KlineSettingField, value: unknown): void => {
-    if (editing === null) return
-    if (editing.scope === 'favorite') {
-      if (typeof value === 'number') props.onFavoriteInputChange(editing.id, field.id, value)
-      return
-    }
+    if (editing?.scope !== 'library') return
     props.onStandardInputChange(editing.id, field.id, value)
   }
+  const onSettingColorChange = (plotId: string, color: string): void => {
+    if (editing?.scope !== 'library') return
+    props.onStandardColorChange(editing.id, plotId, color)
+  }
   const onSettingReset = (): void => {
-    if (editing === null) return
-    if (editing.scope === 'favorite') props.onResetFavoriteInputs(editing.id)
-    else props.onResetStandardInputs(editing.id)
+    if (editing?.scope === 'library') props.onResetStandardInputs(editing.id)
   }
 
   return (
@@ -283,13 +287,24 @@ export function KlineIndicatorPicker(props: KlineIndicatorPickerProps): ReactEle
           </div>
         </div>
         </div>
+      ) : editing.scope === 'favorite' ? (
+        <KlineFavoriteSettingsPanel
+          id={editing.id}
+          config={props.favoriteConfigs[editing.id]}
+          palette={palette}
+          onChange={config => props.onFavoriteConfigChange(editing.id, config)}
+          onReset={() => props.onResetFavoriteInputs(editing.id)}
+        />
       ) : (
         <KlineIndicatorSettingsPanel
           title={settingsTitle}
           {...(settingsSubtitle === undefined || settingsSubtitle === '' ? {} : { subtitle: settingsSubtitle })}
           fields={settingsFields}
+          colorFields={settingsColorFields}
+          colors={props.standardColors[editing.id] ?? {}}
           values={settingsValues}
           onChange={onSettingChange}
+          onColorChange={onSettingColorChange}
           onReset={onSettingReset}
         />
       )}

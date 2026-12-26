@@ -2,7 +2,16 @@ import { useEffect, useRef } from 'react'
 import { HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 
 import { readKlineChartPalette, type KlineChartPalette } from './klineChartTheme'
-import { IndicatorLegend, chartOptions, histogramDataOf, lineDataOf, type RegisterChart, type ResolveText, type UnregisterChart } from './klinePaneSupport'
+import {
+  IndicatorLegend,
+  chartOptions,
+  histogramDataOf,
+  indicatorLineColor,
+  lineDataOf,
+  type RegisterChart,
+  type ResolveText,
+  type UnregisterChart
+} from './klinePaneSupport'
 import type { KlineIndicatorComputation } from './klineIndicators'
 import type { KlineChartBar, KlineIndicatorId, KlineLanguage } from './klineModel'
 
@@ -55,7 +64,7 @@ export function IndicatorPane(props: IndicatorPaneProps): React.ReactElement {
       const series = line.kind === 'histogram'
         ? chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false })
         : chart.addSeries(LineSeries, {
-          color: palette.indicator[line.colorIndex - 1] || palette.text,
+          color: indicatorLineColor(line, palette),
           lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
         })
       seriesRef.current.set(line.key, series)
@@ -70,9 +79,13 @@ export function IndicatorPane(props: IndicatorPaneProps): React.ReactElement {
       const series = seriesRef.current.get(line.key)
       if (series === undefined) continue
       if (line.kind === 'histogram') {
-        (series as ISeriesApi<'Histogram'>).setData(histogramDataOf(line.points, formingTime, palette))
+        (series as ISeriesApi<'Histogram'>).setData(histogramDataOf(line.points, formingTime, palette, line.color))
       } else {
-        (series as ISeriesApi<'Line'>).setData(lineDataOf(line.points, formingTime))
+        const lineSeries = series as ISeriesApi<'Line'>
+        if (typeof lineSeries.applyOptions === 'function') {
+          lineSeries.applyOptions({ color: indicatorLineColor(line, palette) })
+        }
+        lineSeries.setData(lineDataOf(line.points, formingTime))
       }
     }
   }, [props.computation, formingTime, props.indicatorId, props.language, props.timeZone])
