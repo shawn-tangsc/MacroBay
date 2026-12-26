@@ -51,6 +51,27 @@ function realRoomNameOf(raw: string): string {
   return name !== '' && !SYNTHETIC_FALLBACK_ROOM.test(name) ? name : ''
 }
 
+/** §102：按宿主 roomId 取真实群名（读不到／对不上返回空串，不猜）。 */
+async function roomNameOfIdOf(roomId: string): Promise<string> {
+  if (roomId === '') return ''
+  const rooms = groupTaskRooms()
+  if (rooms === undefined) return ''
+  try {
+    const state = await rooms.readState()
+    const list = state.ok ? (state.value as { rooms?: unknown } | null)?.rooms : undefined
+    if (!Array.isArray(list)) return ''
+    for (const entry of list) {
+      const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+      const id = typeof record.id === 'string' ? record.id.trim() : ''
+      const name = typeof record.name === 'string' ? record.name.trim() : ''
+      if (id !== '' && id === roomId) return realRoomNameOf(name)
+    }
+    return ''
+  } catch {
+    return ''
+  }
+}
+
 export type ReportFinishedToolDeps = Readonly<{
   log?: LogFn
   ticketOf?: (ticket: string) => string | undefined
@@ -213,7 +234,12 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       const explicitBody = typeof input.body === 'string' ? input.body : ''
       const hasExplicit = explicitBody.trim() !== '' || explicitTitle !== ''
       const allLive = ordersOf()
-      const byRoom = roomText === '' ? [] : ordersOfRoom(allLive, roomText)
+      const roomIdRoom = await roomNameOfIdOf(roomIdText)
+      const byRoomText = roomText === '' ? [] : ordersOfRoom(allLive, roomText)
+      const byRoomId = roomIdRoom === '' ? [] : ordersOfRoom(allLive, roomIdRoom)
+      // 绑定顺序：room → roomId → order。
+      const byRoom = byRoomText.length > 0 ? byRoomText : byRoomId
+      const hasLocator = roomText !== '' || roomIdText !== '' || orderText !== ''
       /**
        * 尽力而为（用户 2026-12-14「这个工具不能限制那么多啊」）：能定位就收口，缺东西只如实标注，不整只拒。
        * 只有两处仍拒：①一个定位信息都没有（且没有任何显式成品）；②已经收口过。
@@ -228,6 +254,8 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
           const hit = allLive.find((order) => order.workKey === ticket)
           if (hit !== undefined) return [hit]
         }
+        // 给了定位却对不上：不瞎绑别的单（§102 roomId/room 不匹配时返回空，转兜底并标不可删）。
+        if (hasLocator) return []
         // 没给能认的定位：只有一单在跑就绑定它；多单时取**最近登记**那一单（Map 插入序的最后一条）。
         return allLive.length === 0 ? [] : [allLive[allLive.length - 1]!]
       }
@@ -243,7 +271,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
           detail: detail === '' ? '本单结束（没说原因）' : detail,
           ...(hasExplicit ? { post: { title: explicitTitle, body: explicitBody } } : {})
         })
-        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : orderText !== '' ? 'order' : 'latest-live', bodySource: hasExplicit ? 'explicit' : 'record', after: first ? 'accepted' : 'duplicate' })
+        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : orderText !== '' ? 'order' : 'latest-live', bodySource: hasExplicit ? 'explicit' : 'record', after: first ? 'accepted' : 'duplicate' })
         return {
           content: [{ type: 'text' as const, text: `${REPORT_FINISHED_DONE}（${status}），记录会按这条收口。单号：${workKey}` }],
           structuredContent: { ok: true, order: workKey, status, duplicate: !first, ...(hasExplicit ? { bodySource: 'explicit' } : {}) }
@@ -256,12 +284,13 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       const recordRoom = (() => {
         const fromRoom = realRoomNameOf(roomText)
         if (fromRoom !== '') return fromRoom
+        if (roomIdRoom !== '') return roomIdRoom
         if (orderText !== '') {
           const fromKey = realRoomNameOf(postGroupNameOf(ticketOf(orderText) ?? orderText))
           if (fromKey !== '') return fromKey
         }
-        // 只有完全没给位置时才取最近一条 postgen 记录；给了认不出的单号不猜成别的单。
-        if (roomText !== '' || orderText !== '') return ''
+        // 只有完全没给位置时才取最近一条 postgen 记录；给了认不出的位置不猜成别的单。
+        if (roomText !== '' || roomIdText !== '' || orderText !== '') return ''
         const latest = getPostLookup()?.recentGroups(1)[0]
         if (latest === undefined) return ''
         return realRoomNameOf(latest.groupName) || realRoomNameOf(postGroupNameOf(latest.workKey))
@@ -330,7 +359,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       }
       chiefAction.finish({ roomName })
       log?.('post-generation-reported-finished', {
-        source: 'fallback', status, locate: recordRoom !== '' ? (roomText !== '' ? 'room' : orderText !== '' ? 'order' : 'record') : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
+        source: 'fallback', status, locate: recordRoom !== '' ? (roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : orderText !== '' ? 'order' : 'record') : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
         bodySource, order: result.order, duplicate: result.duplicate, ...(syntheticGroup ? { syntheticGroup: true } : {})
       })
       // 上报「成功」却没拼出正文才是「没有推送」；驳回／失败那一句原话本身是要给读者的（照推）。

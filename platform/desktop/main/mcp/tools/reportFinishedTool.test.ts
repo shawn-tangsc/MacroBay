@@ -56,6 +56,18 @@ const recorder = () => {
   return { seen, fallback }
 }
 
+/** §102：宿主房间表（roomId → 群名）的测试接线。 */
+const installRooms = (rooms: readonly { id: string; name: string }[]): void => {
+  setGroupTaskRooms({
+    createRoom: async () => ({ ok: false, reason: 'x' }),
+    updateRoom: async () => ({ ok: false, reason: 'x' }),
+    postMessage: async () => ({ ok: true, value: null }),
+    roomIdByName: async () => ({ ok: true, value: null }),
+    readState: async () => ({ ok: true, value: { rooms } }),
+    progress: async () => ({ ok: true, value: [] })
+  } as never)
+}
+
 describe('report_finished：显式成品优先，其余尽力而为', () => {
   it('① 显式传 title+body、平台无任何记录：直接按它发（正文逐字，标题用传入的）', async () => {
     const { seen, fallback } = recorder()
@@ -113,6 +125,62 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(seen).toHaveLength(1)
     expect(seen[0]!.syntheticGroup).toBe(true)
     expect(seen[0]!.roomName.startsWith('小道童兜底 · ')).toBe(true)
+  })
+
+  it('②d 只给 roomId、有多条历史 postgen 记录：按 roomId 绑定对应真实群名/单，不落到最近记录', async () => {
+    const other = '巳蛇 · 生成帖子 · 另一条历史 12:00:00'
+    const target = '巳蛇 · 生成帖子 · roomId 指向的这条 13:27:21'
+    const targetKey = `postgen:${target}@2026-12-26T05:27:21.000Z`
+    const otherKey = `postgen:${other}@2026-12-26T04:00:00.000Z`
+    installRooms([{ id: 'room-target', name: target }, { id: 'room-other', name: other }])
+    setPostLookup({
+      latest: () => otherKey,
+      byGroup: () => [],
+      recentGroups: () => [
+        { workKey: otherKey, groupName: other, at: '2026-12-26T04:00:00.000Z' },
+        { workKey: targetKey, groupName: target, at: '2026-12-26T05:27:21.000Z' }
+      ]
+    })
+    const probed: string[] = []
+    setFinishStateProbe((input) => { probed.push(input.roomName); return 'running' })
+    const { seen, fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [], fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', roomId: 'room-target', title: '新标题', body: draft })
+    expect(structured.ok).toBe(true)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.roomName).toBe(target)
+    expect(seen[0]!.roomId).toBe('room-target')
+    expect(seen[0]!.syntheticGroup).toBeUndefined()
+    expect(probed).toContain(target)
+    expect(probed).not.toContain(other)
+  })
+
+  it('②e roomId 对不上/不存在：不瞎绑最近的记录或在跑单，转合成不可删标识并按 synthetic-group 失败', async () => {
+    const other = '巳蛇 · 生成帖子 · 另一条历史 12:00:00'
+    const otherKey = `postgen:${other}@2026-12-26T04:00:00.000Z`
+    installRooms([{ id: 'room-other', name: other }])
+    setPostLookup({
+      latest: () => otherKey,
+      byGroup: () => [],
+      recentGroups: () => [{ workKey: otherKey, groupName: other, at: '2026-12-26T04:00:00.000Z' }]
+    })
+    const seen: FallbackFinishRequest[] = []
+    const fallback = (request: FallbackFinishRequest) => {
+      seen.push(request)
+      return { ok: false as const, reason: 'synthetic-group' }
+    }
+    // 另有一条在跑单（别的群）：roomId 对不上时不能绑它。
+    const tool = createReportFinishedTool({ orders: () => [orderOf(other)], fallback })
+    const { structured, text } = await call(tool, { status: 'succeeded', detail: '完', roomId: 'room-missing', title: '新标题', body: draft })
+    expect(structured.ok).toBe(false)
+    expect(structured.reason).toBe('synthetic-group')
+    expect(reportedFinishOf(`postgen:${other}@2026-12-14T05:11:00.000Z`)).toBeUndefined()
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.roomName.startsWith('小道童兜底 · ')).toBe(true)
+    expect(seen[0]!.roomName).not.toBe(other)
+    expect(seen[0]!.syntheticGroup).toBe(true)
+    expect(seen[0]!.roomId).toBe('room-missing')
+    expect(text).toContain('兜底收口没成：synthetic-group')
   })
 
   it('③ 不传内容、有在跑的单：按记录收口（内容来源=record）', async () => {
