@@ -6,11 +6,12 @@
  * 状态（2026-12-19，W4 收口）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
  *   漂移由产品侧 `intelligencePackageManifest.test.ts` 钉住。
- * - `dependsOn`：`briefing`（分析契约/可读文本与词表形状）、`market-open`（时段时刻）、
+ * - `dependsOn`：`briefing`（分析契约/可读文本与词表形状）、
  *   `market-watch`（跨资产事实投影）、`event-watch`（日历月读口与日历指标名）、`sentiment`
  *   （恐贪/偏斜投影）、`funds-ledger`（ETF 累计窗口）、`derivatives`（资金费率/持仓投影）；
- *   采集管线归站点底座 `data-sources`（排除目录，写进来会被校验判红）。到期：A9/B4 收口前随
- *   briefing/market-open 的契约归位收回，收口后应不再需要这两条。
+ *   采集管线归站点底座 `data-sources`（排除目录，写进来会被校验判红）。
+ *   2026-12-26 去掉 `market-open`：新闻窗口的每日 08:00 下界改在本包内用时区换算计算，
+ *   解开 `market-open → event-trade → macro-research → intelligence → market-open` 的依赖环。
  * - `entrypoints` 已落：包内可按 id 触达的只有 `get_square_hot_topics`（工具 id，不是 handlerId——
  *   handlerId 带产品前缀，写进能力包就是 G2 红）。`newsSentimentSignals`、到达提醒与判读层是编排
  *   内部件，不进 `entrypoints`：声明跑在实现前面会长出假入口。
@@ -112,7 +113,7 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   version: 11,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze([
-    'briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
+    'briefing', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
   ]),
   sources: intelligenceSourceEntries,
   settings: Object.freeze([

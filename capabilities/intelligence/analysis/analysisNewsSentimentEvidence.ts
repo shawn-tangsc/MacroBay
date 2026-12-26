@@ -8,7 +8,7 @@ import {
 import type { NewsPolarity, NewsSentimentQuery, NewsSentimentSymbol } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import { appendAnalysisEventEvidence, type EvidenceExcerptQuery } from './analysisEventEvidence'
-import { slotInstantsWithin } from '@capabilities/market-open/browser'
+import { instantForWallClock, wallClockAt } from '@platform/time/timeZoneClock'
 
 /**
  * 重点舆情进入自动分析。
@@ -19,14 +19,14 @@ import { slotInstantsWithin } from '@capabilities/market-open/browser'
  * 中性条目被过滤（它们多数不改变判断）；每条都通过 `appendAnalysisEventEvidence` 的同一套
  * 可见性与脱敏校验，带上可引用的 evidenceRef。
  *
- * 窗口起点还有一条硬下界：**理论上的上一次盘口**。分析按 08:00 / 16:00 / 24:00 三档执行，
- * 最大跨度 8 小时；即使应用关了几天、上次真正发布是三天前，舆情也不能向更早回溯——那一段
- * 本来就该由已经错过的分析负责，而不是堆进这一次结论。
+ * 窗口起点还有一条硬下界：**理论上的上一次盘口**。酉鸡新档每天 08:00 单次定调（读者时区），
+ * 即使应用关了几天、上次真正发布是三天前，舆情也不能向更早回溯——那一段本来就该由已经错过的
+ * 分析负责，而不是堆进这一次结论。
  */
 export const analysisNewsSentimentPolicy = Object.freeze({
   maximumItems: 20,
-  /** 盘口解析失败时的兜底跨度：与三档盘口的最大间隔一致。 */
-  fallbackLookbackMs: 8 * 60 * 60 * 1_000
+  /** 盘口解析失败时的兜底跨度：与每日 08:00 单档的最大间隔（24 小时）一致。 */
+  fallbackLookbackMs: 24 * 60 * 60 * 1_000
 })
 
 export type AnalysisNewsSentimentQuery = Readonly<{
@@ -58,7 +58,7 @@ export function resolveNewsSentimentWindow(
   timeZone: string
 ): NewsSentimentWindowResolution {
   const asOfMs = Date.parse(asOf)
-  const floorMs = previousSessionSlotMs(asOfMs, timeZone)
+  const floorMs = previousDailyOpenMs(asOfMs, timeZone)
   const windowStartMs = Number.isFinite(floorMs) ? floorMs : asOfMs - analysisNewsSentimentPolicy.fallbackLookbackMs
   const sinceMs = since ? Date.parse(since) : Number.NaN
   const scoredSinceMs = Math.min(asOfMs, Number.isFinite(sinceMs) ? Math.max(sinceMs, windowStartMs) : windowStartMs)
@@ -71,18 +71,27 @@ export function resolveNewsSentimentWindow(
 }
 
 /**
- * The most recent session slot strictly before `asOf`.
+ * The most recent daily 08:00 open strictly before `asOf`, in the reader's time zone.
  *
- * Strictly before: a run serving the 16:00 open must look back to 08:00, not to the instant it is
- * already standing on (which would leave it with an empty news window).
+ * Strictly before: a run serving the 08:00 open must look back to the previous day's 08:00, not
+ * to the instant it is already standing on (which would leave it with an empty news window).
+ * Any other instant looks back to the most recent daily 08:00 already passed (today's 08:00 if
+ * `asOf` is after it, otherwise yesterday's). DST is handled by `instantForWallClock`.
  */
-function previousSessionSlotMs(asOfMs: number, timeZone: string): number {
+function previousDailyOpenMs(asOfMs: number, timeZone: string): number {
   if (!Number.isFinite(asOfMs)) return Number.NaN
-  const instants = slotInstantsWithin(new Date(asOfMs), timeZone)
-  for (let index = instants.length - 1; index >= 0; index -= 1) {
-    if (instants[index]!.atMs < asOfMs) return instants[index]!.atMs
+  const wall = wallClockAt(asOfMs, timeZone)
+  if (wall === null) return Number.NaN
+  const openOf = (year: number, month: number, day: number): number | undefined => {
+    const at = instantForWallClock({ timeZone, year, month, day, hour: 8 })
+    return at === null ? undefined : at.getTime()
   }
-  return Number.NaN
+  const today = openOf(wall.year, wall.month, wall.day)
+  if (today !== undefined && today < asOfMs) return today
+  // Previous calendar day in the reader's time zone (Date.UTC normalizes month/year rollover).
+  const previousDay = new Date(Date.UTC(wall.year, wall.month - 1, wall.day - 1))
+  const previous = openOf(previousDay.getUTCFullYear(), previousDay.getUTCMonth() + 1, previousDay.getUTCDate())
+  return previous ?? Number.NaN
 }
 
 export type AppendNewsSentimentInput = Readonly<{

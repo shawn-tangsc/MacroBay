@@ -40,19 +40,33 @@ const reader = (items: readonly Item[]) => ({
 })
 
 describe('analysisNewsSentiment', () => {
-  it('uses the previous 8-hour open as the occurrence floor and the last run as the visibility floor', () => {
-    // asOf = 20:00 Asia/Shanghai; the previous open strictly before it is 16:00 local (08:00Z).
-    const previousSlot = Date.parse('2026-10-29T08:00:00.000Z')
+  it('uses the previous daily 08:00 open as the occurrence floor and the last run as the visibility floor', () => {
+    // asOf = 20:00 Asia/Shanghai (12:00Z); the previous daily 08:00 open strictly before it is 08:00 local same day (00:00Z).
+    const previousOpen = Date.parse('2026-10-29T00:00:00.000Z')
     expect(resolveNewsSentimentWindow(asOf, '2026-10-29T11:30:00.000Z', 'Asia/Shanghai')).toMatchObject({
-      windowStartMs: previousSlot, scoredSinceMs: Date.parse('2026-10-29T11:30:00.000Z'), window: '4h'
+      windowStartMs: previousOpen, scoredSinceMs: Date.parse('2026-10-29T11:30:00.000Z'), window: '24h'
     })
-    // Older than the previous open: the occurrence floor wins over the stale run.
-    expect(resolveNewsSentimentWindow(asOf, '2026-10-29T06:00:00.000Z', 'Asia/Shanghai')).toMatchObject({ windowStartMs: previousSlot, scoredSinceMs: previousSlot })
+    // Older than that open: the occurrence floor wins over the stale run.
+    expect(resolveNewsSentimentWindow(asOf, '2026-10-28T23:00:00.000Z', 'Asia/Shanghai')).toMatchObject({ windowStartMs: previousOpen, scoredSinceMs: previousOpen })
     // No previous analysis at all, and a run from days ago, both land on the same floor.
-    expect(resolveNewsSentimentWindow(asOf, undefined, 'Asia/Shanghai')).toMatchObject({ windowStartMs: previousSlot, scoredSinceMs: previousSlot })
-    expect(resolveNewsSentimentWindow(asOf, '2026-09-01T00:00:00.000Z', 'Asia/Shanghai')).toMatchObject({ windowStartMs: previousSlot, scoredSinceMs: previousSlot })
-    // A run serving the 16:00 open looks back to 08:00, not to the instant it stands on.
-    expect(resolveNewsSentimentWindow('2026-10-29T08:00:00.000Z', undefined, 'Asia/Shanghai').windowStartMs).toBe(Date.parse('2026-10-29T00:00:00.000Z'))
+    expect(resolveNewsSentimentWindow(asOf, undefined, 'Asia/Shanghai')).toMatchObject({ windowStartMs: previousOpen, scoredSinceMs: previousOpen })
+    expect(resolveNewsSentimentWindow(asOf, '2026-09-01T00:00:00.000Z', 'Asia/Shanghai')).toMatchObject({ windowStartMs: previousOpen, scoredSinceMs: previousOpen })
+  })
+
+  it('sets the 08:00 run window floor to the previous day 08:00 in the reader time zone', () => {
+    // asOf = 08:00 Asia/Shanghai exactly on 2026-10-29 (00:00Z): the daily open itself is not strictly before asOf,
+    // so the floor is the previous day's 08:00 local (2026-10-28 08:00 +08:00 = 2026-10-28T00:00:00Z).
+    expect(resolveNewsSentimentWindow('2026-10-29T00:00:00.000Z', undefined, 'Asia/Shanghai')).toMatchObject({
+      windowStartMs: Date.parse('2026-10-28T00:00:00.000Z'),
+      scoredSinceMs: Date.parse('2026-10-28T00:00:00.000Z')
+    })
+    // A run at 07:59 local the same day also looks back to the previous day's 08:00, not to 08:00 today.
+    expect(resolveNewsSentimentWindow('2026-10-28T23:59:00.000Z', undefined, 'Asia/Shanghai').windowStartMs)
+      .toBe(Date.parse('2026-10-28T00:00:00.000Z'))
+    // New York DST day: 2026-11-01 01:00Z before the fall-back is still 2026-10-31 21:00 EDT; floor = 2026-10-31 08:00 local.
+    // On 2026-10-31 the zone is still EDT (UTC-4): 08:00 local = 12:00Z on 2026-10-31.
+    expect(resolveNewsSentimentWindow('2026-11-01T01:00:00.000Z', undefined, 'America/New_York').windowStartMs)
+      .toBe(Date.parse('2026-10-31T12:00:00.000Z'))
   })
 
   it('adds only non-neutral items published after the previous analysis, as citable facts', async () => {
