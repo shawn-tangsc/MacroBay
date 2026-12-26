@@ -5,6 +5,7 @@ import { projectDerivativesCockpitFacts } from '@capabilities/derivatives'
 import { projectSentimentVolatility } from '@capabilities/sentiment'
 
 import { marketOpenRecordIdOf } from '../contracts/verdictRecord'
+import { watchableReadingsOfSnapshotFacts } from '../contracts/watchableReadings'
 import { slotDedupeDay } from '../jobs/sessionSlotCoverage'
 import { buildSixDomainContext, fnOf, prepareSixDomainSnapshot } from './sixDomainContext'
 import { marketOpenRuntimePorts } from './sessionOpenSnapshot'
@@ -198,6 +199,15 @@ export async function buildDailyStrategySnapshot(input: AnalysisRunContext): Pro
   } catch {
     caveats.add('previous-call-unavailable')
   }
+
+  // 本次可选的读数类失效条件（只列注册表里且在本次快照 facts 中真实存在的）。
+  // 放进 meta 域：任务消息把它渲染成输入里的 watchableReadings 清单，不进页面读数块、不作为读数引用。
+  const watchableReadings = watchableReadingsOfSnapshotFacts(facts)
+    .map(entry => ({ capability: entry.capability, metric: entry.metric, subject: entry.subject, period: entry.period }))
+  facts.push(fact<'meta'>(
+    'meta', 'system', 'watchable-readings', JSON.stringify(watchableReadings), null,
+    'market-open', asOf, asOf, 'comparable'
+  ) as unknown as AgentFact<AnalysisDomain>)
 
   return prepareSixDomainSnapshot({
     run: input.run,

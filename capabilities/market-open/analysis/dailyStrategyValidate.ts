@@ -3,6 +3,7 @@ import { ANALYSIS_ERROR_CODES } from '@platform/ai/analysis-run/contracts/analys
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { VERDICT_HORIZON_MS } from '../contracts/verdictRecord'
+import { watchableReadingsOfSnapshotFacts, watchableReadingKeyOf } from '../contracts/watchableReadings'
 
 import { dailyStrategyInstruments } from './dailyStrategyBase'
 import {
@@ -13,28 +14,9 @@ import {
   type StrategyCallValidationContext
 } from './strategyCallShape'
 
-const CALENDAR_METRICS = new Set(['scheduled-at', 'scheduled-date', 'event-name', 'importance'])
-
-/** 快照事实所属能力（读数条件键的 capability 段）。 */
-function capabilityOfFact(fact: Readonly<{ domain: string; metric: string }>): string | undefined {
-  switch (fact.domain) {
-    case 'cross-asset': return 'market-watch'
-    case 'capital': return 'funds-ledger'
-    case 'sentiment': return 'sentiment'
-    case 'funding': return 'derivatives'
-    case 'macro': return CALENDAR_METRICS.has(fact.metric) ? 'event-watch' : 'macro-research'
-    default: return undefined
-  }
-}
-
-/** 本次快照里可作为读数条件的键（`capability:metric:subject`）。 */
+/** 本次可选读数键（`capability:metric:subject`）：只允许注册表里且在本次快照里实际存在的读数。 */
 export function allowedReadingsOfSnapshot(snapshot: Pick<EvidenceSnapshot, 'facts'>): readonly string[] {
-  const keys = new Set<string>()
-  for (const fact of snapshot.facts) {
-    const capability = capabilityOfFact(fact)
-    if (capability !== undefined) keys.add(`${capability}:${fact.metric}:${fact.subject}`)
-  }
-  return [...keys]
+  return watchableReadingsOfSnapshotFacts(snapshot.facts).map(watchableReadingKeyOf)
 }
 
 /** 句柄 → 内部 id（与平台提示词/校验同一份句柄映射）。 */

@@ -98,7 +98,7 @@ export const DAILY_STRATEGY_OUTPUT_CONTRACT = `只输出一个 JSON 对象，顶
   - reading-level：{ kind: "reading-level", reading: { capability, metric, subject }, comparator: "above | below", level: <数字>, windowEnd: "<UTC ISO>" }。
   - reading-change：{ kind: "reading-change", reading: { capability, metric, subject }, comparator: "above | below", delta: <数字>, windowEnd: "<UTC ISO>" }。
   - windowEnd 必须晚于发布时刻、且不超过 24 小时到期；用输入给出的 24 小时到期时刻（UTC ISO），没有给出时用 asOf + 24h。
-  - 读数类条件只能选输入里 watchableReadings 列出的键；没有列出或没有该读数就改用价格条件或写进观察点。
+  - 读数类条件只能从输入证据的 watchableReadings 数组里选（每项给出 capability / metric / subject / period）；不在该数组里的读数不能写读数类条件（market-watch 价格、ETF 3d/5d/20d、vix/dvol 等未注册项都不在内）。没有合适的就读数改用价格条件或写进观察点。
 - 只写判断与引用：不写起点价、σ、中性带、关键位数字、期限/到期、记录 id、版本号、快照哈希、置信档或理由（这些由代码冻结/派生）。
 - 不写概率、置信百分比、目标价、点位预测、仓位百分比、买卖或下单动作；不写「已失效 / 已不算数」；不写「盘中会更新 / 会自动改口」之类承诺。
 - 依据必须来自本次冻结证据；缺数据按「读不到 / 确实没有 / 休市 / 未启用」写清，不补 0、不编、不拿别的资产顶。

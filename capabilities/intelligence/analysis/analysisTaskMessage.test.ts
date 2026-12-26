@@ -41,6 +41,29 @@ describe('analysisTaskMessage new profiles', () => {
     expect(content).not.toContain('knownFacts')
   })
 
+  it('renders the meta watchable-readings fact as a top-level input list, not as a citable fact', () => {
+    const withMeta = [
+      ...facts,
+      { factId: 'z-meta', domain: 'meta', subject: 'system', metric: 'watchable-readings', value: JSON.stringify([{ capability: 'sentiment', metric: 'fear-greed-index', subject: 'market', period: '1d' }]), unit: null, observedAt: '2026-12-26T00:00:00.000Z', asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', sourceId: 'market-open', sourceLabel: 'market-open', evidenceRefId: null }
+    ]
+    const messages = buildAnalysisTaskMessages({
+      task: {
+        role: 'scheduledOpen',
+        profileId: 'daily-strategy',
+        asOf: '2026-12-26T00:00:00.000Z',
+        language: 'zh-CN',
+        trigger: 'schedule.daily.open'
+      },
+      facts: withMeta,
+      evidenceRefs,
+      outputContract: 'CONTRACT'
+    } as never)
+    const content = contentOf(messages)
+    expect(content).toContain('"watchableReadings":[{"capability":"sentiment","metric":"fear-greed-index","subject":"market","period":"1d"}]')
+    expect(content).not.toContain('"metric":"watchable-readings"')
+    expect(content).toContain('"factRef":"f1"')
+  })
+
   it('routes the intraday trigger to the new-profile branch too', () => {
     const messages = buildAnalysisTaskMessages({
       task: {

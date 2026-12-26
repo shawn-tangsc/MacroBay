@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { previousCallsOfSnapshot, validateDailyStrategyOutput } from './dailyStrategyValidate'
+import { allowedReadingsOfSnapshot, previousCallsOfSnapshot, validateDailyStrategyOutput } from './dailyStrategyValidate'
 import { validateIntradayReviewOutput } from './intradayReviewValidate'
 
 function snapshot(facts: Array<Record<string, unknown>> = []): Record<string, unknown> {
@@ -87,6 +87,23 @@ function ctx(output: unknown, options: { facts?: Array<Record<string, unknown>>;
   } as never
 }
 
+describe('allowedReadingsOfSnapshot', () => {
+  it('only allows registered readings that exist in the snapshot', () => {
+    const snap = snapshot([
+      ...facts,
+      { factId: 'reg-1', domain: 'sentiment', subject: 'market', metric: 'fear-greed-index', value: 42, unit: 'score', sourceId: 's', sourceLabel: 's', observedAt: null, asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', evidenceRefId: null },
+      { factId: 'reg-2', domain: 'cross-asset', subject: 'BTC', metric: 'start-price', value: 90000, unit: 'USDT', sourceId: 's', sourceLabel: 's', observedAt: null, asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', evidenceRefId: null }
+    ])
+    const allowed = allowedReadingsOfSnapshot(snap as never)
+    expect(allowed).toContain('derivatives:funding-rate-percent:BTC')
+    expect(allowed).toContain('derivatives:open-interest-notional-usd:BTC')
+    expect(allowed).toContain('sentiment:fear-greed-index:market')
+    expect(allowed).not.toContain('derivatives:positioning-state:BTC')
+    expect(allowed).not.toContain('market-watch:start-price:BTC')
+    expect(allowed).not.toContain('sentiment:fear-greed-index:BTC')
+  })
+})
+
 describe('previousCallsOfSnapshot', () => {
   it('reads per-instrument previous state and direction from snapshot facts', () => {
     const snap = snapshot([
@@ -109,6 +126,38 @@ describe('validateDailyStrategyOutput', () => {
     if (!verdict.ok) return
     const value = verdict.output as { strategyCall: { calls: Array<{ why: { readingRefs: string[] } }> } }
     expect(value.strategyCall.calls[0]!.why.readingRefs).toEqual(['fact-1'])
+  })
+
+  it('rejects reading conditions on facts that exist but are not in the watchable registry', () => {
+    const output = strategyOutput()
+    ;(output.strategyCall as { calls: Record<string, unknown>[] }).calls[1]!.invalidation24h = [{
+      kind: 'reading-level', reading: { capability: 'derivatives', metric: 'positioning-state', subject: 'BTC' },
+      comparator: 'above', level: 1, windowEnd: '2026-12-27T00:00:00.000Z'
+    }]
+    const verdict = validateDailyStrategyOutput(ctx(output))
+    expect(verdict.ok).toBe(false)
+    if (verdict.ok) return
+    expect(verdict.errorCode).toBe('analysis-invalid-output-schema')
+  })
+
+  it('accepts a registered reading present in the snapshot and rejects one absent from it', () => {
+    const registered = [
+      ...facts,
+      { factId: 'reg-1', domain: 'sentiment', subject: 'market', metric: 'fear-greed-index', value: 42, unit: 'score', sourceId: 's', sourceLabel: 's', observedAt: null, asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', evidenceRefId: null }
+    ]
+    const output = strategyOutput()
+    ;(output.strategyCall as { calls: Record<string, unknown>[] }).calls[1]!.invalidation24h = [{
+      kind: 'reading-level', reading: { capability: 'sentiment', metric: 'fear-greed-index', subject: 'market' },
+      comparator: 'above', level: 80, windowEnd: '2026-12-27T00:00:00.000Z'
+    }]
+    expect(validateDailyStrategyOutput(ctx(output, { facts: registered })).ok).toBe(true)
+    // Registered key, but the snapshot does not carry that reading this run.
+    const absent = strategyOutput()
+    ;(absent.strategyCall as { calls: Record<string, unknown>[] }).calls[1]!.invalidation24h = [{
+      kind: 'reading-level', reading: { capability: 'sentiment', metric: 'fear-greed-index', subject: 'market' },
+      comparator: 'above', level: 80, windowEnd: '2026-12-27T00:00:00.000Z'
+    }]
+    expect(validateDailyStrategyOutput(ctx(absent, { facts })).ok).toBe(false)
   })
 
   it('asks once on unknown reading refs and settles with a content note', () => {

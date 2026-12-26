@@ -48,10 +48,17 @@ function renderedFactsWithHandles(input: AnalysisTaskMessageInput): Readonly<Rec
     facts: rawFacts.map(fact => ({ factId: String(fact.factId) })),
     evidenceRefs: rawEvidence.map(ref => ({ evidenceRefId: String(ref.evidenceRefId) }))
   })
+  const watchableFact = rawFacts.find(fact => fact.domain === 'meta' && fact.metric === 'watchable-readings')
+  let watchableReadings: unknown
+  if (watchableFact !== undefined && typeof watchableFact.value === 'string') {
+    try { watchableReadings = JSON.parse(watchableFact.value) } catch { watchableReadings = undefined }
+  }
+  const visibleFacts = rawFacts.filter(fact => fact !== watchableFact)
   return {
     asOf: input.task.asOf,
     ...(input.task.dataCutoff === undefined ? {} : { dataCutoff: input.task.dataCutoff }),
-    facts: rawFacts.map(fact => ({
+    ...(watchableReadings === undefined ? {} : { watchableReadings }),
+    facts: visibleFacts.map(fact => ({
       factRef: map.factHandleById.get(String(fact.factId)) ?? fact.factId,
       domain: fact.domain,
       ...(fact.subjectLabel === undefined ? {} : { subjectLabel: fact.subjectLabel }),
