@@ -45,11 +45,11 @@ async function submitSafely(eventTypeId: string, request: NotificationSubmitRequ
 
 type CommonFields = Readonly<{ eventName: string; instrument: string }>
 
-function baseRequest(eventTypeId: string, occurredAt: string, dedupeVars: Readonly<Record<string, string>>, params: CommonFields, body: Readonly<Record<string, string>>): NotificationSubmitRequest {
+function baseRequest(eventTypeId: string, occurredAt: string, dedupe: Readonly<{ vars: Readonly<Record<string, string>> }>, params: CommonFields, body: Readonly<Record<string, string>>): NotificationSubmitRequest {
   return {
     eventTypeId,
     producerId: PRODUCER_ID,
-    dedupeVars: { builder: 'template', vars: dedupeVars },
+    dedupeVars: { builder: 'template', vars: dedupe.vars },
     actions: [],
     occurredAt,
     titleParams: { eventName: params.eventName, instrument: params.instrument },
@@ -69,7 +69,7 @@ export async function notifyEventTradeConclusionPublished(input: Readonly<{
   const request = baseRequest(
     eventTypeId,
     revision.publishedAt,
-    { recordId: revision.recordId, version: String(revision.version) },
+    { vars: { recordId: revision.recordId, version: String(revision.version) } },
     { eventName: revision.eventName, instrument: revision.instrument },
     {
       action: revision.action,
@@ -94,7 +94,7 @@ export async function notifyEventTradeStopTriggered(input: Readonly<{
   const request = baseRequest(
     eventTypeId,
     input.triggeredAt,
-    { recordId: input.recordId, version: String(input.version) },
+    { vars: { recordId: input.recordId, version: String(input.version) } },
     { eventName: input.eventName, instrument: input.instrument },
     { conditionIndex: String(input.conditionIndex) }
   )
@@ -113,7 +113,7 @@ export async function notifyEventTradeWaitTriggered(input: Readonly<{
   const request = baseRequest(
     eventTypeId,
     input.triggeredAt,
-    { eventKey: input.eventKey, waitWorkVersion: String(input.waitWorkVersion), instrument: input.instrument },
+    { vars: { eventKey: input.eventKey, waitWorkVersion: String(input.waitWorkVersion), instrument: input.instrument } },
     { eventName: input.eventName, instrument: input.instrument },
     {}
   )
@@ -133,7 +133,7 @@ export async function notifyEventTradeExpiryReview(input: Readonly<{
   const request = baseRequest(
     eventTypeId,
     input.reviewedAt,
-    { recordId: input.recordId, version: String(input.version) },
+    { vars: { recordId: input.recordId, version: String(input.version) } },
     { eventName: input.eventName, instrument: input.instrument },
     { outcome: input.outcome }
   )

@@ -105,7 +105,7 @@ describe('产品技能进包', () => {
     }
   })
 
-  it('lists exactly what a fresh install would see, with 辰龙 on v2', () => {
+  it('lists exactly what a fresh install would see, with 辰龙 on the current macro read skill', () => {
     const ids = [...skillIds(SKILLS_DIR), ...skillIds(SHARED_SKILLS_DIR), ...CAPABILITY_SKILL_ROOTS.flatMap(skillIds)]
     // 十二生肖各一份 + 三份通用写作/运营技能 + 一份合并写法助手：数量只许增不许悄悄少。
     expect(ids).toContain('macro-event-analysis')
@@ -114,9 +114,11 @@ describe('产品技能进包', () => {
       .find(path => existsSync(path))
     expect(macroPath).toBeDefined()
     const macro = readFileSync(macroPath!, 'utf8')
-    // v2 的三个新内容都在：少了任何一个，用户装到的就是旧版。
-    expect(macro).toContain('关键阈值')
-    expect(macro).toContain('1–4 周')
-    expect(macro).toContain('这次没有历次同类发布的资产表现读数')
+    // 辰龙宏观解读已改为自有五问短判断（用户 2026-12-25 定稿）：打包出去的必须是当前版，不是旧发布解读。
+    expect(macro).toContain('辰龙 · 宏观解读（利率与风险资产）')
+    expect(macro).toContain('200–300 字')
+    expect(macro).toContain('invalidation')
+    expect(macro).toContain('postCard?: { text: string }')
+    expect(macro).not.toContain('### 2. 关键变量')
   })
 })

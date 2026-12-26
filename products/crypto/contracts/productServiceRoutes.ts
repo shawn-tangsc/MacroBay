@@ -16,7 +16,7 @@ import { INTELLIGENCE_IPC_CHANNELS } from '@capabilities/intelligence/browser'
 import { DATA_SOURCES_IPC_METHODS, SYNC_RUN_IPC_METHODS } from '@capabilities/data-sources/browser'
 import { provenanceMethods } from '../../../platform/ai/analysis-run/contracts/provenanceContracts'
 import { RETROSPECT_B1_METHODS } from '@capabilities/retrospect'
-import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '@capabilities/event-trade/browser'
+import { EVENT_TRADE_PUBLIC_QUERY_METHODS } from '@capabilities/event-trade'
 
 /**
  * 市场情报产品的 IPC 路由清单（封版基线）。

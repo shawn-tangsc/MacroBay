@@ -201,10 +201,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 只用已本地化的参数（eventName / instrument / directionProbability / conditionIndex），
     // 不把 action / confidence / outcome 这类原始枚举直接印给读者。
     [TITLE(IDS.eventTradeScheduledConclusion)]: '🐉 辰龙 · 交易建议 · {eventName}',
-    [BODY(IDS.eventTradeScheduledConclusion)]: '{instrument} · 方向概率 {directionProbability}%。纸面建议，不是你的账户；点开看动作、止损与到期。',
+    [BODY(IDS.eventTradeScheduledConclusion)]: '{instrument} · 方向概率 {directionProbability}%。纸面建议，不是你的账户；含动作、止损与到期。',
     [REASON(IDS.eventTradeScheduledConclusion)]: '你打开了辰龙事件交易的日程结论提醒。',
     [TITLE(IDS.eventTradeSuddenConclusion)]: '🐉 辰龙 · 突发交易建议 · {eventName}',
-    [BODY(IDS.eventTradeSuddenConclusion)]: '{instrument} · 方向概率 {directionProbability}%。纸面建议，不是你的账户；点开看动作、止损与到期。',
+    [BODY(IDS.eventTradeSuddenConclusion)]: '{instrument} · 方向概率 {directionProbability}%。纸面建议，不是你的账户；含动作、止损与到期。',
     [REASON(IDS.eventTradeSuddenConclusion)]: '你打开了辰龙事件交易的突发结论提醒。',
     [TITLE(IDS.eventTradeStopTriggered)]: '🐉 辰龙 · 止损触发 · {eventName}',
     [BODY(IDS.eventTradeStopTriggered)]: '{instrument} 触发了止损条件（第 {conditionIndex} 条）；这条建议已经止损平仓。',
@@ -213,7 +213,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.eventTradeWaitTriggered)]: '{instrument} 的等待条件满足了，已经按预写方案开仓，窗口从现在起算 60 分钟。',
     [REASON(IDS.eventTradeWaitTriggered)]: '你打开了辰龙事件交易的等确认提醒。',
     [TITLE(IDS.eventTradeExpiryReview)]: '🐉 辰龙 · 到期复盘 · {eventName}',
-    [BODY(IDS.eventTradeExpiryReview)]: '{instrument} 的窗口已经走完，复盘出来了；点开看结果和不足。',
+    [BODY(IDS.eventTradeExpiryReview)]: '{instrument} 的窗口已经走完，复盘已出；含结果与不足。',
     [REASON(IDS.eventTradeExpiryReview)]: '你打开了辰龙事件交易的到期复盘提醒。',
     // 酉鸡（跨资产策略师，2026-12-26）：08:00 开盘定调。成品句由 market-open 侧 rendered 覆盖（含日期/迟到/手动版/每只标的块），这三格是模板/回退。
     [TITLE(IDS.marketOpenVerdictReady)]: '🐔 酉鸡 · 开盘定调',
@@ -325,10 +325,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // Event-trade notifications for Dragon (contract §5 / §10.3, decided 2026-12-24 evening).
     // Only localized params are used; raw enum codes (action / confidence / outcome) are never printed.
     [TITLE(IDS.eventTradeScheduledConclusion)]: '🐉 Dragon · Trade call · {eventName}',
-    [BODY(IDS.eventTradeScheduledConclusion)]: '{instrument} · {directionProbability}% directional probability. Paper call, not your account; open it for the action, stop and expiry.',
+    [BODY(IDS.eventTradeScheduledConclusion)]: '{instrument} · {directionProbability}% directional probability. Paper call, not your account; includes the action, stop and expiry.',
     [REASON(IDS.eventTradeScheduledConclusion)]: 'You turned on scheduled-conclusion alerts for Dragon event trades.',
     [TITLE(IDS.eventTradeSuddenConclusion)]: '🐉 Dragon · Breaking trade call · {eventName}',
-    [BODY(IDS.eventTradeSuddenConclusion)]: '{instrument} · {directionProbability}% directional probability. Paper call, not your account; open it for the action, stop and expiry.',
+    [BODY(IDS.eventTradeSuddenConclusion)]: '{instrument} · {directionProbability}% directional probability. Paper call, not your account; includes the action, stop and expiry.',
     [REASON(IDS.eventTradeSuddenConclusion)]: 'You turned on breaking-conclusion alerts for Dragon event trades.',
     [TITLE(IDS.eventTradeStopTriggered)]: '🐉 Dragon · Stop triggered · {eventName}',
     [BODY(IDS.eventTradeStopTriggered)]: '{instrument} hit stop condition #{conditionIndex}; the call is closed at the stop.',
@@ -337,7 +337,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.eventTradeWaitTriggered)]: 'The wait condition for {instrument} was met; the pre-written call was opened and its 60-minute window starts now.',
     [REASON(IDS.eventTradeWaitTriggered)]: 'You turned on wait-trigger alerts for Dragon event trades.',
     [TITLE(IDS.eventTradeExpiryReview)]: '🐉 Dragon · Expiry review · {eventName}',
-    [BODY(IDS.eventTradeExpiryReview)]: 'The window for {instrument} has ended and the review is ready; open it for the outcome and lessons.',
+    [BODY(IDS.eventTradeExpiryReview)]: 'The window for {instrument} has ended and the review is ready; it covers the outcome and lessons.',
     [REASON(IDS.eventTradeExpiryReview)]: 'You turned on expiry-review alerts for Dragon event trades.',
     // 酉鸡（跨资产策略师）：08:00 开盘定调；成品句由 rendered 覆盖，这三格是模板/回退。
     [TITLE(IDS.marketOpenVerdictReady)]: '🐔 Rooster · Opening Call',
