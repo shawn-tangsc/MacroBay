@@ -90,12 +90,66 @@ export { marketOpenAgentRoles } from './agents/roles'
 export { marketOpenAnalysisHookContributions } from './analysis/hooks'
 export {
   buildSessionOpenSnapshot,
-  configureMarketOpenRuntime,
   marketOpenRuntimeConfigured,
   sessionOpenSnapshotDomains,
   sessionOpenSnapshotReadCapabilities,
   type MarketOpenRuntimePorts
 } from './analysis/sessionOpenSnapshot'
+/** 新酉鸡统一装配入口：旧盘口读口 + 判断记录 store + marketOpenReadPorts（Agent 框架）。 */
+export {
+  configureMarketOpenRuntime,
+  marketOpenVerdictStoreConfigured,
+  type MarketOpenPlatformRuntimePorts
+} from './entry/configureMarketOpenRuntime'
+export {
+  marketOpenReadPorts,
+  configureMarketOpenReadPorts,
+  marketOpenReadPortsConfigured,
+  type MarketOpenReadPorts,
+  type MarketOpenRecordRow,
+  type MarketOpenIntradayReviewView
+} from './public-query/marketOpenReadPorts'
+export {
+  createMarketOpenVerdictStore,
+  marketOpenVerdictStorePolicy,
+  type MarketOpenVerdictStore,
+  type MarketOpenWriteOutcome
+} from './store/marketOpenVerdictStore'
+export {
+  lateMinutesOf,
+  marketOpenRecordIdOf,
+  verdictExpiresAtOf,
+  verdictStatusOf,
+  VERDICT_HORIZONS,
+  VERDICT_STATUSES,
+  type RecordRevision,
+  type InstrumentVerdict,
+  type InvalidationEvent,
+  type InvalidationCheck,
+  type IntradayAnomaly,
+  type IntradayReview,
+  type IntradayReviewOutput,
+  type ReadingsBlock,
+  type ChartSeriesBlock,
+  type VerdictStatus,
+  type VerdictHorizon,
+  type VerdictDirection,
+  type VerdictInstrument,
+  type PriceBasis,
+  type PriceConfirmation,
+  type InvalidationCondition
+} from './contracts/verdictRecord'
+export {
+  MARKET_OPEN_DAILY_OPEN_TRIGGER_KEY,
+  MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY,
+  MARKET_OPEN_INTRADAY_EVENT_GROUP_PREFIX,
+  MARKET_OPEN_INTRADAY_TRIGGER_EVENT_PREFIX,
+  LEGACY_SESSION_OPEN_TRIGGER_KEYS,
+  isLegacySessionOpenTriggerKey,
+  intradayEventGroupIdOf,
+  intradayTriggerEventKeyOf,
+  reviewIdOfIntradayRun
+} from './contracts/triggerKeys'
 export { validateSessionOpenOutput } from './analysis/sessionOpenValidate'
 export { marketOpenSessionSlotChangeHash } from './analysis/sessionSlotSignificance'
 export { buildSessionOpenWorkRecord } from './analysis/sessionOpenWorkRecord'
