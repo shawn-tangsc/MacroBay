@@ -68,6 +68,7 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
           <span className="rooster-panel__meta">{resolveText(`${BASE}.domains.sub`)}</span>
         </div>
       </div>
+      {/* state-ternary: reviewed — 两侧都是同一块跨资产走势的状态分支，读不到时不画序列列表 */}
       {charts.state === 'unavailable' ? (
         <div className="rooster-panel__missing">{resolveText(`${BASE}.common.notAvailable`)}</div>
       ) : (
@@ -78,6 +79,7 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
           {calendar === undefined ? null : (
             <div className="rooster-domain-card">
               <div className="rooster-domain-card__title">{calendar.label}</div>
+              {/* state-ternary: reviewed — 日程按读数域状态分别画列表或缺失说明，缺失原因来自读模型 */}
               {calendar.state !== 'available' ? (
                 <div className="rooster-panel__missing">{resolveText(`${BASE}.domains.missing`, { reason: resolveText(`${BASE}.domains.noReason`) })}</div>
               ) : calendar.items.length === 0 ? (
