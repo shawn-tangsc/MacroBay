@@ -41,7 +41,7 @@ describe('成稿推送显示的唯一映射（readyPush 优先，旧 delivery �
     const confirmedOnly = phonePushDisplayOf({
       delivery: { state: 'sent', channel: 'confirm', at: '2026-12-26T00:02:00.000Z', reason: 'user-confirmed-send' }
     })
-    expect(confirmedOnly.key).toBeUndefined()
+    expect(confirmedOnly.key).toBe('none')
     expect(confirmedOnly.confirmed).toBe(true)
     expect(deliveryStateKeyOf({ delivery: { state: 'none', reason: 'awaiting-send' } })).toBe('none')
     expect(deliveryStateKeyOf({ readyPush: { state: 'sent' }, delivery: { state: 'failed' } })).toBe('sent')

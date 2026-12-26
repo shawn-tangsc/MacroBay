@@ -407,12 +407,12 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
     expect(spans[0]).toBe('成稿成功')
     expect(spans[1]).toMatch(/^已推送手机 (\d{2}-\d{2} )?18:43$/)
     expect(spans[2]).toBe('已发')
-    // confirm + readyPush 缺席：不产生手机推送词，只出已发段。
+    // confirm + readyPush 缺席：旧成稿点发送后仍如实显示未推送手机，并追加已发段。
     mount(item({
       ...withPost,
       delivery: { state: 'sent', channel: 'confirm', at: '2026-12-13T10:44:05.000Z', reason: 'user-confirmed-send' }
     }))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '已发'])
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未推送手机', '已发'])
   })
 
   it('⑨ readyPush.failed/no-channel/unconfirmed 如实显示（failed 状态条不带原因）', () => {
@@ -996,6 +996,8 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
     expect(rowValue('手机')).toBe('未推送手机')
     mount(item({ ...base, delivery: { state: 'sent', channel: 'confirm', at: '2026-12-13T10:44:05.000Z', reason: 'user-confirmed-send' }, readyPush: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
     expect(rowValue('手机')).toBe('已推送手机')
+    mount(item({ ...base, delivery: { state: 'sent', channel: 'confirm', at: '2026-12-13T10:44:05.000Z', reason: 'user-confirmed-send' } }))
+    expect(rowValue('手机')).toBe('未推送手机')
   })
 })
 

@@ -4,7 +4,8 @@ import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 import { postConclusionOf } from '../../contracts/postRunOutcome'
 
 /**
- * 状态条的三段（界面设计 2026-12-13 不签意见）：首词 · 已发出 HH:MM · 手机 X。
+ * 状态条的各段（界面设计 2026-12-13 不签意见；§9.40 手机推送词表）：
+ * 首词 · 推送结局（如「已推送手机 HH:MM」／「未推送手机」） · 已发。
  *
  * 为什么必须是 span（渲染侧负责）：共用 CSS 只给 `.post-run__status > span:first-child`
  * 上色（`postRunDetail.css:111-119`，成功走 accent、`[data-tone='bad']` 走 danger），
@@ -49,7 +50,8 @@ export type PhonePushDisplay = Readonly<{
 /**
  * 成稿推送显示的唯一映射（状态条与 ⑨ 发布组「手机」共用）：
  * ① `readyPush` 存在时读它（新记录）；② 缺席才退回旧 `delivery`；
- * ③ `delivery.channel='confirm'`/`reason='user-confirmed-send'` 是发送确认记录，不作手机推送，只给状态条「已发」段。
+ * ③ `delivery.channel='confirm'`/`reason='user-confirmed-send'` 是发送确认记录：有 `readyPush` 时仍按它显示，
+ *    缺席（旧成稿点发送）时显示「未推送手机」；只在状态条追加「已发」段。
  */
 export function phonePushDisplayOf(input: Readonly<{
   delivery?: DeliveryLike
@@ -69,7 +71,7 @@ export function phonePushDisplayOf(input: Readonly<{
     if (state === 'none') return { key: 'none', at, reason, confirmed }
     return { at: '', reason: '', confirmed }
   }
-  if (confirmed) return { at: '', reason: '', confirmed: true }
+  if (confirmed) return { key: 'none', at: '', reason: '', confirmed: true }
   const state = textOf(delivery?.state)
   const at = isoTextOf(delivery?.at)
   const reason = textOf(delivery?.reason)
@@ -107,8 +109,9 @@ export type StatusPayload = Readonly<{
 
 /**
  * 两条轴（用户 2026-12-14）：**稿生成＝成稿成功；推没推到手机是另一个状态位**。
- * 所以结论只看 `payload.post` 有没有成品，投递失败不改结论；投递单独一段（已发出／未发出／
- * 发出但没回执／无可用频道），`delivery` 整个不存在就不画那一段（没有记录 ≠ 失败）。
+ * 所以结论只看 `payload.post` 有没有成品，推送失败不改结论；手机推送单独一段（已推送手机／没推到手机／
+ * 推了手机但没回执／无可用频道／未推送手机），`readyPush` 与 `delivery` 都不存在就不画那一段
+ * （没有记录 ≠ 失败）；发送确认记录另追加「已发」段。
  */
 export function postGenerationStatusSegmentsOf(
   payload: StatusPayload,
