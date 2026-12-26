@@ -1,0 +1,239 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import {
+  configureMarketOpenReadPorts,
+  marketOpenReadPorts
+} from './marketOpenReadPorts'
+import { marketOpenRecordIdOf, verdictExpiresAtOf, type RecordRevision } from '../contracts/verdictRecord'
+import { createMarketOpenVerdictStore, type MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
+
+const dir = mkdtempSync(join(tmpdir(), 'mb-market-open-ports-'))
+let store: MarketOpenVerdictStore | undefined
+
+afterEach(() => {
+  configureMarketOpenReadPorts(undefined)
+  store?.close()
+  store = undefined
+})
+
+const DAY26 = marketOpenRecordIdOf('2026-12-26')
+const DAY27 = marketOpenRecordIdOf('2026-12-27')
+const DAY28 = marketOpenRecordIdOf('2026-12-28')
+
+function instrument(instrument: 'btc' | 'eth', direction: 'bullish' | 'bearish' | 'range', expiresAt: string) {
+  return {
+    instrument,
+    priceBasis: { sourceId: 'binance-spot', symbol: instrument === 'btc' ? 'BTCUSDT' : 'ETHUSDT', kind: 'spot' as const, quoteCurrency: 'USDT' as const },
+    startPrice: instrument === 'btc' ? 90000 : 3000,
+    sigma20d: { value: 0.02, sampleCount: 20, method: 'utc-day-close-returns-20d-v1' as const, fromDay: '2026-11-26', toDay: '2026-12-25', resolution: '1h' as const },
+    neutralReturnBand: { upper: 0.01, lower: -0.01 },
+    keyLevels: { above: null, below: null },
+    confidence: 'medium' as const,
+    confidenceReasons: [],
+    horizons: [{
+      horizon: '24h' as const, direction, noCallReason: null, allocation: 'normal' as const, expiresAt,
+      invalidation: [], watchpoints: []
+    }],
+    why: { text: '原因', readingRefs: ['f1'] }
+  }
+}
+
+function revision(recordId: string, version: number, options: Readonly<{
+  scheduledFor: string
+  publishedAt: string
+  instruments: ReturnType<typeof instrument>[]
+  manualRefresh?: boolean
+}>): RecordRevision {
+  return {
+    recordId, slotKey: recordId, version,
+    publishedAt: options.publishedAt,
+    scheduledFor: options.scheduledFor,
+    dataCutoff: options.scheduledFor,
+    runId: `run-${recordId}-${version}`,
+    snapshot: { id: `snap-${version}`, sha256: `hash-${version}` },
+    instruments: options.instruments,
+    ...(options.manualRefresh === undefined ? {} : { manualRefresh: options.manualRefresh })
+  }
+}
+
+function configure(now = '2026-12-27T12:00:00.000Z') {
+  store = createMarketOpenVerdictStore(join(dir, `verdict-${Math.random().toString(36).slice(2)}.sqlite`))
+  configureMarketOpenReadPorts({ store, now: () => now })
+  return store
+}
+
+describe('market-open 读口', () => {
+  it('未配置 store → 一律 unreadable（store-unconfigured），不返回空集/成功', async () => {
+    expect(await marketOpenReadPorts.queryMarketOpenRecord({ recordId: DAY26 }))
+      .toEqual({ state: 'unreadable', reasonCode: 'store-unconfigured' })
+    expect(await marketOpenReadPorts.listMarketOpenRecords({}))
+      .toEqual({ state: 'unreadable', reasonCode: 'store-unconfigured' })
+  })
+
+  it('记录 / 版本 / 冻结块 / 失效事件 / 求值 / 盘中附注按版本读回；缺的版本是 missing 不是空', async () => {
+    const s = configure()
+    const scheduledFor = '2026-12-26T00:00:00.000Z'
+    const publishedAt = '2026-12-26T00:03:00.000Z'
+    const expiresAt = verdictExpiresAtOf(publishedAt, '24h')
+    const v1 = revision(DAY26, 1, { scheduledFor, publishedAt, instruments: [instrument('btc', 'bullish', expiresAt)] })
+    const v2 = revision(DAY26, 2, {
+      scheduledFor, publishedAt: '2026-12-26T05:00:00.000Z',
+      instruments: [instrument('eth', 'range', '2026-12-27T05:00:00.000Z')], manualRefresh: true
+    })
+    s.appendRevision(v1)
+    s.appendRevision(v2)
+    s.appendReadingsBlock(DAY26, 2, { schemaVersion: 1, asOf: publishedAt, domains: [{ domain: 'cross-asset', state: 'available', items: [] }] })
+    s.appendChartSeriesBlock(DAY26, 2, { schemaVersion: 1, asOf: publishedAt, series: [{ key: 'btc-24h', state: 'missing', reasonCode: 'no-series', points: [] }] })
+    s.appendInvalidationEvent({
+      recordId: DAY26, version: 1, instrument: 'btc', horizon: '24h', conditionIndex: 0,
+      triggeredAt: '2026-12-26T10:00:00.000Z', confirmation: '1h-close', closeAt: '2026-12-26T10:00:00.000Z',
+      observedAt: '2026-12-26T10:00:00.000Z', observedValue: 93100, sourceId: 'binance-spot'
+    })
+    s.recordInvalidationCheck({
+      recordId: DAY26, version: 2, instrument: 'eth', horizon: '24h', conditionIndex: 0,
+      state: 'undetermined', reasonCode: 'close-not-yet', checkedAt: '2026-12-26T08:30:00.000Z'
+    })
+    s.appendIntradayAnomaly({
+      anomalyId: 'a1', recordId: DAY26, version: 2, ruleId: 'R2', ruleVersion: 'v1', asset: 'eth',
+      triggerKey: '1h:2026-12-26T13:00:00.000Z', dedupeKey: 'd1', createdAt: '2026-12-26T13:00:05.000Z',
+      closeAt: '2026-12-26T13:00:00.000Z', observedValue: 2990, threshold: '<=3040', reviewId: 'rv1'
+    })
+    s.appendIntradayReview({
+      reviewId: 'rv1', anomalyIds: ['a1'], recordId: DAY26, version: 2,
+      triggerKey: '1h:2026-12-26T13:00:00.000Z', assetScope: 'eth', analysisRunId: 'run-1',
+      status: 'succeeded', createdAt: '2026-12-26T13:00:06.000Z',
+      completedAt: '2026-12-26T13:02:00.000Z', dataCutoff: '2026-12-26T13:00:00.000Z',
+      output: {
+        schemaVersion: 1, happened: { text: '发生了什么', readingRefs: ['f1'] },
+        implication: { text: '意味着什么', readingRefs: ['f2'] },
+        standing: [{ instrument: 'eth', value: 'holds' }], watchNext: { text: '盯什么' }
+      }
+    })
+
+    const record = await marketOpenReadPorts.queryMarketOpenRecord({ recordId: DAY26 })
+    expect(record).toMatchObject({
+      state: 'available',
+      record: { recordId: DAY26, latestPublishedVersion: 2 }
+    })
+    if (record.state === 'available') {
+      expect(record.record.versions.map((entry) => [entry.version, entry.manualRefresh])).toEqual([[1, false], [2, true]])
+    }
+
+    const rev2 = await marketOpenReadPorts.queryMarketOpenRevision({ recordId: DAY26, version: 2 })
+    expect(rev2.state).toBe('available')
+    if (rev2.state === 'available') {
+      expect(rev2.revision.version).toBe(2)
+      expect(rev2.invalidations).toEqual([])
+      expect(rev2.invalidationChecks.map((check) => check.reasonCode)).toEqual(['close-not-yet'])
+      expect(rev2.intradayReviews.map((review) => review.reviewId)).toEqual(['rv1'])
+    }
+    const rev1 = await marketOpenReadPorts.queryMarketOpenRevision({ recordId: DAY26, version: 1 })
+    expect(rev1.state === 'available' && rev1.invalidations[0]?.confirmation).toBe('1h-close')
+    expect(await marketOpenReadPorts.queryMarketOpenRevision({ recordId: DAY26, version: 9 }))
+      .toEqual({ state: 'missing' })
+
+    const readings = await marketOpenReadPorts.queryMarketOpenReadings({ recordId: DAY26, version: 2 })
+    expect(readings.state).toBe('available')
+    expect(await marketOpenReadPorts.queryMarketOpenChartSeries({ recordId: DAY26, version: 2 }))
+      .toMatchObject({ state: 'available', charts: { series: [{ key: 'btc-24h', state: 'missing' }] } })
+    expect(await marketOpenReadPorts.queryMarketOpenReadings({ recordId: DAY26, version: 1 }))
+      .toEqual({ state: 'missing' })
+
+    const intraday = await marketOpenReadPorts.queryMarketOpenIntradayReviews({ recordId: DAY26, version: 2 })
+    expect(intraday).toMatchObject({ state: 'available', count: 1 })
+    if (intraday.state === 'available') {
+      expect(intraday.reviews[0]).toMatchObject({
+        reviewId: 'rv1', status: 'succeeded', triggeredAt: '2026-12-26T13:00:00.000Z',
+        dataCutoff: '2026-12-26T13:00:00.000Z',
+        output: { standing: [{ instrument: 'eth', value: 'holds' }] }
+      })
+      expect(intraday.reviews[0]?.anomalies.map((anomaly) => anomaly.anomalyId)).toEqual(['a1'])
+    }
+  })
+
+  it('上一次判断：同记录上一版优先；第 1 版回退到上一日最新版；没有就是 none', async () => {
+    const s = configure()
+    s.appendRevision(revision(DAY26, 1, { scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt: '2026-12-26T00:01:00.000Z', instruments: [instrument('btc', 'bullish', '2026-12-27T00:01:00.000Z')] }))
+    s.appendRevision(revision(DAY26, 2, { scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt: '2026-12-26T04:00:00.000Z', instruments: [instrument('btc', 'bearish', '2026-12-27T04:00:00.000Z')] }))
+    s.appendRevision(revision(DAY27, 1, { scheduledFor: '2026-12-27T00:00:00.000Z', publishedAt: '2026-12-27T00:02:00.000Z', instruments: [instrument('btc', 'range', '2026-12-28T00:02:00.000Z')] }))
+
+    const manual = await marketOpenReadPorts.queryMarketOpenPreviousRevision({ recordId: DAY26, version: 2 })
+    expect(manual).toMatchObject({ state: 'available', revision: { recordId: DAY26, version: 1 } })
+    const day = await marketOpenReadPorts.queryMarketOpenPreviousRevision({ recordId: DAY27, version: 1 })
+    expect(day).toMatchObject({ state: 'available', revision: { recordId: DAY26, version: 2 } })
+    expect(await marketOpenReadPorts.queryMarketOpenPreviousRevision({ recordId: DAY26, version: 1 }))
+      .toEqual({ state: 'none' })
+  })
+
+  it('往期行 = 最新已发布版 × 标的：倒序、UTC 窗、筛选、游标分页、状态读侧派生', async () => {
+    const s = configure('2026-12-27T12:00:00.000Z')
+    s.appendRevision(revision(DAY26, 1, {
+      scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt: '2026-12-26T00:03:00.000Z',
+      instruments: [instrument('btc', 'bullish', '2026-12-27T00:03:00.000Z'), instrument('eth', 'bearish', '2026-12-27T00:03:00.000Z')]
+    }))
+    s.appendRevision(revision(DAY27, 1, {
+      scheduledFor: '2026-12-27T00:00:00.000Z', publishedAt: '2026-12-27T00:02:00.000Z',
+      instruments: [instrument('btc', 'range', '2026-12-28T00:02:00.000Z'), instrument('eth', 'bullish', '2026-12-28T00:02:00.000Z')],
+      manualRefresh: true
+    }))
+    s.appendInvalidationEvent({
+      recordId: DAY26, version: 1, instrument: 'btc', horizon: '24h', conditionIndex: 0,
+      triggeredAt: '2026-12-26T20:00:00.000Z', confirmation: '1h-close', closeAt: '2026-12-26T20:00:00.000Z',
+      observedAt: '2026-12-26T20:00:00.000Z', observedValue: 93000, sourceId: 'binance-spot'
+    })
+
+    const all = await marketOpenReadPorts.listMarketOpenRecords({})
+    expect(all.state).toBe('available')
+    if (all.state !== 'available') return
+    // scheduledFor 倒序；同日标的按 btc、eth。
+    expect(all.rows.map((row) => [row.recordId, row.instrument, row.direction, row.status, row.manualRefresh])).toEqual([
+      [DAY27, 'btc', 'range', 'pending-review', true],
+      [DAY27, 'eth', 'bullish', 'pending-review', true],
+      [DAY26, 'btc', 'bullish', 'invalidated', false],
+      [DAY26, 'eth', 'bearish', 'expired', false]
+    ])
+
+    const btcOnly = await marketOpenReadPorts.listMarketOpenRecords({ instrument: 'btc' })
+    expect(btcOnly.state === 'available' && btcOnly.rows.map((row) => row.recordId)).toEqual([DAY27, DAY26])
+    const invalidated = await marketOpenReadPorts.listMarketOpenRecords({ status: 'invalidated' })
+    expect(invalidated.state === 'available' && invalidated.rows.map((row) => row.recordId)).toEqual([DAY26])
+    const window = await marketOpenReadPorts.listMarketOpenRecords({ from: '2026-12-27T00:00:00.000Z', to: '2026-12-28T00:00:00.000Z' })
+    expect(window.state === 'available' && window.rows.every((row) => row.recordId === DAY27)).toBe(true)
+
+    const page1 = await marketOpenReadPorts.listMarketOpenRecords({ limit: 2 })
+    expect(page1.state).toBe('available')
+    if (page1.state !== 'available') return
+    expect(page1.rows).toHaveLength(2)
+    expect(page1.nextCursor).toBeDefined()
+    const page2 = await marketOpenReadPorts.listMarketOpenRecords({ limit: 2, cursor: page1.nextCursor })
+    expect(page2.state).toBe('available')
+    if (page2.state !== 'available') return
+    expect(page2.rows.map((row) => [row.recordId, row.instrument])).toEqual([[DAY26, 'btc'], [DAY26, 'eth']])
+    expect(page2.nextCursor).toBeUndefined()
+    expect(await marketOpenReadPorts.listMarketOpenRecords({ cursor: 'not-a-cursor' }))
+      .toEqual({ state: 'unreadable', reasonCode: 'invalid-cursor' })
+  })
+
+  it('复盘读口：queryMarketOpenVerdicts 按 scheduledFor 窗返回版本与失效事件；checks 读回', async () => {
+    const s = configure()
+    s.appendRevision(revision(DAY26, 1, { scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt: '2026-12-26T00:01:00.000Z', instruments: [instrument('btc', 'bullish', '2026-12-27T00:01:00.000Z')] }))
+    s.appendRevision(revision(DAY27, 1, { scheduledFor: '2026-12-27T00:00:00.000Z', publishedAt: '2026-12-27T00:01:00.000Z', instruments: [instrument('btc', 'bearish', '2026-12-28T00:01:00.000Z')] }))
+    s.appendInvalidationEvent({
+      recordId: DAY26, version: 1, instrument: 'btc', horizon: '24h', conditionIndex: 0,
+      triggeredAt: '2026-12-26T20:00:00.000Z', confirmation: '1h-close', closeAt: '2026-12-26T20:00:00.000Z',
+      observedAt: '2026-12-26T20:00:00.000Z', observedValue: 93000, sourceId: 'binance-spot'
+    })
+    const verdicts = await marketOpenReadPorts.queryMarketOpenVerdicts({ from: '2026-12-26T00:00:00.000Z', to: '2026-12-27T00:00:00.000Z' })
+    expect(verdicts.state).toBe('available')
+    if (verdicts.state === 'available') {
+      expect(verdicts.revisions.map((entry) => entry.recordId)).toEqual([DAY26])
+      expect(verdicts.invalidations.map((event) => event.observedValue)).toEqual([93000])
+    }
+    expect(await marketOpenReadPorts.queryMarketOpenInvalidationChecks({ recordId: DAY26, version: 1 }))
+      .toEqual({ state: 'available', checks: [] })
+  })
+})
