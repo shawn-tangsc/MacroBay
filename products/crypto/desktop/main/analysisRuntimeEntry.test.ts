@@ -62,9 +62,10 @@ vi.mock('@capabilities/briefing', () => ({
   agentRoles: mocks.agentRoles
 }))
 
-vi.mock('@capabilities/we-media', () => ({
-  submitInternalCandidate: mocks.submitInternalCandidate
-}))
+vi.mock('@capabilities/we-media', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capabilities/we-media')>()
+  return { ...actual, submitInternalCandidate: mocks.submitInternalCandidate }
+})
 
 vi.mock('@capabilities/event-watch', () => ({
   configureCalendarInternalCandidateWriter: (writer: (candidate: Record<string, unknown>) => unknown) => {

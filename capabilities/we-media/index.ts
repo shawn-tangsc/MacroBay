@@ -175,6 +175,13 @@ export {
   type InternalCandidateWriteResult
 } from './candidates/internalCandidateWrite'
 export {
+  createCalendarInternalCandidateWriter,
+  type CalendarInternalCandidateWriter,
+  type CalendarInternalCandidateWriterInput,
+  type CalendarInternalCandidateWriterResult,
+  type CalendarInternalCandidateRole
+} from './candidates/calendarInternalCandidateWriter'
+export {
   WE_MEDIA_NOTIFICATION_EVENT_IDS,
   WE_MEDIA_PRODUCT_ID
 } from './contracts/weMediaIdentity'

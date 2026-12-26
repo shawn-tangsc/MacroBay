@@ -84,6 +84,27 @@ describe('§9.45.4 统一证据读口', () => {
     expect(evidence.data?.invalidation).toBeTruthy()
   })
 
+  it('analysis-run 读数单位只拼一次：值自带单位不再追加，值不带单位才补上', async () => {
+    const facts = [
+      { factId: 'f1', subjectLabel: '10 年期实际利率', metric: 'realYield', value: '2.86%', unit: '%', observedAt: '2026-12-26T02:20:00.000Z' },
+      { factId: 'f2', subjectLabel: '新增非农', metric: 'payrolls', value: '12.3', unit: '万', observedAt: '2026-12-26T02:20:00.000Z' },
+      { factId: 'f3', subjectLabel: '无单位读数', metric: 'count', value: '48,801', observedAt: '2026-12-26T02:20:00.000Z' }
+    ]
+    const reader = createPostAnalysisEvidenceReader({
+      ...depsWith(),
+      analysisRepository: {
+        getRun: () => ({ id: 'mi-ar-1', status: 'succeeded', snapshotId: 'mi-es-1', snapshotHash: 'hash-abc' }),
+        getSnapshot: () => snapshotOf({ facts })
+      }
+    })
+    const evidence = await reader('analysis-run:mi-ar-1')
+    expect(evidence.content).toContain('2.86%')
+    expect(evidence.content).not.toContain('2.86%%')
+    expect(evidence.content).toContain('12.3万')
+    expect(evidence.content).toContain('48,801')
+    expect(evidence.content).not.toContain('48,801undefined')
+  })
+
   it('analysis-run 真形状：戌狗/酉鸡工作记录键 trigger:…，结论走 analysisRepository.getSummaryForRun(runId)', async () => {
     const getSummaryForRun = vi.fn((runId: string) => runId === 'mi-ar-1' ? summaryOf() : undefined)
     const reader = createPostAnalysisEvidenceReader({

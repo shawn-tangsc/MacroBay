@@ -8,6 +8,7 @@ import { setPostAnalysisEvidenceReader } from '../contracts/postAnalysisEvidence
 import { normalizeSourcePack, sourcePackOfSteps } from '../contracts/postSourcePack'
 import { createPostAnalysisEvidenceReader } from '../evidence/postAnalysisEvidenceReader'
 import { sourcePackItemOfAnalysisEvidence } from '../evidence/postAnalysisEvidenceToSourcePack'
+import { claimNextPendingGate } from '../store/candidateGate'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { seedCandidatesBlockOf } from '../workflow/postGenerationSeeds'
 import { originSetupOf } from '../workflow/postGenerationOriginSteps'
@@ -58,8 +59,9 @@ function snapshotOf(runId: string, hash: string, fact: string): Record<string, u
 }
 
 function claim(database: DatabaseSync, id: string, sessionId: string): void {
-  database.prepare('update we_media_candidate set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1 where id = ?')
-    .run(sessionId, NOW, id)
+  // 走真实领取函数（CAS 占用 + attempts+1），不再用裸 SQL 模拟占用。
+  const claimed = claimNextPendingGate(database, sessionId, NOW)
+  expect(claimed?.id).toBe(id)
 }
 
 function rowOf(database: DatabaseSync, id: string): Record<string, unknown> {
@@ -131,6 +133,10 @@ describe('§9.45 冻结证据开单注入与素材单 sourcePack（端到端 we-
     const okEvidence = okRequest.frozenAnalysisEvidence?.[0]
     expect(okEvidence).toMatchObject({ sourceRef: 'analysis-run:mi-ar-order-ok', status: 'ok', reason: null })
     expect(okEvidence?.content).toContain('实际利率')
+    // 读数单位只拼一次：快照值为 2.86%、unit 为 %，全文只能是 2.86% 不能出 2.86%%。
+    expect(okEvidence?.content).toContain('读数：')
+    expect(okEvidence?.content).toContain('2.86%')
+    expect(okEvidence?.content).not.toContain('2.86%%')
     expect(okRequest.seedCandidates).toMatchObject([{
       sourceKind: 'analysis', sourceRef: 'analysis-run:mi-ar-order-ok', sourceLabel: TITLE, providerLabel: TITLE
     }])

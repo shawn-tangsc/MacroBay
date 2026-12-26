@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createPublishBoardStore } from '../store/publishBoardStore'
+import { claimNextPendingGate } from '../store/candidateGate'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 import { submitInternalCandidate } from './internalCandidateWrite'
 import { handleDecidePostCandidate } from './toolHandlers'
@@ -20,8 +21,9 @@ function seeded() {
 }
 
 function claim(database: DatabaseSync, id: string, sessionId: string): void {
-  database.prepare('update we_media_candidate set gate_session_id = ?, gate_claimed_at = ?, gate_attempts = gate_attempts + 1 where id = ?')
-    .run(sessionId, NOW, id)
+  // 走真实领取函数（CAS 占用 + attempts+1），不再用裸 SQL 模拟占用。
+  const claimed = claimNextPendingGate(database, sessionId, NOW)
+  expect(claimed?.id).toBe(id)
 }
 
 function submit(sourceRef: string, text: string): string {
