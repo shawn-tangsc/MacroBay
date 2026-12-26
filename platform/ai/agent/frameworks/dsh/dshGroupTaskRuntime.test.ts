@@ -1373,7 +1373,7 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     markerStepOf: (data) => data.includes('初判') ? '初判' : data.includes('选观点') ? '选观点' : undefined,
     wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: seed } : undefined)
   }
-  const makeWrappedRooms = (mode: 'ok' | 'skipped') => {
+  const makeWrappedRooms = (mode: 'ok' | 'skipped', workKeyRef: { value: string }) => {
     const base = makeRooms({
       replies: () => 0,
       rows: (poll) => {
@@ -1395,6 +1395,7 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     })
     const order: string[] = []
     const newParts: Array<readonly string[]> = []
+    let polls = 0
     const client: HostRoomClient = {
       ...base.client,
       postMessage: async (input) => { order.push('post'); return await base.client.postMessage(input) },
@@ -1411,18 +1412,26 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
             skipped: mode === 'ok' ? [] : ids.map((botId) => ({ botId, name: '', reason: 'busy' }))
           }
         }
+      },
+      // R2 只认显式 submit_delivery：这一单的交付走工具提交，群里的标记消息只作监看（§9.39.3）。
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey: workKeyRef.value, step: '初判', content: '【初判】能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey: workKeyRef.value, step: '选观点', content: '【选观点】第 1 条' })
+        return await base.client.progress(roomId)
       }
     }
     return { client, order, newParts, posts: base.posts }
   }
 
   it('步骤交付推进后：先对下一棒 groupNewPart，再发一条 @下一棒 + 交接 seed；seed 不算步骤', async () => {
-    const rooms = makeWrappedRooms('ok')
+    const workKeyRef = { value: '' }
+    const rooms = makeWrappedRooms('ok', workKeyRef)
     const time = clock()
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const result = await runGroupTask({
       workflow: hooked, ledger,
-      deps: { rooms: rooms.client, now: time.now, sleep: time.sleep, pollMs: 100, log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+      deps: { rooms: rooms.client, onWorkKey: (key) => { workKeyRef.value = key }, now: time.now, sleep: time.sleep, pollMs: 100, log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
     })
     expect(result.ok).toBe(true)
     expect(rooms.newParts).toEqual([[second.id]])
@@ -1438,12 +1447,13 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
   })
 
   it('groupNewPart skipped（忙）：只记 group-new-part-fallback 日志，照常发 seed，不丢步骤、不重试', async () => {
-    const rooms = makeWrappedRooms('skipped')
+    const workKeyRef = { value: '' }
+    const rooms = makeWrappedRooms('skipped', workKeyRef)
     const time = clock()
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const result = await runGroupTask({
       workflow: hooked, ledger,
-      deps: { rooms: rooms.client, now: time.now, sleep: time.sleep, pollMs: 100, log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+      deps: { rooms: rooms.client, onWorkKey: (key) => { workKeyRef.value = key }, now: time.now, sleep: time.sleep, pollMs: 100, log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
     })
     expect(result.ok).toBe(true)
     expect(rooms.newParts).toHaveLength(1)
@@ -1475,15 +1485,23 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
       }
     })
     const newParts: Array<readonly string[]> = []
+    let workKey = ''
+    let polls = 0
     const client: HostRoomClient = {
       ...base.client,
       groupNewPart: async (input) => {
         newParts.push(input.botIds ?? [])
         return { ok: true, value: { roomId: input.roomId, switched: (input.botIds ?? []).map((botId) => ({ botId, name: '' })), alreadyClean: [], skipped: [] } }
+      },
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '【初判】能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '选观点', content: '【选观点】第 1 条' })
+        return await base.client.progress(roomId)
       }
     }
     const time = clock()
-    const result = await runGroupTask({ workflow: lateWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    const result = await runGroupTask({ workflow: lateWorkflow, ledger, deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(true)
     expect(newParts).toEqual([[second.id]])
     expect(base.posts).toContain(`@${second.name} 交给晚加入的下一棒`)
@@ -1532,6 +1550,90 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     const monitorStates = revisions.map((revision) => revision.monitor?.state).filter((state) => state !== undefined)
     expect(monitorStates.length).toBeGreaterThan(0)
     expect(monitorStates).not.toContain('stalled')
+  })
+
+  it('R2 带标记的群消息也只进监看、不推进：显式 submit 才推进（§9.39.3 保留项）', async () => {
+    const markedR2: GroupTaskWorkflow = {
+      ...hooked,
+      stallMs: 150,
+      hardLimitMs: 250,
+      deadlineMs: 200,
+      wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: '交给下一棒' } : undefined)
+    }
+    const base = makeRooms({
+      replies: () => 0,
+      rows: (poll) => (poll === 1 ? [{ botId: lead.id, name: lead.name, text: '【初判】能' }] : [])
+    })
+    let workKey = ''
+    let polls = 0
+    const postsAt: Array<{ text: string; poll: number }> = []
+    const newParts: Array<readonly string[]> = []
+    const client: HostRoomClient = {
+      ...base.client,
+      postMessage: async (input) => {
+        postsAt.push({ text: input.text, poll: polls })
+        return await base.client.postMessage(input)
+      },
+      groupNewPart: async (input) => {
+        newParts.push(input.botIds ?? [])
+        return { ok: true, value: { roomId: input.roomId, switched: (input.botIds ?? []).map((botId) => ({ botId, name: '' })), alreadyClean: [], skipped: [] } }
+      },
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 3) submitGroupTaskDelivery({ workKey, step: '初判', content: '显式交付' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const revisions: GroupTaskRecordRevision[] = []
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: markedR2,
+      ledger: { ...ledger, settled: () => ({ settled: false, reason: '还没交齐' }) },
+      deps: {
+        rooms: client,
+        onWorkKey: (key) => { workKey = key },
+        record: (_run, revision) => { revisions.push(revision) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    expect(result.ok).toBe(false)
+    // 带标记的群消息没填槽：终态只有显式 submit 那一笔。
+    expect(result.steps.map((step) => step.data)).toEqual(['显式交付'])
+    // 带标记的消息没触发换段/seed；seed 只在 submit 之后发。
+    const seedPosts = postsAt.filter((entry) => entry.text.includes(`@${second.name} 交给下一棒`))
+    expect(seedPosts).toHaveLength(1)
+    expect(seedPosts[0]!.poll).toBeGreaterThanOrEqual(3)
+    expect(newParts).toEqual([[second.id]])
+    // 带标记的群消息仍按 deliveryMarked 进监看：阈值内仍判 active，不是 stalled。
+    const monitorStates = revisions.map((revision) => revision.monitor?.state).filter((state) => state !== undefined)
+    expect(monitorStates[0]).toBe('active')
+    expect(monitorStates).toContain('stalled')
+  })
+
+  it('旧工作流（无 wakeNextStep）带标记群消息仍按 marker 归步', async () => {
+    const oldMarker: GroupTaskWorkflow = {
+      ...workflow,
+      each: undefined,
+      steps: [
+        { actor: lead, deliverable: '初判：能', minChars: 1 },
+        { actor: second, deliverable: '选观点：第 1 条', minChars: 1 }
+      ],
+      markerStepOf: (data) => data.includes('初判') ? '初判' : data.includes('选观点') ? '选观点' : undefined
+    }
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: (poll) => {
+        if (poll === 1) return [{ botId: lead.id, name: lead.name, text: '【初判】能' }]
+        if (poll === 2) return [{ botId: second.id, name: second.name, text: '【选观点】第 1 条' }]
+        return []
+      }
+    })
+    const time = clock()
+    const result = await runGroupTask({ workflow: oldMarker, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.data)).toEqual(['【初判】能', '【选观点】第 1 条'])
   })
 })
 

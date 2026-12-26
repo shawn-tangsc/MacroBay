@@ -535,7 +535,7 @@ export async function runGroupTask(input: Readonly<{
         const marked = workflow.markerStepOf?.(textOf(row))
         const markedIndex = marked === undefined ? -1 : actors.specs.findIndex((spec) => stepNameOf(spec).startsWith(marked))
         const byOrder = markedIndex < 0
-        if (workflow.wakeNextStep !== undefined && byOrder) continue
+        if (workflow.wakeNextStep !== undefined) continue // §9.39.3：R2 群消息（含带标记）只进监看，只认显式 submit；marker/byOrder 只留给旧工作流
         const target = byOrder ? stepIndexFor(actors.specs, cursor, speaker, assigned) : markedIndex
         if (target < 0) continue
         if (!byOrder) {
