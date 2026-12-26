@@ -97,6 +97,7 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
             needsRestart={failureNeedsRestart}
           />
         ) : null}
+        {/* state-ternary: reviewed — 读取成功但整个窗口无条目时的空态组件本身，列表内容不在此分支 */}
         {state === 'empty' ? (
           <BazaarEmptyState
             reasonKey={bazaarKey('state.windowEmpty')}
@@ -104,10 +105,11 @@ export function NewsFlowPanel(props: NewsFlowPanelProps): ReactElement {
             code="nothing-in-window"
           />
         ) : null}
+        {/* state-ternary: reviewed — 只在读取成功且窗口内确实 0 条时给一句附注，不决定列表内容画不画 */}
         {state === 'available' && items.length === 0 ? (
           <div className="detail-empty">{t(bazaarKey('news.emptyFiltered'))}</div>
         ) : null}
-        {state === 'available' ? groups.map((group) => (
+        {groups.length > 0 ? groups.map((group) => (
           <div key={group.key === '' ? 'unknown' : group.key}>
             {group.label === '' ? null : <div className="daysep">{group.label}</div>}
             {group.items.map((item) => {

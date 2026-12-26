@@ -108,6 +108,7 @@ export function BloggersPanel(props: BloggersPanelProps): ReactElement {
             />
           </div>
         ) : null}
+        {/* state-ternary: reviewed — 确实没有可显示博主帖时的空态组件，卡片内容不在此分支 */}
         {feed.state === 'empty' ? (
           <div className="blogger-state">
             <BazaarEmptyState
@@ -117,7 +118,7 @@ export function BloggersPanel(props: BloggersPanelProps): ReactElement {
             />
           </div>
         ) : null}
-        {feed.state === 'available' ? feed.items.map((post) => (
+        {feed.items.length > 0 ? feed.items.map((post) => (
           <BloggerCard
             key={post.id}
             post={post}

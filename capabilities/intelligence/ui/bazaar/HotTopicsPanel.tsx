@@ -55,6 +55,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
             />
           </div>
         ) : null}
+        {/* state-ternary: reviewed — 榜单未抓到时的空态组件本身，卡片内容不在此分支 */}
         {state === 'empty' ? (
           <div className="hot-state">
             <BazaarEmptyState
@@ -64,6 +65,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
             />
           </div>
         ) : null}
+        {/* state-ternary: reviewed — 读取成功但没有值得看的热点时的空态组件，不隐藏卡片内容 */}
         {state === 'available' && items.length === 0 ? (
           <div className="hot-state">
             <BazaarEmptyState
@@ -73,7 +75,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
             />
           </div>
         ) : null}
-        {state === 'available' ? items.map((hot) => {
+        {items.length > 0 ? items.map((hot) => {
           const active = selectedHotKey === bazaarHotTopicKey(hot)
           return (
             <button
