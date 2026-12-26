@@ -98,6 +98,50 @@ describe('酉鸡产品读模型', () => {
     expect(view).toMatchObject({ state: 'failed', failureCode: 'model-no-response' })
   })
 
+  it('slot 映射：running / retrying / missed / not-due / published / unreadable 各归其位', async () => {
+    const slot = async (entry: Readonly<{ state: 'running' | 'retrying' | 'failed' | 'missed' | 'not-due' | 'published'; failureCode?: string; retry?: { attempt: number; nextAt?: string }; recordId?: string; latestVersion?: number }> | null, state: 'available' | 'unreadable' = 'available') => readRoosterToday(depsOf({
+      listMarketOpenRecords: async () => ({ state: 'available', rows: [] }),
+      queryMarketOpenSlotStatus: async () => state === 'unreadable'
+        ? { state: 'unreadable', reasonCode: 'store-read-failed' }
+        : { state: 'available', slots: entry === null ? [] : [{ scheduledFor: at, ...entry }] }
+    }))
+    await expect(slot({ state: 'running' })).resolves.toMatchObject({ state: 'running', scheduledFor: at })
+    await expect(slot({ state: 'retrying', retry: { attempt: 1, nextAt: at } })).resolves.toMatchObject({ state: 'retrying', attempt: 1, nextAt: at })
+    await expect(slot({ state: 'failed', failureCode: 'model-no-response' })).resolves.toMatchObject({ state: 'failed', failureCode: 'model-no-response' })
+    await expect(slot({ state: 'missed' })).resolves.toMatchObject({ state: 'failed', failureCode: 'missed' })
+    await expect(slot({ state: 'not-due' })).resolves.toMatchObject({ state: 'not-yet' })
+    await expect(slot({ state: 'published', recordId: 'rec-1', latestVersion: 2 })).resolves.toEqual({ state: 'published', recordId: 'rec-1', latestVersion: 2, generating: false })
+    await expect(slot(null, 'unreadable')).resolves.toEqual({ state: 'unavailable', reasonCode: 'store-read-failed' })
+  })
+
+  it('已发布时槽位仍在跑：generating 为 true', async () => {
+    const view = await readRoosterToday(depsOf({
+      listMarketOpenRecords: async () => ({ state: 'available', rows: [{ recordId: 'rec-1', version: 1, scheduledFor: at, publishedAt: at, manualRefresh: false, instrument: 'btc', direction: 'bearish', allocation: 'normal', status: 'pending-review' }] }),
+      queryMarketOpenSlotStatus: async () => ({ state: 'available', slots: [{ scheduledFor: at, state: 'running' }] })
+    }))
+    expect(view).toMatchObject({ state: 'published', generating: true })
+  })
+
+  it('置信理由透出支持/反对域计数', async () => {
+    const base = revision()
+    const instrument = base.instruments[0]!
+    const withBalance: RecordRevision = {
+      ...base,
+      instruments: [{ ...instrument, confidenceReasons: [{ code: 'support-oppose', supportDomains: 3, opposeDomains: 1 }] }]
+    }
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: withBalance, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.calls[0]?.confidenceReasonCodes).toEqual(['support-oppose'])
+    expect(view?.calls[0]?.confidenceSupportDomains).toBe(3)
+    expect(view?.calls[0]?.confidenceOpposeDomains).toBe(1)
+  })
+
   it('修订映射：1 小时收盘失效句、和上次比、主线、可刷新条件', async () => {
     const view = await readRoosterRevision(depsOf({
       queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),

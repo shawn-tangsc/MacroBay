@@ -25,20 +25,28 @@ import {
 
 export type { MarketOpenReadPortShape, RoosterReadDeps } from './roosterReadModelShapes'
 
+type SlotLookup =
+  | Readonly<{ state: 'available'; slot: SlotShape | null }>
+  | Readonly<{ state: 'missing' }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string }>
+
 async function slotOf(
   port: MarketOpenReadPortShape,
   deps: RoosterReadDeps,
   now: string
-): Promise<SlotShape | null> {
-  if (port.queryMarketOpenSlotStatus === undefined) return null
+): Promise<SlotLookup> {
+  if (port.queryMarketOpenSlotStatus === undefined) return { state: 'missing' }
   const from = new Date(Date.parse(now) - 24 * 60 * 60 * 1000).toISOString()
   const to = new Date(Date.parse(now) + 24 * 60 * 60 * 1000).toISOString()
   const result = await port.queryMarketOpenSlotStatus({ from, to })
   const slots: readonly SlotShape[] = Array.isArray(result)
     ? result
     : 'state' in result && result.state === 'available' ? result.slots : []
+  if (!Array.isArray(result) && 'state' in result && result.state === 'unreadable') {
+    return { state: 'unavailable', reasonCode: result.reasonCode }
+  }
   const today = localDayKey(now, deps.timeZone)
-  return slots.find((slot) => localDayKey(slot.scheduledFor, deps.timeZone) === today) ?? null
+  return { state: 'available', slot: slots.find((slot) => localDayKey(slot.scheduledFor, deps.timeZone) === today) ?? null }
 }
 
 export async function readRoosterToday(deps: RoosterReadDeps): Promise<RoosterTodayView> {
@@ -50,16 +58,40 @@ export async function readRoosterToday(deps: RoosterReadDeps): Promise<RoosterTo
   const listed = await port.listMarketOpenRecords({ limit: 100 })
   if (listed.state !== 'available') return { state: 'unavailable', reasonCode: listed.reasonCode }
   const rows = listed.rows.filter((row) => localDayKey(row.scheduledFor, deps.timeZone) === today)
-  const slot = await slotOf(port, deps, now)
+  const lookup = await slotOf(port, deps, now)
+  const slot = lookup.state === 'available' ? lookup.slot : null
   if (rows.length > 0) {
     const recordId = rows[0]!.recordId
     const latestVersion = Math.max(...rows.filter((row) => row.recordId === recordId).map((row) => row.version))
     return { state: 'published', recordId, latestVersion, generating: slot?.state === 'running' || slot?.state === 'retrying' }
   }
-  if (slot?.state === 'failed' || slot?.state === 'missed') {
-    return { state: 'failed', scheduledFor: slot.scheduledFor, failureCode: slot.failureCode ?? 'unknown' }
+  if (lookup.state === 'unavailable') return { state: 'unavailable', reasonCode: lookup.reasonCode }
+  if (lookup.state === 'missing' || slot === null) return { state: 'not-yet', scheduledFor: now }
+  switch (slot.state) {
+    case 'failed':
+      return { state: 'failed', scheduledFor: slot.scheduledFor, failureCode: slot.failureCode ?? 'analysis-failed' }
+    case 'missed':
+      return { state: 'failed', scheduledFor: slot.scheduledFor, failureCode: 'missed' }
+    case 'running':
+      return {
+        state: 'running',
+        scheduledFor: slot.scheduledFor,
+        ...(slot.retry === undefined ? {} : { attempt: slot.retry.attempt })
+      }
+    case 'retrying':
+      return {
+        state: 'retrying',
+        scheduledFor: slot.scheduledFor,
+        attempt: slot.retry?.attempt ?? 0,
+        ...(slot.retry?.nextAt === undefined ? {} : { nextAt: slot.retry.nextAt })
+      }
+    case 'published':
+      return slot.recordId === undefined
+        ? { state: 'not-yet', scheduledFor: slot.scheduledFor }
+        : { state: 'published', recordId: slot.recordId, latestVersion: slot.latestVersion ?? 1, generating: false }
+    case 'not-due':
+      return { state: 'not-yet', scheduledFor: slot.scheduledFor }
   }
-  return { state: 'not-yet', scheduledFor: slot?.scheduledFor ?? now }
 }
 
 export async function readRoosterRevision(
@@ -122,7 +154,8 @@ export async function readRoosterRevision(
   const latestVersion = record.record.latestPublishedVersion
   const today = localDayKey(now, deps.timeZone)
   const isToday = localDayKey(revision.scheduledFor, deps.timeZone) === today
-  const generating = slot?.state === 'running' || slot?.state === 'retrying'
+  const slotState = slot.state === 'available' ? slot.slot : null
+  const generating = slotState?.state === 'running' || slotState?.state === 'retrying'
   const missingData = [
     ...readings.state === 'available'
       ? readings.domains.filter((domain) => domain.state !== 'available').map((domain) => ({ label: domain.label, state: domain.state as never }))

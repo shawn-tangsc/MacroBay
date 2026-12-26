@@ -24,6 +24,8 @@ export type RoosterDataState = 'available' | 'missing' | 'empty' | 'closed' | 'd
 
 export type RoosterTodayView =
   | Readonly<{ state: 'not-yet'; scheduledFor: string }>
+  | Readonly<{ state: 'running'; scheduledFor: string; attempt?: number }>
+  | Readonly<{ state: 'retrying'; scheduledFor: string; attempt: number; nextAt?: string }>
   | Readonly<{ state: 'failed'; scheduledFor: string; failureCode: string; retryAttempts?: number }>
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
   | Readonly<{ state: 'published'; recordId: string; latestVersion: number; generating: boolean }>

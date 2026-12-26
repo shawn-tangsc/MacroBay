@@ -143,6 +143,22 @@ describe('酉鸡 · 完整分析页', () => {
     window.removeEventListener('app-shell:navigate', listener)
   })
 
+  it('正在生成/正在再试：显示等待态，不出现重新判断', async () => {
+    const client = fakeClient({ today: { state: 'retrying', scheduledFor: at, attempt: 1 } })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client }))
+    await flush()
+    expect(dom.textContent).toContain('retrying')
+    expect(dom.textContent).not.toContain('button')
+    act(() => { root?.unmount() })
+    root = undefined
+    container?.remove()
+    const runningClient = fakeClient({ today: { state: 'running', scheduledFor: at } })
+    const runningDom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client: runningClient }))
+    await flush()
+    expect(runningDom.textContent).toContain('running')
+    expect(runningDom.textContent).not.toContain('button')
+  })
+
   it('已发布：渲染行情带/主线/盘中异动/价格与跨资产区；可刷新时显示重新判断', async () => {
     const client = fakeClient({
       today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },

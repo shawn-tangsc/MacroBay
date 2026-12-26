@@ -97,6 +97,9 @@ export function mapCalls(
     } else {
       changeSinceLast = { kind: 'unread' }
     }
+    const missingDomains = instrument.confidenceReasons.find((reason) => reason.code === 'missing-domains')?.missingDomains
+    const supportDomains = instrument.confidenceReasons.find((reason) => typeof reason.supportDomains === 'number')?.supportDomains
+    const opposeDomains = instrument.confidenceReasons.find((reason) => typeof reason.opposeDomains === 'number')?.opposeDomains
     return {
       instrument: instrument.instrument,
       symbol: instrument.priceBasis.symbol,
@@ -110,9 +113,9 @@ export function mapCalls(
       direction30d: h30?.direction ?? 'no-call',
       confidence: instrument.confidence,
       confidenceReasonCodes: instrument.confidenceReasons.map((reason) => reason.code),
-      ...(instrument.confidenceReasons.find((reason) => reason.code === 'missing-domains')?.missingDomains === undefined
-        ? {}
-        : { confidenceMissingDomains: instrument.confidenceReasons.find((reason) => reason.code === 'missing-domains')?.missingDomains }),
+      ...(missingDomains === undefined ? {} : { confidenceMissingDomains: missingDomains }),
+      ...(supportDomains === undefined ? {} : { confidenceSupportDomains: supportDomains }),
+      ...(opposeDomains === undefined ? {} : { confidenceOpposeDomains: opposeDomains }),
       keyLevels: {
         above: instrument.keyLevels.above === null ? null : { price: instrument.keyLevels.above.price, basis: instrument.keyLevels.above.basis, observedAt: instrument.keyLevels.above.observedAt },
         below: instrument.keyLevels.below === null ? null : { price: instrument.keyLevels.below.price, basis: instrument.keyLevels.below.basis, observedAt: instrument.keyLevels.below.observedAt }
@@ -182,6 +185,9 @@ export function mapCharts(
     const mapRange = (series: ChartSeriesShape | undefined) => series === undefined
       ? { state: 'missing' as const, points: [], reasonCode: 'no-series' }
       : { state: mapState(series.state), points: toPoints(series.points), ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }) }
+    const missingDomains = instrument.confidenceReasons.find((reason) => reason.code === 'missing-domains')?.missingDomains
+    const supportDomains = instrument.confidenceReasons.find((reason) => typeof reason.supportDomains === 'number')?.supportDomains
+    const opposeDomains = instrument.confidenceReasons.find((reason) => typeof reason.opposeDomains === 'number')?.opposeDomains
     return {
       instrument: instrument.instrument,
       symbol: instrument.priceBasis.symbol,

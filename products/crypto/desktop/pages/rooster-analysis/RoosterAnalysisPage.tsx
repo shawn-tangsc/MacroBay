@@ -32,6 +32,7 @@ function reasonKey(failureCode: string): string {
     case 'market-data-unavailable': return `${BASE}.state.reasons.marketDataUnavailable`
     case 'incomplete-content': return `${BASE}.state.reasons.incompleteContent`
     case 'internal-error': return `${BASE}.state.reasons.internalError`
+    case 'missed': return `${BASE}.state.missedReason`
     default: return `${BASE}.state.reasons.unknown`
   }
 }
@@ -252,6 +253,16 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
               productTitle={{ key: 'pages.roosterAnalysis.state.notYetTitle', resolve: resolveText }}
               productReason={{ key: 'pages.roosterAnalysis.state.notYetBody', resolve: resolveText }}
             />
+          </section>
+        ) : today.state === 'running' ? (
+          <section className="rooster-panel">
+            <LoadingState label={resolveText(`${BASE}.state.running`)} />
+            <div className="rooster-panel__note">{resolveText(`${BASE}.state.runningAfter`)}</div>
+          </section>
+        ) : today.state === 'retrying' ? (
+          <section className="rooster-panel">
+            <LoadingState label={resolveText(`${BASE}.state.retrying`, { attempt: today.attempt })} />
+            <div className="rooster-panel__note">{resolveText(`${BASE}.state.runningAfter`)}</div>
           </section>
         ) : today.state === 'failed' ? (
           <section className="rooster-panel">

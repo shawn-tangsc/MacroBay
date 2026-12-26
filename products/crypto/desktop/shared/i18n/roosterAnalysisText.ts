@@ -19,7 +19,10 @@ export const roosterAnalysisText = {
       unreadableTitle: '今日定调没读到',
       unreadableBody: '读取失败，内容暂时显示不出来。',
       retry: '重新读取',
+      running: '正在生成今天的 08:00 定调',
+      runningAfter: '已过 08:00，完成后会发布',
       retrying: '正在自动再试（第 {attempt} 次，共 2 次）。',
+      missedReason: '今天没有自动开始',
       reasons: {
         modelNoResponse: '模型没回应',
         marketDataUnavailable: '行情数据读不到',
@@ -211,7 +214,10 @@ export const roosterAnalysisText = {
       unreadableTitle: 'Today’s call could not be read',
       unreadableBody: 'Reading failed, so the content cannot be shown right now.',
       retry: 'Reload',
+      running: 'Generating today’s 08:00 call',
+      runningAfter: 'Past 08:00; it will be published when finished',
       retrying: 'Retrying automatically (attempt {attempt} of 2).',
+      missedReason: 'today’s run never started',
       reasons: {
         modelNoResponse: 'the model did not respond',
         marketDataUnavailable: 'market data could not be read',
