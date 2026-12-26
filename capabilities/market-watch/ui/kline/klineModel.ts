@@ -135,6 +135,77 @@ export const KLINE_DRAWING_TOOL_ORDER = Object.freeze([
   'flag-mark', 'price-label'
 ] as const)
 
+/** 画图弹窗的分组：70 种几何工具全部归入 8 组，不重不漏（用例钉住）。 */
+export const KLINE_DRAWING_GROUPS = Object.freeze([
+  {
+    labelKey: 'drawingGroupLines',
+    kinds: Object.freeze([
+      'horizontal-line', 'horizontal-ray', 'vertical-line', 'cross-line', 'trend-line', 'ray',
+      'extended-line', 'arrow', 'arrow-marker', 'arrow-mark-up', 'arrow-mark-down',
+      'info-line', 'trend-angle', 'price-label', 'flag-mark'
+    ])
+  },
+  {
+    labelKey: 'drawingGroupShapes',
+    kinds: Object.freeze(['rectangle', 'circle', 'ellipse', 'triangle', 'rotated-rectangle', 'sector'])
+  },
+  {
+    labelKey: 'drawingGroupRanges',
+    kinds: Object.freeze([
+      'price-range', 'date-range', 'date-and-price-range',
+      'long-position', 'short-position', 'position-forecast'
+    ])
+  },
+  {
+    labelKey: 'drawingGroupChannels',
+    kinds: Object.freeze([
+      'parallel-channel', 'disjoint-channel', 'flat-top-bottom', 'pitchfork', 'schiff-pitchfork',
+      'modified-schiff-pitchfork', 'inside-pitchfork', 'pitchfan'
+    ])
+  },
+  {
+    labelKey: 'drawingGroupFib',
+    kinds: Object.freeze([
+      'fib-retracement', 'fib-channel', 'fib-time-zone', 'fib-circles', 'fib-spiral',
+      'fib-speed-resistance-fan', 'fib-speed-resistance-arcs', 'fib-wedge',
+      'trend-based-fib-time', 'trend-based-fib-extension'
+    ])
+  },
+  {
+    labelKey: 'drawingGroupGann',
+    kinds: Object.freeze([
+      'gann-fan', 'gann-box', 'gann-square', 'gann-square-fixed', 'cyclic-lines', 'sine-line', 'time-cycles'
+    ])
+  },
+  {
+    labelKey: 'drawingGroupPatterns',
+    kinds: Object.freeze([
+      'abcd-pattern', 'xabcd-pattern', 'cypher-pattern', 'triangle-pattern', 'head-and-shoulders',
+      'three-drives-pattern', 'elliott-impulse', 'elliott-correction', 'elliott-triangle',
+      'elliott-double-combo', 'elliott-triple-combo'
+    ])
+  },
+  {
+    labelKey: 'drawingGroupOther',
+    kinds: Object.freeze([
+      'curve', 'arc', 'double-curve', 'anchored-vwap', 'regression-trend',
+      'anchored-volume-profile', 'fixed-range-volume-profile'
+    ])
+  }
+] as const)
+
+/** 指标弹窗的分类顺序（对应指标库的 8 个 category；值保持库里的英文分类原样）。 */
+export const KLINE_INDICATOR_CATEGORY_ORDER = Object.freeze([
+  'Moving Averages',
+  'Trend',
+  'Channels & Bands',
+  'Volatility',
+  'Momentum',
+  'Oscillators',
+  'Volume',
+  'Candlestick Patterns'
+] as const)
+
 export type KlineDrawingKind = string
 
 export type KlineDrawingAnchor = Readonly<{ timeMs: number; price: string }>

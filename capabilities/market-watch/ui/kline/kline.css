@@ -109,6 +109,7 @@
 .mi-kline__entry:disabled { color: var(--muted); cursor: not-allowed; }
 
 .mi-kline__primary,
+.mi-kline__secondary,
 .mi-kline__danger {
   height: 28px;
   padding: 0 12px;
@@ -124,11 +125,14 @@
 .mi-kline__primary { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
 .mi-kline__danger { color: var(--danger); }
 .mi-kline__primary:hover:not(:disabled),
+.mi-kline__secondary:hover:not(:disabled),
 .mi-kline__danger:hover:not(:disabled) { background: var(--surface-soft); }
 .mi-kline__primary:hover:not(:disabled) { color: var(--text); }
 .mi-kline__primary:disabled,
+.mi-kline__secondary:disabled,
 .mi-kline__danger:disabled { color: var(--muted); border-color: var(--border); background: transparent; cursor: not-allowed; }
 .mi-kline__primary:focus-visible,
+.mi-kline__secondary:focus-visible,
 .mi-kline__danger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ── 图表区：价格、成交量、副图指标各一张卡 ── */
@@ -224,20 +228,56 @@
 
 .mi-kline__library-error { padding: 4px 10px 8px; }
 
-/* ── 指标选择弹窗：搜索 + 分类 + 勾选列表，不在工具栏铺开 ── */
+/* ── 指标 / 画图选择弹窗：左边分类，右边该分类的条目 ── */
 .mi-kline-picker {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
+  height: 360px;
+  max-height: 60vh;
 }
-.mi-kline-picker__filters {
+.mi-kline-picker__nav {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 132px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
 }
-.mi-kline-picker__search,
-.mi-kline-picker__category {
+.mi-kline-picker__nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mi-kline-picker__nav-item:hover { background: var(--surface-soft); }
+.mi-kline-picker__nav-item[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-soft); }
+.mi-kline-picker__nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mi-kline-picker__nav-count { flex: none; color: var(--muted); }
+.mi-kline-picker__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.mi-kline-picker__search {
+  width: 100%;
   height: 26px;
   box-sizing: border-box;
   padding: 0 8px;
@@ -249,12 +289,18 @@
   font-size: var(--font-meta);
   line-height: var(--line-meta);
 }
-.mi-kline-picker__search { flex: 1 1 auto; min-width: 0; }
-.mi-kline-picker__category { flex: 0 0 auto; }
-.mi-kline-picker__search:focus-visible,
-.mi-kline-picker__category:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.mi-kline-picker__section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.mi-kline-picker__section-title {
+.mi-kline-picker__search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mi-kline-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.mi-kline-picker__group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mi-kline-picker__group-title {
   margin: 0;
   font-size: var(--font-meta);
   line-height: var(--line-meta);
@@ -264,8 +310,6 @@
 .mi-kline-picker__rows {
   display: flex;
   flex-direction: column;
-  max-height: 300px;
-  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 4px;
 }
@@ -284,14 +328,18 @@
 .mi-kline-picker__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-kline-picker__code { flex: none; color: var(--muted); }
 .mi-kline-picker__empty { margin: 0; padding: 8px; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); }
-/* ── 画图工具弹窗：70 种纯几何画线 + 选择/平移 + 删除选中 ── */
-.mi-kline-drawing-picker { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mi-kline-drawing-picker__panel-title {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
 .mi-kline-drawing-picker__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-  max-height: 360px;
-  overflow-y: auto;
+  align-content: start;
 }
 .mi-kline-drawing-picker__footer { display: flex; justify-content: flex-end; gap: 8px; }
 .mi-kline__drawing-option {

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   Activity,
   ArrowDownRight,
@@ -35,7 +36,7 @@ import type { ReactElement } from 'react'
 import { Modal } from '@platform/ui/components/modal'
 
 import { useMarketKlineTextKey } from '../../i18n/klineText'
-import { drawingKindLabel, KLINE_DRAWING_TOOL_ORDER } from './klineModel'
+import { drawingKindLabel, KLINE_DRAWING_GROUPS } from './klineModel'
 
 const TOOL_ICONS: Readonly<Record<string, LucideIcon>> = Object.freeze({
   'horizontal-line': Minus,
@@ -64,9 +65,9 @@ const TOOL_ICONS: Readonly<Record<string, LucideIcon>> = Object.freeze({
   'fib-speed-resistance-arcs': Radar,
   'fib-spiral': Spline,
   'trend-based-fib-time': Clock,
-  'sector': Shapes,
+  sector: Shapes,
   'fib-wedge': GitBranch,
-  'pitchfan': GitBranch,
+  pitchfan: GitBranch,
   'cyclic-lines': Waves,
   'sine-line': Waves,
   'time-cycles': Clock,
@@ -120,9 +121,11 @@ export type KlineDrawingPickerProps = Readonly<{
   onClose: () => void
 }>
 
-/** 工具栏「画图」入口的弹窗：70 种纯几何画线 + 选择/平移 + 删除选中。 */
+/** 工具栏「画图」入口的弹窗：左边分类、右边该分类下的工具；70 种几何画线 + 选择/平移 + 删除选中。 */
 export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement {
   const resolve = useMarketKlineTextKey()
+  const [activeGroupKey, setActiveGroupKey] = useState<string>(KLINE_DRAWING_GROUPS[0].labelKey)
+  const activeGroup = KLINE_DRAWING_GROUPS.find(group => group.labelKey === activeGroupKey) ?? KLINE_DRAWING_GROUPS[0]
   const choose = (tool: string | null): void => {
     props.onTool(tool)
     props.onClose()
@@ -136,6 +139,14 @@ export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement
       resolveText={resolve}
       footer={(
         <div className="mi-kline-drawing-picker__footer">
+          <button
+            type="button"
+            className="mi-kline__secondary"
+            disabled={!props.chartReady}
+            onClick={() => choose(null)}
+          >
+            {resolve('toolCursor')}
+          </button>
           <button
             type="button"
             className="mi-kline__danger"
@@ -153,36 +164,49 @@ export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement
         </div>
       )}
     >
-      <div className="mi-kline-drawing-picker" data-test="kline-drawing-picker">
-        <div className="mi-kline-drawing-picker__grid" role="group" aria-label={resolve('toolGroupAria')}>
-          <button
-            type="button"
-            className="mi-kline__drawing-option"
-            data-test="kline-drawing-option-cursor"
-            aria-pressed={props.tool === null}
-            disabled={!props.chartReady}
-            onClick={() => choose(null)}
-          >
-            <MousePointer2 size={14} aria-hidden="true" />
-            <span>{resolve('toolCursor')}</span>
-          </button>
-          {KLINE_DRAWING_TOOL_ORDER.map(kind => {
-            const Icon = TOOL_ICONS[kind] ?? Ruler
-            return (
-              <button
-                key={kind}
-                type="button"
-                className="mi-kline__drawing-option"
-                data-test={`kline-drawing-option-${kind}`}
-                aria-pressed={props.tool === kind}
-                disabled={!props.chartReady}
-                onClick={() => choose(kind)}
-              >
-                <Icon size={14} aria-hidden="true" />
-                <span>{drawingKindLabel(kind, resolve)}</span>
-              </button>
-            )
-          })}
+      <div className="mi-kline-picker mi-kline-drawing-picker" data-test="kline-drawing-picker">
+        <nav className="mi-kline-picker__nav" aria-label={resolve('toolGroupAria')}>
+          {KLINE_DRAWING_GROUPS.map(group => (
+            <button
+              key={group.labelKey}
+              type="button"
+              className="mi-kline-picker__nav-item"
+              data-test={`kline-drawing-category-${group.labelKey}`}
+              aria-pressed={activeGroupKey === group.labelKey}
+              onClick={() => setActiveGroupKey(group.labelKey)}
+            >
+              <span>{resolve(group.labelKey)}</span>
+              <span className="mi-kline-picker__nav-count">{group.kinds.length}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="mi-kline-picker__panel">
+          <h4 className="mi-kline-drawing-picker__panel-title">{resolve(activeGroup.labelKey)}</h4>
+          <div className="mi-kline-picker__list">
+            <div
+              className="mi-kline-drawing-picker__grid"
+              role="group"
+              aria-label={resolve(activeGroup.labelKey)}
+            >
+              {activeGroup.kinds.map(kind => {
+                const Icon = TOOL_ICONS[kind] ?? Ruler
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    className="mi-kline__drawing-option"
+                    data-test={`kline-drawing-option-${kind}`}
+                    aria-pressed={props.tool === kind}
+                    disabled={!props.chartReady}
+                    onClick={() => choose(kind)}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{drawingKindLabel(kind, resolve)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </Modal>
