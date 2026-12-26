@@ -25,6 +25,7 @@ import { computeLibraryIndicators } from './klineLibraryIndicators'
 import {
   KLINE_INDICATORS,
   chartBarsOf,
+  followVisibleRange,
   visibleBarsForWidth,
   type KlineBarValues,
   type KlineFormingBar,
@@ -73,6 +74,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
   const applyingCrosshairRef = useRef(false)
   const crosshairTargetsRef = useRef(new Map<string, CrosshairTarget>())
   const followRef = useRef(true)
+  const rightMarginRef = useRef(30)
   const barCountRef = useRef(0)
   const [width, setWidth] = useState(0)
   const [chartVersion, setChartVersion] = useState(0)
@@ -176,7 +178,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
     const handler = (range: LogicalRange | null): void => {
       if (applyingRef.current || range === null) return
       rangeRef.current = range
-      followRef.current = range.to >= barCountRef.current - 1.5
+      followRef.current = range.to >= barCountRef.current - 1 + rightMarginRef.current - 1.5
       applyingRef.current = true
       for (const [otherKey, entry] of entriesRef.current) {
         if (otherKey === key) continue
@@ -235,9 +237,11 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
   useEffect(() => {
     if (entriesRef.current.size === 0 || chartBars.length === 0) return
     if (followRef.current) {
+      const next = followVisibleRange(chartBars.length, visibleBars)
+      rightMarginRef.current = next.rightMarginBars
       rangeRef.current = {
-        from: Math.max(0, chartBars.length - visibleBars) as Logical,
-        to: chartBars.length as Logical
+        from: next.from as Logical,
+        to: next.to as Logical
       }
     }
     if (rangeRef.current !== null) applyRangeToAll(rangeRef.current)

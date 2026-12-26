@@ -38,6 +38,28 @@ export function visibleBarsForWidth(width: number, fallback = 120): number {
   return Math.max(40, Math.min(300, Math.floor(width / 8)))
 }
 
+/** 默认跟随最新一根时，最新柱右侧留出的空白占可视宽度比例。 */
+export const KLINE_RIGHT_GAP_RATIO = 0.2
+
+/**
+ * 跟随最新柱时的逻辑区间：可视宽度内约 80% 是 K 线、20% 是右侧留白。
+ * 返回值与 lightweight-charts 的 Logical 位置对应（最后一张柱在 barCount - 1）。
+ */
+export function followVisibleRange(
+  barCount: number,
+  visibleBars: number,
+  rightGapRatio: number = KLINE_RIGHT_GAP_RATIO
+): Readonly<{ from: number; to: number; rightMarginBars: number }> {
+  const bars = Math.max(1, Math.floor(visibleBars))
+  const ratio = Math.max(0, Math.min(0.8, rightGapRatio))
+  const rightMarginBars = Math.max(1, Math.round(bars * ratio / (1 - ratio)))
+  return {
+    from: Math.max(0, barCount - bars),
+    to: barCount - 1 + rightMarginBars,
+    rightMarginBars
+  }
+}
+
 export type KlineLanguage = 'zh-CN' | 'en-US'
 
 export function intervalMsOf(interval: KlineInterval): number {

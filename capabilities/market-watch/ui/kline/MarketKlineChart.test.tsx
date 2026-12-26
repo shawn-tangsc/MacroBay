@@ -10,7 +10,8 @@ import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel
 
 const chartCalls = vi.hoisted(() => ({
   charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }>,
-  primitives: [] as unknown[]
+  primitives: [] as unknown[],
+  ranges: [] as Array<{ from: number; to: number }>
 }))
 const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
@@ -44,7 +45,7 @@ vi.mock('lightweight-charts', () => {
         timeScale: () => ({
           subscribeVisibleLogicalRangeChange: () => undefined,
           unsubscribeVisibleLogicalRangeChange: () => undefined,
-          setVisibleLogicalRange: () => undefined,
+          setVisibleLogicalRange: (range: { from: number; to: number }) => { chartCalls.ranges.push(range) },
           applyOptions: () => undefined
         }),
         subscribeCrosshairMove: () => undefined,
@@ -110,6 +111,7 @@ afterEach(async () => {
   document.body.replaceChildren()
   chartCalls.charts.length = 0
   chartCalls.primitives.length = 0
+  chartCalls.ranges.length = 0
   libraryRenderCalls.items.length = 0
 })
 
@@ -144,6 +146,7 @@ describe('K 线图表组件接线', () => {
     expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
     expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(4) // MA5/10 + 量图 MAVOL5/10
     expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(1)
+    expect(chartCalls.ranges.at(-1)).toEqual({ from: 0, to: 69 })
   })
 
   it('打开 BOLL / MACD：主图多三条线，并多一张 MACD 卡', async () => {

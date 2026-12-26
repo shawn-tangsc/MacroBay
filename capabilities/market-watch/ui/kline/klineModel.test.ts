@@ -4,6 +4,7 @@ import { unavailableKlineResult as unavailableResult, type UserDrawing } from '.
 import {
   chartBarsOf,
   diffUserDrawings,
+  followVisibleRange,
   hasGaps,
   klineQueryInput,
   klineQueryWindow,
@@ -104,6 +105,18 @@ describe('K-line UI 模型', () => {
     expect(visibleBarsForWidth(320)).toBe(40)
     expect(visibleBarsForWidth(960)).toBe(120)
     expect(visibleBarsForWidth(4000)).toBe(300)
+  })
+
+  it('默认跟随最新柱时右侧留约 20% 空白，不贴右边界', () => {
+    const range = followVisibleRange(1500, 120)
+    expect(range.rightMarginBars).toBe(30)
+    expect(range.from).toBe(1380)
+    expect(range.to).toBe(1529)
+    const barsWidth = 1500 - range.from
+    const totalWidth = range.to - range.from
+    expect(barsWidth / totalWidth).toBeGreaterThan(0.79)
+    expect(barsWidth / totalWidth).toBeLessThan(0.81)
+    expect(followVisibleRange(40, 80).from).toBe(0)
   })
 
   it('实时未收盘那根接在已收盘序列末尾且打上 forming 标，不覆盖已收盘', () => {
