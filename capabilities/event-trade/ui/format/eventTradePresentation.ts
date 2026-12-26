@@ -50,9 +50,18 @@ const LEVEL_REF_LABEL: Readonly<Record<string, string>> = {
 
 export function stopConditionLine(condition: TradeCondition, kind?: EventTradeInstrumentKind): string {
   if (condition.kind === 'price') {
-    const side = condition.comparator === 'above' ? '高于' : '低于'
     const fallbackKind: EventTradeInstrumentKind = condition.instrument === 'btc' || condition.instrument === 'eth' ? 'crypto-spot' : 'us-equity'
-    return `${instrumentLabel(condition.instrument, kind ?? fallbackKind)} 价格${side}${LEVEL_REF_LABEL[condition.levelRef] ?? condition.levelRef}（60 分钟窗口）`
+    const label = instrumentLabel(condition.instrument, kind ?? fallbackKind)
+    const level = LEVEL_REF_LABEL[condition.levelRef] ?? condition.levelRef
+    const confirmation = condition.confirmation ?? 'quote'
+    if (confirmation === '1h-close') {
+      return `${label} 1 小时收在${level}${condition.comparator === 'above' ? '以上' : '以下'}（60 分钟窗口）`
+    }
+    if (confirmation === 'utc-day-close') {
+      return `${label} UTC 日线收在${level}${condition.comparator === 'above' ? '以上' : '以下'}（60 分钟窗口）`
+    }
+    const side = condition.comparator === 'above' ? '高于' : '低于'
+    return `${label} 价格${side}${level}（60 分钟窗口）`
   }
   if (condition.kind === 'reading-level') {
     return `${condition.reading} ${condition.comparator === 'above' ? '高于' : '低于'} ${condition.level}（60 分钟窗口）`
