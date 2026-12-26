@@ -1,11 +1,9 @@
-import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import type { JobRuntime } from '@platform/jobs'
 import {
   buildSourceCoverage,
-  contentAddressedPayloadPolicy,
   createIntelligenceCredentialJsonStorage,
   createIntelligenceCredentialStore,
   createIntelligenceFetchText,
@@ -18,18 +16,12 @@ import {
   createIntelligenceTranslationService,
   enqueueIntelligencePipelineJobs,
   createProfileJsonStorage,
-  createRawRecordJsonStorage,
-  createRawRecordStore,
   createSourceProfileStore,
   executeIntelligenceFetchTarget,
-  readPayload as readContentAddressedPayload,
   readIntelligenceRuntimeStateHistorySync,
   readIntelligenceRuntimeStateSync,
   probeSourceConnection,
   projectJobRegistration,
-  readRawRecordSnapshotSync,
-  resolvePayloadDirectory,
-  writeVerifiedPayload,
   type IntelligencePipelineBindings,
   type IntelligenceSourcesService,
   type SourceProfileStore
@@ -84,6 +76,7 @@ import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
 import { buildAssessmentFromImpacts, buildNeutralAssessment } from '../judgement/buildAssessmentFromImpacts'
 import type { IntelligenceSelfRuntime } from './intelligenceSelfRuntimeTypes'
 export type { IntelligenceSelfRuntime } from './intelligenceSelfRuntimeTypes'
+import { createSelfRuntimeRawRecordStore } from './selfRuntimeRawRecords'
 import {
   DEFAULT_AGGREGATE_SCOPES,
   buildSentimentSignalFromAssessment,
@@ -130,40 +123,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     sourceCatalogReader,
     sourceItemReader
   )
-  const rawRecordStorage = createRawRecordJsonStorage(join(dataDir, 'intelligence-raw-records.json'))
-  const payloadDirectory = resolvePayloadDirectory('generic-intelligence', dataDir)
-  if (payloadDirectory !== undefined) {
-    try { mkdirSync(payloadDirectory, { recursive: true }) } catch { /* payload externalization is best-effort */ }
-  }
-  const rawRecordStore = createRawRecordStore({
-    storage: rawRecordStorage,
-    snapshot: readRawRecordSnapshotSync(join(dataDir, 'intelligence-raw-records.json')),
-    ...(payloadDirectory === undefined ? {} : { payloadDirectory, writeVerifiedPayload }),
-    ...(payloadDirectory === undefined ? {} : {
-      readPayload: ({ fileRef, expectedHash }: Readonly<{ fileRef: string; expectedHash?: string }>) => {
-        const read = readContentAddressedPayload({
-          directory: payloadDirectory,
-          fileRef,
-          ...(expectedHash === undefined ? {} : { expectedHash })
-        })
-        return read.state === 'found' ? { state: 'found' as const, body: read.body } : read
-      }
-    }),
-    ...(payloadDirectory === undefined ? {} : {
-      deletePayload: (fileRef: string) => {
-        try {
-          const target = join(payloadDirectory, fileRef)
-          const bytes = statSync(target).size
-          unlinkSync(target)
-          return bytes
-        } catch { return undefined }
-      },
-      listPayloadFiles: () => {
-        try { return readdirSync(payloadDirectory).filter((name) => contentAddressedPayloadPolicy.filePattern.test(name)) }
-        catch { return undefined }
-      }
-    })
-  })
+  const rawRecordStore = createSelfRuntimeRawRecordStore(dataDir)
   // 博主帖「信息价值」判定库（r55 §十二）+ feed 读口：打不开时 feed 报 unavailable。
   const { valueStore: bloggerValueStore, metricsStore: bloggerMetricsStore, readBloggerFeed } = createBloggerRuntime({
     dataDir,

@@ -1,11 +1,19 @@
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
-import { MARKET_ANALYSIS_CONTRACT_POLICY, type EventGroup } from '@capabilities/briefing/browser'
-import type { CrossAssetRange, CrossAssetSnapshot, MarketDivergenceResult } from '@capabilities/market-watch/browser'
-import type { FundingDomainQueryService } from '@capabilities/derivatives'
-import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 import type { SentimentLegService } from '@capabilities/sentiment'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import {
+  fundingOf,
+  repositoryOf,
+  sentimentOf,
+  UNAVAILABLE_CAPITAL,
+  type DerivativesReadPort,
+  type EventWatchReadPort,
+  type FundsLedgerReadPort,
+  type MacroResearchReadPort,
+  type MarketWatchReadPort
+} from './intelligenceRuntimeReadAdapters'
 
 import type {
   IntelligenceNewsReadPorts,
@@ -90,33 +98,6 @@ export type IntelligenceRuntimeTestInput = Readonly<{
   ipcServices?: IntelligenceIpcServicePorts
 }>
 
-type MarketWatchReadPort = Readonly<{
-  queryCrossAssetSnapshot?: (input: Readonly<{
-    range: CrossAssetRange
-    asOf: string
-    knowledgeAt: string
-  }>) => Promise<CrossAssetSnapshot | undefined>
-  getCrossAssetQueryFailure?: () => string | null
-  queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
-}>
-type DerivativesReadPort = Readonly<{ funding?: FundingDomainQueryService }> & Partial<FundingDomainQueryService>
-type FundsLedgerReadPort = Readonly<{ queryCapitalConditionsSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult> }>
-type EventWatchReadPort = Readonly<{
-  queryMarketCalendarMonth?: IntelligenceNewsReadPorts['queryMarketCalendarMonth']
-  /** 丑牛发布级读口（跨源同题候选）：走 event-watch 公开读口透传，不读内部表、不反向依赖。 */
-  queryMacroReleases?: IntelligenceNewsReadPorts['queryMacroReleases']
-}>
-type MacroResearchReadPort = Readonly<{ projectMacroDomain?: IntelligenceNewsReadPorts['macroDomain'] }>
-
-const UNAVAILABLE_FUNDING: FundingDomainQueryService = Object.freeze({
-  queryFundingRateHistory: async () => ({ state: 'unavailable' as const, failureCode: 'funding-rate-history-query-unavailable' as const }),
-  queryOpenInterestHistory: async () => ({ state: 'unavailable' as const, failureCode: 'open-interest-history-query-unavailable' as const }),
-  hasFuturesCrowding: () => false
-})
-const UNAVAILABLE_CAPITAL: CapitalConditionsSnapshotResult = Object.freeze({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
-const UNAVAILABLE_SENTIMENT: SentimentLegService = Object.freeze({
-  queryFearGreedSnapshot: async () => ({ state: 'unavailable' as const, failureCode: 'fear-greed-query-unavailable' as const })
-})
 
 let configuredPorts: IntelligenceRuntimePorts | undefined
 let configuredSelf: IntelligenceSelfRuntime | undefined
@@ -438,36 +419,6 @@ export function configuredNewsRetentionStore(): Pick<NewsSentimentStore, 'purgeB
   return testInput?.newsStore?.() ?? configuredSelf?.newsStore()
 }
 
-function fundingOf(port: DerivativesReadPort | undefined): FundingDomainQueryService {
-  if (port?.funding !== undefined) return port.funding
-  if (typeof port?.queryFundingRateHistory === 'function' && typeof port?.queryOpenInterestHistory === 'function') {
-    return port as FundingDomainQueryService
-  }
-  return UNAVAILABLE_FUNDING
-}
-
-function sentimentOf(port: Partial<SentimentLegService> | undefined): SentimentLegService {
-  if (port?.queryFearGreedSnapshot === undefined) return UNAVAILABLE_SENTIMENT
-  return {
-    queryFearGreedSnapshot: port.queryFearGreedSnapshot,
-    ...(port.querySentimentOptionsCard === undefined ? {} : { querySentimentOptionsCard: port.querySentimentOptionsCard })
-  }
-}
-
-function repositoryOf(
-  repository: CapabilityRuntimePorts['analysisRepository'] | undefined
-): IntelligenceNewsReadPorts['repository'] | undefined {
-  if (repository === undefined) return undefined
-  return {
-    getEventGroup: (eventGroupId) => repository.getEventGroup(eventGroupId) as unknown as EventGroup | undefined,
-    listRuns: () => repository.listRuns?.() ?? [],
-    listSnapshots: (eventGroupId) => repository.listSnapshots?.(eventGroupId) ?? [],
-    triggeredItemIdOf: (run) => (run as Readonly<{ triggeredItemId?: string }>).triggeredItemId,
-    // 延迟代理：configure 期属性读取会抛 analysis-repository-unavailable，改成调用时现取。
-    get triggerOf() { return repository.triggerOf },
-    get latestNewsSentimentByStoryKey() { return repository.latestNewsSentimentByStoryKey }
-  }
-}
 
 export function configuredIntelligenceRuntime(): IntelligenceResolvedRuntime | undefined {
   const ports = configuredPorts ?? testInput?.ports
