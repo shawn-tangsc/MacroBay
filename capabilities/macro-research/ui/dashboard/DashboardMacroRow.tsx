@@ -21,10 +21,11 @@ type DashboardText = Readonly<{ policyPath: PolicyPathCardText & ClockPolicyPath
  * 这一排没有左右内距，间距只有 8。
  *
  * 两块读**同一次**读数：都由宿主传下来的那一个 `PolicyPathReading` 驱动，同一个 `asOf`。
+ * 旧「关键指标 · 预期变化」抽屉已删除（用户 2026-12-26）；时钟卡右上角那个日历入口也一并删掉。
  */
 export function DashboardMacroRow({
   locale, text, now, events, facts, reading, policyUnavailable, reloadPolicy,
-  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, pending = false, readCalendarMonth
+  probability, fed, onConfigureSources, onManageSource, resolveKey, pending = false, readCalendarMonth
 }: Readonly<{
   locale: 'zh-CN' | 'en-US'
   text: DashboardText
@@ -39,7 +40,6 @@ export function DashboardMacroRow({
   fed: CellReadDecision
   onConfigureSources: () => void
   onManageSource: Parameters<typeof ClockCardSlot>[0]['onManageSource']
-  onOpenDrawer: () => void
   resolveKey: (key: string) => string
   /** 第一次读数还没回来：两块都先不画结论，也不说「读不到」。 */
   pending?: boolean
@@ -63,8 +63,9 @@ export function DashboardMacroRow({
       fed={fed}
       onConfigureSources={onConfigureSources}
       onManageSource={onManageSource}
-      onOpenDrawer={onOpenDrawer}
+      onOpenDrawer={() => undefined}
       resolveKey={resolveKey}
+      hideCalendarAction
       {...(readCalendarMonth === undefined ? {} : { readCalendarMonth })} />
     <ExpectationPanel
       pending={pending}

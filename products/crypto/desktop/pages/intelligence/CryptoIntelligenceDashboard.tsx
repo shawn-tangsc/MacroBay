@@ -72,8 +72,6 @@ import {
 import { usePolicyDrawerOverlay } from './usePolicyDrawerOverlay'
 import { createPortal } from 'react-dom'
 
-import { MacroIndicatorDrawer } from '@capabilities/macro-research/ui'
-import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { useCurveReleaseEvents, useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
 import { DashboardMacroRow, useMacroIndicatorFacts } from '@capabilities/macro-research/ui'
 import { SentimentOptionsCard, intelligenceSentimentOptionsCardClient, useDashboardSentimentOptionsCard, type IntelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
@@ -276,10 +274,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
    */
   const clockFacts = cardFactsView?.state === 'available' ? cardFactsView.facts : []
   const policyDrawer = usePolicyDrawerOverlay()
-  // 关键指标 · 预期变化：曲线、政策卡与三张简化卡都读真数据。
-  const [indicatorDrawerOpen, setIndicatorDrawerOpen] = useState(false)
   // 这三层是本层开的：任一开着就报给布局（圆钮压在上面就是第二层入口）。
-  const dashboardModalOpen = settingsHubOpen === true || indicatorDrawerOpen || policyDrawer.open || portfolioDrawerOpen
+  const dashboardModalOpen = settingsHubOpen === true || policyDrawer.open || portfolioDrawerOpen
   useEffect(() => { onModalLayerChange?.(dashboardModalOpen) }, [dashboardModalOpen, onModalLayerChange])
   // 曲线事件标注的输入：只用页面原有的那个日历读（按月、按 asOf），不新开取数通道。
   const curveReleaseEvents = useCurveReleaseEvents({
@@ -385,7 +381,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         fed={policyFed}
         onConfigureSources={onConfigureSources}
         onManageSource={onManageSource}
-        onOpenDrawer={() => setIndicatorDrawerOpen(true)}
         resolveKey={resolveProductKey}
         {...(readCalendarMonth === undefined ? {} : { readCalendarMonth })} />
       {/* 国债收益率紧跟利率路径（用户 2026-11-27）：两张卡是一条链，中间不隔跨市场观察；
@@ -425,13 +420,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         return policySlot ? createPortal(conclusionMount, policySlot) : conclusionMount
       })() : null}
       {policyDrawer.open && policyPath?.state === 'available' ? <PolicyPathTextProvider resolveText={resolveProductKey}><PolicyPathDrawer reading={policyPath.reading} text={text.policyPath} onClose={policyDrawer.close} returnFocusTo={policyDrawer.trigger} /></PolicyPathTextProvider> : null}
-      {/* 关键指标抽屉：只剩曲线与政策卡。三张核心指标卡已随丑牛工作台迁出。 */}
-      {<MacroIndicatorDrawer open={indicatorDrawerOpen} locale={locale} policyText={text.policyPath} slots={macroIndicatorDrawerSlots}
-        {...(policyPath?.state === 'available' ? { policyReading: policyPath.reading } : {})}
-        onRetryPolicy={policyPathRead.reload}
-        releaseEvents={curveReleaseEvents}
-        onOpenPolicyDetail={policyDrawer.openFrom}
-        onClose={() => setIndicatorDrawerOpen(false)} />}
       {/* 恐惧与防跌溢价：整行一条带，落在「同一起点收益率」之后、资金面之前（界面定稿落法 A）。
           卡里左半就是原来资金面带里那副仪表：读口、组件、锚点都只此一份。 */}
       <div className="mi-crypto-dashboard__defensive-premium-row">

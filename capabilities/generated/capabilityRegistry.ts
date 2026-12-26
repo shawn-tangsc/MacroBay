@@ -631,7 +631,6 @@ export const capabilityRegistry = [
         { "id": "policy-path-card", "component": "./ui/policy-path/PolicyPathCard" }
       ],
       "surfaces": [
-        { "id": "macro-indicator-drawer", "kind": "drawer", "primary": true },
         {
           "id": "policy-path-drawer",
           "kind": "drawer",

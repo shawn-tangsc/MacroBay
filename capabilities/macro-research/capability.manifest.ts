@@ -164,9 +164,8 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
     Object.freeze({ id: 'macro-indicator-cards', component: './ui/macro-indicator/IndicatorCards' }),
     Object.freeze({ id: 'policy-path-card', component: './ui/policy-path/PolicyPathCard' })
   ]),
-  /** 抽屉面：关键指标·预期变化抽屉（主入口）与利率路径抽屉（正文由产品挂载为 slot；本包提供组件）。 */
+  /** 抽屉面：只保留利率路径抽屉（正文由产品挂载为 slot；本包提供组件）。 */
   surfaces: Object.freeze([
-    Object.freeze({ id: 'macro-indicator-drawer', kind: 'drawer' as const, primary: true }),
     Object.freeze({
       id: 'policy-path-drawer',
       kind: 'drawer' as const,

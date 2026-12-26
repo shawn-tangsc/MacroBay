@@ -20,23 +20,17 @@ export * from './policy-path/policyPathSettlementText'
 export * from './policy-path/usePolicyPathReading'
 export * from './macro-indicator/types'
 export * from './macro-indicator/IndicatorCards'
-/* indicatorCardCopy 与 macroIndicatorCardCopy 各有一份 CardWhy；公开入口只转出 macroIndicatorCardCopy 的那份（MacroIndicatorDrawer 用它），indicatorCardCopy 其余具名转出。 */
+/* indicatorCardCopy 与 macroIndicatorCardCopy 各有一份 CardWhy；公开入口只转出 macroIndicatorCardCopy 的那份，indicatorCardCopy 其余具名转出。 */
 export { stateLine, chipText, publishedTag, updatedTag, countdownTag, formatValue, stamp, sourceLine, sourceLabelOf } from './macro-indicator/indicatorCardCopy'
 export * from './macro-indicator/indicatorCellNotes'
 export * from './macro-indicator/releaseCountdown'
 export * from './macro-indicator/macroIndicatorCardCopy'
-export * from './macro-indicator/macroIndicatorDrawerMeasure'
 export * from './macro-indicator/macroIndicatorMinicalText'
 export * from './macro-indicator/macroDrawerActionsCopy'
-export * from './macro-indicator/MacroDrawerActions'
 export * from './macro-indicator/useMacroIndicatorFacts'
 export * from './dashboard/DashboardMacroRow'
-export { useDrawerPlotMeasure } from './macro-indicator/useDrawerPlotMeasure'
 
 export * from './macro-indicator/macroIndicatorDrawerText'
-export * from './macro-indicator/MacroIndicatorDrawer'
-
-export * from './macro-indicator/MacroIndicatorDrawerSlots'
 
 export * from './ust-curve/UstCurveChart'
 export * from './ust-curve/UstYieldCurveCard'

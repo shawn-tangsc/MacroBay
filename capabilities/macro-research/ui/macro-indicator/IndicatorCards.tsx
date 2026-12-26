@@ -9,6 +9,7 @@ import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilitie
 import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 // 「刚发布」的窗口只有一处定义（时钟环过去区那 3 天）：卡片这里读同一个常量，不另写一个 3。
 import { clockCardGeometry, clockDayGap } from '@capabilities/event-watch/ui'
+import './macroIndicatorDrawer.css'
 import { cellNoteFor, type CellNoteState } from './indicatorCellNotes'
 import type { IndicatorCardsCalendarText, MacroIndicatorCardsText } from './types'
 import { releaseCountdownFor } from './releaseCountdown'
