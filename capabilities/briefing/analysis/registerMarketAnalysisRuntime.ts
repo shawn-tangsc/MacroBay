@@ -57,7 +57,8 @@ import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
 import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
-import { DAILY_MACRO_ANALYSIS_JOB, macroReadingChanged, macroReadingChangeFacts, startScheduledDailyMacro } from '@capabilities/macro-research'
+import { DAILY_MACRO_ANALYSIS_JOB, startScheduledDailyMacro } from '@capabilities/macro-research'
+import { createDailyMacroHasChange } from './dailyMacroChangeGate'
 import { createSignalAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import type { SignalAnalysisService as PlatformSignalAnalysisService } from '@platform/ai/analysis-run/run/signalAnalysisRequest'
 export type MarketAnalysisRuntime = Readonly<{
@@ -334,27 +335,12 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       }),
     log: (message, metadata) => jobLog?.({ level: 'info', message, metadata }) ?? Promise.resolve()
   })
-  const dailyMacroHasChange = async (): Promise<boolean> => {
-    try {
-      const nowIso = now()
-      const last = repository.listRuns()
-        .filter(run => run.moduleId === 'ust-rates' && run.status === 'succeeded' && !run.triggerKey.startsWith('event-trade.'))
-        .slice()
-        .sort((left, right) =>
-          (right.completedAt ?? right.queuedAt).localeCompare(left.completedAt ?? left.queuedAt))[0]
-      if (last === undefined) return true
-      const snapshot = (repository as unknown as Readonly<{
-        getSnapshot?: (id: string) => Readonly<{ facts?: readonly Readonly<{ metric?: unknown; subject?: unknown; value?: unknown }>[] }> | undefined
-      }>).getSnapshot?.(last.snapshotId)
-      if (snapshot?.facts === undefined) return true
-      const rates = input.publicQueryService.queryMacroRatesSnapshot()
-      const policy = await input.publicQueryService.queryPolicyPath({ asOf: nowIso })
-      const current = macroReadingChangeFacts({ asOf: nowIso, ratesSnapshot: rates, policyRead: policy })
-      return macroReadingChanged(snapshot.facts, current)
-    } catch {
-      return false
-    }
-  }
+  const dailyMacroHasChange = createDailyMacroHasChange({
+    repository,
+    queryMacroRatesSnapshot: () => input.publicQueryService.queryMacroRatesSnapshot(),
+    queryPolicyPath: query => input.publicQueryService.queryPolicyPath(query),
+    now
+  })
   const analysisJobs = registerAnalysisRunJobs(input.jobRuntime, {
     runDailyMacro: () => startScheduledDailyMacro({
       repository,
