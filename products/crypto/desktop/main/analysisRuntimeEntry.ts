@@ -14,7 +14,8 @@ import {
   newsAnalysisBaselinePolicy
 } from '@capabilities/intelligence'
 
-import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from '@capabilities/briefing'
+import { agentRoles, analysisRoleForTrigger, registerMarketAnalysisRuntime, type AnalysisRun, type AnalysisSummary, type MarketAnalysisRuntime } from '@capabilities/briefing'
+import { submitInternalCandidate } from '@capabilities/we-media'
 import { analysisModelVocabulary } from '../../catalogs/analysisModelVocabulary'
 import { marketAnalysisInitialRequestIdentity } from '../../catalogs/analysisRunRequestIdentity'
 import { marketAnalysisSignalWiring } from '../../catalogs/analysisSignalPolicy'
@@ -45,6 +46,41 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
   }
   // 平台分析诊断日志（旧 intelligenceModuleRuntimes 同一处接线；新闻三轮/推送诊断都从这里出）。
   setAnalysisDiagnosticLog(ports.log)
+  /**
+   * §9.45：分析成功带 postCard 时投观点池（product assembly 接线，只消费平台钩子）。
+   * 署名/providerId 统一取角色表（PRD v72：title 作 sourceLabel/providerLabel，agentId 作 providerId）。
+   * 写入失败只记日志，钩子由运行时段捕获，不改分析成功。
+   */
+  const recordAnalysisPostCard = ({ run, summary }: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>): void => {
+    const card = summary.postCard
+    if (card === undefined || typeof card.text !== 'string' || card.text.trim() === '') return
+    try {
+      const role = analysisRoleForTrigger(run.triggerKey, run.moduleId ?? null)
+      const row = role === undefined ? undefined : agentRoles.find((item) => item.agentId === role.agentId)
+      if (row === undefined) {
+        ports.log?.('warn', 'analysis-post-card-skipped', { runId: run.id, triggerKey: run.triggerKey, reason: 'role-not-found' })
+        return
+      }
+      const at = Date.parse(summary.createdAt)
+      const result = submitInternalCandidate({
+        pool: 'view',
+        text: card.text,
+        sourceRef: `analysis-run:${run.id}`,
+        sourceLabel: row.title,
+        providerId: row.agentId,
+        providerLabel: row.title,
+        ...(Number.isFinite(at) ? { sourcePublishedAt: at, eventAt: at } : {})
+      })
+      if (!result.ok) {
+        ports.log?.('warn', 'analysis-post-card-write-failed', {
+          runId: run.id, reason: result.reason,
+          ...('detail' in result && typeof result.detail === 'string' ? { detail: result.detail } : {})
+        })
+      }
+    } catch (error) {
+      ports.log?.('warn', 'analysis-post-card-write-failed', { runId: run.id, message: error instanceof Error ? error.message : String(error) })
+    }
+  }
   const runtime = registerMarketAnalysisRuntime({
     vocabulary: analysisModelVocabulary,
     identity: marketAnalysisInitialRequestIdentity,
@@ -79,6 +115,7 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
     ...(resolved.reads.readItem === undefined ? {} : { readItem: resolved.reads.readItem }),
     ...(ports.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence }),
     submitNotification: (request) => ports.notifications.submit(request),
+    recordAnalysisPostCard,
     networkReadiness: createModelNetworkReadinessGate({
       getProviderState: ports.getProviderState,
       fetch: ports.platformFetch as never,

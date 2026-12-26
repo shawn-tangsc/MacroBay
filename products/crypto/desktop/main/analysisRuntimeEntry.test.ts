@@ -11,6 +11,13 @@ const mocks = vi.hoisted(() => ({
   bind: vi.fn(),
   setDiagnostic: vi.fn(),
   registerRuntime: vi.fn(),
+  submitInternalCandidate: vi.fn(),
+  analysisRoleForTrigger: vi.fn(),
+  agentRoles: [
+    { agentId: 'zodiac-dragon', title: '辰龙 · 宏观研究所' },
+    { agentId: 'zodiac-dog', title: '戌狗 · 合约赌坊' },
+    { agentId: 'zodiac-rooster', title: '酉鸡 · 跨资产策略师' }
+  ],
   captured: { factory: undefined as undefined | ((ports: Record<string, unknown>) => unknown) },
   dispatch: { queryNewsSentiment: async () => ({ state: 'unavailable' }) }
 }))
@@ -46,7 +53,13 @@ vi.mock('@capabilities/intelligence', () => ({
 }))
 
 vi.mock('@capabilities/briefing', () => ({
-  registerMarketAnalysisRuntime: mocks.registerRuntime
+  registerMarketAnalysisRuntime: mocks.registerRuntime,
+  analysisRoleForTrigger: mocks.analysisRoleForTrigger,
+  agentRoles: mocks.agentRoles
+}))
+
+vi.mock('@capabilities/we-media', () => ({
+  submitInternalCandidate: mocks.submitInternalCandidate
 }))
 
 vi.mock('@platform/ai/analysis-run/query/capabilityQueryDispatch', () => ({
@@ -83,6 +96,8 @@ afterEach(() => {
   mocks.bind.mockClear()
   mocks.setDiagnostic.mockClear()
   mocks.registerRuntime.mockClear()
+  mocks.submitInternalCandidate.mockReset()
+  mocks.analysisRoleForTrigger.mockReset()
 })
 
 describe('analysisRuntimeEntry late bindings', () => {
@@ -128,5 +143,61 @@ describe('analysisRuntimeEntry late bindings', () => {
       log
     })
     expect(mocks.setDiagnostic).toHaveBeenCalledWith(log)
+  })
+
+  it('§9.45 把 recordAnalysisPostCard 接到 submitInternalCandidate：角色表署名/providerId、sourceRef、时间；写失败只日志', async () => {
+    await import('./analysisRuntimeEntry')
+    const factory = mocks.captured.factory
+    expect(factory).toBeTypeOf('function')
+    const runtime = {
+      repository: { getRun: () => undefined, listLatestSignalLedgerStates: () => [] },
+      requestSignalAnalysis: vi.fn(async () => ({ state: 'queued' })),
+      requestInitialAnalysis: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(), sendConclusion: vi.fn(), dispose: vi.fn()
+    }
+    mocks.registerRuntime.mockReturnValue(runtime)
+    const log = vi.fn()
+    factory!({
+      dataDir: '/tmp/intel-analysis-entry-test', jobRuntime: {}, now: () => '2026-12-26T00:00:00.000Z',
+      getTimeZone: () => 'Asia/Shanghai', getAppLanguage: async () => 'zh-CN', structuredModelInvocation: {},
+      notifications: { submit: vi.fn() }, getProviderState: async () => ({}), platformFetch: vi.fn(), log, readPorts: { get: () => undefined }
+    })
+    const options = mocks.registerRuntime.mock.calls.at(-1)![0] as { recordAnalysisPostCard?: (input: { run: Record<string, unknown>; summary: Record<string, unknown> }) => void }
+    expect(options.recordAnalysisPostCard).toBeTypeOf('function')
+    const cases = [
+      ['zodiac-dragon', '辰龙 · 宏观研究所', 'signal.ust-rates.test'],
+      ['zodiac-dog', '戌狗 · 合约赌坊', 'signal.open-interest.test'],
+      ['zodiac-rooster', '酉鸡 · 跨资产策略师', 'schedule.asia.open']
+    ] as const
+    for (const [agentId, title, triggerKey] of cases) {
+      mocks.analysisRoleForTrigger.mockReturnValue({ agentId })
+      mocks.submitInternalCandidate.mockReturnValue({ ok: true, id: `cand-${agentId}` })
+      options.recordAnalysisPostCard!({
+        run: { id: `mi-ar-${agentId}`, triggerKey, moduleId: null },
+        summary: { postCard: { text: `观点卡-${agentId}` }, createdAt: '2026-12-26T08:00:00.000Z' }
+      })
+      expect(mocks.submitInternalCandidate).toHaveBeenLastCalledWith({
+        pool: 'view', text: `观点卡-${agentId}`, sourceRef: `analysis-run:mi-ar-${agentId}`,
+        sourceLabel: title, providerId: agentId, providerLabel: title,
+        sourcePublishedAt: Date.parse('2026-12-26T08:00:00.000Z'), eventAt: Date.parse('2026-12-26T08:00:00.000Z')
+      })
+    }
+    // 没有 postCard 不写。
+    mocks.submitInternalCandidate.mockClear()
+    mocks.analysisRoleForTrigger.mockReturnValue({ agentId: 'zodiac-dragon' })
+    options.recordAnalysisPostCard!({ run: { id: 'mi-ar-empty', triggerKey: 'signal.ust-rates.test', moduleId: null }, summary: { postCard: { text: '  ' }, createdAt: '2026-12-26T08:00:00.000Z' } })
+    expect(mocks.submitInternalCandidate).not.toHaveBeenCalled()
+    // 写失败只记录日志，不抛。
+    mocks.submitInternalCandidate.mockReturnValue({ ok: false, reason: 'candidates-not-wired' })
+    expect(() => options.recordAnalysisPostCard!({
+      run: { id: 'mi-ar-fail', triggerKey: 'signal.ust-rates.test', moduleId: null },
+      summary: { postCard: { text: '卡' }, createdAt: '2026-12-26T08:00:00.000Z' }
+    })).not.toThrow()
+    expect(log).toHaveBeenCalledWith('warn', 'analysis-post-card-write-failed', expect.objectContaining({ runId: 'mi-ar-fail', reason: 'candidates-not-wired' }))
+    // 角色解析不到不写、只日志。
+    mocks.submitInternalCandidate.mockClear()
+    mocks.analysisRoleForTrigger.mockReturnValue(undefined)
+    options.recordAnalysisPostCard!({ run: { id: 'mi-ar-role-missing', triggerKey: 'unknown', moduleId: null }, summary: { postCard: { text: '卡' }, createdAt: '2026-12-26T08:00:00.000Z' } })
+    expect(mocks.submitInternalCandidate).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith('warn', 'analysis-post-card-skipped', expect.objectContaining({ runId: 'mi-ar-role-missing', reason: 'role-not-found' }))
   })
 })
