@@ -17,6 +17,7 @@ import { configuredMarketWatchReadPortLookup } from './marketWatchReadRuntime'
 import { marketWatchRetentionStores } from './marketWatchRetentionPorts'
 import { readPriceBasisSnapshot, readPriceSeries, readSigma20d } from './priceBasisReads'
 import { readMacroMarketSeries } from './macroMarketSeriesReads'
+import { readIndexPriceSeries } from './indexPriceSeriesReads'
 import { readMarketWatchBtcDayClose } from './marketWatchRuntimeAccess'
 import { queryMarketWatchModuleSignals } from '../signals/marketWatchSignalProducers'
 import { getBoundPriceCandlesAccess } from '../tools/priceCandlesTool'
@@ -102,7 +103,9 @@ export const marketWatchReadPorts = Object.freeze({
   readSigma20d,
   readPriceBasisSnapshot,
   /** 宏观行情序列（美元真值/合成、黄金）：读本能力自建宏库，只读原值。 */
-  readMacroMarketSeries
+  readMacroMarketSeries,
+  /** 纳指（NDX/QQQ）价格级序列：读已采集的跨资产 store，代理/真指数如实标。 */
+  readIndexPriceSeries
 })
 
 /**

@@ -55,6 +55,14 @@ export function marketWatchMacroMarket(): MarketWatchMacroMarketAccess | undefin
   return current?.macroMarket
 }
 
+/**
+ * 跨资产 store 的只读访问口（纳指价格级序列读口用）：只拿库，不碰租约 / 网络。
+ * 未配置或跨资产存储没建起来时返回 undefined，由调用方按 not-wired / storage-unavailable 表达。
+ */
+export function marketWatchCrossAssetStore(): NonNullable<RuntimeHandle['store']> | undefined {
+  return current?.store
+}
+
 /** 统一 configure 注入的前端产品 id；未配置时 undefined（调用方必须 fail-closed，不猜旧产品名）。 */
 export function marketWatchConfiguredProductId(): string | undefined {
   return current?.productId

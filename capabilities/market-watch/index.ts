@@ -70,6 +70,7 @@ export { CrossAssetClientError, createBinanceCrossAssetClient, type ClosedBar, t
 export * from './cross-asset/binanceCrossAssetStream'
 export * from './cross-asset/closesAtUtcDay'
 export * from './cross-asset/utcDayCloseSigma'
+export * from './cross-asset/indexPriceSeries'
 export * from './cross-asset/crossAssetAnalysisWindows'
 export * from './cross-asset/crossAssetAnalytics'
 export * from './cross-asset/crossAssetBackfill'
@@ -274,8 +275,10 @@ export * from './ipc/macroMarketIpc'
 export * from './ipc/marketWatchIpcRuntime'
 export * from './contracts/marketWatchIpcMethods'
 export * from './contracts/priceBasisSeriesContracts'
+export * from './contracts/indexPriceSeriesContracts'
 export * from './public-query/priceBasisReads'
 export * from './public-query/macroMarketSeriesReads'
+export * from './public-query/indexPriceSeriesReads'
 
 export { registerTraceabilityOwners } from './analysis/traceabilityOwners'
 
