@@ -34,7 +34,8 @@ export function configureMarketOpenReadPorts(input: Readonly<{
   configuredStore = input?.store
   configuredNow = input?.now ?? (() => new Date().toISOString())
   configuredTimeZone = input?.timeZone ?? (() => 'UTC')
-  configuredRuns = input?.repository?.listRuns === undefined ? undefined : () => input.repository!.listRuns!()
+  // 清空时传 undefined；配置时只记住调用时的取值，不在装配期读延迟代理的属性。
+  configuredRuns = input?.repository === undefined ? undefined : () => input.repository!.listRuns?.() ?? []
 }
 
 export function marketOpenReadPortsConfigured(): boolean {

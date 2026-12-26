@@ -38,6 +38,26 @@ describe('market-open 统一装配：store + 读口，未配 fail-closed', () =>
     configureMarketOpenRuntime(undefined)
   })
 
+  it('延迟 analysisRepository 在装配期不可读时也不把 store 判成不可用', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'mb-market-open-entry-deferred-'))
+    const log = vi.fn()
+    const deferred = new Proxy({}, {
+      get() { throw new Error('analysis-repository-unavailable') }
+    })
+    const handle = configureMarketOpenRuntime({
+      now: () => '2026-12-26T00:00:00.000Z',
+      readPorts,
+      dataDir,
+      log,
+      analysisRepository: deferred as never
+    })
+    expect(log).not.toHaveBeenCalledWith('warn', 'MARKET_OPEN_VERDICT_STORE_UNAVAILABLE', expect.anything())
+    expect(marketOpenVerdictStoreConfigured()).toBe(true)
+    expect(await marketOpenReadPorts.queryMarketOpenRecord({ recordId: 'zodiac-rooster:open08:2026-12-26' }))
+      .toEqual({ state: 'missing' })
+    handle!.dispose()
+  })
+
   it('监听作业：store 可用时注册 handler 并排期，dispose 后撤销排期；store 不可用时不排', async () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'mb-market-open-watch-'))
     const handlers = new Map<string, unknown>()

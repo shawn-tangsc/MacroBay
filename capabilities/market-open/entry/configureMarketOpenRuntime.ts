@@ -265,7 +265,9 @@ export function configureMarketOpenRuntime(
       store: verdictStore,
       now: ports.now,
       ...(ports.getTimeZone === undefined ? {} : { timeZone: ports.getTimeZone }),
-      ...(ports.analysisRepository?.listRuns === undefined
+      // 分析仓是延迟代理：装配期读它的属性会抛 analysis-repository-unavailable。
+      // 这里只透传引用，真正取 listRuns 留到读口/监听调用时。
+      ...(ports.analysisRepository === undefined
         ? {}
         : { repository: ports.analysisRepository as never })
     })
