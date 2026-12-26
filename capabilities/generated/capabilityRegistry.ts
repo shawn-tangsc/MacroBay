@@ -226,7 +226,7 @@ export const capabilityRegistry = [
         "zh-CN": "事件窗口里的纸面判断：事件工作与判断记录、止损与等确认监听、到期核对与复盘、评分；不下单、不读账户。",
         "en-US": "Paper judgments around event windows: event work and trade records, stop and wait-for monitoring, expiry checks and reviews, scoring; places no orders and reads no accounts."
       },
-      "dependsOn": ["market-watch", "derivatives", "event-watch", "intelligence"],
+      "dependsOn": ["market-watch", "derivatives", "event-watch", "intelligence", "macro-research"],
       "agents": [],
       "jobs": [
         {
@@ -544,7 +544,7 @@ export const capabilityRegistry = [
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
       },
-      "dependsOn": ["briefing", "market-open", "sentiment", "funds-ledger", "derivatives", "market-watch", "event-watch"],
+      "dependsOn": ["briefing", "sentiment", "funds-ledger", "derivatives", "market-watch", "event-watch"],
       "settings": [
         {
           "id": "news-sources",
@@ -1111,7 +1111,7 @@ export const capabilityRegistry = [
         "zh-CN": "三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。",
         "en-US": "The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do."
       },
-      "dependsOn": ["briefing", "market-watch", "derivatives", "funds-ledger", "sentiment", "event-watch"],
+      "dependsOn": ["briefing", "market-watch", "derivatives", "funds-ledger", "sentiment", "event-watch", "macro-research", "event-trade", "intelligence"],
       "agents": [
         {
           "id": "zodiac-rooster",

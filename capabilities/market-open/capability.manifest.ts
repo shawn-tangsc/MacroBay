@@ -42,10 +42,12 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
     'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
     'en-US': 'The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do.'
   }),
-  // 酉鸡新档运行期要读 macro-research / event-trade / intelligence 的读口（经 ports.readPorts 晚绑定）。
-  // 这三家当前都 dependsOn market-open（intelligence/macro-research/event-trade → intelligence → market-open），
-  // 声明进 dependsOn 会成环被生成期拒；等架构/相关线把这批旧依赖收口后再补声明，行为不变。
-  dependsOn: Object.freeze(['briefing', 'market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch']),
+  // 酉鸡新档：宏观利率/美元黄金/政策路径（macro-research）、同源价与共享币种配置（event-trade）、
+  // 新闻确认（intelligence，盘中异动 R4 后续用）。intelligence 已拆掉对 market-open 的旧依赖，无环。
+  dependsOn: Object.freeze([
+    'briefing', 'market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch',
+    'macro-research', 'event-trade', 'intelligence'
+  ]),
   agents: marketOpenAgentDeclarations,
   /** 进程内读口（产品读模型/复盘经 readPorts.get('market-open') 消费）。 */
   readPorts: Object.freeze({ module: './public-query/marketOpenReadPorts.ts', export: 'marketOpenReadPorts' }),

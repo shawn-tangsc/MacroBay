@@ -33,7 +33,10 @@ const EXPECTED_TOOLS: Readonly<Record<string, readonly string[]>> = Object.freez
   'ox-division-fetcher': ['get_source_health', 'query_macro_calendar', 'get_evidence_excerpt', 'query_impact_timeline'],
   'ox-division-checker': ['get_evidence_excerpt', 'get_macro_market_snapshot', 'get_source_health'],
   'zodiac-monkey-fetch': ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
-  'zodiac-monkey-digest': ['get_evidence_excerpt', 'query_news_sentiment', 'get_source_health']
+  'zodiac-monkey-digest': ['get_evidence_excerpt', 'query_news_sentiment', 'get_source_health'],
+  // 2026-12-26 申猴新闻分析作者池新增两只专职作者（白尾/朱尾，67d66cad7 落 roles 时漏补本快照）。
+  'zodiac-monkey-news-a': ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
+  'zodiac-monkey-news-b': ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health']
 })
 
 const EXPECTED_ENTRYPOINTS: Readonly<Record<string, string>> = Object.freeze({

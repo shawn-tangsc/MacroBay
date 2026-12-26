@@ -20,7 +20,7 @@ export const eventTradeCapabilityManifest = Object.freeze({
     'en-US': 'Paper judgments around event windows: event work and trade records, stop and wait-for monitoring, expiry checks and reviews, scoring; places no orders and reads no accounts.'
   }),
   /** market-watch / derivatives 提供三条同源价腿；event-watch 提供发布级事实；intelligence 编排。 */
-  dependsOn: Object.freeze(['market-watch', 'derivatives', 'event-watch', 'intelligence']),
+  dependsOn: Object.freeze(['market-watch', 'derivatives', 'event-watch', 'intelligence', 'macro-research']),
   agents: Object.freeze([] as const),
   runtime: Object.freeze({
     configure: Object.freeze({ module: './entry/configureEventTradeRuntime.ts', export: 'configureEventTradeRuntime' })
