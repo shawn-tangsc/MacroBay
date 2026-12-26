@@ -4,8 +4,8 @@
  *
  * 已接：BTC/ETH 24h·7d 现货价格序列（market-watch.readPriceSeries）、10Y 美债（macro-research
  * queryMacroRatesSnapshot 日频窗）、DXY 7d（event-trade queryDxyHistory，真值/合成标志）、黄金 7d
- * （market-watch.readMacroMarketSeries xau-usd）。纳指当前只有跨资产归一收益曲线、没有价格级
- * 7d 序列读口，显式标缺。
+ * （market-watch.readMacroMarketSeries xau-usd）、纳指 7d 价格级序列（market-watch.readIndexPriceSeries，
+ * 代理 QQQUSDT / 真指数 USTEC，带 proxy 标志）。读口缺失/无 bar 显式标缺，不拿归一收益曲线冒充。
  */
 import type { ChartSeriesBlock } from '../contracts/verdictRecord'
 import { marketOpenRuntimePorts } from '../analysis/sessionOpenSnapshot'
@@ -33,11 +33,35 @@ type DxyHistoryLike =
   | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'unavailable'; reason: string }>
 
+type IndexPriceSeriesReadingLike =
+  | Readonly<{ ok: true; points?: readonly Readonly<{ at: string; close: number }>[]; sourceId?: string; proxy?: boolean }>
+  | Readonly<{ ok: false; reason?: string }>
+
 type MacroRatesLike =
   | Readonly<{ state: 'available' | 'empty'; readings?: readonly Readonly<{ seriesId?: string; metricKey?: string; window?: readonly Readonly<{ period: string; value: number }>[] }>[] }>
   | Readonly<{ state: 'unavailable' }>
 
 const DAY_MS = 24 * 60 * 60 * 1_000
+const FIVE_MINUTES = 5 * 60 * 1_000
+const FIFTEEN_MINUTES = 15 * 60 * 1_000
+const ONE_HOUR = 60 * 60 * 1_000
+
+/** 从实际点间距推真实粒度（原主给的原始点不统一；不按「日频」冒充）。点不足时用调用方给的默认。 */
+function resolutionOfPoints(points: readonly Readonly<{ at: string }>[], fallback: string): string {
+  const times = [...new Set(points.map((point) => Date.parse(point.at)).filter(Number.isFinite))].sort((left, right) => left - right)
+  if (times.length < 2) return fallback
+  let smallest = Number.POSITIVE_INFINITY
+  for (let index = 1; index < times.length; index += 1) {
+    const gap = times[index]! - times[index - 1]!
+    if (gap > 0 && gap < smallest) smallest = gap
+  }
+  if (!Number.isFinite(smallest)) return fallback
+  if (smallest <= FIVE_MINUTES) return '5m'
+  if (smallest <= FIFTEEN_MINUTES) return '15m'
+  if (smallest <= ONE_HOUR) return '1h'
+  if (smallest <= DAY_MS) return '1d'
+  return fallback
+}
 
 export async function buildFrozenChartSeries(input: Readonly<{
   asOf: string
@@ -122,7 +146,8 @@ export async function buildFrozenChartSeries(input: Readonly<{
         series.push({
           key: 'dxy-7d', state: 'available',
           points: history.points.map((point) => ({ at: point.at, value: point.value })),
-          sourceId: history.seriesId, observedAt: history.to ?? asOf, resolution: '1d',
+          sourceId: history.seriesId, observedAt: history.to ?? asOf,
+          resolution: resolutionOfPoints(history.points, '15m'),
           flags: { synthetic: history.synthetic === true }
         })
       } else {
@@ -148,7 +173,8 @@ export async function buildFrozenChartSeries(input: Readonly<{
         series.push({
           key: 'gold-7d', state: 'available',
           points: reading.points.map((point) => ({ at: point.at, value: point.value })),
-          sourceId: reading.seriesId, observedAt: asOf, resolution: '1d'
+          sourceId: reading.seriesId, observedAt: asOf,
+          resolution: resolutionOfPoints(reading.points, '15m')
         })
       } else {
         series.push({
@@ -161,8 +187,32 @@ export async function buildFrozenChartSeries(input: Readonly<{
     }
   }
 
-  // 纳指 7d：market-watch 目前只有跨资产归一收益曲线，没有价格级 7d 序列读口 → 显式标缺（不画假线）。
-  series.push({ key: 'ndx-7d', state: 'missing', reasonCode: 'index-level-series-unavailable', points: [] })
+  // 纳指 7d：market-watch.readIndexPriceSeries（跨资产 store 已落库的 QQQUSDT 代理 / USTEC 真指数，只读）。
+  const readIndexPriceSeries = fnOf<(request: { range: '7d'; asOf: string }) => IndexPriceSeriesReadingLike>(marketWatch?.readIndexPriceSeries)
+  if (readIndexPriceSeries === undefined) {
+    series.push({ key: 'ndx-7d', state: 'missing', reasonCode: 'not-wired', points: [] })
+  } else {
+    try {
+      const reading = readIndexPriceSeries({ range: '7d', asOf })
+      if (reading.ok && Array.isArray(reading.points) && reading.points.length > 0) {
+        series.push({
+          key: 'ndx-7d', state: 'available',
+          points: reading.points.map((point) => ({ at: point.at, value: point.close })),
+          ...(reading.sourceId === undefined ? {} : { sourceId: reading.sourceId }),
+          observedAt: asOf,
+          resolution: '1h',
+          flags: { proxy: reading.proxy === true }
+        })
+      } else {
+        series.push({
+          key: 'ndx-7d', state: 'missing',
+          reasonCode: reading.ok ? 'series-empty' : (reading.reason ?? 'index-level-series-unavailable'), points: []
+        })
+      }
+    } catch {
+      series.push({ key: 'ndx-7d', state: 'missing', reasonCode: 'reader-threw', points: [] })
+    }
+  }
 
   return { schemaVersion: 1, asOf, series }
 }

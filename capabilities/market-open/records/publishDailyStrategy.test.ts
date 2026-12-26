@@ -268,7 +268,13 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
         },
         readMacroMarketSeries: (request: { seriesId: string }) => request.seriesId === 'xau-usd'
           ? { ok: true, seriesId: 'xau-usd', synthetic: false, points: [{ at: '2026-12-20T00:00:00.000Z', value: 2650 }, { at: '2026-12-25T00:00:00.000Z', value: 2660 }] }
-          : { ok: false, seriesId: request.seriesId, reason: 'instrument-unsupported' }
+          : { ok: false, seriesId: request.seriesId, reason: 'instrument-unsupported' },
+        readIndexPriceSeries: (request: { range: string; asOf: string }) => ({
+          ok: true, instrument: 'index', indexSource: 'proxy', proxy: true,
+          symbol: 'QQQUSDT', sourceId: 'binance-futures-positioning',
+          range: request.range, asOf: request.asOf,
+          points: [{ at: '2026-12-25T23:00:00.000Z', close: 510.2 }, { at: '2026-12-26T00:00:00.000Z', close: 511.4 }]
+        })
       },
       'macro-research': {
         queryMacroRatesSnapshot: () => ({
@@ -302,8 +308,11 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
     expect(series.find((entry) => entry.key === 'eth-24h')).toMatchObject({ state: 'missing', reasonCode: 'no-bar-at-or-before' })
     expect(series.find((entry) => entry.key === 'ust10-30d')).toMatchObject({ state: 'available', resolution: '1d' })
     expect(series.find((entry) => entry.key === 'ust10-30d')?.points.map((point) => point.value)).toEqual([4.2, 4.25, 4.3])
-    expect(series.find((entry) => entry.key === 'dxy-7d')).toMatchObject({ state: 'available', sourceId: 'dxy-real', flags: { synthetic: false } })
-    expect(series.find((entry) => entry.key === 'gold-7d')).toMatchObject({ state: 'available', sourceId: 'xau-usd' })
-    expect(series.find((entry) => entry.key === 'ndx-7d')).toMatchObject({ state: 'missing', reasonCode: 'index-level-series-unavailable' })
+    expect(series.find((entry) => entry.key === 'dxy-7d')).toMatchObject({ state: 'available', sourceId: 'dxy-real', flags: { synthetic: false }, resolution: '15m' })
+    expect(series.find((entry) => entry.key === 'gold-7d')).toMatchObject({ state: 'available', sourceId: 'xau-usd', resolution: '15m' })
+    expect(series.find((entry) => entry.key === 'ndx-7d')).toMatchObject({
+      state: 'available', sourceId: 'binance-futures-positioning', resolution: '1h', flags: { proxy: true }
+    })
+    expect(series.find((entry) => entry.key === 'ndx-7d')?.points.map((point) => point.value)).toEqual([510.2, 511.4])
   })
 })
