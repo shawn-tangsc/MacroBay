@@ -1,0 +1,211 @@
+import { useEffect, useRef } from 'react'
+import { CandlestickSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { DrawingManager, setNumberFormat, type DrawingKind } from 'lightweight-charts-drawing'
+
+import { StatusPill } from '@platform/ui/components/status-pill'
+
+import type { MarketKlineInterval, MarketKlineSymbol } from '../../kline/klineContracts'
+import { klineNumberFormat, readKlineChartPalette } from './klineChartTheme'
+import {
+  IndicatorLegend,
+  chartOptions,
+  lineDataOf,
+  pluginDrawingOf,
+  timeOf,
+  type RegisterChart,
+  type ResolveText,
+  type UnregisterChart
+} from './klinePaneSupport'
+import {
+  formatKlinePrice,
+  pluginDrawingsOf,
+  pluginKindOf,
+  userDrawingsFromPlugin,
+  userKindOf,
+  type KlineChartBar,
+  type KlineLanguage,
+  type KlineUserDrawing
+} from './klineModel'
+import type { KlineIndicatorLine } from './klineIndicators'
+
+type PricePaneProps = Readonly<{
+  chartBars: readonly KlineChartBar[]
+  mainLines: readonly KlineIndicatorLine[]
+  symbol: MarketKlineSymbol
+  interval: MarketKlineInterval
+  language: KlineLanguage
+  timeZone: string
+  drawings: readonly KlineUserDrawing[]
+  tool: string | null
+  onToolChange: (tool: string | null) => void
+  onDrawingsChange: (next: readonly KlineUserDrawing[]) => void
+  onSelectionChange?: (count: number) => void
+  showTimeAxis: boolean
+  managerRef: { current: DrawingManager | undefined }
+  registerChart: RegisterChart
+  unregisterChart: UnregisterChart
+  resolveText: ResolveText
+}>
+
+export function PricePane(props: PricePaneProps): React.ReactElement {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const chartRef = useRef<IChartApi | undefined>(undefined)
+  const candleRef = useRef<ISeriesApi<'Candlestick'> | undefined>(undefined)
+  const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
+  const suppressRef = useRef(false)
+  const lastPluginJsonRef = useRef('[]')
+  const drawingsRef = useRef(props.drawings)
+  const onDrawingsChangeRef = useRef(props.onDrawingsChange)
+  const onToolChangeRef = useRef(props.onToolChange)
+  const onSelectionChangeRef = useRef(props.onSelectionChange)
+  drawingsRef.current = props.drawings
+  onDrawingsChangeRef.current = props.onDrawingsChange
+  onToolChangeRef.current = props.onToolChange
+  onSelectionChangeRef.current = props.onSelectionChange
+
+  const formingBar = props.chartBars[props.chartBars.length - 1]
+  const formingTime = formingBar?.forming === true ? Math.floor(formingBar.openMs / 1000) : undefined
+  const previousBar = props.chartBars[props.chartBars.length - 2]
+  const lastBar = props.chartBars[props.chartBars.length - 1]
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (container === null) return
+    const palette = readKlineChartPalette(container)
+    if (palette.surface === '' && palette.text === '') return
+    const chart = createChart(container, chartOptions(palette, props.showTimeAxis))
+    const candles = chart.addSeries(CandlestickSeries, {
+      upColor: palette.up, downColor: palette.down,
+      borderVisible: false, wickUpColor: palette.up, wickDownColor: palette.down
+    })
+    setNumberFormat(klineNumberFormat(props.language))
+    const manager = new DrawingManager(chart, candles, {
+      keyboard: true,
+      magnet: 'weak',
+      timeInfo: () => ({ timeZone: props.timeZone, intraday: props.interval !== '1d' })
+    })
+    chartRef.current = chart
+    candleRef.current = candles
+    overlayRef.current = new Map()
+    props.managerRef.current = manager
+    lastPluginJsonRef.current = '[]'
+    props.registerChart('price', chart)
+
+    const offChange = manager.on('change', () => {
+      if (suppressRef.current) return
+      const previous = new Map(drawingsRef.current.map(drawing => [drawing.id, drawing]))
+      const next = userDrawingsFromPlugin(manager.drawings().map(pluginDrawingOf), props.symbol, previous, Date.now())
+      lastPluginJsonRef.current = JSON.stringify(pluginDrawingsOf(next))
+      onDrawingsChangeRef.current(next)
+    })
+    const offSelection = manager.on('selection', ids => onSelectionChangeRef.current?.(ids.length))
+    const offTool = manager.on('tool', kind => {
+      onToolChangeRef.current(kind === null ? null : userKindOf(kind) ?? null)
+    })
+    return () => {
+      offChange()
+      offSelection()
+      offTool()
+      props.unregisterChart('price')
+      manager.destroy()
+      chart.remove()
+      chartRef.current = undefined
+      candleRef.current = undefined
+      overlayRef.current = new Map()
+      props.managerRef.current = undefined
+    }
+  }, [props.symbol, props.interval, props.language, props.timeZone, props.registerChart, props.unregisterChart])
+
+  useEffect(() => {
+    const candles = candleRef.current
+    if (candles === undefined) return
+    candles.setData(props.chartBars.map(bar => ({
+      time: timeOf(bar.openMs),
+      open: bar.open, high: bar.high, low: bar.low, close: bar.close
+    })))
+  }, [props.chartBars, props.symbol, props.interval, props.language, props.timeZone])
+
+  useEffect(() => {
+    const chart = chartRef.current
+    if (chart === undefined) return
+    chart.timeScale().applyOptions({ visible: props.showTimeAxis })
+  }, [props.showTimeAxis])
+
+  // 主图叠加指标：同一 key 复用 series 只换数据；关掉的指标移除 series。
+  useEffect(() => {
+    const chart = chartRef.current
+    if (chart === undefined) return
+    const palette = readKlineChartPalette(containerRef.current)
+    const wanted = new Set(props.mainLines.map(line => line.key))
+    for (const [key, series] of overlayRef.current) {
+      if (wanted.has(key)) continue
+      try { chart.removeSeries(series) } catch { /* chart may be gone */ }
+      overlayRef.current.delete(key)
+    }
+    for (const line of props.mainLines) {
+      let series = overlayRef.current.get(line.key)
+      if (series === undefined) {
+        series = chart.addSeries(LineSeries, {
+          color: palette.indicator[line.colorIndex - 1] || palette.text,
+          priceScaleId: 'right',
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false
+        })
+        overlayRef.current.set(line.key, series)
+      }
+      series.setData(lineDataOf(line.points, formingTime))
+    }
+  }, [props.mainLines, formingTime, props.symbol, props.interval, props.language, props.timeZone])
+
+  useEffect(() => {
+    const manager = props.managerRef.current
+    if (manager === undefined) return
+    const canonical = JSON.stringify(pluginDrawingsOf(props.drawings))
+    if (canonical === lastPluginJsonRef.current) return
+    suppressRef.current = true
+    try {
+      manager.importJSON(canonical)
+      lastPluginJsonRef.current = canonical
+    } finally {
+      suppressRef.current = false
+    }
+  }, [props.drawings, props.managerRef, props.symbol, props.interval, props.language, props.timeZone])
+
+  useEffect(() => {
+    const manager = props.managerRef.current
+    if (manager === undefined) return
+    const pluginTool = (props.tool === null ? null : pluginKindOf(props.tool) ?? null) as DrawingKind | null
+    if (manager.tool() !== pluginTool) manager.setTool(pluginTool)
+  }, [props.tool, props.managerRef, props.symbol, props.interval, props.language, props.timeZone])
+
+  const pct = previousBar !== undefined && previousBar.close !== 0 && lastBar !== undefined
+    ? ((lastBar.close - previousBar.close) / previousBar.close) * 100
+    : undefined
+  const symbolLabel = props.resolveText(props.symbol === 'BTCUSDT' ? 'symbolBtc' : 'symbolEth')
+
+  return (
+    <section className="mi-kline__card mi-kline__card--price">
+      <header className="mi-kline__card-head">
+        <div className="mi-kline__card-title">
+          {props.resolveText('cardPrice')}
+          <span className="mi-kline__card-sub">{symbolLabel} · {props.interval}</span>
+        </div>
+        {lastBar === undefined ? null : (
+          <span className="mi-kline__last-price" data-direction={pct === undefined ? 0 : pct >= 0 ? 1 : -1}>
+            {formatKlinePrice(lastBar.close, props.language)}
+            {pct === undefined ? '' : ` ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`}
+          </span>
+        )}
+        {formingBar?.forming === true
+          ? <StatusPill tone="info" labelKey="kline.statusLive" resolveText={props.resolveText} />
+          : null}
+        <IndicatorLegend lines={props.mainLines} resolveText={props.resolveText} language={props.language} />
+      </header>
+      <div className="mi-kline__canvas-wrap mi-kline__canvas-wrap--price">
+        <div ref={containerRef} className="mi-kline__canvas" data-test="kline-price-canvas" />
+      </div>
+    </section>
+  )
+}

@@ -28,8 +28,15 @@ vi.mock('./klineClient', () => ({
 vi.mock('./MarketKlineChart', async () => {
   const React = await import('react')
   return {
-    MarketKlineChart: React.forwardRef(function MarketKlineChartStub() {
-      return React.createElement('div', { 'data-test': 'kline-chart-stub' })
+    MarketKlineChart: React.forwardRef(function MarketKlineChartStub(props: {
+      forming?: unknown
+      indicators?: Record<string, boolean>
+    }, _ref: unknown) {
+      return React.createElement('div', {
+        'data-test': 'kline-chart-stub',
+        'data-forming': props.forming === undefined ? '0' : '1',
+        'data-indicators': Object.entries(props.indicators ?? {}).filter(([, on]) => on).map(([key]) => key).join(',')
+      })
     })
   }
 })
@@ -50,6 +57,11 @@ const availableResult: KlineQueryResult = {
   gaps: [],
   caveats: [],
   quote: { state: 'available', price: 104.5, atMs: NOW, sourceId: SOURCE }
+}
+
+const formingResult: KlineQueryResult = {
+  ...availableResult,
+  forming: { openMs: NOW, closeMs: NOW + 300_000, open: 104, high: 106, low: 103, close: 105.2, volume: 5, sourceId: SOURCE, observedAtMs: NOW + 1000 }
 }
 
 const emptyResult: KlineQueryResult = {
@@ -126,24 +138,51 @@ async function mount(): Promise<HTMLElement> {
 }
 
 describe('行情 K 线页面', () => {
-  it('有数据：读口带品种/周期/窗口，图与截止条都出现，报价与 K 线各自显示', async () => {
+  it('顶部工具栏含品种、周期、指标与画线；有数据时价格/成交量/指标图挂出来', async () => {
     mocks.query.mockResolvedValue(availableResult)
     const host = await mount()
     expect(mocks.query).toHaveBeenCalledWith(expect.objectContaining({
       symbol: 'BTCUSDT', interval: '5m', fromMs: expect.any(Number), toMs: expect.any(Number)
     }))
+    const toolbar = host.querySelector('[role="toolbar"]')
+    expect(toolbar).not.toBeNull()
+    expect(toolbar?.querySelector('select.mi-kline__select')).not.toBeNull()
+    expect(toolbar?.querySelectorAll('.mi-kline__interval-option')).toHaveLength(6)
+    for (const id of ['MA', 'EMA', 'BOLL', 'MACD', 'RSI', 'KDJ', 'ATR']) {
+      expect(toolbar?.querySelector(`[data-test="kline-indicator-${id}"]`)).not.toBeNull()
+    }
     expect(host.querySelector('[data-test="kline-chart-stub"]')).not.toBeNull()
-    expect(host.querySelectorAll('.mi-kline__cutoff-value')[0]?.textContent).toContain('104')
-    expect(host.querySelectorAll('.mi-kline__cutoff-value')[1]?.textContent).toContain('104.5')
-    expect(host.querySelector('.mi-kline__tool-state')?.textContent).toContain('选择/平移')
-    expect(host.querySelector('.mi-kline__drawing-list')).toBeNull()
+    expect(host.querySelector('.mi-kline__card')).toBeNull() // 图组件被 mock，卡片由降级后的 stub 代表
+    expect(host.querySelector('.mi-kline__side')).toBeNull()
   })
 
-  it('确实为空：显示空态，不画图，也不把空当读失败', async () => {
+  it('指标开关在工具栏上：点 BOLL 就打开，图组件收到新的指标状态', async () => {
+    mocks.query.mockResolvedValue(availableResult)
+    const host = await mount()
+    const chart = host.querySelector('[data-test="kline-chart-stub"]')
+    expect(chart?.getAttribute('data-indicators')).toBe('MA')
+    const boll = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-BOLL"]')
+    await act(async () => { boll!.click() })
+    expect(boll?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-indicators')).toContain('BOLL')
+  })
+
+  it('刷新能带回实时未收盘最后一根', async () => {
+    mocks.query.mockResolvedValueOnce(availableResult).mockResolvedValueOnce(formingResult)
+    const host = await mount()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-forming')).toBe('0')
+    const refresh = host.querySelector<HTMLButtonElement>('button[aria-label="刷新 K 线"]')
+    expect(refresh).not.toBeNull()
+    await act(async () => { refresh!.click() })
+    await flush()
+    expect(mocks.query).toHaveBeenCalledTimes(2)
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-forming')).toBe('1')
+  })
+
+  it('确实为空：显示空态，不画图', async () => {
     mocks.query.mockResolvedValue(emptyResult)
     const host = await mount()
     expect(host.querySelector('[data-state="empty"]')).not.toBeNull()
-    expect(host.querySelector('[data-state="error"]')).toBeNull()
     expect(host.querySelector('[data-test="kline-chart-stub"]')).toBeNull()
   })
 
@@ -160,7 +199,7 @@ describe('行情 K 线页面', () => {
     expect(host.querySelector('[data-test="kline-chart-stub"]')).not.toBeNull()
   })
 
-  it('切品种会重读 K 线与画线列表，并换测试菜单的承载组件数据', async () => {
+  it('切品种会重读 K 线与画线列表', async () => {
     mocks.query.mockResolvedValue({ ...availableResult, symbol: 'ETHUSDT' })
     const host = await mount()
     mocks.query.mockClear()

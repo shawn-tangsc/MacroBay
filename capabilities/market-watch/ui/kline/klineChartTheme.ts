@@ -7,6 +7,7 @@ export type KlineChartPalette = Readonly<{
   grid: string
   up: string
   down: string
+  indicator: readonly string[]
   fontFamily: string
   bodySize: number
   metaSize: number
@@ -34,8 +35,16 @@ export function readKlineChartPalette(element: Element | null): KlineChartPalett
     text: read('--mi-kline-text'),
     muted: read('--mi-kline-muted'),
     grid: read('--mi-kline-grid'),
-    up: read('--mi-kline-up'),
-    down: read('--mi-kline-down'),
+    up: read('--mi-kline-up') || read('--success'),
+    down: read('--mi-kline-down') || read('--danger'),
+    indicator: [
+      read('--mi-kline-ind-1') || read('--accent'),
+      read('--mi-kline-ind-2') || read('--caution'),
+      read('--mi-kline-ind-3') || read('--info'),
+      read('--mi-kline-ind-4') || read('--success'),
+      read('--mi-kline-ind-5') || read('--danger'),
+      read('--mi-kline-ind-6') || read('--muted')
+    ],
     fontFamily: read('--mi-kline-font') || 'sans-serif',
     bodySize: readNumber('--font-body', 12),
     metaSize: readNumber('--font-meta', 11)

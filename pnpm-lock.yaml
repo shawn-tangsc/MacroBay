@@ -38,6 +38,9 @@ importers:
       lightweight-charts-drawing:
         specifier: 0.12.2
         version: 0.12.2(lightweight-charts@5.4.0)
+      lightweight-charts-indicators:
+        specifier: 0.30.0
+        version: 0.30.0(lightweight-charts@5.4.0)(oakscriptjs@0.29.0(lightweight-charts@5.4.0))
       node-ical:
         specifier: 0.27.1
         version: 0.27.1
@@ -2089,6 +2092,15 @@ packages:
     peerDependencies:
       lightweight-charts: ^5.0.0
 
+  lightweight-charts-indicators@0.30.0:
+    resolution: {integrity: sha512-APCNc0YKzwiP9Ip+u0NwXJMxJ2Uwfal7elwt7VQQjk8Al2sTazB9W+1Jaz30ZT+iLkxD5rNmu1g8UNNRZWfZiA==}
+    peerDependencies:
+      lightweight-charts: '>=5.2.0 <6.0.0'
+      oakscriptjs: '>=0.29.0 <0.30.0'
+    peerDependenciesMeta:
+      lightweight-charts:
+        optional: true
+
   lightweight-charts@5.4.0:
     resolution: {integrity: sha512-DElrN5H4pUYve0///f+BlhfIZpR9jrBuFp/ti+sawcJZld/0Jy3ydlBg2iDExfYUKP7qyeAkrQtlDuhlMd8LKw==}
 
@@ -2384,6 +2396,16 @@ packages:
   normalize-url@6.1.0:
     resolution: {integrity: sha512-DlL+XwOy3NxAQ8xuC0okPgK46iuVNAK01YN7RueYBqqFeGsBjV9XmCAzAdgt+667bCl5kPh9EqKKDwnaPG1I7A==}
     engines: {node: '>=10'}
+
+  oakscriptjs@0.29.0:
+    resolution: {integrity: sha512-x9axAcg+/CodJIjVQKKFvNX4E4csEv+Lun3vcX9PkPvFdZHhaGBAEWcxiAEioYqocBz8kspuszkNP4qV+FlFAA==}
+    engines: {node: '>=18.0.0'}
+    hasBin: true
+    peerDependencies:
+      lightweight-charts: ^5.0.0
+    peerDependenciesMeta:
+      lightweight-charts:
+        optional: true
 
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
@@ -5373,6 +5395,12 @@ snapshots:
     dependencies:
       lightweight-charts: 5.4.0
 
+  lightweight-charts-indicators@0.30.0(lightweight-charts@5.4.0)(oakscriptjs@0.29.0(lightweight-charts@5.4.0)):
+    dependencies:
+      oakscriptjs: 0.29.0(lightweight-charts@5.4.0)
+    optionalDependencies:
+      lightweight-charts: 5.4.0
+
   lightweight-charts@5.4.0:
     dependencies:
       fancy-canvas: 2.1.0
@@ -5808,6 +5836,10 @@ snapshots:
       abbrev: 4.0.0
 
   normalize-url@6.1.0: {}
+
+  oakscriptjs@0.29.0(lightweight-charts@5.4.0):
+    optionalDependencies:
+      lightweight-charts: 5.4.0
 
   object-assign@4.1.1: {}
 

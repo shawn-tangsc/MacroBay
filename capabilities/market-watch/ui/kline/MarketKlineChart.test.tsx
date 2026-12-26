@@ -1,0 +1,132 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
+import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel'
+
+const chartCalls = vi.hoisted(() => ({ charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }> }))
+
+vi.mock('lightweight-charts', () => {
+  const CandlestickSeries = { kind: 'candlestick' }
+  const LineSeries = { kind: 'line' }
+  const HistogramSeries = { kind: 'histogram' }
+  return {
+    CandlestickSeries,
+    LineSeries,
+    HistogramSeries,
+    ColorType: { Solid: 'solid' },
+    createChart: () => {
+      const record = { series: [] as Array<{ definition: unknown; options: unknown }> }
+      chartCalls.charts.push(record)
+      return {
+        addSeries: (definition: unknown, options?: unknown) => {
+          const entry = { definition, options }
+          record.series.push(entry)
+          return {
+            setData: () => undefined,
+            priceScale: () => ({ applyOptions: () => undefined }),
+            applyOptions: () => undefined
+          }
+        },
+        removeSeries: () => undefined,
+        timeScale: () => ({
+          subscribeVisibleLogicalRangeChange: () => undefined,
+          unsubscribeVisibleLogicalRangeChange: () => undefined,
+          setVisibleLogicalRange: () => undefined,
+          applyOptions: () => undefined
+        }),
+        remove: () => undefined
+      }
+    }
+  }
+})
+
+vi.mock('lightweight-charts-drawing', () => ({
+  DrawingManager: class {
+    on() { return () => undefined }
+    drawings() { return [] }
+    selection() { return [] }
+    setTool() { return undefined }
+    tool() { return null }
+    importJSON() { return undefined }
+    remove() { return undefined }
+    destroy() { return undefined }
+  },
+  setNumberFormat: () => undefined
+}))
+
+vi.mock('./klineChartTheme', () => ({
+  readKlineChartPalette: () => ({
+    surface: 'surface', text: 'text', muted: 'muted', grid: 'grid', up: 'up', down: 'down',
+    indicator: ['ind1', 'ind2', 'ind3', 'ind4', 'ind5', 'ind6'],
+    fontFamily: 'sans-serif', bodySize: 12, metaSize: 11
+  }),
+  klineNumberFormat: () => ({ formatNumber: String, formatPercent: String, formatVolume: String })
+}))
+
+import { MarketKlineChart } from './MarketKlineChart'
+
+const NOW = Date.parse('2026-12-26T12:00:00.000Z')
+const bars = Array.from({ length: 40 }, (_, index) => ({
+  openMs: NOW - (40 - index) * 60_000,
+  closeMs: NOW - (39 - index) * 60_000,
+  open: 100 + index, high: 102 + index, low: 99 + index, close: 101 + index,
+  volume: 10 + index, sourceId: 'binance-futures-klines'
+}))
+
+const mounted: Array<{ root: Root; host: HTMLElement }> = []
+afterEach(async () => {
+  for (const { root, host } of mounted.splice(0)) {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+  document.body.replaceChildren()
+  chartCalls.charts.length = 0
+})
+
+async function mount(indicators: KlineIndicatorState): Promise<void> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  mounted.push({ root, host })
+  await act(async () => {
+    root.render(createElement(ShellLanguageProvider, {
+      language: 'zh-CN',
+      children: createElement(ShellTimeZoneProvider, {
+        timeZone: 'UTC',
+        children: createElement(MarketKlineChart, {
+          bars, symbol: 'BTCUSDT', interval: '5m', language: 'zh-CN', timeZone: 'UTC',
+          indicators, drawings: [], tool: null,
+          onToolChange: () => undefined, onDrawingsChange: () => undefined
+        })
+      })
+    }))
+  })
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+}
+
+const kindOf = (item: unknown): string | undefined => (item as { kind?: string }).kind
+
+describe('K 线图表组件接线', () => {
+  it('默认 MA：价格图画 K 线 + 两条均线；成交量单独一张图', async () => {
+    await mount(KLINE_DEFAULT_INDICATORS)
+    expect(chartCalls.charts).toHaveLength(2)
+    const definitions = chartCalls.charts.flatMap(chart => chart.series.map(series => series.definition))
+    expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
+    expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(2)
+    expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(1)
+  })
+
+  it('打开 BOLL / MACD：主图多三条线，并多一张 MACD 卡', async () => {
+    await mount({ ...KLINE_DEFAULT_INDICATORS, BOLL: true, MACD: true })
+    expect(chartCalls.charts).toHaveLength(3)
+    const definitions = chartCalls.charts.flatMap(chart => chart.series.map(series => series.definition))
+    expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
+    expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(7) // MA5/10 + BOLL 3 + MACD 2
+    expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(2) // 成交量 + MACD 柱
+  })
+})

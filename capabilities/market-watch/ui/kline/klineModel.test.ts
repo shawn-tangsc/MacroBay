@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { unavailableKlineResult as unavailableResult, type KlineQueryResult, type UserDrawing } from '../../kline/klineContracts'
+import { unavailableKlineResult as unavailableResult, type UserDrawing } from '../../kline/klineContracts'
 import {
+  chartBarsOf,
   diffUserDrawings,
   hasGaps,
   klineQueryInput,
@@ -9,7 +10,9 @@ import {
   klineStatusOf,
   missingBarsTotal,
   pluginDrawingsOf,
-  userDrawingsFromPlugin
+  userDrawingsFromPlugin,
+  visibleBarsForWidth,
+  type KlineQueryResult
 } from './klineModel'
 
 const NOW = Date.parse('2026-12-26T04:00:00.000Z')
@@ -24,7 +27,7 @@ const resultOf = (overrides: Partial<KlineQueryResult>): KlineQueryResult => ({
   coverage: { fromMs: 0, toMs: 0, expectedBars: 0, presentBars: 0 },
   gaps: [],
   caveats: [],
-  quote: { state: 'unavailable', sourceId: 'binance-futures-positioning', failureCode: 'transport-unavailable' },
+  quote: { state: 'unavailable', sourceId: 'binance-futures-klines', failureCode: 'transport-unavailable' },
   ...overrides
 })
 
@@ -71,17 +74,48 @@ describe('K-line UI 模型', () => {
     expect(plugin[0]?.points[0]).toEqual({ time: 1_790_000_000, price: 46300.5 })
     const back = userDrawingsFromPlugin([
       ...plugin,
-      { id: 'other', kind: 'fib-retracement', points: [{ time: 1, price: 2 }, { time: 2, price: 3 }] }
+      { id: 'other', kind: 'text', points: [{ time: 1, price: 2 }] },
+      { id: 'channel', kind: 'parallel-channel', points: [{ time: 1, price: 2 }, { time: 2, price: 3 }, { time: 3, price: 4 }] }
     ], 'BTCUSDT', new Map([[user.id, user]]), NOW)
-    expect(back).toEqual([{ ...user, updatedAtMs: NOW }])
+    expect(back).toEqual([
+      { ...user, updatedAtMs: NOW },
+      {
+        id: 'channel', origin: 'user', symbol: 'BTCUSDT', kind: 'parallel-channel',
+        anchors: [{ timeMs: 1000, price: '2' }, { timeMs: 2000, price: '3' }, { timeMs: 3000, price: '4' }],
+        createdAtMs: NOW, updatedAtMs: NOW
+      }
+    ])
 
     const horizontal = userDrawingsFromPlugin([{
       id: 'h1', kind: 'horizontal-line', points: [{ time: 1_790_000_000, price: 102.25 }]
     }], 'ETHUSDT', new Map(), NOW)
     expect(horizontal[0]).toMatchObject({
-      id: 'h1', origin: 'user', symbol: 'ETHUSDT', kind: 'horizontal',
+      id: 'h1', origin: 'user', symbol: 'ETHUSDT', kind: 'horizontal-line',
       anchors: [{ timeMs: 1_790_000_000_000, price: '102.25' }], createdAtMs: NOW, updatedAtMs: NOW
     })
+    expect(pluginDrawingsOf([{
+      id: 'legacy', origin: 'user', symbol: 'BTCUSDT', kind: 'horizontal',
+      anchors: [{ timeMs: 1000, price: '100' }], createdAtMs: 1, updatedAtMs: 1
+    }])[0]?.kind).toBe('horizontal-line')
+  })
+
+  it('窗口可视根数按宽度算并收在 40–300 根', () => {
+    expect(visibleBarsForWidth(0)).toBe(120)
+    expect(visibleBarsForWidth(320)).toBe(40)
+    expect(visibleBarsForWidth(960)).toBe(120)
+    expect(visibleBarsForWidth(4000)).toBe(300)
+  })
+
+  it('实时未收盘那根接在已收盘序列末尾且打上 forming 标，不覆盖已收盘', () => {
+    const closed = [
+      { openMs: 1000, closeMs: 2000, open: 1, high: 2, low: 0.5, close: 1.5, volume: 10, sourceId: 's' },
+      { openMs: 2000, closeMs: 3000, open: 1.5, high: 2.5, low: 1, close: 2, volume: 12, sourceId: 's' }
+    ]
+    const forming = { openMs: 3000, closeMs: 4000, open: 2, high: 3, low: 1.5, close: 2.5, volume: 3, sourceId: 's', observedAtMs: 3500 }
+    const merged = chartBarsOf(closed, forming)
+    expect(merged).toHaveLength(3)
+    expect(merged[2]).toMatchObject({ openMs: 3000, forming: true })
+    expect(merged.slice(0, 2).every(bar => bar.forming === undefined)).toBe(true)
   })
 
   it('diff 分清新画、改点和被删的线', () => {

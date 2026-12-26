@@ -2,21 +2,40 @@ import {
   MARKET_KLINE_INTERVAL_MS,
   MARKET_KLINE_RETENTION_DAYS,
   type KlineQueryInput,
-  type KlineQueryResult,
+  type KlineQueryResult as BackendKlineQueryResult,
   type MarketKlineInterval,
-  type MarketKlineSymbol,
-  type UserDrawing,
-  type UserDrawingKind
+  type MarketKlineSymbol
 } from '../../kline/klineContracts'
 
 export type KlineSymbol = MarketKlineSymbol
 export type KlineInterval = MarketKlineInterval
-export type KlineUserDrawing = UserDrawing
-export type KlineDrawingKind = UserDrawingKind
-export type { KlineQueryInput, KlineQueryResult }
+export type { KlineQueryInput }
+
+export type KlineBarValues = Readonly<{
+  openMs: number
+  closeMs: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  sourceId: string
+}>
+
+/** Backend will add `forming` (unclosed last candle, never stored); UI reads it optionally. */
+export type KlineFormingBar = KlineBarValues & Readonly<{ observedAtMs: number }>
+export type KlineQueryResult = BackendKlineQueryResult & Readonly<{ forming?: KlineFormingBar }>
+
+export type KlineChartBar = KlineBarValues & Readonly<{ forming?: true }>
 
 /** 图上要看的根数：约 1500 根，足够 1m 25 小时、5m 5 天、1d 6 年。 */
 export const KLINE_VISIBLE_BARS = 1500
+
+/** 可视根数按容器宽度算（每根约 8px），限制在 40–300 根；窗口太窄也不至于挤成一根线。 */
+export function visibleBarsForWidth(width: number, fallback = 120): number {
+  if (!Number.isFinite(width) || width <= 0) return fallback
+  return Math.max(40, Math.min(300, Math.floor(width / 8)))
+}
 
 export type KlineLanguage = 'zh-CN' | 'en-US'
 
@@ -28,7 +47,7 @@ export function retentionDaysOf(interval: KlineInterval): number | null {
   return MARKET_KLINE_RETENTION_DAYS[interval]
 }
 
-/** 查询窗口落在整周期边界上；后端只管已收盘，未收盘那根由它自己筛掉。 */
+/** 查询窗口落在整周期边界上；后端只管已收盘，形成中的那根放在 `forming`。 */
 export function klineQueryWindow(
   interval: KlineInterval,
   nowMs: number,
@@ -37,6 +56,17 @@ export function klineQueryWindow(
   const step = intervalMsOf(interval)
   const end = Math.floor(nowMs / step) * step
   return { fromMs: end - Math.max(1, Math.floor(bars)) * step, toMs: end }
+}
+
+/** 把未收盘的那根接在已收盘序列末尾；它不进本地表，也不参与已收盘/断档口径。 */
+export function chartBarsOf(
+  bars: readonly KlineBarValues[],
+  forming: KlineFormingBar | undefined
+): readonly KlineChartBar[] {
+  const closed = [...bars].sort((left, right) => left.openMs - right.openMs)
+  if (forming === undefined) return closed
+  const before = closed.filter(bar => bar.openMs < forming.openMs)
+  return [...before, { ...forming, forming: true as const }]
 }
 
 export function missingBarsTotal(gaps: readonly Readonly<{ missingBars: number }>[]): number {
@@ -78,35 +108,102 @@ export function formatKlinePrice(value: number, language: KlineLanguage): string
   }
 }
 
-/** 画线插件的一根 Drawing（只取本页暴露的两档；别的工具若被塞进 JSON 不回存）。 */
+/**
+ * 工具栏暴露的画线工具（都有 1–3 个「时间 + 价格」锚点）。
+ * 旧数据里的 `horizontal` 别名继续可读，映射到 horizontal-line。
+ */
+export const KLINE_DRAWING_POINT_COUNTS: Readonly<Record<string, number>> = Object.freeze({
+  horizontal: 1,
+  'horizontal-line': 1,
+  'horizontal-ray': 1,
+  'vertical-line': 1,
+  'cross-line': 1,
+  'trend-line': 2,
+  ray: 2,
+  'extended-line': 2,
+  arrow: 2,
+  rectangle: 2,
+  circle: 2,
+  'fib-retracement': 2,
+  'price-range': 2,
+  'date-range': 2,
+  'date-and-price-range': 2,
+  'info-line': 2,
+  'parallel-channel': 3,
+  triangle: 3,
+  pitchfork: 3
+})
+
+export const KLINE_TOOLBAR_TOOLS = Object.freeze([
+  { kind: 'trend-line', labelKey: 'toolTrend' },
+  { kind: 'ray', labelKey: 'toolRay' },
+  { kind: 'extended-line', labelKey: 'toolExtended' },
+  { kind: 'horizontal-line', labelKey: 'toolHorizontal' },
+  { kind: 'vertical-line', labelKey: 'toolVertical' },
+  { kind: 'cross-line', labelKey: 'toolCross' },
+  { kind: 'rectangle', labelKey: 'toolRectangle' },
+  { kind: 'parallel-channel', labelKey: 'toolChannel' },
+  { kind: 'fib-retracement', labelKey: 'toolFib' },
+  { kind: 'price-range', labelKey: 'toolMeasure' },
+  { kind: 'arrow', labelKey: 'toolArrow' }
+] as const)
+
+export type KlineDrawingKind = string
+
+export type KlineDrawingAnchor = Readonly<{ timeMs: number; price: string }>
+
+export type KlineUserDrawing = Readonly<{
+  id: string
+  origin: 'user'
+  symbol: KlineSymbol
+  kind: KlineDrawingKind
+  anchors: readonly KlineDrawingAnchor[]
+  createdAtMs: number
+  updatedAtMs: number
+}>
+
+export const DRAWING_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  horizontal: 'toolHorizontal',
+  'horizontal-line': 'toolHorizontal',
+  'trend-line': 'toolTrend',
+  ray: 'toolRay',
+  'extended-line': 'toolExtended',
+  'vertical-line': 'toolVertical',
+  'cross-line': 'toolCross',
+  rectangle: 'toolRectangle',
+  'parallel-channel': 'toolChannel',
+  'fib-retracement': 'toolFib',
+  'price-range': 'toolMeasure',
+  arrow: 'toolArrow'
+})
+
+export function drawingKindLabel(kind: string, resolve: (key: string) => string): string {
+  const key = DRAWING_LABEL_KEYS[kind]
+  return key === undefined ? kind : resolve(key)
+}
+
+/** 画线插件的一根 Drawing（只取本页暴露的工具；别的工具若被塞进 JSON 不回存）。 */
 export type KlinePluginDrawing = Readonly<{
   id: string
   kind: string
   points: readonly Readonly<{ time: unknown; price: unknown }>[]
 }>
 
-const PLUGIN_KIND_OF: Readonly<Record<UserDrawingKind, string>> = {
-  horizontal: 'horizontal-line',
-  'trend-line': 'trend-line'
+/** 本地 kind → 插件 kind（旧 horizontal 别名映射到 horizontal-line；新工具原样）。 */
+export function pluginKindOf(kind: KlineDrawingKind): string | undefined {
+  if (kind === 'horizontal') return 'horizontal-line'
+  return kind in KLINE_DRAWING_POINT_COUNTS && kind !== 'horizontal-line' ? kind
+    : kind === 'horizontal-line' ? 'horizontal-line' : undefined
 }
 
-const USER_KIND_OF: Readonly<Record<string, UserDrawingKind>> = {
-  'horizontal-line': 'horizontal',
-  'trend-line': 'trend-line'
-}
-
-export function pluginKindOf(kind: UserDrawingKind): 'horizontal-line' | 'trend-line' {
-  return PLUGIN_KIND_OF[kind] as 'horizontal-line' | 'trend-line'
-}
-
-export function userKindOf(pluginKind: string): UserDrawingKind | undefined {
-  return USER_KIND_OF[pluginKind]
+export function userKindOf(pluginKind: string): KlineDrawingKind | undefined {
+  return pluginKind in KLINE_DRAWING_POINT_COUNTS && pluginKind !== 'horizontal' ? pluginKind : undefined
 }
 
 export function pluginDrawingsOf(drawings: readonly KlineUserDrawing[]): KlinePluginDrawing[] {
   return drawings.map(drawing => ({
     id: drawing.id,
-    kind: pluginKindOf(drawing.kind),
+    kind: pluginKindOf(drawing.kind) ?? drawing.kind,
     points: drawing.anchors.map(anchor => ({
       time: Math.floor(anchor.timeMs / 1000),
       price: Number(anchor.price)
@@ -133,8 +230,9 @@ export function userDrawingsFromPlugin(
   for (const drawing of drawings) {
     const kind = userKindOf(drawing.kind)
     if (kind === undefined) continue
+    const requiredPoints = KLINE_DRAWING_POINT_COUNTS[kind]
+    if (requiredPoints === undefined) continue
     if (typeof drawing.id !== 'string' || drawing.id === '') continue
-    const requiredPoints = kind === 'horizontal' ? 1 : 2
     const points = drawing.points.slice(0, requiredPoints).map(numericPoint)
     if (points.length !== requiredPoints || points.some(point => point === undefined)) continue
     const anchors = (points as Readonly<{ timeMs: number; price: number }>[]).map(point => ({
@@ -186,3 +284,20 @@ export function klineStatusOf(result: KlineQueryResult): 'available' | 'empty' |
 export function klineQueryInput(symbol: KlineSymbol, interval: KlineInterval, nowMs: number, bars = KLINE_VISIBLE_BARS): KlineQueryInput {
   return { symbol, interval, ...klineQueryWindow(interval, nowMs, bars) }
 }
+
+export type KlineIndicatorId = 'MA' | 'EMA' | 'BOLL' | 'MACD' | 'RSI' | 'KDJ' | 'ATR'
+export type KlineIndicatorState = Readonly<Record<KlineIndicatorId, boolean>>
+
+export const KLINE_INDICATORS = Object.freeze([
+  { id: 'MA', pane: 'main', labelKey: 'indicatorMa', defaultOn: true },
+  { id: 'EMA', pane: 'main', labelKey: 'indicatorEma', defaultOn: false },
+  { id: 'BOLL', pane: 'main', labelKey: 'indicatorBoll', defaultOn: false },
+  { id: 'MACD', pane: 'sub', labelKey: 'indicatorMacd', defaultOn: true },
+  { id: 'RSI', pane: 'sub', labelKey: 'indicatorRsi', defaultOn: false },
+  { id: 'KDJ', pane: 'sub', labelKey: 'indicatorKdj', defaultOn: false },
+  { id: 'ATR', pane: 'sub', labelKey: 'indicatorAtr', defaultOn: false }
+] as const)
+
+export const KLINE_DEFAULT_INDICATORS: KlineIndicatorState = Object.freeze({
+  MA: true, EMA: false, BOLL: false, MACD: false, RSI: false, KDJ: false, ATR: false
+})
