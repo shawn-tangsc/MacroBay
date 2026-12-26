@@ -19,6 +19,7 @@ import { macroCalendarText } from '@capabilities/event-watch/browser'
 import { intelligenceSourcesText } from '@capabilities/data-sources/browser'
 import { workLogText } from '@platform/i18n/workLogText'
 import { policyPathText } from '@capabilities/macro-research/browser'
+import { roosterAnalysisText } from './roosterAnalysisText'
 
 
 /**
@@ -1714,7 +1715,8 @@ export const productText = {
           collectionGap: '存在采集缺口',
           supportsHistoricalBackfill: '支持历史补采'
         }
-      }
+      },
+      roosterAnalysis: roosterAnalysisText['zh-CN']
     },
     settings: {
 macroCalendar: macroCalendarText['zh-CN'],
@@ -3277,7 +3279,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
           collectionGap: 'Collection gap',
           supportsHistoricalBackfill: 'Historical backfill supported'
         }
-      }
+      },
+      roosterAnalysis: roosterAnalysisText['en-US']
     },
     settings: {
 macroCalendar: macroCalendarText['en-US'],

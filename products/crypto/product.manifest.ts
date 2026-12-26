@@ -1,6 +1,7 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
 import { marketIntelligenceAgents } from './contracts/productAgents'
 import { marketIntelligenceServiceRoutes } from './contracts/productServiceRoutes'
+import { roosterAnalysisServiceRoutes } from './desktop/shared/rooster/roosterServiceRoutes'
 
 /**
  * How long the same rule's notifications stay one record: two hours.
@@ -95,6 +96,17 @@ export const cryptoProductManifest = {
         module: './desktop/pages/dragon-workbench'
       },
       {
+        // 酉鸡 · 完整分析（2026-12-26 用户定）：唯一主入口 = 首页十二生肖殿酉鸡头像/节点。
+        // 隐藏页：不进左侧主菜单 /「打开页面」/ 默认落点；往期定调是同一隐藏页内的视图。
+        id: 'rooster-analysis',
+        title: { 'zh-CN': '酉鸡 · 完整分析', 'en-US': 'Rooster · Full analysis' },
+        icon: 'chart-candlestick',
+        order: 65,
+        hidden: true,
+        capabilityId: 'market-open',
+        module: './desktop/pages/rooster-analysis'
+      },
+      {
         // 行情 K 线图表模块的测试菜单承载页（用户 2026-12-26 定）：先挂 test 菜单引入，
         // 页面组件归 market-watch，产品侧只留这层薄壳；转正式入口只改这条菜单注册。
         id: 'market-kline-test',
@@ -119,7 +131,7 @@ export const cryptoProductManifest = {
        settingsSections 保持空，平台仍按注册数据驱动。 */
     settingsSections: [] as readonly ProductSettingsSectionContribution[],
   },
-  serviceRoutes: marketIntelligenceServiceRoutes,
+  serviceRoutes: [...marketIntelligenceServiceRoutes, ...roosterAnalysisServiceRoutes],
   capabilities: [
     'briefing',
     'derivatives',

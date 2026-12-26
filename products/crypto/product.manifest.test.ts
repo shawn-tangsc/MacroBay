@@ -88,6 +88,16 @@ describe('market-intelligence product manifest', () => {
         module: './desktop/pages/dragon-workbench'
       },
       {
+        // 酉鸡 · 完整分析：唯一主入口是首页十二生肖殿酉鸡头像/节点；往期定调是同一隐藏页内的视图。
+        id: 'rooster-analysis',
+        title: { 'zh-CN': '酉鸡 · 完整分析', 'en-US': 'Rooster · Full analysis' },
+        icon: 'chart-candlestick',
+        order: 65,
+        hidden: true,
+        capabilityId: 'market-open',
+        module: './desktop/pages/rooster-analysis'
+      },
+      {
         // 行情 K 线图表模块的测试菜单承载页：先挂 test 菜单引入，页面组件归 market-watch。
         id: 'market-kline-test',
         title: { 'zh-CN': '测试 · 行情 K 线', 'en-US': 'Test · Market K-line' },
@@ -131,6 +141,12 @@ describe('market-intelligence product manifest', () => {
       hidden: true,
       capabilityId: 'macro-research',
       routePath: '/crypto/dragon-workbench'
+    })
+    expect(productMenuEntries.find((entry) => entry.id === 'crypto.rooster-analysis')).toMatchObject({
+      productId: 'crypto',
+      hidden: true,
+      capabilityId: 'market-open',
+      routePath: '/crypto/rooster-analysis'
     })
     expect(productMenuEntries.find((entry) => entry.id === 'crypto.market-kline-test')).toMatchObject({
       productId: 'crypto',
