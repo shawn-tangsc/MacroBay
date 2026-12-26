@@ -44,6 +44,17 @@ export type RunningGroupTaskOrder = Readonly<{
   currentStep: string
 }>
 
+/** §9.42 结构拒绝闭集（瞬时/网络/工具超时不在此列；unknown-order/duplicate 不计）。 */
+export type SubmitRejectReason = 'step-not-expected' | 'content-empty' | 'invalid-shape'
+
+/** 同一 running 单、同一当前等待棒的连续结构拒绝计数（内存，不落库；成功交付/换棒/redo 清）。 */
+export type GroupTaskRejection = Readonly<{
+  count: number
+  step: string
+  reason: SubmitRejectReason
+  at: number
+}>
+
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 
 type Running = {
@@ -51,6 +62,7 @@ type Running = {
   whoOf: readonly string[]
   cursorOf: () => number
   deliveries: Map<string, { fields?: Readonly<Record<string, unknown>>; history: GroupTaskStepSubmission[] }>
+  rejection?: GroupTaskRejection
 }
 
 const running = new Map<string, Running>()
@@ -82,6 +94,30 @@ export function beginGroupTaskDeliveries(
 /** 收口时注销：之后再来提交就回「认不出这单」（不写进一单已经结束的记录）。 */
 export function endGroupTaskDeliveries(workKey: string): void {
   running.delete(workKey)
+}
+
+/** §9.42：记一次结构拒绝（同一棒连续累加，换棒重新计 1；只记内存）。 */
+export function noteSubmitRejected(input: Readonly<{ workKey: string; reason: SubmitRejectReason; at?: number }>): GroupTaskRejection | undefined {
+  const order = running.get(input.workKey)
+  if (order === undefined) return undefined
+  const step = currentStepOf(order)
+  const previous = order.rejection
+  const count = previous !== undefined && previous.step === step ? previous.count + 1 : 1
+  const next: GroupTaskRejection = Object.freeze({ count, step, reason: input.reason, at: input.at ?? Date.now() })
+  order.rejection = next
+  return next
+}
+
+/** §9.42：当前连续拒绝计数（自动判失败只看这一份；没有返回 undefined）。 */
+export function groupTaskRejectionOf(workKey: string): GroupTaskRejection | undefined {
+  const rejection = running.get(workKey)?.rejection
+  return rejection === undefined ? undefined : Object.freeze({ ...rejection })
+}
+
+/** §9.42：成功交付/换棒/redo 清零。 */
+export function resetGroupTaskRejection(workKey: string): void {
+  const order = running.get(workKey)
+  if (order !== undefined) order.rejection = undefined
 }
 
 /** 当前该交的那一步（光标越界时取最后一步：收口前那一棒仍能改稿重交）。 */
@@ -129,17 +165,26 @@ export function submitGroupTaskDelivery(input: Readonly<{
   const order = running.get(input.workKey)
   if (order === undefined) return { ok: false, reason: 'unknown-order' }
   const content = input.content.trim()
-  if (content === '') return { ok: false, reason: 'content-empty' }
+  if (content === '') {
+    noteSubmitRejected({ workKey: input.workKey, reason: 'content-empty' })
+    return { ok: false, reason: 'content-empty' }
+  }
   const index = order.stepNames.indexOf(input.step)
   const expected = currentStepOf(order)
-  if (index < 0) return { ok: false, reason: 'step-not-expected', expected }
+  if (index < 0) {
+    noteSubmitRejected({ workKey: input.workKey, reason: 'step-not-expected' })
+    return { ok: false, reason: 'step-not-expected', expected }
+  }
   /**
    * 窗口规则只有一条（用户 2026-12-14 真机：标题那一槽先被「三候选」占掉，成品行 `【标题】` 迟到，
    * 被当成跳步拒了，标题因此没进记录）：**过去的步可以补、可以覆盖，未来的步不许抢。**
    * 光标不在这里动——推进仍由 `advanceOf` 按步骤表算，补交只换内容。
    */
   const cursor = Math.max(0, Math.min(order.cursorOf(), order.stepNames.length - 1))
-  if (index > cursor) return { ok: false, reason: 'step-not-expected', expected }
+  if (index > cursor) {
+    noteSubmitRejected({ workKey: input.workKey, reason: 'step-not-expected' })
+    return { ok: false, reason: 'step-not-expected', expected }
+  }
   const who = order.whoOf[index] ?? ''
   const hash = contentHashOf(content)
   const delivery = order.deliveries.get(input.step)
@@ -164,6 +209,7 @@ export function submitGroupTaskDelivery(input: Readonly<{
     ...(fields === undefined ? (delivery?.fields === undefined ? {} : { fields: delivery.fields }) : { fields }),
     history
   })
+  order.rejection = undefined
   return { ok: true, duplicate: false, step: input.step, who, at, attempt: history.length }
 }
 
@@ -215,6 +261,7 @@ export function forgetGroupTaskDeliveries(workKey: string, stepNames: readonly s
   const order = running.get(workKey)
   if (order === undefined) return
   for (const name of stepNames) order.deliveries.delete(name)
+  order.rejection = undefined
 }
 
 /**
@@ -260,6 +307,7 @@ export function applyGroupTaskDeliveries(input: Readonly<{
     input.log?.('group-task-delivery-submitted', { workKey: input.workKey, step: index, name: delivery.step, attempt: delivery.history.length })
     applied += 1
   }
+  if (applied > 0) resetGroupTaskRejection(input.workKey)
   return {
     cursor: applied === 0 ? input.cursor : advanceOf(input.specs, input.cursor, input.slots),
     applied

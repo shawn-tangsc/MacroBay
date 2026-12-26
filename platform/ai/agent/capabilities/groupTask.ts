@@ -24,12 +24,15 @@ export {
   beginGroupTaskDeliveries,
   endGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
+  groupTaskRejectionOf,
   groupTaskDeliveriesOf,
+  noteSubmitRejected,
   ordersOfRoom,
+  resetGroupTaskRejection,
   runningGroupTaskOrders,
   submitGroupTaskDelivery
 } from '../frameworks/dsh/dshGroupTaskSubmissions'
-export type { SubmitDeliveryResult } from '../frameworks/dsh/dshGroupTaskSubmissions'
+export type { GroupTaskRejection, SubmitDeliveryResult, SubmitRejectReason } from '../frameworks/dsh/dshGroupTaskSubmissions'
 export {
   forgetGroupTaskRoomsForTest,
   setGroupTaskRooms

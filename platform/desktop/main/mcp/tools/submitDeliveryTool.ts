@@ -22,6 +22,7 @@
  */
 import type { McpServerTool } from '../../../../mcp/server'
 import {
+  noteSubmitRejected,
   ordersOfRoom,
   runningGroupTaskOrders,
   submitGroupTaskDelivery,
@@ -170,11 +171,6 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
         log?.('submit-delivery-not-wired', {})
         return fail('提交通道未接线（产品侧没注册步骤语义）。', 'not-wired')
       }
-      const step = semantics.stepNameOfMarker(stepText)
-      if (step === undefined) {
-        log?.('submit-delivery-unknown-step', { step: stepText })
-        return fail(unknownStepMessage(semantics.markers), 'step-not-expected', { expected: semantics.markers })
-      }
       const allLive = ordersOf()
       // 群名优先（用户 2026-12-14：群名就是这一单的身份）。
       const roomText = typeof input.room === 'string' ? input.room.trim() : ''
@@ -211,6 +207,13 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       }
       // 乱序与「有没有这一步」只判一处：台账按光标拒（这里不维护第二份进度）。
       const workKey = resolved.workKey
+      const step = semantics.stepNameOfMarker(stepText)
+      if (step === undefined) {
+        log?.('submit-delivery-unknown-step', { step: stepText })
+        // §9.42：未知标记属于结构拒绝；能定位到这一单时也要计入连续拒绝（只记内存，成功/换棒清零）。
+        noteSubmitRejected({ workKey, reason: 'step-not-expected' })
+        return fail(unknownStepMessage(semantics.markers), 'step-not-expected', { expected: semantics.markers })
+      }
 
       // 没带 fields 就按原文解析（与回落同一张表、同一套解析器）：取不到写 null，不编。
       const fields = input.fields === undefined

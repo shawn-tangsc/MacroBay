@@ -29,6 +29,7 @@ import {
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './dshGroupTaskSubmissions.ts'
 import { createRecordWithTokenRefresh } from './dshLateTokenRefresh.ts'
 import { wakeNextStepOf } from './dshGroupTaskWake.ts'
+import { groupTaskAutoFailOf } from './dshGroupTaskAutoFail.ts'
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
@@ -239,7 +240,6 @@ export async function runGroupTask(input: Readonly<{
   /** 宿主 `room-progress` 的 speaking：有人在写就等于「还在跑」，不能收口（2026-12-13 真机）。 */
   let speakingNow: readonly string[] = []
 
-
   /** 一次判定：把记录 / 真消息 / 状态行 / 正在写的人 / 此刻 一次给全，出一个结论。 */
   const judgeNow = (status: 'running' | 'succeeded' | 'failed' | 'refused') =>
     judgeGroupTaskMonitor({
@@ -303,11 +303,9 @@ export async function runGroupTask(input: Readonly<{
   const record = createRecordWithTokenRefresh({ record: deps.record, refresh: deps.refreshTokens })
   /** 还没开跑就失败（成员解析不到 / 步骤表不对）：如实回一句，不建群、不留痕。 */
   const notStarted = (detail: string): GroupTaskRun => notStartedRunOf(workflow, roomName, detail)
-
   /** 收口前回读整个房间重建 steps（证据在群里；规则与回落见 `dshGroupTaskReplay`）。 */
   const replaySteps = (roomId: string) =>
     replayStepsOf({ rooms: deps.rooms, roomId, specs: actors.specs, started, speakerOf, ...(workflow.markerStepOf === undefined ? {} : { markerStepOf: workflow.markerStepOf }) })
-
   /** 收口：回读重建 steps → 写终态那条版本。失败也照样写，不装作没发生。 */
   const complete = async (partial: Readonly<{
     ok: boolean
@@ -427,7 +425,6 @@ export async function runGroupTask(input: Readonly<{
     })
     recordedVersions += 1
   }
-
   // 设公告：谁、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。
   await deps.rooms.updateRoom({ roomId, notice: noticeOf(workflow, resolved.members) })
 
@@ -580,6 +577,9 @@ export async function runGroupTask(input: Readonly<{
         // 第一棒开口就更新一句，读者在殿里能看到记录自己往前走（不等收口）。
         if (cursor === 1) noteRunning(`${compact()[0]?.actor ?? ''} 已交，等它把活交给下一位`)
         break
+      } else {
+        const auto = groupTaskAutoFailOf({ workKey, progressAtMs, now: observedAt, speaking: speakingNow.length > 0, waiting: actors.specs[cursor], ledger, snapshot: snapshotOf('进行中') })
+        if (auto !== undefined) return auto.kind === 'finish' ? await finishNow(auto.finish) : await complete({ ok: false, detail: auto.detail, roomId, stuckAt: auto.stuckAt, msFrom: started })
       }
     }
     if (cursor >= specs.length) {

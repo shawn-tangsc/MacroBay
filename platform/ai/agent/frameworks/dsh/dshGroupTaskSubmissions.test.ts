@@ -18,7 +18,10 @@ import {
   forgetGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
   groupTaskDeliveriesOf,
+  groupTaskRejectionOf,
   noteGroupDelivery,
+  noteSubmitRejected,
+  resetGroupTaskRejection,
   submitGroupTaskDelivery
 } from './dshGroupTaskSubmissions.ts'
 
@@ -151,5 +154,49 @@ describe('窗口规则：过去可补、未来不许抢（2026-12-14 真机：�
     expect(future).toMatchObject({ ok: false, reason: 'step-not-expected', expected: '初判' })
     expect(state.cursor()).toBe(0)
     expect(groupTaskDeliveriesOf('postgen:一单')).toHaveLength(0)
+  })
+})
+
+
+describe('§9.42 结构拒绝计数（内存，不落库）', () => {
+  it('同一棒连续累加；换棒从 1 重新计；成功提交清零；duplicate 不计也不清零', () => {
+    const state = begin()
+    expect(noteSubmitRejected({ workKey: 'postgen:一单', reason: 'step-not-expected', at: 1 })).toMatchObject({ count: 1, step: '初判', reason: 'step-not-expected' })
+    expect(submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '正文', content: '抢交' })).toMatchObject({ ok: false, reason: 'step-not-expected' })
+    expect(groupTaskRejectionOf('postgen:一单')).toMatchObject({ count: 2, step: '初判', reason: 'step-not-expected' })
+    state.set(1)
+    expect(noteSubmitRejected({ workKey: 'postgen:一单', reason: 'content-empty' })).toMatchObject({ count: 1, step: '素材单', reason: 'content-empty' })
+    state.set(0)
+    submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '能' })
+    expect(groupTaskRejectionOf('postgen:一单')).toBeUndefined()
+    // duplicate 不计入拒绝，也不当作新的成功交付清零（当前没有计数时仍为空）。
+    submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '能' })
+    expect(groupTaskRejectionOf('postgen:一单')).toBeUndefined()
+    noteSubmitRejected({ workKey: 'postgen:一单', reason: 'step-not-expected' })
+    submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '能' })
+    expect(groupTaskRejectionOf('postgen:一单')).toMatchObject({ count: 1, step: '初判' })
+  })
+
+  it('空内容也计；apply 落步与 forget（redo）清零；收口后注销查不到；未知单不记', () => {
+    begin()
+    expect(submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '   ' })).toMatchObject({ ok: false, reason: 'content-empty' })
+    expect(groupTaskRejectionOf('postgen:一单')).toMatchObject({ count: 1, reason: 'content-empty' })
+    resetGroupTaskRejection('postgen:一单')
+    expect(groupTaskRejectionOf('postgen:一单')).toBeUndefined()
+
+    noteSubmitRejected({ workKey: 'postgen:一单', reason: 'step-not-expected' })
+    noteSubmitRejected({ workKey: 'postgen:一单', reason: 'step-not-expected' })
+    submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '能' })
+    const slots: (GroupTaskStep | undefined)[] = [undefined, undefined, undefined]
+    applyGroupTaskDeliveries({ workKey: 'postgen:一单', specs, slots, cursor: 0, lastSeenAt: 0 })
+    expect(groupTaskRejectionOf('postgen:一单')).toBeUndefined()
+
+    noteSubmitRejected({ workKey: 'postgen:一单', reason: 'step-not-expected' })
+    forgetGroupTaskDeliveries('postgen:一单', ['初判'])
+    expect(groupTaskRejectionOf('postgen:一单')).toBeUndefined()
+
+    endGroupTaskDeliveries('postgen:一单')
+    expect(groupTaskRejectionOf('postgen:一单')).toBeUndefined()
+    expect(noteSubmitRejected({ workKey: 'postgen:没有这单', reason: 'step-not-expected' })).toBeUndefined()
   })
 })

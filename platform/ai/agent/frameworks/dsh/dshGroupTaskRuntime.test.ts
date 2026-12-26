@@ -13,6 +13,7 @@ import type { HostRoomClient } from './dshHostRooms.ts'
 import type { GroupTaskFinish } from './dshGroupTaskRuntime.ts'
 import {
   forgetGroupTaskSubmissionsForTest,
+  groupTaskRejectionOf,
   runningGroupTaskOrders,
   submitGroupTaskDelivery
 } from './dshGroupTaskSubmissions.ts'
@@ -37,7 +38,9 @@ const workflow: GroupTaskWorkflow = {
   each: { [lead.name]: '一个数据', [second.name]: '一个数据' },
   deadlineMs: 300,
   // 通用静默上限（用例注入小值；生产 10 分钟）。
-  stallMs: 400
+  stallMs: 400,
+  // 旧用例验「静默到兜底上限」的措辞，兜底压到 20 分钟自动失败阈值以内（§9.42 另有专测）。
+  hardLimitMs: 10 * 60_000
 }
 
 const ledger: GroupTaskLedger = {
@@ -1784,5 +1787,176 @@ describe('§9.35 步骤归属与成品步覆盖保护', () => {
     })
     expect(replayed?.[1]?.actor).toBe(second.name)
     expect(replayed?.[1]?.data).toBe(valid1)
+  })
+})
+
+describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
+  const twoStepWorkflow = (extra: Partial<GroupTaskWorkflow> = {}): GroupTaskWorkflow => ({
+    ...workflow,
+    each: undefined,
+    steps: [
+      { actor: lead, deliverable: '初判：能不能发', minChars: 1 },
+      { actor: second, deliverable: '选观点：第 1 条', minChars: 1 }
+    ],
+    ...extra
+  })
+  const neverSettled: GroupTaskLedger = { ...ledger, settled: () => ({ settled: false, reason: '还没交齐' }) }
+
+  it('同一棒连续 3 次结构拒绝 → 自动 failed；2 次不触发', async () => {
+    const makeClient = (rejects: number) => {
+      const base = makeRooms({ replies: () => 0, rows: () => [] })
+      let workKey = ''
+      let polls = 0
+      const client: HostRoomClient = {
+        ...base.client,
+        progress: async (roomId) => {
+          polls += 1
+          if (polls <= rejects) submitGroupTaskDelivery({ workKey, step: '选观点', content: '抢着交下一棒' })
+          return await base.client.progress(roomId)
+        }
+      }
+      return { client, getWorkKey: () => workKey, setWorkKey: (key: string) => { workKey = key } }
+    }
+    const time = clock()
+    const three = makeClient(3)
+    const failed = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 200, hardLimitMs: 10_000, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: three.client, onWorkKey: three.setWorkKey, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(failed.ok).toBe(false)
+    expect(failed.detail).toBe('卡在初判：提交步骤名不被认可（连续 3 次被拒）')
+    expect(failed.stuckAt).toEqual({ who: lead.name, step: '初判' })
+    expect(failed.steps).toHaveLength(0)
+
+    const time2 = clock()
+    const two = makeClient(2)
+    const notYet = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 200, hardLimitMs: 260, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: two.client, onWorkKey: two.setWorkKey, now: time2.now, sleep: time2.sleep, pollMs: 100 }
+    })
+    expect(notYet.ok).toBe(false)
+    expect(notYet.detail).toContain('兜底上限')
+    expect(notYet.detail).not.toContain('连续 3 次被拒')
+  })
+
+  it('成功交付后计数清零：先拒 2 次、交成功后下一棒再拒 2 次也不误判', async () => {
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls <= 2) submitGroupTaskDelivery({ workKey, step: '选观点', content: '抢着交下一棒' })
+        if (polls === 3) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 4 || polls === 5) submitGroupTaskDelivery({ workKey, step: '选观点', content: '   ' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 200, hardLimitMs: 500, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.steps.map((step) => step.data)).toEqual(['能'])
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('兜底上限')
+    expect(result.detail).not.toContain('连续 3 次被拒')
+  })
+
+  it('同一棒 20 分钟无新交付且没人在写 → 自动 failed，detail 写清卡在哪棒', async () => {
+    const { client } = makeRooms({ replies: () => 0, rows: () => [] })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 60_000, hardLimitMs: 30 * 60_000, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 60_000 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('卡在初判：20 分钟无新交付，没人在写')
+    expect(result.stuckAt).toEqual({ who: lead.name, step: '初判' })
+    expect(result.seconds).toBe(20 * 60)
+  })
+
+  it('持续有人正在写超过 20 分钟不误杀；写完之后仍无进展才判', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: () => [],
+      speaking: (poll) => poll <= 22 ? [lead.name] : []
+    })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 60_000, hardLimitMs: 30 * 60_000, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 60_000 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('卡在初判：20 分钟无新交付，没人在写')
+    expect(result.seconds).toBe(23 * 60)
+  })
+
+  it('中途有成功交付重置无进展计时：从交付起满 20 分钟才判，卡点换成下一棒', async () => {
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 5) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 60_000, hardLimitMs: 30 * 60_000, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 60_000 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('卡在选观点：20 分钟无新交付，没人在写')
+    expect(result.stuckAt).toEqual({ who: second.name, step: '选观点' })
+    expect(result.seconds).toBe(25 * 60)
+  })
+
+  it.each(['已发布', '成稿'])('业务已有 %s 事实时不改成 failed（优先按业务收口成功）', async (label) => {
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let done = false
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        const rejection = submitGroupTaskDelivery({ workKey, step: '选观点', content: '抢着交下一棒' })
+        if (rejection.ok === false) {
+          // 第 3 次被拒的同时，业务侧已有成稿/已发布事实。
+          if ((groupTaskRejectionOf(workKey)?.count ?? 0) >= 3) done = true
+        }
+        return await base.client.progress(roomId)
+      }
+    }
+    const priorityLedger: GroupTaskLedger = {
+      ...neverSettled,
+      finish: () => done ? { status: 'succeeded' as const, detail: label } : undefined
+    }
+    const time = clock()
+    let rejectCount = 0
+    const trackingClient: HostRoomClient = {
+      ...client,
+      progress: async (roomId) => {
+        rejectCount += 1
+        return await client.progress(roomId)
+      }
+    }
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 200, hardLimitMs: 10_000, stallMs: 30 * 60_000 }),
+      ledger: priorityLedger,
+      deps: { rooms: trackingClient, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(rejectCount).toBeGreaterThanOrEqual(1)
+    expect(result.ok).toBe(true)
+    expect(result.detail).toBe(label)
   })
 })
