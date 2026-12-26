@@ -19,7 +19,7 @@ import { macroReadSectionsOf, readManualMacroState } from '@capabilities/macro-r
  */
 type View =
   | Readonly<{ state: 'loading' }>
-  | Readonly<{ state: 'ready'; paragraphs: readonly string[]; generatedAt?: string }>
+  | Readonly<{ state: 'ready'; paragraphs: readonly string[]; dataGaps?: readonly string[]; generatedAt?: string }>
   | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'unavailable' }>
 
@@ -31,7 +31,11 @@ export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost, onOpenDet
   /** 卡片标题右边的日期与过期标记挂载点。 */
   metaHost?: HTMLElement | null
   /** 点解读正文时打开对应的宏观解读详情抽屉。 */
-  onOpenDetail?: (detail: Readonly<{ paragraphs: readonly string[]; generatedAt?: string }>, trigger: HTMLElement | null) => void
+  onOpenDetail?: (detail: Readonly<{
+    paragraphs: readonly string[]
+    dataGaps?: readonly string[]
+    generatedAt?: string
+  }>, trigger: HTMLElement | null) => void
 }>): ReactElement {
   const formatTime = useShellTimeFormat()
   const [view, setView] = useState<View>({ state: 'loading' })
@@ -54,6 +58,7 @@ export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost, onOpenDet
       setView({
         state: 'ready',
         paragraphs: latest.paragraphs,
+        ...(latest.dataGaps === undefined ? {} : { dataGaps: latest.dataGaps }),
         ...(latest.generatedAt === undefined ? {} : { generatedAt: latest.generatedAt })
       })
     }
@@ -96,6 +101,7 @@ export function DragonWorkbenchMacroReadLive({ refreshToken, metaHost, onOpenDet
     if (onOpenDetail === undefined) return
     onOpenDetail({
       paragraphs: view.paragraphs,
+      ...(view.dataGaps === undefined ? {} : { dataGaps: view.dataGaps }),
       ...(view.generatedAt === undefined ? {} : { generatedAt: view.generatedAt })
     }, trigger)
   }

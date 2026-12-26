@@ -18,6 +18,8 @@ import { analysisNarrativeSectionOrder } from '../contracts/sessionDialogue'
 export type AnalysisBody = Readonly<{
   /** 读者顺序的分析段落（只有非空段）。 */
   paragraphs: readonly string[]
+  /** 结构化的数据缺口（与正文分开；只在有内容时给）。 */
+  dataGaps?: readonly string[]
   /** 「这次为什么跑」的人话；翻不出来是中性说法，不是 id。 */
   triggerReason?: string
 }>
@@ -179,8 +181,10 @@ export function analysisBodyOf(
     push(conclusion.summary)
   }
   const run = reader.getRun(runId)
+  const dataGaps = (conclusion.dataGaps ?? []).filter((gap): gap is string => typeof gap === 'string' && gap.trim() !== '')
   return Object.freeze({
     paragraphs: Object.freeze(paragraphs),
+    ...(dataGaps.length === 0 ? {} : { dataGaps: Object.freeze(dataGaps) }),
     ...(run === undefined && options.reasonCode === undefined
       ? {}
       : { triggerReason: analysisTriggerReasonOf({ triggerKey: run?.triggerKey, reasonCode: options.reasonCode, ...(options.language === undefined ? {} : { language: options.language }) }) })

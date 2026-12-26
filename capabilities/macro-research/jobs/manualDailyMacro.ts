@@ -44,12 +44,23 @@ export type DailyMacroTriggerDeps = Readonly<{
   /** 取入队函数（装配期它还没定义，所以是 thunk，不是直接引用）。 */
   requestGroupCorrection: () => (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   now: () => string
+  /** 有变化才写（用户 2026-12-27）：没有越过门槛的关键读数变化时不入队。 */
+  shouldRun?: () => Promise<boolean> | boolean
 }>
 
-/** 一次跳动：到点且今天没跑过才入队；否则什么都不做（不是失败，不记拒绝）。 */
-export async function startScheduledDailyMacro(deps: DailyMacroTriggerDeps): Promise<'queued' | 'not-due'> {
+/** 一次跳动：到点、今天没跑过、且有读数变化才入队；否则什么都不做（不是失败，不记拒绝）。 */
+export async function startScheduledDailyMacro(deps: DailyMacroTriggerDeps): Promise<'queued' | 'not-due' | 'unchanged'> {
   const now = deps.now()
   if (!isDailyMacroDue({ now, lastRunAt: lastRunAtToday(deps.repository.listRuns(), now) })) return 'not-due'
+  if (deps.shouldRun !== undefined) {
+    let changed = false
+    try {
+      changed = await deps.shouldRun()
+    } catch {
+      changed = false
+    }
+    if (!changed) return 'unchanged'
+  }
   const group = ensureDailyGroup({ repository: deps.repository, now: deps.now })
   await deps.requestGroupCorrection()(group.id, 'schedule.macro.daily', 'ust-rates')
   return 'queued'

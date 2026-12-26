@@ -108,7 +108,7 @@ export type WorkLogDetail = Readonly<{
   /** 解读正文（跨库读回来的那一段）。读不到就不给字段，不画空白冒充「读到了」。 */
   body?: Readonly<{ text: string }>
   /** 分析正文与触发来源。读不到整个字段不出现。 */
-  analysisBody?: Readonly<{ paragraphs: readonly string[]; triggerReason?: string }>
+  analysisBody?: Readonly<{ paragraphs: readonly string[]; dataGaps?: readonly string[]; triggerReason?: string }>
   /**
    * 行级补充（原市场状态详情 / 新闻分析详情）：由详情投影端口给，通用层不认识里面的字段。
    */

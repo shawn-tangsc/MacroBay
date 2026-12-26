@@ -29,6 +29,8 @@ export const manualMacroReadPolicy = Object.freeze({
 export type ManualMacroConclusion = Readonly<{
   runId: string
   paragraphs: readonly string[]
+  /** 结构化的数据缺口（由缺失读数/未答问题汇总；不进正文）。 */
+  dataGaps?: readonly string[]
   /** 这份解读生成完成的时刻（UTC 瞬时）；旧数据可能没有。 */
   generatedAt?: string
 }>
@@ -100,10 +102,18 @@ function paragraphsOfNarrative(narrative: Readonly<Record<string, unknown>> | un
     .filter(paragraph => paragraph !== '')
 }
 
+function dataGapsOf(summary: Readonly<{ conclusion?: Readonly<{ dataGaps?: unknown }> }> | undefined): readonly string[] {
+  const gaps = summary?.conclusion?.dataGaps
+  return Array.isArray(gaps) ? gaps.filter((gap): gap is string => typeof gap === 'string' && gap.trim() !== '') : []
+}
+
 /** 最新一份已发布的宏观解读（`ust-rates` 档，不限手动/每日/信号），按运行完成时间取。 */
 export function latestMacroConclusionOf(repository: Readonly<{
   listRuns: () => readonly AnalysisRun[]
-  getSummaryForRun?: (analysisRunId: string) => Readonly<{ sessionNarrative?: Readonly<Record<string, unknown>> }> | undefined
+  getSummaryForRun?: (analysisRunId: string) => Readonly<{
+    sessionNarrative?: Readonly<Record<string, unknown>>
+    conclusion?: Readonly<{ dataGaps?: unknown }>
+  }> | undefined
 }>): ManualMacroConclusion | null {
   try {
     const runs = repository.listRuns()
@@ -119,7 +129,12 @@ export function latestMacroConclusionOf(repository: Readonly<{
       const paragraphs = paragraphsOfNarrative(summary?.sessionNarrative)
       if (paragraphs.length > 0) {
         const generatedAt = run.completedAt ?? run.queuedAt
-        return { runId: run.id, paragraphs, ...(typeof generatedAt === 'string' && generatedAt !== '' ? { generatedAt } : {}) }
+        const dataGaps = dataGapsOf(summary)
+        return {
+          runId: run.id, paragraphs,
+          ...(dataGaps.length > 0 ? { dataGaps } : {}),
+          ...(typeof generatedAt === 'string' && generatedAt !== '' ? { generatedAt } : {})
+        }
       }
     }
   } catch {
@@ -206,8 +221,14 @@ export function createManualMacroReadsFor(input: Readonly<{
         analysisRunId?: string | null
         occurredAt?: string
       }>[]
-      getSummary?: (id: string) => Readonly<{ sessionNarrative?: Readonly<Record<string, unknown>> }> | undefined
-      getSummaryForRun?: (analysisRunId: string) => Readonly<{ sessionNarrative?: Readonly<Record<string, unknown>> }> | undefined
+      getSummary?: (id: string) => Readonly<{
+        sessionNarrative?: Readonly<Record<string, unknown>>
+        conclusion?: Readonly<{ dataGaps?: unknown }>
+      }> | undefined
+      getSummaryForRun?: (analysisRunId: string) => Readonly<{
+        sessionNarrative?: Readonly<Record<string, unknown>>
+        conclusion?: Readonly<{ dataGaps?: unknown }>
+      }> | undefined
     }>
     requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
     sendConclusion: ManualMacroConclusionSend
@@ -234,9 +255,11 @@ export function createManualMacroReadsFor(input: Readonly<{
       const paragraphs = paragraphsOfNarrative(summary?.sessionNarrative)
       if (paragraphs.length === 0) return null
       const generatedAt = entry.occurredAt
+      const dataGaps = dataGapsOf(summary)
       return {
         runId: entry.analysisRunId ?? '',
         paragraphs,
+        ...(dataGaps.length > 0 ? { dataGaps } : {}),
         ...(typeof generatedAt === 'string' && generatedAt !== '' ? { generatedAt } : {})
       }
     } catch {

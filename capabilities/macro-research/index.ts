@@ -120,6 +120,8 @@ export {
   type MacroResearchRuntimePorts
 } from './analysis/macroSnapshot'
 
+export * from './analysis/macroReadingChange'
+
 export * from './analysis/metricDeviationContract'
 export * from './analysis/metricDeviationPrompt'
 export * from './analysis/metricDeviationService'

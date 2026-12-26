@@ -58,4 +58,15 @@ describe('每日兜底的入队一跳', () => {
     expect(enqueue).not.toHaveBeenCalled()
     expect(repo.groups).toHaveLength(0)
   })
+
+  it('skips the enqueue when there is no material change', async () => {
+    const repo = repository()
+    const enqueue = vi.fn()
+    await expect(startScheduledDailyMacro({
+      repository: repo, requestGroupCorrection: () => enqueue as never,
+      now: () => '2026-12-09T22:16:00.000Z', shouldRun: () => false
+    })).resolves.toBe('unchanged')
+    expect(enqueue).not.toHaveBeenCalled()
+    expect(repo.groups).toHaveLength(0)
+  })
 })

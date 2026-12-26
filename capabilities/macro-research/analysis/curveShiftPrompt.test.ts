@@ -61,7 +61,7 @@ describe('辰龙宏观解读五问（ust-rates 档）', () => {
     expect(byId.invalidation!.zh).toContain('什么读数或事件会推翻')
     expect(byId.plan!.zh).toContain('建议：')
     expect(byId.plan!.zh).toContain('避免：')
-    expect(byId.plan!.zh).toContain('缺口：')
+    expect(byId.plan!.zh).not.toContain('缺口：')
     expect(byId.plan!.zh).toContain('数据截至：')
     expect(byId.chip).toBeUndefined()
     for (const question of ustRatesProfile.questions) {

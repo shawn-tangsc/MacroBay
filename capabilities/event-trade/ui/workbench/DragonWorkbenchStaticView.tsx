@@ -76,6 +76,7 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
   const [macroReadToken, setMacroReadToken] = useState(0)
   const [macroDetail, setMacroDetail] = useState<Readonly<{
     paragraphs: readonly string[]
+    dataGaps?: readonly string[]
     generatedAt?: string
     trigger: HTMLElement | null
   }> | null>(null)
@@ -180,6 +181,7 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
           onOpenDetail={(detail, trigger) => {
             setMacroDetail({
               paragraphs: detail.paragraphs,
+              ...(detail.dataGaps === undefined ? {} : { dataGaps: detail.dataGaps }),
               ...(detail.generatedAt === undefined ? {} : { generatedAt: detail.generatedAt }),
               trigger
             })
@@ -208,7 +210,10 @@ export function DragonWorkbenchStaticView({ resolveText, onOpenSettings }: Drago
             ? {}
             : { meta: <span>{formatTime(macroDetail.generatedAt)}</span> })}
         >
-          <MacroReadDetailContent paragraphs={macroDetail.paragraphs} />
+          <MacroReadDetailContent
+            paragraphs={macroDetail.paragraphs}
+            {...(macroDetail.dataGaps === undefined ? {} : { dataGaps: macroDetail.dataGaps })}
+          />
         </SideDrawer>
       )}
     </div>

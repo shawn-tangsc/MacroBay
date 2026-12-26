@@ -16,8 +16,8 @@ import type { SessionOpenQuestion, SessionProfile } from '@capabilities/shared-c
 const macroReadQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   Object.freeze({
     id: 'conclusion',
-    zh: '用一句话给判断：先说宏观状态（利率/政策/通胀怎么变），再说这对 BTC/ETH/美股等风险资产偏多、偏空、震荡还是暂不判断，置信度高/中/低，管到什么时候（如未来几天/到下次 FOMC）；没把握就写暂不判断，不硬给方向。不超过 50 字。这一问只写这一句判断，不写缺口、不写数据截至；缺口只在 plan 最后一句写。',
-    en: 'Give the call in one sentence: first state the macro picture (how rates / policy / inflation are moving), then whether that is bullish, bearish, range-bound, or undecided for risk assets such as BTC/ETH/US equities, with high/medium/low confidence and how long it holds (e.g. the next few days / until the next FOMC). Write "undecided" without forcing a direction when unsure. No more than 50 Chinese characters (about 30 English words). This question is only the call: no gap sentence and no data-as-of line here; the gap goes only in the last sentence of plan.'
+    zh: '用一句话给判断：先说宏观状态（利率/政策/通胀怎么变），再说这对 BTC/ETH/美股等风险资产偏多、偏空、震荡还是暂不判断，置信度高/中/低，管到什么时候（如未来几天/到下次 FOMC）；没把握就写暂不判断，不硬给方向。不超过 50 字。这一问只写这一句判断，不写缺口、不写数据截至；缺口由系统按缺失读数单独展示，不要写进任何一问的正文。',
+    en: 'Give the call in one sentence: first state the macro picture (how rates / policy / inflation are moving), then whether that is bullish, bearish, range-bound, or undecided for risk assets such as BTC/ETH/US equities, with high/medium/low confidence and how long it holds (e.g. the next few days / until the next FOMC). Write "undecided" without forcing a direction when unsure. No more than 50 Chinese characters (about 30 English words). This question is only the call: no gap sentence and no data-as-of line here; gaps are shown separately by the system from missing readings, so do not put them in any answer.'
   }),
   Object.freeze({
     id: 'why',
@@ -36,9 +36,9 @@ const macroReadQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   }),
   Object.freeze({
     id: 'plan',
-    zh: '接下来看什么、怎么做：先用一句说下一个要看的发布 / 会议 / 读数；另起两行『建议：…』『避免：…』（只写动作、不写数字或价位）；如有数据缺口，最后加一句『缺口：…』；最后一行写『数据截至：…』；不要写别的。',
+    zh: '接下来看什么、怎么做：先用一句说下一个要看的发布 / 会议 / 读数；另起两行『建议：…』『避免：…』（只写动作、不写数字或价位）；最后一行写『数据截至：…』；不要写别的。不要写缺口句，缺口由系统按缺失读数单独展示。',
     outputContract: '',
-    en: 'What to watch next and what to do: first one sentence naming the next release / meeting / reading; then two separate lines "Suggested: ..." and "Avoid: ..." (actions only, no numbers or price levels); if there is a data gap, add one final sentence "Gap: ..."; end with one line "Data as of: ..."; nothing else.'
+    en: 'What to watch next and what to do: first one sentence naming the next release / meeting / reading; then two separate lines "Suggested: ..." and "Avoid: ..." (actions only, no numbers or price levels); end with one line "Data as of: ..."; nothing else. Do not write a gap sentence; gaps are shown separately by the system from missing readings.'
   })
 ])
 

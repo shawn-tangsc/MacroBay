@@ -44,7 +44,10 @@ registerHallDetailContent('zodiac-dragon', (detail, resolveText) => {
   if (paragraphs === undefined || paragraphs.length === 0) {
     return resolveHallDetailDefault('zodiac-dragon')?.(detail, resolveText) ?? null
   }
-  return createElement(Suspense, { fallback: null }, createElement(MacroReadDetailContent, { paragraphs }))
+  return createElement(Suspense, { fallback: null }, createElement(MacroReadDetailContent, {
+    paragraphs,
+    ...(detail.analysisBody?.dataGaps === undefined ? {} : { dataGaps: detail.analysisBody.dataGaps })
+  }))
 })
 
 // 寅虎恐贪那一条是函数式注册（不是 import 副作用），在页面模块加载时显式挂上。
