@@ -173,6 +173,7 @@ export const roosterAnalysisText = {
       evidence: {
         title: '依据', sub: '这一版生成时冻结的读数，不是模型引用清单', asOf: '数据到 {time}',
         missing: '读不到：{reason}', empty: '确实没有', closed: '休市', disabled: '未启用',
+        domains: { macro: '宏观', capital: '资金面', sentiment: '情绪', funding: '资金费率', 'cross-asset': '跨资产', calendar: '日程', rates: '利率', usd: '美元', gold: '黄金', nasdaq: '纳指' },
         cards: { rates: '利率', usd: '美元', gold: '黄金', ndx: '纳指', derivatives: '资金费率 / 未平仓 / 爆仓', funds: 'ETF / 稳定币', sentiment: '恐贪 / 偏斜 / 波动率', other: '其他读数' },
         unavailable: '这一版的冻结读数没读到', noReason: '没读到（原因没记录）',
         units: {
@@ -435,6 +436,7 @@ export const roosterAnalysisText = {
       evidence: {
         title: 'Evidence', sub: 'Readings frozen when this version was made, not a list of model citations', asOf: 'Data as of {time}',
         missing: 'Could not read: {reason}', empty: 'Nothing available', closed: 'Market closed', disabled: 'Not enabled',
+        domains: { macro: 'Macro', capital: 'Capital', sentiment: 'Sentiment', funding: 'Funding', 'cross-asset': 'Cross-asset', calendar: 'Calendar', rates: 'Rates', usd: 'US dollar', gold: 'Gold', nasdaq: 'Nasdaq' },
         cards: { rates: 'Rates', usd: 'US dollar', gold: 'Gold', ndx: 'Nasdaq', derivatives: 'Funding / open interest / liquidations', funds: 'ETF / stablecoins', sentiment: 'Fear & greed / skew / volatility', other: 'Other readings' },
         unavailable: 'The frozen readings for this version could not be read', noReason: 'not read (no reason recorded)',
         units: {

@@ -117,6 +117,8 @@ export function fallbackChangeText(kind: 'hold' | 'flip', previousDirection: str
 }
 
 export function readingsDomainLabel(domain: string, language: ConditionSentenceLanguage): string {
+  const rooster = resolveProductTextKey(language, `pages.roosterAnalysis.more.evidence.domains.${domain}`)
+  if (rooster !== '') return rooster
   return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.domain.${domain}`, domain)
 }
 
