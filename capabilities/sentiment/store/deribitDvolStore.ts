@@ -42,6 +42,8 @@ export type DvolPointStore = Readonly<{
   load: () => Promise<void>
   /** 某个指数最新一天的点；还没有就是 `undefined`（不补 0）。 */
   readLatest: (index: DvolIndex) => DvolStorePoint | undefined
+  /** 某个指数的全部日点，按 UTC 日由旧到新；没有就是空数组（不补点）。 */
+  readSeries: (index: DvolIndex) => readonly DvolStorePoint[]
   /** 这一轮读到的腿：按天替换，写成功后 `lastSuccessAt` 更新。 */
   recordSnapshot: (snapshot: Extract<DvolSnapshot, { state: 'available' }>) => Promise<void>
   /** 这一轮两条腿都没读到：只更新失败计数与尝试时刻，不动数据。 */
@@ -120,6 +122,11 @@ export function createDvolPointStore(deps: {
         if (latest === undefined || point.day > latest.day) latest = point
       }
       return latest
+    },
+    readSeries(index: DvolIndex): readonly DvolStorePoint[] {
+      return state.points
+        .filter(point => point.index === index)
+        .sort((left, right) => (left.day < right.day ? -1 : left.day > right.day ? 1 : 0))
     },
     async recordSnapshot(snapshot) {
       const days = new Set(snapshot.readings.map(reading => utcDayOf(reading.observedAt)))

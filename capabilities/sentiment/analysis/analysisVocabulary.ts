@@ -16,6 +16,9 @@ export const sentimentAnalysisVocabulary = Object.freeze({
   caveat: Object.freeze({
     'sentiment-not-computed-as-of': '情绪指标尚未计算',
     'fear-greed-series-unavailable': '恐惧贪婪日序列读不到，档位与变化无从判断',
-    'fear-greed-band-streak-window-capped': '档内天数已到窗口边界，只能确定至少这么多天'
+    'fear-greed-band-streak-window-capped': '档内天数已到窗口边界，只能确定至少这么多天',
+    'vix-unavailable': 'VIX 读数读不到',
+    'dvol-unavailable': 'DVOL 读数读不到',
+    'dvol-not-connected': 'DVOL 还没接上'
   })
 }) satisfies MarketAnalysisVocabularyFragment

@@ -2,9 +2,11 @@ import type { AgentFact } from '@platform/ai/analysis-run'
 import type { FearGreedCardSection, FearGreedSnapshotBucket, FearGreedSnapshotResult } from '../contracts/fearGreedQueryContracts'
 import { resolveFearGreedSnapshotBucket } from '../contracts/fearGreedQueryContracts'
 import type {
+  DvolCardSection,
   OptionSkewCardSection,
   SentimentOptionsCardQueryInput,
-  SentimentOptionsCardResult
+  SentimentOptionsCardResult,
+  VixCardSection
 } from '../contracts/sentimentOptionsContracts'
 import { sentimentOptionsCardPolicy } from './sentimentOptionsCardPolicy'
 
@@ -88,6 +90,88 @@ export const sentimentSkewFactPolicy = Object.freeze({
   identityCoverage: 'coverage'
 })
 
+/**
+ * 波动率参照（B9）：VIX 最新（美股，FRED 官方日收盘）与 DVOL 最新（BTC/ETH 各一条，Deribit）。
+ *
+ * 两者不是一把尺子，也不与恐惧贪婪相加；它们只作「波动率参照」进情绪域。
+ * 没接线（字段 undefined）不算缺口；接了但读不到 / 连不上 / 为空要写成具名缺口，绝不补 0。
+ */
+export type SentimentVolatilityReadings = Readonly<{
+  vix?: VixCardSection
+  dvol?: DvolCardSection
+}>
+
+export const SENTIMENT_VOLATILITY_CAVEATS = Object.freeze({
+  vixUnavailable: 'vix-unavailable',
+  dvolUnavailable: 'dvol-unavailable',
+  dvolNotConnected: 'dvol-not-connected'
+})
+
+const VIX_SOURCE_ID = 'fred-rates-liquidity'
+const DVOL_SOURCE_ID = 'deribit-options'
+
+function projectVix(
+  vix: VixCardSection | undefined,
+  asOf: string,
+  facts: AgentFact[],
+  caveats: Set<string>,
+  ports: Pick<SentimentProjectionPorts, 'fact'>
+): number {
+  if (vix === undefined) return 0
+  if (vix.state !== 'available' || vix.readings.length === 0) {
+    caveats.add(SENTIMENT_VOLATILITY_CAVEATS.vixUnavailable)
+    return 0
+  }
+  const latest = vix.readings.find(point => point.day === vix.latestDay) ?? vix.readings[0]!
+  if (!Number.isFinite(latest.value)) {
+    caveats.add(SENTIMENT_VOLATILITY_CAVEATS.vixUnavailable)
+    return 0
+  }
+  // VIX 是日频官方收盘：观测时刻取那个 UTC 日的 0 点，与宏观日频事实同一写法。
+  facts.push(ports.fact('sentiment', 'market', 'vix-index', latest.value, 'index',
+    VIX_SOURCE_ID, `${latest.day}T00:00:00.000Z`, asOf, 'comparable'))
+  return 1
+}
+
+function projectDvol(
+  dvol: DvolCardSection | undefined,
+  asOf: string,
+  facts: AgentFact[],
+  caveats: Set<string>,
+  ports: Pick<SentimentProjectionPorts, 'fact'>
+): number {
+  if (dvol === undefined) return 0
+  if (dvol.state === 'not-connected') {
+    caveats.add(SENTIMENT_VOLATILITY_CAVEATS.dvolNotConnected)
+    return 0
+  }
+  let count = 0
+  for (const reading of [dvol.btc, dvol.eth]) {
+    if (reading.state !== 'available' || !Number.isFinite(reading.value)) continue
+    facts.push(ports.fact('sentiment', reading.index, 'dvol-index', reading.value, 'index',
+      DVOL_SOURCE_ID, reading.observedAt, asOf, 'comparable'))
+    count += 1
+  }
+  if (count === 0) caveats.add(SENTIMENT_VOLATILITY_CAVEATS.dvolUnavailable)
+  return count
+}
+
+/**
+ * 单独把 VIX / DVOL 最新值追加进已有事实集（供已经用别的入口建好情绪域的调用方补投）。
+ * 与 `projectSentiment` 内部调用的是同一份 `projectVix` / `projectDvol`，没有第二套口径。
+ */
+export function projectSentimentVolatility(
+  readings: SentimentVolatilityReadings | undefined,
+  asOf: string,
+  facts: AgentFact[],
+  caveats: Set<string>,
+  ports: Pick<SentimentProjectionPorts, 'fact'>
+): number {
+  if (readings === undefined) return 0
+  return projectVix(readings.vix, asOf, facts, caveats, ports)
+    + projectDvol(readings.dvol, asOf, facts, caveats, ports)
+}
+
 export function projectSentiment(
   result: FearGreedSnapshotResult | undefined,
   /** 指数那一半的日序列（最新在前）。快照查询本身只给一个分数，档位与变化都从这里算。 */
@@ -97,7 +181,9 @@ export function projectSentiment(
   facts: AgentFact[],
   caveats: Set<string>,
   observations: Partial<Record<'sentiment', SentimentDomainObservation>>,
-  ports: SentimentProjectionPorts
+  ports: SentimentProjectionPorts,
+  /** 可选：VIX / DVOL 最新读数（来自同一张情绪期权卡）；不传则与旧行为一致。 */
+  volatility?: SentimentVolatilityReadings
 ): void {
   const indexUnavailable = !result || result.state === 'unavailable'
   const indexEmpty = !indexUnavailable && result.state === 'empty'
@@ -110,6 +196,7 @@ export function projectSentiment(
     factCount += projectFearGreedLevels(result.score, series, asOf, facts, caveats, ports)
   }
   factCount += projectOptionSkew(skew, asOf, facts, caveats, ports)
+  factCount += projectSentimentVolatility(volatility, asOf, facts, caveats, ports)
   factCount += ports.pushDivergenceFacts()
 
   // 域状态按「这一跑到底有没有情绪事实」给，而不是只按指数那一条腿：
@@ -302,6 +389,9 @@ export type SentimentLegReadings = Readonly<{
    */
   indexSeries: FearGreedCardSection | undefined
   skew: OptionSkewCardSection | undefined
+  /** 同一张情绪期权卡里的 VIX 与 DVOL；卡片没接时不在这里（undefined）。 */
+  vix: VixCardSection | undefined
+  dvol: DvolCardSection | undefined
 }>
 
 export async function readSentimentLegs(
@@ -312,7 +402,7 @@ export async function readSentimentLegs(
   const index = await safeQuery(() => service.queryFearGreedSnapshot({ asOf }))
   const readCard = service.querySentimentOptionsCard
   // 没接线：两条腿都按「这一版没读它」处理，不加缺口——与「读了读不到」是两件事。
-  if (readCard === undefined) return { index, indexSeries: undefined, skew: undefined }
+  if (readCard === undefined) return { index, indexSeries: undefined, skew: undefined, vix: undefined, dvol: undefined }
   const card = await safeQuery(() => readCard({
     asOf,
     timeZone: 'UTC',
@@ -321,6 +411,8 @@ export async function readSentimentLegs(
   return {
     index,
     indexSeries: card?.fearGreed,
-    skew: card?.optionSkew ?? { state: 'unavailable' as const, failureCode: 'option-skew-query-unavailable' as const }
+    skew: card?.optionSkew ?? { state: 'unavailable' as const, failureCode: 'option-skew-query-unavailable' as const },
+    vix: card?.vix,
+    dvol: card?.dvol
   }
 }

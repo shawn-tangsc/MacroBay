@@ -5,11 +5,14 @@ import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
 import { fact, observation, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import {
   resolveFearGreedSnapshotBucket,
+  type DvolCardSection,
   type FearGreedCardSection,
   type FearGreedSnapshotResult,
-  type OptionSkewCardSection
+  type OptionSkewCardSection,
+  type VixCardSection
 } from '../contracts'
-import { projectSentiment } from './sentimentFactProjection'
+import type { SentimentOptionsCardResult } from '../contracts'
+import { projectSentiment, projectSentimentVolatility, readSentimentLegs } from './sentimentFactProjection'
 
 const AS_OF = '2026-11-28T06:00:00.000Z'
 const DAY = '2026-11-27'
@@ -59,6 +62,8 @@ function project(input: Readonly<{
   index?: FearGreedSnapshotResult
   series?: FearGreedCardSection
   optionSkew?: OptionSkewCardSection
+  vix?: VixCardSection
+  dvol?: DvolCardSection
 }>) {
   const facts: AgentFact[] = []
   const caveats = new Set<string>()
@@ -68,9 +73,52 @@ function project(input: Readonly<{
     pushDivergenceFacts: () => 0,
     observation,
     caveats: MARKET_ANALYSIS_CONTEXT_CAVEATS
-  })
+  }, input.vix === undefined && input.dvol === undefined ? undefined : { vix: input.vix, dvol: input.dvol })
   return { facts, caveats, observations }
 }
+
+it('projects the latest VIX and DVOL readings without guessing a missing one', () => {
+  const vix: VixCardSection = {
+    state: 'available', unit: 'index', latestDay: DAY,
+    readings: [{ day: DAY, value: 20.5 }, { day: '2026-11-26', value: 22.1 }]
+  }
+  const dvol: DvolCardSection = {
+    state: 'connected',
+    btc: { state: 'available', index: 'BTC', value: 50.2, observedAt: '2026-11-27T06:00:00.000Z', day: DAY, unit: 'index', stale: false },
+    eth: { state: 'empty' }
+  }
+  const { facts, observations } = project({ index: greed(), series: indexSeries([29]), optionSkew: skew(), vix, dvol })
+  const byMetric = (metric: string) => facts.filter(fact => fact.metric === metric)
+  expect(byMetric('vix-index')).toEqual([expect.objectContaining({
+    domain: 'sentiment', subject: 'market', value: 20.5, unit: 'index',
+    sourceId: 'fred-rates-liquidity', observedAt: '2026-11-27T00:00:00.000Z'
+  })])
+  expect(byMetric('dvol-index')).toEqual([expect.objectContaining({
+    domain: 'sentiment', subject: 'BTC', value: 50.2, unit: 'index',
+    sourceId: 'deribit-options', observedAt: '2026-11-27T06:00:00.000Z'
+  })])
+  expect(byMetric('dvol-index')).toHaveLength(1)
+  expect(observations.sentiment?.factCount).toBe(facts.length)
+})
+
+it('names an unreadable VIX / DVOL as a caveat, never as a zero', () => {
+  const emptyVix: VixCardSection = { state: 'empty' }
+  const notConnected: DvolCardSection = { state: 'not-connected' }
+  const first = project({ index: greed(), series: indexSeries([29]), optionSkew: skew(), vix: emptyVix, dvol: notConnected })
+  expect(first.facts.some(fact => fact.metric === 'vix-index' || fact.metric === 'dvol-index')).toBe(false)
+  expect(first.caveats.has('vix-unavailable')).toBe(true)
+  expect(first.caveats.has('dvol-not-connected')).toBe(true)
+
+  const unavailableVix: VixCardSection = { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+  const noDvol: DvolCardSection = {
+    state: 'connected',
+    btc: { state: 'empty' },
+    eth: { state: 'unavailable', failureCode: 'dvol-query-unavailable' }
+  }
+  const second = project({ index: greed(), series: indexSeries([29]), optionSkew: skew(), vix: unavailableVix, dvol: noDvol })
+  expect(second.caveats.has('vix-unavailable')).toBe(true)
+  expect(second.caveats.has('dvol-unavailable')).toBe(true)
+})
 
 it('projects both legs of the sentiment domain, each as its own fact', () => {
   // 序列在窗口内换过档（29、28 是 fear，20 是 extreme-fear）：档内天数是 2，没到窗口边界。
@@ -279,3 +327,42 @@ function factsOf(scores: readonly number[]): readonly AgentFact[] {
     optionSkew: skew()
   }).facts
 }
+
+it('readSentimentLegs carries VIX and DVOL from the same card instead of dropping them', async () => {
+  const vix: VixCardSection = { state: 'available', unit: 'index', latestDay: DAY, readings: [{ day: DAY, value: 20.5 }] }
+  const dvol: DvolCardSection = {
+    state: 'connected',
+    btc: { state: 'available', index: 'BTC', value: 50.2, observedAt: '2026-11-27T06:00:00.000Z', day: DAY, unit: 'index', stale: false },
+    eth: { state: 'empty' }
+  }
+  const card: SentimentOptionsCardResult = {
+    asOf: AS_OF, windowDays: 30, timeZone: 'UTC',
+    fearGreed: indexSeries([29]),
+    optionSkew: skew(),
+    vix,
+    dvol,
+    price: { state: 'empty' }
+  }
+  const legs = await readSentimentLegs({
+    queryFearGreedSnapshot: async () => greed(),
+    querySentimentOptionsCard: async () => card
+  }, AS_OF, async (read) => read())
+  expect(legs.vix).toEqual(vix)
+  expect(legs.dvol).toEqual(dvol)
+  const missing = await readSentimentLegs({ queryFearGreedSnapshot: async () => greed() }, AS_OF, async (read) => read())
+  expect(missing.vix).toBeUndefined()
+  expect(missing.dvol).toBeUndefined()
+})
+
+
+it('appends only the VIX / DVOL facts through the standalone entry the daily snapshot can call', () => {
+  const facts: AgentFact[] = []
+  const caveats = new Set<string>()
+  const count = projectSentimentVolatility(
+    { vix: { state: 'empty' }, dvol: { state: 'not-connected' } },
+    AS_OF, facts, caveats, { fact }
+  )
+  expect(count).toBe(0)
+  expect(facts).toEqual([])
+  expect([...caveats].sort()).toEqual(['dvol-not-connected', 'vix-unavailable'])
+})

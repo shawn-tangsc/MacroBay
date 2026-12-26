@@ -67,3 +67,21 @@ describe('DVOL 日点存储', () => {
     expect(utcDayOf('2026-12-13T23:59:59.000Z')).toBe('2026-12-13')
   })
 })
+
+describe('DVOL 日序列读法', () => {
+  it('returns one index only, oldest first, and keeps missing days missing', async () => {
+    const store = createDvolPointStore({ storage: createJsonFileStorage(filePath(), EMPTY_DVOL_STORE) })
+    await store.load()
+    await store.recordSnapshot(snapshot('2026-12-12T01:00:00.000Z', 62.3, 74.9))
+    await store.recordSnapshot(snapshot('2026-12-10T01:00:00.000Z', 60.1, 72.1))
+    expect(store.readSeries('BTC').map(point => point.day)).toEqual(['2026-12-10', '2026-12-12'])
+    expect(store.readSeries('BTC').map(point => point.value)).toEqual([60.1, 62.3])
+    expect(store.readSeries('ETH').map(point => point.day)).toEqual(['2026-12-10', '2026-12-12'])
+  })
+
+  it('returns an empty series when the index has no point', async () => {
+    const store = createDvolPointStore({ storage: createJsonFileStorage(filePath(), EMPTY_DVOL_STORE) })
+    await store.load()
+    expect(store.readSeries('BTC')).toEqual([])
+  })
+})

@@ -20,7 +20,10 @@ export * from './contracts/fearGreedLabels'
 export const fearGreedStaleAfterMs = 36 * 60 * 60 * 1_000
 
 /* 本能力自己的纯读口（③）：DVOL / VIX / BTC 窗口收益；带 store 的读口走根入口。 */
-export { readDvol, type DvolReadResult, type DvolStoredPoint } from './volatility/dvolReading'
+export {
+  readDvol, readDvolSeries,
+  type DvolReadResult, type DvolStoredPoint, type DvolSeriesPoint, type DvolSeriesQueryInput, type DvolSeriesResult
+} from './volatility/dvolReading'
 export { readVix, type VixReading, type VixStoredPoint } from './volatility/vixReading'
 export { readBtcWindowReturn, type BtcDayClose } from './volatility/btcCloseReading'
 

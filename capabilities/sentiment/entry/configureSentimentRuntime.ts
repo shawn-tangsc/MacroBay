@@ -31,6 +31,7 @@ import {
   configureSentimentReadPorts,
   setConfiguredSentimentBtcDayCloseReader,
   setConfiguredSentimentDvolReader,
+  setConfiguredSentimentDvolSeriesReader,
   setConfiguredSentimentOptionSkewReader,
   setConfiguredSentimentVixRecentReader
 } from '../public-query/sentimentReadPorts'
@@ -82,6 +83,7 @@ export function configureSentimentRuntime(
     clearConfiguredOptionSkewControl()
     setConfiguredSentimentOptionSkewReader(undefined)
     setConfiguredSentimentDvolReader(undefined)
+    setConfiguredSentimentDvolSeriesReader(undefined)
     setConfiguredSentimentBtcDayCloseReader(undefined)
     setConfiguredSentimentVixRecentReader(undefined)
     return undefined
@@ -138,6 +140,7 @@ export function configureSentimentRuntime(
         setConfiguredOptionSkewControl({ probe: parts.probe })
         setConfiguredSentimentOptionSkewReader(() => parts.readSnapshot())
         setConfiguredSentimentDvolReader(parts.readDvol)
+        setConfiguredSentimentDvolSeriesReader(parts.readDvolSeries)
         setConfiguredSentimentBtcDayCloseReader((day, asOfMs) =>
           ports.readPorts.get<MarketWatchReadPortShape>('market-watch')?.readBtcDayClose?.(day, asOfMs))
       }
@@ -156,6 +159,7 @@ export function configureSentimentRuntime(
     clearConfiguredOptionSkewControl()
     setConfiguredSentimentOptionSkewReader(undefined)
     setConfiguredSentimentDvolReader(undefined)
+    setConfiguredSentimentDvolSeriesReader(undefined)
     setConfiguredSentimentBtcDayCloseReader(undefined)
     setConfiguredSentimentVixRecentReader(undefined)
     if (started) {

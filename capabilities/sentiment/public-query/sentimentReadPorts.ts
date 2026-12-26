@@ -7,7 +7,9 @@ import type {
   SentimentOptionsCardResult
 } from '../contracts/sentimentOptionsContracts'
 import type { OptionSkewStoreRead } from '../store/optionSkewPointStore'
-import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
+import type {
+  DvolIndex, DvolReadResult, DvolSeriesQueryInput, DvolSeriesResult
+} from '../volatility/dvolReading'
 import type { FearGreedPipeline } from './fearGreedDailyPoints'
 import { queryFearGreedSnapshot as queryFearGreedSnapshotWithPipeline } from './fearGreedSnapshotQuery'
 import { querySentimentOptionsCard as querySentimentOptionsCardWithPipeline } from './sentimentOptionsCardQuery'
@@ -29,6 +31,7 @@ export type SentimentReadPortInput = Readonly<{
   readOptionSkew?: () => OptionSkewStoreRead
   readVixRecent?: () => readonly Readonly<{ atMs: number; value: number }>[]
   readDvol?: (index: DvolIndex) => DvolReadResult
+  readDvolSeries?: (input: DvolSeriesQueryInput) => DvolSeriesResult
   readBtcDayClose?: (day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined
 }>
 
@@ -38,6 +41,8 @@ export type SentimentReadPort = Readonly<{
   setOptionSkewReader: (reader: (() => OptionSkewStoreRead) | undefined) => void
   setVixRecentReader: (reader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined) => void
   setDvolReader: (reader: ((index: DvolIndex) => DvolReadResult) | undefined) => void
+  setDvolSeriesReader: (reader: ((input: DvolSeriesQueryInput) => DvolSeriesResult) | undefined) => void
+  readDvolSeries: (input: DvolSeriesQueryInput) => Promise<DvolSeriesResult>
   setBtcDayCloseReader: (
     reader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
   ) => void
@@ -47,6 +52,7 @@ export function createSentimentReadPort(input: SentimentReadPortInput): Sentimen
   let optionSkewReader = input.readOptionSkew
   let vixRecentReader = input.readVixRecent
   let dvolReader = input.readDvol
+  let dvolSeriesReader = input.readDvolSeries
   let btcDayCloseReader = input.readBtcDayClose
 
   return Object.freeze({
@@ -69,6 +75,17 @@ export function createSentimentReadPort(input: SentimentReadPortInput): Sentimen
     },
     setDvolReader(reader) {
       dvolReader = reader
+    },
+    setDvolSeriesReader(reader) {
+      dvolSeriesReader = reader
+    },
+    readDvolSeries: async (queryInput) => {
+      if (dvolSeriesReader === undefined) return { state: 'not-connected' }
+      try {
+        return dvolSeriesReader(queryInput)
+      } catch {
+        return { state: 'unavailable', failureCode: 'read-failed' }
+      }
     },
     setBtcDayCloseReader(reader) {
       btcDayCloseReader = reader
@@ -103,6 +120,12 @@ export function setConfiguredSentimentDvolReader(
   reader: ((index: DvolIndex) => DvolReadResult) | undefined
 ): void {
   configuredReadPort?.setDvolReader(reader)
+}
+
+export function setConfiguredSentimentDvolSeriesReader(
+  reader: ((input: DvolSeriesQueryInput) => DvolSeriesResult) | undefined
+): void {
+  configuredReadPort?.setDvolSeriesReader(reader)
 }
 
 export function setConfiguredSentimentBtcDayCloseReader(
@@ -142,7 +165,15 @@ export const querySentimentOptionsCard = async (
   return configuredReadPort.querySentimentOptionsCard(input)
 }
 
+export const readDvolSeries = async (
+  input: DvolSeriesQueryInput
+): Promise<DvolSeriesResult> => {
+  if (configuredReadPort === undefined) return { state: 'not-connected' }
+  return configuredReadPort.readDvolSeries(input)
+}
+
 export const sentimentReadPorts = Object.freeze({
   queryFearGreedSnapshot,
-  querySentimentOptionsCard
+  querySentimentOptionsCard,
+  readDvolSeries
 })

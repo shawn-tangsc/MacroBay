@@ -107,6 +107,25 @@ describe('sentiment read port', () => {
     expect(cleared.price).toEqual({ state: 'unavailable', failureCode: 'btc-price-query-unavailable' })
   })
 
+  it('exposes the DVOL series read port with explicit not-connected / wired states', async () => {
+    const readPort = createSentimentReadPort({ pipeline: pipeline(fearGreedDays(historyDays)) })
+    await expect(readPort.readDvolSeries({ index: 'BTC', days: 7 })).resolves.toEqual({ state: 'not-connected' })
+
+    const readDvolSeries = vi.fn(() => ({
+      state: 'available' as const,
+      index: 'BTC' as const,
+      points: [{ day: '2026-11-20', observedAt: '2026-11-20T01:00:00.000Z', value: 50 }]
+    }))
+    readPort.setDvolSeriesReader(readDvolSeries)
+    await expect(readPort.readDvolSeries({ index: 'BTC', days: 7 })).resolves.toMatchObject({
+      state: 'available', index: 'BTC', points: [{ day: '2026-11-20', value: 50 }]
+    })
+    expect(readDvolSeries).toHaveBeenCalledWith({ index: 'BTC', days: 7 })
+
+    readPort.setDvolSeriesReader(undefined)
+    await expect(readPort.readDvolSeries({ index: 'BTC', days: 7 })).resolves.toEqual({ state: 'not-connected' })
+  })
+
   it('leaves skew not-connected while readiness is planned without touching the bound store', async () => {
     const readPort = createSentimentReadPort({
       pipeline: pipeline(fearGreedDays(historyDays)),
@@ -126,6 +145,7 @@ describe('sentiment read port', () => {
     await expect(sentimentReadPorts.queryFearGreedSnapshot({ asOf })).resolves.toEqual({
       state: 'unavailable', failureCode: 'fear-greed-query-unavailable'
     })
+    await expect(sentimentReadPorts.readDvolSeries({ index: 'BTC', days: 7 })).resolves.toEqual({ state: 'not-connected' })
     const unavailableCard = await sentimentReadPorts.querySentimentOptionsCard({
       asOf, timeZone: 'UTC', windowDays: 30
     })

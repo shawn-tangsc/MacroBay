@@ -4,7 +4,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
 
-import { readDvol, type DvolIndex, type DvolReadResult } from '../volatility/dvolReading'
+import {
+  readDvol, readDvolSeries,
+  type DvolIndex, type DvolReadResult, type DvolSeriesQueryInput, type DvolSeriesResult
+} from '../volatility/dvolReading'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import { createDeribitOptionsClient } from '../option-skew/deribitOptionsClient'
 import { createDeribitDvolClient } from '../option-skew/deribitDvolClient'
@@ -59,6 +62,8 @@ export type OptionSkewReadyParts = Readonly<{
    * 页面上 DVOL 那一格等这个口子有了再画。
    */
   readDvol: (index: DvolIndex) => DvolReadResult
+  /** DVOL 日序列（B16）：库内每指数每天 1 点，按截止时刻取最近 N 天。 */
+  readDvolSeries: (input: DvolSeriesQueryInput) => DvolSeriesResult
   /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
   probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
 }>
@@ -167,6 +172,12 @@ function wireOptionSkewOnce(deps: OptionSkewWiringDeps): OptionSkewWiring {
         readLastFailureCode: () => store.readState().lastFailureCode,
         readLastFetchFailureCode: () => readFetchFailureCode(store.readState()),
         readDvol: (index) => readDvol({ index, readLatest: (which) => dvolStore.readLatest(which) }),
+        readDvolSeries: (input) => readDvolSeries({
+          index: input.index,
+          days: input.days,
+          ...(input.asOf === undefined ? {} : { asOf: input.asOf }),
+          readSeries: (which) => dvolStore.readSeries(which)
+        }),
         probe: () => runtime.probe()
       })
       /* **排期只有一条路径**：`runtime.start()` 末尾自己会 `sync()` 一次（按已存开关排期，

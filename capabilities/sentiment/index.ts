@@ -36,6 +36,7 @@ export {
   createSentimentReadPort,
   setConfiguredSentimentBtcDayCloseReader,
   setConfiguredSentimentDvolReader,
+  setConfiguredSentimentDvolSeriesReader,
   setConfiguredSentimentOptionSkewReader,
   setConfiguredSentimentVixRecentReader,
   sentimentReadPorts,
@@ -43,6 +44,9 @@ export {
   type SentimentReadPort,
   type SentimentReadPortInput
 } from './public-query/sentimentReadPorts'
+export type {
+  DvolSeriesPoint, DvolSeriesQueryInput, DvolSeriesResult
+} from './volatility/dvolReading'
 export * from './ipc/sentimentOptionsCardSanitizer'
 export {
   registerSentimentQueryIpc,
