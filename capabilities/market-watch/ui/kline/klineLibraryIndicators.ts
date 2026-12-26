@@ -8,7 +8,7 @@ import {
 } from './klineLibraryIndicatorCatalog'
 import { KLINE_LIBRARY_CALCULATORS } from './klineLibraryIndicators.generated'
 
-/** 指标库标准的 163 个指标（118 个内置 + 45 个 K 线形态），不含社区移植。 */
+/** 指标库可用的 160 个指标（115 个内置 + 45 个 K 线形态）：不含社区移植与 3 个需其它品种数据的标准指标。 */
 export const KLINE_LIBRARY_INDICATOR_COUNT = KLINE_LIBRARY_INDICATORS.length
 
 const ENTRY_BY_ID = new Map<string, KlineLibraryIndicatorEntry>(

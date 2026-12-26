@@ -150,7 +150,7 @@ describe('K 线图表组件接线', () => {
   })
 
   it('库指标算不出来只占一张提示卡，不拖垮主图与其它指标', async () => {
-    await mount(KLINE_DEFAULT_INDICATORS, ['correlation-coefficient', 'rsi'])
+    await mount(KLINE_DEFAULT_INDICATORS, ['auto-fib-extension', 'rsi'])
     expect(chartCalls.charts).toHaveLength(3)
     const host = document.body
     expect(host.textContent).toContain('这个指标算不出来')

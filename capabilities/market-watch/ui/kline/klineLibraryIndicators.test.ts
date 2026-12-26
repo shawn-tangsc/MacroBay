@@ -36,10 +36,10 @@ const bars: readonly KlineBarValues[] = Array.from({ length: 200 }, (_, index) =
 })
 
 describe('K 线指标库目录', () => {
-  it('目录收的是 118 个标准指标 + 45 个 K 线形态（不含社区脚本），每个都有计算函数', () => {
-    expect(KLINE_LIBRARY_INDICATOR_COUNT).toBe(163)
-    expect(KLINE_LIBRARY_INDICATORS).toHaveLength(163)
-    expect(new Set(KLINE_LIBRARY_INDICATORS.map(entry => entry.id)).size).toBe(163)
+  it('目录收的是 115 个可用标准指标 + 45 个 K 线形态（不含社区脚本与 3 个需额外数据的标准指标），每个都有计算函数', () => {
+    expect(KLINE_LIBRARY_INDICATOR_COUNT).toBe(160)
+    expect(KLINE_LIBRARY_INDICATORS).toHaveLength(160)
+    expect(new Set(KLINE_LIBRARY_INDICATORS.map(entry => entry.id)).size).toBe(160)
     expect(KLINE_LIBRARY_INDICATORS.every(entry => entry.group === 'standard' || entry.group === 'candlestick')).toBe(true)
     for (const entry of KLINE_LIBRARY_INDICATORS) {
       expect(KLINE_LIBRARY_CALCULATORS[entry.id], entry.id).toBeTypeOf('function')
@@ -58,12 +58,12 @@ describe('K 线指标库目录', () => {
     }
   })
 
-  it('单个指标算不出来（要别的品种数据）只返回该指标的失败原因，不影响其它指标', () => {
+  it('单个指标数据不够算不出来时只返回该指标的失败原因，不影响其它指标', () => {
     const computed = computeLibraryIndicators(
-      bars, ['correlation-coefficient', 'rsi'], 'BTCUSDT', '5m'
+      bars.slice(-40), ['auto-fib-extension', 'rsi'], 'BTCUSDT', '5m'
     )
     expect(computed).toHaveLength(2)
-    expect(computed[0]?.id).toBe('correlation-coefficient')
+    expect(computed[0]?.id).toBe('auto-fib-extension')
     expect(computed[0]?.failure).toBeTruthy()
     expect(computed[0]?.result).toBeUndefined()
     expect(computed[1]?.failure).toBeUndefined()
