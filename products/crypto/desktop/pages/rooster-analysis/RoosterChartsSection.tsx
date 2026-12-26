@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
 import { Segmented } from '@platform/ui/components/segmented'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
@@ -23,7 +24,10 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
     <section className="rooster-panel rooster-price-section">
       <div className="rooster-panel__head">
         <div>
-          <h2>{resolveText(`${BASE}.chart.title`)}</h2>
+          <h2>
+            {resolveText(`${BASE}.chart.title`)}
+            {helpTrigger({ text: resolveText(`${BASE}.chart.note`) })}
+          </h2>
           <span className="rooster-panel__meta">
             {charts.state === 'available'
               ? resolveText(`${BASE}.chart.sub`, {
