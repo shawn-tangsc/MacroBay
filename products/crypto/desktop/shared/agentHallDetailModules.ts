@@ -19,6 +19,7 @@ import '@capabilities/we-media/ui'
 import { registerFearGreedDetail } from '@capabilities/sentiment/ui'
 import { registerOxHallDetail } from '@capabilities/event-watch/ui'
 import { registerDogHallDetail } from '@capabilities/derivatives/ui'
+import { registerRoosterHallDetail } from './rooster/RoosterTaskDetailContent'
 
 /** 辰龙的详情内容按需加载：宏观 UI 包较大，不让它跟着启动入口一起加载。 */
 const MacroReadDetailContent = lazy(async () => {
@@ -53,3 +54,6 @@ registerOxHallDetail()
 
 // 戌狗分析记录的详情内容（2026-12-25）：正文是 analysisBody 的结论，没有就退回壳默认块。
 registerDogHallDetail()
+
+// 酉鸡新档开盘定调的任务抽屉内容（2026-12-26）：没有新档 rowDetail 的旧记录退回壳默认块只读。
+registerRoosterHallDetail()

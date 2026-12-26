@@ -19,6 +19,7 @@ import { analysisModelVocabulary } from '../../catalogs/analysisModelVocabulary'
 import { marketAnalysisInitialRequestIdentity } from '../../catalogs/analysisRunRequestIdentity'
 import { marketAnalysisSignalWiring } from '../../catalogs/analysisSignalPolicy'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './analysisRunIpc'
+import { registerRoosterAnalysisIpc } from './roosterIpc'
 
 /**
  * 平台 AR 运行时装配入口（产品 catalog 侧）：平台 `capabilityAssembly` 在能力全部 configure 后
@@ -103,6 +104,12 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
         queryMacroEconomicCalendarMonth?: (input: unknown) => unknown
         queryMarketCalendarMonth?: (input: unknown) => unknown
       }>>('event-watch')
+      registerRoosterAnalysisIpc(register, {
+        readPorts: ports.readPorts,
+        timeZone: ports.getTimeZone(),
+        getLanguage: ports.getAppLanguage,
+        now: ports.now
+      })
       registerMarketAnalysisIpc(register, runtime.repository, {
         queryMacroEconomicCalendarMonth: (input) => eventWatch?.queryMacroEconomicCalendarMonth?.(input) as never,
         queryMarketCalendarMonth: (input) => (eventWatch?.queryMarketCalendarMonth?.(input) ?? {

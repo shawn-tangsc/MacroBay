@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { RoosterRevisionView } from './roosterAnalysis'
+import { RoosterTaskDetailContent, roosterDetailOf } from './RoosterTaskDetailContent'
+import type { RoosterClient } from './roosterClient'
+
+let container: HTMLDivElement | undefined
+let root: Root | undefined
+
+afterEach(() => {
+  if (root !== undefined) {
+    const current = root
+    root = undefined
+    act(() => { current.unmount() })
+  }
+  container?.remove()
+  container = undefined
+  document.body.replaceChildren()
+})
+
+const resolveText = (key: string, params?: Readonly<Record<string, string | number>>): string => {
+  const value = key.split('.').at(-1) ?? key
+  return params === undefined ? value : `${value}(${Object.values(params).join(',')})`
+}
+
+const at = '2026-12-26T00:00:00.000Z'
+
+function revision(overrides: Partial<RoosterRevisionView> = {}): RoosterRevisionView {
+  return {
+    recordId: 'rec-1', version: 1, latestVersion: 1,
+    versions: [{ version: 1, publishedAt: at, manualRefresh: false }],
+    scheduledFor: at, publishedAt: at, dataCutoff: at,
+    manualRefresh: false, canRefresh: false, generating: false,
+    snapshot: { id: 'snap-1', sha256: 'a'.repeat(64) },
+    calls: [{
+      instrument: 'btc', symbol: 'BTCUSDT', priceBasis: { kind: 'spot', quoteCurrency: 'USDT' }, startPrice: 90200,
+      direction24h: 'bearish', allocation24h: 'normal', noCallReason24h: null, noCallReason24hCode: null,
+      direction7d: 'bullish', direction30d: 'bullish', confidence: 'low', confidenceReasonCodes: ['direction-opposite'],
+      keyLevels: { above: { price: 92400, basis: '24h-high', observedAt: at }, below: null },
+      invalidation: [{ sentence: '1 小时收在 92,400 以上就不算数' }],
+      status: 'pending-review', statusDetail: null, why: '实际利率与美元走强',
+      watchpoints: [{ horizon: '24h', text: '盯 92,400', windowEnd: at }],
+      counterEvidence: null, weighBack: null, flipConditions: [], changeSinceLast: { kind: 'first' },
+      expiresAt: { '24h': at, '7d': at, '30d': at }
+    }],
+    mainline: { state: 'unavailable', links: [], dominantDriver: null, impacts: [] },
+    tape: { state: 'unavailable', reasonCode: 'x' },
+    meeting: { state: 'empty' },
+    readings: { state: 'unavailable', reasonCode: 'x' },
+    charts: { state: 'unavailable', reasonCode: 'x' },
+    intraday: { state: 'available', checked: true, lastCheckedAt: at, reviews: [] },
+    reviewSummary: { state: 'illustrative' },
+    missingData: [],
+    diff: null,
+    ...overrides
+  }
+}
+
+function mount(node: ReturnType<typeof createElement>): HTMLDivElement {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  act(() => { root?.render(node) })
+  return container
+}
+
+describe('酉鸡任务抽屉内容', () => {
+  it('从 rowDetail 读新档详情；旧记录没有这个字段', () => {
+    expect(roosterDetailOf({ workKey: 'w', items: [], bodyState: 'ok', rowDetail: { marketOpenDetail: { recordId: 'rec-1', version: 2 } } })).toEqual({ recordId: 'rec-1', version: 2 })
+    expect(roosterDetailOf({ workKey: 'w', items: [], bodyState: 'ok' })).toBeUndefined()
+  })
+
+  it('运行中只给 LoadingState，不拿旧稿顶', () => {
+    const dom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1, state: 'running' }, resolveText }))
+    expect(dom.textContent).toContain('runningText')
+    expect(dom.querySelector('.rooster-drawer-call')).toBeNull()
+  })
+
+  it('没出来给具名原因，不放查看完整详情', () => {
+    const dom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1, state: 'failed', failureCode: 'model-no-response' }, resolveText }))
+    expect(dom.textContent).toContain('failedTitle')
+    expect(dom.textContent).toContain('modelNoResponse')
+    expect(dom.textContent).not.toContain('查看完整详情')
+  })
+
+  it('已发布：渲染标的卡、失效句、和上次比与盘中异动摘要', async () => {
+    const client = {
+      revision: vi.fn(async () => revision({
+        intraday: { state: 'available', checked: true, lastCheckedAt: at, reviews: [{ reviewId: 'r1', triggeredAt: at, anomalies: [], happened: 'h', implication: 'i', standing: [{ instrument: 'btc', verdict: 'holds' }], watchNext: 'w', dataCutoff: at, status: 'succeeded' }] }
+      }))
+    } as unknown as RoosterClient
+    const dom = mount(createElement(RoosterTaskDetailContent, { detail: { recordId: 'rec-1', version: 1 }, resolveText, client }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(dom.textContent).toContain('BTCUSDT')
+    expect(dom.textContent).toContain('1 小时收在 92,400 以上就不算数')
+    expect(dom.textContent).toContain('first')
+    expect(dom.textContent).toContain('intraday')
+    expect(dom.textContent).toContain('foot')
+  })
+})
