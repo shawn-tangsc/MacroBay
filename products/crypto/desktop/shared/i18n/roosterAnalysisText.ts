@@ -9,7 +9,7 @@ export const roosterAnalysisText = {
     nav: { hall: '← 十二生肖殿', past: '往期定调', backToAnalysis: '← 完整分析' },
     page: { title: '完整分析', brand: '酉鸡' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', listSeparator: '、', frozenSource: '这一版冻结读数', sourceAt: '{owner} · 截至 {time}', sourceNoTime: '{owner}' },
+    common: { close: '关闭', missingData: '缺的数据', notAvailable: '读不到', retry: '重新读取', loading: '正在读取…', none: '没有', dash: '—', separator: '；', colon: '：', listSeparator: '、', frozenSource: '这一版冻结读数', sourceAt: '{owner} · 截至 {time}', sourceNoTime: '{owner}', sourceMissing: '来源没读到' },
     reason: {
       notWired: '这一版没接这个数据', readFailed: '这一次没读到', noSeries: '这版快照没有这条序列',
       empty: '确实没有', closed: '休市', disabled: '未启用', unknown: '没读到（原因没记录）'
@@ -251,7 +251,7 @@ export const roosterAnalysisText = {
     nav: { hall: '← Twelve zodiac hall', past: 'Past calls', backToAnalysis: '← Full analysis' },
     page: { title: 'Full analysis', brand: 'Rooster' },
     asset: { btc: 'BTC', eth: 'ETH' },
-    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}' },
+    common: { close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}', sourceMissing: 'source not read' },
     reason: {
       notWired: 'not connected in this version', readFailed: 'could not be read this time', noSeries: 'this version’s snapshot has no such series',
       empty: 'nothing there', closed: 'market closed', disabled: 'not enabled', unknown: 'not read (no reason recorded)'

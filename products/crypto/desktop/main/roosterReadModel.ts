@@ -15,7 +15,9 @@ import type {
   RoosterTapeView,
   RoosterTodayView
 } from '../shared/rooster/roosterAnalysis'
-import { mapCalls, mapCharts, mapIntraday, mapReadings, readableSources, readingSourceLabelOf } from './roosterReadModelMap'
+import { mapCalls } from './roosterReadModelCalls'
+import { readableSources, readingSourceLabelOf } from './roosterReadModelLabels'
+import { mapCharts, mapIntraday, mapReadings } from './roosterReadModelMap'
 import { revisionDiffLinesOf } from './roosterRevisionDiff'
 import {
   localDayKey,

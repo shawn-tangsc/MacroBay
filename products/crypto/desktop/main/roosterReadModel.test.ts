@@ -377,6 +377,31 @@ describe('酉鸡产品读模型', () => {
     }
   })
 
+  it('新读数块英文标签：7 张卡与日历域都有英文读者名', async () => {
+    const port: MarketOpenReadPortShape = {
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, facts: [], domains: [
+        { domain: 'rates', state: 'available', items: [] },
+        { domain: 'usd', state: 'available', items: [] },
+        { domain: 'gold', state: 'available', items: [] },
+        { domain: 'nasdaq', state: 'available', items: [] },
+        { domain: 'funding', state: 'available', items: [] },
+        { domain: 'capital', state: 'available', items: [] },
+        { domain: 'sentiment', state: 'available', items: [] },
+        { domain: 'calendar', state: 'available', items: [] }
+      ] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }
+    const view = await readRoosterRevision({ ...depsOf(port), getLanguage: async () => 'en-US' }, { recordId: 'rec-1', version: 1 })
+    if (view?.readings.state === 'available') {
+      expect(view.readings.cards.map((card) => card.label)).toEqual(['Rates', 'US dollar', 'Gold', 'Nasdaq', 'Derivatives', 'Flows', 'Sentiment'])
+      expect(view.readings.domains.find((domain) => domain.domain === 'calendar')?.label).toBe('Calendar')
+    }
+  })
+
   it('依据 7 张读数卡按事实分组，不丢未归类读数，日程域独立', async () => {
     const view = await readRoosterRevision(depsOf({
       queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
@@ -483,8 +508,8 @@ describe('酉鸡产品读模型', () => {
       queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [{ key: 'oi-btc-7d', state: 'missing', reasonCode: 'derivatives-oi-not-wired', points: [] }] } }),
       queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
     }), { recordId: 'rec-1', version: 1 })
-    expect(view?.mainline.links[0]?.sources).toEqual(['这一版冻结读数'])
-    expect(view?.calls[0]?.counterEvidence?.sources).toEqual(['这一版冻结读数'])
+    expect(view?.mainline.links[0]?.sources).toEqual(['来源没读到'])
+    expect(view?.calls[0]?.counterEvidence?.sources).toEqual(['来源没读到'])
     if (view?.readings.state === 'available') {
       expect(view.readings.domains[0]?.reasonText).toBe('这一次没读到')
       expect(view.readings.domains[0]?.reasonCode).toBeUndefined()
