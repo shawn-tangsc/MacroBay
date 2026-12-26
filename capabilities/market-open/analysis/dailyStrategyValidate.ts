@@ -43,6 +43,28 @@ export function factHandlesOfSnapshot(snapshot: Pick<EvidenceSnapshot, 'facts' |
   return new Map([...map.factHandleById].map(([factId, handle]) => [handle, factId]))
 }
 
+/** 从快照的 previous-call-state / previous-call-direction-24h 事实还原每只标的上一条判断状态。 */
+export function previousCallsOfSnapshot(snapshot: Pick<EvidenceSnapshot, 'facts'>): Readonly<Record<string, PreviousCallState>> | undefined {
+  const states: Record<string, PreviousCallState> = {}
+  for (const entry of snapshot.facts) {
+    if (entry.metric !== 'previous-call-state') continue
+    const instrument = entry.subject.toLowerCase()
+    const value = entry.value
+    if (value === 'available') {
+      const direction = snapshot.facts.find(fact =>
+        fact.subject === entry.subject && fact.metric === 'previous-call-direction-24h')?.value
+      states[instrument] = direction === 'bullish' || direction === 'bearish' || direction === 'range' || direction === 'no-call'
+        ? { state: 'available', direction24h: direction }
+        : { state: 'unreadable' }
+    } else if (value === 'unreadable') {
+      states[instrument] = { state: 'unreadable' }
+    } else {
+      states[instrument] = { state: 'none' }
+    }
+  }
+  return Object.keys(states).length === 0 ? undefined : states
+}
+
 export function dailyStrategyValidationContextOf(input: Readonly<{
   snapshot: Pick<EvidenceSnapshot, 'facts' | 'evidenceRefs'>
   now: string
@@ -52,13 +74,14 @@ export function dailyStrategyValidationContextOf(input: Readonly<{
 }>): StrategyCallValidationContext {
   const publishedAt = input.now
   const expiresAt24h = new Date(Date.parse(publishedAt) + VERDICT_HORIZON_MS['24h']).toISOString()
+  const previousCalls = input.previousCalls ?? previousCallsOfSnapshot(input.snapshot)
   return {
     instruments: input.instruments ?? dailyStrategyInstruments(),
     publishedAt,
     expiresAt24h,
     factIdByHandle: factHandlesOfSnapshot(input.snapshot),
     allowedReadings: allowedReadingsOfSnapshot(input.snapshot),
-    ...(input.previousCalls === undefined ? {} : { previousCalls: input.previousCalls }),
+    ...(previousCalls === undefined ? {} : { previousCalls }),
     ...(input.allowPriorLevels === undefined ? {} : { allowPriorLevels: input.allowPriorLevels })
   }
 }

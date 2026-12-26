@@ -40,7 +40,8 @@ export const INTRADAY_REVIEW_OUTPUT_CONTRACT = `只输出一个 JSON 对象，�
 
 规则：
 - readingRefs 一律用本次复判快照里的 fact 句柄（factRef，例如 f1、f2），不要写 evidenceRef（e#），不要写长 id；happened 与 implication 各至少 1 条引用。
-- standing 必须恰好覆盖本次输入里列出的「有 24 小时判断的标的」：每只一条、不多不少；今天不判断（no-call）的标的不出现。value 只能是 holds（仍成立）、not-holds（不成立）、unclear（看不清）之一。
+- standing 必须恰好覆盖本次输入里 original-direction-24h 事实为 bullish / bearish / range 的标的：每只一条、不多不少；original-direction-24h 为 no-call 的标的不出现。value 只能是 holds（仍成立）、not-holds（不成立）、unclear（看不清）之一。
+- 原判断见 original-* 事实（方向、投入、理由、关键位等）；触发这次复判的异动见 anomaly-* 事实（规则、观测值、阈值、时刻等）；其余是触发时点最新六域读数。readingRefs 可以引用其中任意 factRef。
 - 四段按读者顺序写：发生了什么 → 对今天这条判断意味着什么 → 原判断还成不成立 → 接下来盯什么。短、说人话；不复述整份 08:00 定调，不复述「今天的主线」全文，只讲这次异动带来的增量。
 - 你是在给一条**已发布判断**写盘中附注：不改原判断、不出新版本、不重开 24 小时窗口（接下来盯什么只到原判断的到期时刻）。
 - 你不判定「已失效 / 已不算数」：是否失效只由发布时写下的失效条件与确定性监听决定；standing 只是你的阅读判断，不改判断状态、不产生通知。

@@ -92,7 +92,7 @@ export const DAILY_STRATEGY_OUTPUT_CONTRACT = `只输出一个 JSON 对象，顶
 - direction24h 为三值之一时：allocation24h 必须是 less / normal / more；why.readingRefs 至少 1 条；flipConditions 1–2 条且 toDirection 与 direction24h 不同；invalidation24h 1–3 条；watchpoints 三个周期各恰好 1 条。
 - transmission.links 2–6 环，每环 text 非空且 readingRefs 至少 1 条；dominantDriver 同理。传导不清或单驱动时也如实写，不硬凑六域。
 - counterEvidence.text 必填（找不到明确反向读数时写「没有找到明确的反向读数（已核对的域都支持或中性）」并写明已核对哪些域），readingRefs 0 条或多条均可；weighBack 非空。
-- changeSinceLast：只有输入里有可读的上一次判断时才写，且上一次为可读时必须写；verdict 用 maintain（方向没变）或 changed（24 小时方向变了），changed 列出变化项，why 与 readingRefs 必填。没有上一条或上一次读不到时不要写 changeSinceLast（代码会置 first / unreadable）。
+- changeSinceLast：输入里每只标的都有 previous-call-state 事实：值为 available 时必须写 changeSinceLast；值为 none 或 unreadable 时不要写（代码会置 first / unreadable）。verdict 用 maintain（方向没变）或 changed（24 小时方向变了），changed 列出变化项，why 与 readingRefs 必填；上一次的方向、投入、关键位、理由见 previous-call-* 事实。
 - invalidation24h 的条件形状：
   - price：{ kind: "price", instrument: "<本条标的>", confirmation: "1h-close | quote | utc-day-close", comparator: "above | below", levelRef: "start-price | 24h-high | 24h-low | 7d-high | 7d-low", windowEnd: "<UTC ISO>" }。价格类默认写 confirmation: "1h-close"（1 小时收盘价确认，盘中插针不算）；只有明确「碰到就作废」的硬边界才写 "quote"；"utc-day-close" 只用于日线条件，不作 24 小时默认。above 含等于、below 含等于。价位只能选 levelRef（start-price / 24h-high / 24h-low / 7d-high / 7d-low；prior-high / prior-low 未开放，不要写）。不要自己写价位数字。
   - reading-level：{ kind: "reading-level", reading: { capability, metric, subject }, comparator: "above | below", level: <数字>, windowEnd: "<UTC ISO>" }。
@@ -101,7 +101,8 @@ export const DAILY_STRATEGY_OUTPUT_CONTRACT = `只输出一个 JSON 对象，顶
   - 读数类条件只能选输入里 watchableReadings 列出的键；没有列出或没有该读数就改用价格条件或写进观察点。
 - 只写判断与引用：不写起点价、σ、中性带、关键位数字、期限/到期、记录 id、版本号、快照哈希、置信档或理由（这些由代码冻结/派生）。
 - 不写概率、置信百分比、目标价、点位预测、仓位百分比、买卖或下单动作；不写「已失效 / 已不算数」；不写「盘中会更新 / 会自动改口」之类承诺。
-- 依据必须来自本次冻结证据；缺数据按「读不到 / 确实没有 / 休市 / 未启用」写清，不补 0、不编、不拿别的资产顶。`
+- 依据必须来自本次冻结证据；缺数据按「读不到 / 确实没有 / 休市 / 未启用」写清，不补 0、不编、不拿别的资产顶。
+- 快照里 start-price / 24h-high / 24h-low / 7d-high / 7d-low / sigma20d 是代码冻结的价位与波动读数，只作参考与引用；价位类失效条件只能写 levelRef，不要手写数字。`
   + `\n\n配置标的：`
 
 function guideSection(): string {

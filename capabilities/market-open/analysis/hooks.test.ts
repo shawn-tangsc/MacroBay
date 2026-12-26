@@ -40,12 +40,17 @@ const baseHook = (): AnalysisCapabilityHooks => ({
 })
 
 describe('market-open 能力分析钩子贡献（新档）', () => {
-  it('身份是 market-open / market / daily-strategy，旧五问档不再贡献', () => {
-    expect(marketOpenAnalysisHookContributions).toHaveLength(1)
+  it('身份是 market-open / market / daily-strategy 与 intraday-review，旧五问档不再贡献', () => {
+    expect(marketOpenAnalysisHookContributions).toHaveLength(2)
     expect(marketOpenAnalysisHookContributions[0]).toMatchObject({
       capabilityId: 'market-open',
       analysisKind: 'market',
       analysisId: 'daily-strategy'
+    })
+    expect(marketOpenAnalysisHookContributions[1]).toMatchObject({
+      capabilityId: 'market-open',
+      analysisKind: 'market',
+      analysisId: 'intraday-review'
     })
   })
 
@@ -63,6 +68,17 @@ describe('market-open 能力分析钩子贡献（新档）', () => {
     }
     expect(registry.triggerOriginOf({ triggerKey: 'manual.refresh' })).toBeUndefined()
     expect(contribution.slots.triggerKeys?.map(item => item.prefix)).toEqual(['schedule.daily.open'])
+    const intraday = marketOpenAnalysisHookContributions[1]!
+    registry.register(mergeAnalysisHookSlots({ ...baseHook(), analysisId: 'intraday-review' }, intraday))
+    expect(registry.triggerOriginOf({ triggerKey: 'market-open.intraday-review' })).toMatchObject({
+      category: 'intradayReview',
+      matchedPrefix: 'market-open.intraday-review',
+      moduleId: null
+    })
+    expect(intraday.base?.matchTrigger?.({ triggerKey: 'market-open.intraday-review' })).toMatchObject({
+      analysisId: 'intraday-review'
+    })
+    expect(intraday.base?.matchTrigger?.({ triggerKey: 'schedule.daily.open' })).toBeUndefined()
   })
 
   it('slots 与 base 都由新档提供：没有对话档，有四个基础钩子', async () => {

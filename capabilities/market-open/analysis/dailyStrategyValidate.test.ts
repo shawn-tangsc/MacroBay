@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { validateDailyStrategyOutput } from './dailyStrategyValidate'
+import { previousCallsOfSnapshot, validateDailyStrategyOutput } from './dailyStrategyValidate'
 import { validateIntradayReviewOutput } from './intradayReviewValidate'
 
 function snapshot(facts: Array<Record<string, unknown>> = []): Record<string, unknown> {
@@ -86,6 +86,21 @@ function ctx(output: unknown, options: { facts?: Array<Record<string, unknown>>;
     ...(options.settleContent === undefined ? {} : { settleContent: options.settleContent })
   } as never
 }
+
+describe('previousCallsOfSnapshot', () => {
+  it('reads per-instrument previous state and direction from snapshot facts', () => {
+    const snap = snapshot([
+      ...facts,
+      { factId: 'pc-1', domain: 'cross-asset', subject: 'BTC', metric: 'previous-call-state', value: 'available', unit: null, sourceId: 's', sourceLabel: 's', observedAt: null, asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', evidenceRefId: null },
+      { factId: 'pc-2', domain: 'cross-asset', subject: 'BTC', metric: 'previous-call-direction-24h', value: 'bearish', unit: null, sourceId: 's', sourceLabel: 's', observedAt: null, asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', evidenceRefId: null },
+      { factId: 'pc-3', domain: 'cross-asset', subject: 'ETH', metric: 'previous-call-state', value: 'unreadable', unit: null, sourceId: 's', sourceLabel: 's', observedAt: null, asOf: '2026-12-26T00:00:00.000Z', freshness: 'fresh', comparability: 'comparable', evidenceRefId: null }
+    ])
+    expect(previousCallsOfSnapshot(snap as never)).toEqual({
+      btc: { state: 'available', direction24h: 'bearish' },
+      eth: { state: 'unreadable' }
+    })
+  })
+})
 
 describe('validateDailyStrategyOutput', () => {
   it('accepts shape-valid output and resolves fact handles', () => {
