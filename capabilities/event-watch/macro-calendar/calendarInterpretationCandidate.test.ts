@@ -40,7 +40,22 @@ function harness(input: Readonly<{
   eventReadable?: boolean
   log?: ReturnType<typeof vi.fn>
   includeEvent?: boolean
+  importanceGrade?: 'high' | 'medium' | 'low'
+  actual?: string
+  previous?: string
+  consensus?: string | null
 }> = {}) {
+  const actual = input.actual ?? '3.4%'
+  const previous = input.previous ?? '3.0%'
+  const consensus = input.consensus === null ? undefined : (input.consensus ?? '3.1%')
+  const effectiveRevision = {
+    ...revision(),
+    ...(input.importanceGrade === undefined ? {} : { importanceGrade: input.importanceGrade }),
+    ...(actual.trim() === '' ? { actual: undefined } : { actual: { displayValue: actual } }),
+    ...(previous.trim() === '' ? { previous: undefined } : { previous: { displayValue: previous } }),
+    ...(consensus === undefined || consensus.trim() === ''
+      ? { consensus: undefined } : { consensus: { displayValue: consensus } })
+  } as MacroCalendarRevision
   const calendar = new DatabaseSync(':memory:')
   migrateMacroCalendarSchema(calendar as never, (sql) => calendar.exec(sql))
   const text = '美国 10 月 CPI 同比 3.2%，高于预期 3.1%，也高于前值 3.0%。'
@@ -58,7 +73,7 @@ function harness(input: Readonly<{
   })
   const service = wireMacroCalendarEventInterpretation({
     repository: {
-      getEffectiveEventAsOf: () => revision(),
+      getEffectiveEventAsOf: () => effectiveRevision,
       listEffectiveMonthAsOf: () => []
     } as never,
     database: calendar, invoke, resolveDshRuntime,
@@ -69,14 +84,24 @@ function harness(input: Readonly<{
       queryEventByKey: () => ({
         scheduledAt, eventNameKey: 'US.CPI.SA.YOY', periodKey: '2026-10',
         title: 'CPI 年率', countryCode: 'US', source: 'BLS', sourceObservedAt: now,
-        providerActual: { displayValue: '3.2%' }, providerPrevious: { displayValue: '3.0%' }
+        providerActual: { displayValue: actual }, providerPrevious: { displayValue: previous },
+        ...(consensus === undefined ? {} : { consensus: { displayValue: consensus } })
       }) as never
     })
   })
   return { calendar, service, text }
 }
 
-describe('发布后解读 → 观点池候选（§9.45.3）', () => {
+function collectCandidateCalls(): CalendarInternalCandidateInput[] {
+  const calls: CalendarInternalCandidateInput[] = []
+  configureCalendarInternalCandidateWriter((input) => {
+    calls.push(input)
+    return { ok: true, candidate: { id: 'cand-1', status: 'pending_gate' }, idempotent: false }
+  })
+  return calls
+}
+
+describe('发布后解读 → 观点池候选（§9.45.3 / §9.46.1 事实自动档）', () => {
   it('zh-CN ready 即投一张观点卡：原样正文 + 幂等键 + 署名/角色/时间', async () => {
     const h = harness()
     const calls: CalendarInternalCandidateInput[] = []
@@ -106,6 +131,38 @@ describe('发布后解读 → 观点池候选（§9.45.3）', () => {
     })
     // 不改写正文：候选文本与库里 ready 正文逐字相等。
     expect(calls[0]!.text).toBe(row.text)
+  })
+
+  it('低/中重要级即使越过意外阈值也不送；高重要级但未过既有 surprise 阈值也不送', async () => {
+    for (const importanceGrade of ['medium', 'low'] as const) {
+      const calls = collectCandidateCalls()
+      const h = harness({ importanceGrade, actual: '5.0%', consensus: '3.0%' })
+      await h.service.request({ eventKey, locale: 'zh-CN' })
+      expect(calls, importanceGrade).toHaveLength(0)
+    }
+    const nearCalls = collectCandidateCalls()
+    const near = harness({ importanceGrade: 'high', actual: '3.2%', consensus: '3.1%' })
+    expect((await near.service.request({ eventKey, locale: 'zh-CN' })).state).toBe('ready')
+    expect(nearCalls, '3.2 vs 3.1 = 0.1pp < 0.2pp 阈值').toHaveLength(0)
+  })
+
+  it('无共识 / 不可比 / inline 都不送（高重要级也一样）', async () => {
+    const cases: Array<{ label: string; consensus: string | null; actual?: string }> = [
+      { label: 'missing-consensus', consensus: null },
+      { label: 'not-comparable', consensus: '3.1K', actual: '3.4%' },
+      { label: 'inline', consensus: '3.4%', actual: '3.4%' }
+    ]
+    for (const entry of cases) {
+      const calls = collectCandidateCalls()
+      const h = harness({
+        importanceGrade: 'high',
+        ...(entry.actual === undefined ? {} : { actual: entry.actual }),
+        consensus: entry.consensus
+      })
+      const result = await h.service.request({ eventKey, locale: 'zh-CN' })
+      expect(result.state, entry.label).toBe('ready')
+      expect(calls, entry.label).toHaveLength(0)
+    }
   })
 
   it('en-US ready 不另投', async () => {

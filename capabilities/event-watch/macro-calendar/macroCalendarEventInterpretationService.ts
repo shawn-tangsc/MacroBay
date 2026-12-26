@@ -14,6 +14,7 @@ import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEv
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey, calendarInterpretationTier } from './interpretation/calendarEventInterpretationPolicy'
 import { retryOnLaterUtcDay } from './interpretation/calendarEventInterpretationGenerator'
+import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '../contracts/marketCalendarSurprise'
 import {
   nextInterpretationGenerationOf,
   readCalendarInterpretation,
@@ -105,6 +106,11 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
     generation: number
     /** 这一份是缓存命中（不是「从没有到 ready」的这一刻）：观点卡只投新出稿的那一次。 */
     cached: boolean
+    /**
+     * 事实自动档（§9.46.1）：只读生成这条解读的同一份 revision —— 高重要级且越过既有意外阈值。
+     * 观点卡只在 `true` 时投；内容判断不在这里、也不交给模型。
+     */
+    candidateEligible: boolean
   }>) => void
   /** 往期读多少个月：够覆盖季度指标的三期即可（GDP 是季频）。 */
   historyMonths?: number
@@ -264,13 +270,16 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       buildEnvelope: () => envelopeOf(input.eventKey, revision, input.locale)
     })
     if (result.state === 'ready') {
+      // §9.46.1 事实自动档：与生成同一份 revision，只看重要级 + 既有 surprise 阈值，不另查事件/不加阈值。
+      const candidateEligible = revision.importanceGrade === 'high'
+        && exceedsSurpriseTrigger(assessMarketCalendarSurprise(revision.actual, revision.consensus))
       /**
        * 出稿=殿上那一条的来源（用户 2026-12-11）。跨库事后补：**业务已成功，日志写失败绝不回滚**，
        * 所以这里不 await、不抛——写点自己吞错并留具名日志。
        */
       deps.onReady?.({ eventKey: input.eventKey, dataKey: resolved.dataKey,
         generatedAt: result.generatedAt, locale: input.locale, generation,
-        cached: result.cached,
+        cached: result.cached, candidateEligible,
         title: readableName(revision, input.locale),
         ...(revision.periodKey === undefined || revision.periodKey === '' ? {} : { periodKey: revision.periodKey }) })
       return { state: 'ready', text: result.text, generatedAt: result.generatedAt,

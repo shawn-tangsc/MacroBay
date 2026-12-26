@@ -224,7 +224,7 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
        * 如补生成/旧记录）不重投；重生成仍用同一个幂等键（不含 generation），由候选写口收口。
        * 不额外调模型、不改写正文；失败只记日志，不回滚解读。
        */
-      if (entry.locale === 'zh-CN' && entry.cached !== true) {
+      if (entry.locale === 'zh-CN' && entry.cached !== true && entry.candidateEligible === true) {
         let text: string | undefined
         try {
           const row = readCalendarInterpretation(deps.database, {
