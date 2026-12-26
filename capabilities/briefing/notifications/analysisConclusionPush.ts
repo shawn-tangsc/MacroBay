@@ -44,7 +44,7 @@ const renderedCopy: ConclusionPushRenderedCopy = Object.freeze({
     titleByCategory: Object.freeze({
       marketStatus: '行情观察台', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
       marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', macroDaily: '每日宏观',
-      scheduledOpen: '开盘钟楼', readerRerun: '读者重跑', unknown: '来源未知'
+      scheduledOpen: '跨资产策略师', readerRerun: '读者重跑', unknown: '来源未知'
     }),
     separator: ' · ',
     reason: '这条提醒来自你正在等的这次分析。'
@@ -52,7 +52,7 @@ const renderedCopy: ConclusionPushRenderedCopy = Object.freeze({
   'en-US': Object.freeze({
     titleByCategory: Object.freeze({
       marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed',
-      marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', macroDaily: 'Daily macro', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
+      marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', macroDaily: 'Daily macro', scheduledOpen: 'Cross-asset strategist', readerRerun: 'Reader re-run', unknown: 'Unknown source'
     }),
     separator: ' · ',
     reason: 'This notice comes from the analysis you were waiting for.'
