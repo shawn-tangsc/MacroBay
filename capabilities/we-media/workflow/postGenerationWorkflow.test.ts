@@ -20,7 +20,9 @@ import {
 import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import {
+  forgetReportedFinishesForTest,
   postRevisionDraftOf,
+  reportGroupTaskFinished,
   recordPostRevisionChannel,
   recordPostRevisionDelivery
 } from '@platform/ai/agent/capabilities/postGeneration'
@@ -199,6 +201,7 @@ beforeEach(() => {
 afterEach(() => {
   forgetGroupTaskRoomsForTest()
   forgetPostDeliveryOnceForTest()
+  forgetReportedFinishesForTest()
   setPublishChannelPostPorts(null as never)
   setPublishChannelPostRecordHook(null)
   publishedPostByKey.clear()
@@ -1897,5 +1900,57 @@ describe('§9.36.2 原文/素材包写入 payload.sourcePack', () => {
     const oldRows = oldDb.db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const oldPayload = JSON.parse(String(oldRows.at(-1)!.payload_json)) as Record<string, unknown>
     expect('sourcePack' in oldPayload).toBe(false)
+  })
+})
+
+describe('§102 显式成品绑定在跑单', () => {
+  it('reportGroupTaskFinished 带 post 的真实单：成品进入工作记录并落成稿（不依赖 9 棒 steps 已齐）', async () => {
+    const { db, store } = seededStore()
+    const title = '显式成品标题：谁做了什么，代价是什么'
+    const body = '明'.repeat(220)
+    let reported = false
+    const client: HostRoomClient = {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-explicit-post', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
+      progress: async () => {
+        const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
+        if (order !== undefined && !reported) {
+          reported = true
+          reportGroupTaskFinished(order.workKey, {
+            status: 'succeeded', detail: '手交成品收口', post: { title, body }
+          })
+        }
+        return { ok: true, value: [] }
+      }
+    }
+    setGroupTaskRooms(client)
+    const writes: Array<{ workKey: string; title: string; body: string; at: number }> = []
+    const sent: Array<Record<string, unknown>> = []
+    setPostReadyWriter((input) => { writes.push({ ...input }); return 'ready' })
+    try {
+      const runner = createPostGenerationRunner({
+        workLog: store, dataDir: '/tmp/never-read', material, pollMs: 20,
+        submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+      })
+      const result = await runner()
+      expect(result.ok, result.detail).toBe(true)
+      expect(result.detail).toContain('成稿')
+      expect(writes).toHaveLength(1)
+      expect(writes[0]).toMatchObject({ title, body })
+      expect(sent).toHaveLength(1)
+      const rendered = sent[0]!.rendered as Record<string, { body: string }>
+      expect(rendered['zh-CN']!.body).toContain(title)
+      expect(rendered['zh-CN']!.body).toContain(body)
+      const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      expect(rows.at(-1)!.status).toBe('succeeded')
+      const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+      expect(last.post).toMatchObject({ title, body })
+      expect(last.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    } finally {
+      setPostReadyWriter(undefined)
+    }
   })
 })

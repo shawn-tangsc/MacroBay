@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { migratePostCircleColumns, migratePublishBoardColumns } from './publishBoardMigrations'
 
 import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
-import { groupNameOfPostId } from '../contracts/postGroupName'
+import { realGroupNameOfPostId } from '../contracts/postGroupName'
 import { discardEmptyWritingPosts, type EmptyWritingSweepResult } from './emptyWritingSweep'
 import { listPublishBoardPosts } from './publishBoardList'
 import type { PostBoardListData } from '../contracts/postBoardList'
@@ -355,7 +355,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       const boardState = toBoardState(post.state as PublishPostState)
       const storedGroupName = optionalString(post.group_name)
       // 旧在编行 group_name 为空：按 postId 回退解析；已发旧行不回退。
-      const groupName = storedGroupName ?? (boardState === 'drafting' ? groupNameOfPostId(postId) : undefined)
+      const groupName = storedGroupName ?? (boardState === 'drafting' ? realGroupNameOfPostId(postId) : undefined)
       return Object.freeze({
         postId,
         groupName,

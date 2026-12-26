@@ -91,4 +91,27 @@ describe('§9.34 成稿写口 markPostReadyOf', () => {
     expect(store.getPost(writingId)?.state).toBe('discarded')
     expect(store.listBoardPosts().counts).toEqual({ drafting: 0, ready: 1, published: 0 })
   })
+
+  it('§102 合成占位群单号：开单不写 group_name，不新建假成稿行，已有行成稿时清掉占位群名', () => {
+    const { db, store } = seeded()
+    const fakeId = 'postgen:小道童兜底 · 2026-12-26T05:35:38.211Z@2026-12-26T05:35:38.214Z'
+    expect(store.openPost({ id: fakeId, at: NOW })).toBe('opened')
+    const opened = db.prepare('select group_name from publish_post where id = ?').get(fakeId) as { group_name: string | null }
+    expect(opened.group_name).toBeNull()
+
+    const absentFake = 'postgen:小道童兜底 · 2026-12-26T06:00:00.000Z@2026-12-26T06:00:00.000Z'
+    expect(store.markPostReadyOf({
+      postId: absentFake, title: '成稿标题：谁做了什么，代价是什么', body: '稿'.repeat(220), at: NOW
+    })).toBe('invalid')
+    expect(store.getPost(absentFake)).toBeNull()
+    expect((db.prepare('select count(*) as n from publish_post where id = ?').get(absentFake) as { n: number }).n).toBe(0)
+
+    db.prepare('update publish_post set group_name = ? where id = ?').run('小道童兜底 · 2026-12-26T05:35:38.211Z', fakeId)
+    expect(store.markPostReadyOf({
+      postId: fakeId, title: '成稿标题：谁做了什么，代价是什么', body: '稿'.repeat(220), at: NOW
+    })).toBe('ready')
+    const ready = db.prepare('select state, group_name from publish_post where id = ?').get(fakeId) as { state: string; group_name: string | null }
+    expect(ready.state).toBe('ready')
+    expect(ready.group_name).toBeNull()
+  })
 })

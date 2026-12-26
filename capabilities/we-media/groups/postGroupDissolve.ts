@@ -1,18 +1,13 @@
 import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 import { buildDissolveRequestGoal, GROUP_HOST_BOT, parseDissolveReply } from '@platform/ai/agent/capabilities/group'
+import { isPlaceholderPostGroupName } from '../contracts/postGroupName'
+
+export { PLACEHOLDER_POST_GROUP_PREFIX, isPlaceholderPostGroupName } from '../contracts/postGroupName'
 
 export type PostGroupDissolveResult = Readonly<{
   result: 'dissolved' | 'not-found' | 'failed' | 'skipped'
   reason?: string
 }>
-
-/** 兜底补记没绑定到真实群时写的占位群名（不是真群，绝不拿它探群/删群）。 */
-export const PLACEHOLDER_POST_GROUP_PREFIX = '小道童兜底'
-
-export function isPlaceholderPostGroupName(groupName: string | null | undefined): boolean {
-  const name = (groupName ?? '').trim()
-  return name === '' || name.startsWith(PLACEHOLDER_POST_GROUP_PREFIX)
-}
 
 export type PostDissolveGroupTarget = Readonly<{
   groupName: string

@@ -136,6 +136,14 @@ export function postGenerationFallbackFinishPortOf(
   log?: (event: string, fields?: Record<string, unknown>) => void
 ): (request: FallbackFinishRequest) => FallbackFinishResult {
   return (request) => {
+    /**
+     * §102：平台找不到任何真实群/记录时标 syntheticGroup；合成名只作不可删标识，
+     * 这里不得拿它新建假 postgen 记录、写 detailRef.groupName 或发帖行 group_name。
+     */
+    if (request.syntheticGroup === true) {
+      log?.('post-generation-fallback-rejected', { reason: 'synthetic-group', roomName: request.roomName })
+      return { ok: false, reason: 'synthetic-group' }
+    }
     const at = new Date(request.at).toISOString()
     /**
      * 不加空壳（真机 1970）：这一单已经有记录链就用**同一条 workKey**，并以它最新一版的 payload 为底合并；

@@ -14,6 +14,7 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import { postGenerationNotificationOf } from './postGenerationNotifier'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
+import { reportedFinishPostOf } from './postGenerationPostOf'
 import { deliveryPayloadOf, type DeliveryShape } from './postGenerationRunFields'
 import type { ReadyPush } from './postGenerationReadyPush'
 import { lastPostPublishOutcomeOf, persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
@@ -45,6 +46,10 @@ export async function recordAfterRunOf(input: Readonly<{
 }>): Promise<Final> {
   const { run } = input
   const final = input.final
+  const explicitPost = reportedFinishPostOf(run, final)
+  const explicitPostPatch = explicitPost === undefined
+    ? {}
+    : { post: { title: explicitPost.title, body: explicitPost.body, source: 'structured' as const } }
   // 发布兜底改判 failed 时，最终版 payload 的 ok/detail 跟着改判后的结论（run 是 push 前冻结的旧结论）。
   const recordedRun = final.status === 'failed' && run.ok ? { ...run, ok: false, detail: final.summary } : run
   // ① 驳回：群里立刻回一句，不推稿。
@@ -62,7 +67,7 @@ export async function recordAfterRunOf(input: Readonly<{
           state: persistedPublished.status,
           ...(persistedPublished.at !== undefined ? { at: new Date(persistedPublished.at).toISOString() } : {})
         }
-  const recordDelivery = run.steps.length > 0
+  const recordDelivery = run.steps.length > 0 || explicitPost !== undefined
   const writeFinal = (delivery: DeliveryShape): void => {
     const detailPatch = input.postReady === true ? { detail: final.summary } : {}
     const authority = input.postReady === true ? 'ready' as const : undefined
@@ -72,11 +77,12 @@ export async function recordAfterRunOf(input: Readonly<{
         ...(input.terminal.monitor === undefined ? {} : { monitor: input.terminal.monitor }),
         delivery: deliveryPayloadOf(delivery),
         ...readyPushPatch,
-        ...detailPatch
+        ...detailPatch,
+        ...explicitPostPatch
       }, final.summary, authority)
       return
     }
-    if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery), ...readyPushPatch, ...detailPatch }, final.summary, authority)
+    if (recordDelivery) input.append(recordedRun, input.lastRevision + 1, final.status, input.objectOf(run), { delivery: deliveryPayloadOf(delivery), ...readyPushPatch, ...detailPatch, ...explicitPostPatch }, final.summary, authority)
   }
   // §9.34：成功收口默认是成稿（ready），不自动推读者通道；已发布仍是最高优先（跳过、不重复发）。
   if (final.status === 'succeeded') {

@@ -9,7 +9,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { finalNotReadyFailureOf } from './postGenerationFailure'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import type { PostNotificationDraft } from './postGenerationNotifier'
-import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { postSnapshotOfRunStepsOf, reportedFinishPostOf } from './postGenerationPostOf'
 import { publishedOutcomeOf } from './postGenerationPublished'
 import { latestPostPayloadOf, pushReadyPhoneOf, type ReadyPush } from './postGenerationReadyPush'
 import { writePostReadyOf } from './postGenerationReadyPort'
@@ -28,11 +28,12 @@ export async function readyAtFinishOf(input: Readonly<{
   log?: LogFn
 }>): Promise<Readonly<{ readyNow: boolean; final: FinalConclusion; readyPush?: ReadyPush }>> {
   const { run, final } = input
-  const readyNow = final.status === 'succeeded' && finalReadyOf(run) && !publishedOutcomeOf(run)
+  const explicit = reportedFinishPostOf(run, final)
+  const readyNow = final.status === 'succeeded' && (explicit !== undefined || finalReadyOf(run)) && !publishedOutcomeOf(run)
   if (!readyNow) return { readyNow: false, final }
-  const snapshot = postSnapshotOfRunStepsOf(run.steps)
-  const readyTitle = postTitleOf(snapshot.title)
-  const readyBody = snapshot.body.trim()
+  const snapshot = explicit === undefined ? postSnapshotOfRunStepsOf(run.steps) : undefined
+  const readyTitle = explicit?.title ?? postTitleOf(snapshot!.title)
+  const readyBody = explicit?.body ?? snapshot!.body.trim()
   const written = readyTitle === undefined || readyBody === ''
     ? 'invalid' as const
     : writePostReadyOf({ workKey: run.workKey, title: readyTitle, body: readyBody, at: Date.now() })
@@ -49,7 +50,9 @@ export async function readyAtFinishOf(input: Readonly<{
   if (written === 'ready') {
     readyPush = await pushReadyPhoneOf({
       workKey: run.workKey,
-      notification: { kind: 'run', run, material: input.material },
+      notification: explicit === undefined
+        ? { kind: 'run', run, material: input.material }
+        : { kind: 'post', title: readyTitle!, body: readyBody },
       ...(input.push === undefined ? {} : { push: input.push }),
       latestPayload: latestPostPayloadOf(input.workLog, run.workKey),
       ...(input.log === undefined ? {} : { log: input.log })

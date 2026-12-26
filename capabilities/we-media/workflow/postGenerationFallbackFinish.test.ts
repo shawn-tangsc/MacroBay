@@ -380,3 +380,27 @@ describe('§9.40 兜底成稿即推手机', () => {
     }
   })
 })
+
+describe('§102 syntheticGroup：无真实群可绑时不新建假记录/成稿', () => {
+  it('平台标了 syntheticGroup → 不写工作记录、不写合成群名、不落成稿、不推手机，明确回失败', () => {
+    const { db, store } = storeOf()
+    const pushed: unknown[] = []
+    let readyCalls = 0
+    setPostReadyWriter(() => { readyCalls += 1; return 'ready' })
+    try {
+      const port = postGenerationFallbackFinishPortOf(store, (request) => { pushed.push(request) })
+      const synthetic = '小道童兜底 · 2026-12-26T05:35:38.211Z'
+      const result = port({
+        roomName: synthetic, syntheticGroup: true, status: 'succeeded', detail: '完',
+        title: '有效标题：谁做了什么，代价是什么', body, at: Date.parse('2026-12-26T05:35:38.214Z')
+      })
+      expect(result).toEqual({ ok: false, reason: 'synthetic-group' })
+      expect(db.prepare(`select count(*) as n from ${workLogPolicy.table}`).get()).toEqual({ n: 0 })
+      expect(readyCalls).toBe(0)
+      expect(pushed).toHaveLength(0)
+      expect(postGenerationFinishStateOf(store)({ roomName: synthetic })).toBe('none')
+    } finally {
+      setPostReadyWriter(undefined)
+    }
+  })
+})

@@ -12,7 +12,9 @@
  * 不迁移；`source` 写清这一份是 structured 还是 legacy。
  */
 import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
-import { postOf, postTitleOf, titleOfReviewStep } from '../contracts/postGenerationPost'
+import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
+import { reportedFinishOf } from '@platform/ai/agent/capabilities/postGeneration'
+import { postOf, postTitleOf, titleOfReviewStep, validPostProductOf } from '../contracts/postGenerationPost'
 
 type StepLike = Readonly<{ name: string; data: string; fields?: Readonly<Record<string, unknown>> }>
 
@@ -72,4 +74,20 @@ export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapsh
   const titleFromContent = title !== '' && titleFromFields === ''
   const source: PostSnapshot['source'] = usedLegacyBody || titleFromContent ? 'legacy' : 'structured'
   return { title, body, source }
+}
+
+/**
+ * §102：report_finished 绑定在跑单时自带的成品（逐字、已过标题/正文成品校验）。
+ * 只在该单最终结论是 succeeded 时采用；不是成功结论不拿它落成稿。
+ */
+export function reportedFinishPostOf(
+  run: GroupTaskRun,
+  final: Readonly<{ status: 'succeeded' | 'failed' | 'refused' }>
+): Readonly<{ title: string; body: string }> | undefined {
+  if (final.status !== 'succeeded') return undefined
+  const raw = reportedFinishOf(run.workKey)?.post
+  if (raw === undefined) return undefined
+  const title = postTitleOf(raw.title)
+  if (title === undefined || !validPostProductOf({ title, body: raw.body })) return undefined
+  return { title, body: raw.body }
 }

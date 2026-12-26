@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { AppendVersionInput, PublishPostState } from '../contracts/publishBoard'
-import { groupNameOfPostId } from '../contracts/postGroupName'
+import { groupNameOfPostId, isPlaceholderPostGroupName, realGroupNameOfPostId } from '../contracts/postGroupName'
 import { postTitleOf, validPostProductOf } from '../contracts/postGenerationPost'
 
 /**
@@ -25,7 +25,7 @@ export function openPostRow(
     database.prepare(
       `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, group_name, group_fallback, draft_source, state, current_version)
        values (?, ?, ?, ?, ?, ?, 0, 'board', 'writing', 1)`
-    ).run(input.id, input.at, input.at, input.originKind ?? 'reader', input.originRef ?? input.id, groupNameOfPostId(input.id) ?? null)
+    ).run(input.id, input.at, input.at, input.originKind ?? 'reader', input.originRef ?? input.id, realGroupNameOfPostId(input.id) ?? null)
     // v1 空版本：留痕（timeline／开工卡）先往这行写，发布那一刻再补全文。
     database.prepare(
       `insert into publish_post_version (
@@ -100,10 +100,12 @@ export function markPostReadyRow(
   const title = postTitleOf(input.title)
   const body = input.body.trim()
   if (title === undefined || !validPostProductOf({ title, body })) return 'invalid'
+  const rawGroupName = groupNameOfPostId(input.postId)
+  const realGroupName = realGroupNameOfPostId(input.postId)
   database.exec('begin immediate')
   try {
-    const row = database.prepare('select state, current_version, created_at from publish_post where id = ?')
-      .get(input.postId) as { state: string; current_version: number; created_at: number } | undefined
+    const row = database.prepare('select state, current_version, created_at, group_name from publish_post where id = ?')
+      .get(input.postId) as { state: string; current_version: number; created_at: number; group_name: string | null } | undefined
     if (row?.state === 'published') {
       database.exec('commit')
       return 'already-published'
@@ -112,10 +114,15 @@ export function markPostReadyRow(
     const bodyJson = JSON.stringify({ paragraphs: body.split(/\n{2,}/u) })
     const contentHash = `${input.postId}:ready:${at}`
     if (row === undefined) {
+      // §102：只有合成占位名的单号不得新建一条假发帖行（真实单才能落成稿）。
+      if (rawGroupName !== undefined && realGroupName === undefined) {
+        database.exec('commit')
+        return 'invalid'
+      }
       database.prepare(
         `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, group_name, group_fallback, draft_source, state, current_version)
          values (?, ?, ?, 'reader', ?, ?, 0, 'board', 'ready', 1)`
-      ).run(input.postId, at, at, input.postId, groupNameOfPostId(input.postId) ?? null)
+      ).run(input.postId, at, at, input.postId, realGroupName ?? null)
       database.prepare(
         `insert into publish_post_version (
            post_id, version, created_at, title, body_json, body_text, content_hash,
@@ -141,9 +148,10 @@ export function markPostReadyRow(
            where post_id = ? and version = ?`
         ).run(title, bodyJson, body, contentHash, input.postId, version)
       }
+      const groupName = row.group_name !== null && isPlaceholderPostGroupName(row.group_name) ? null : row.group_name
       database.prepare(
-        "update publish_post set state = 'ready', updated_at = ? where id = ? and state <> 'published'"
-      ).run(at, input.postId)
+        "update publish_post set state = 'ready', updated_at = ?, group_name = ? where id = ? and state <> 'published'"
+      ).run(at, groupName, input.postId)
     }
     database.exec('commit')
     return 'ready'

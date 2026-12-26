@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { PostBoardListCounts, PostBoardListData, PostBoardListRow } from '../contracts/postBoardList'
 import { toBoardState, type PublishPostState } from '../contracts/publishBoard'
 import { writerDisplayName } from '../agents/writerNames'
-import { groupNameOfPostId } from '../contracts/postGroupName'
+import { realGroupNameOfPostId } from '../contracts/postGroupName'
 
 function optionalString(value: unknown): string | undefined {
   return value === null || value === undefined || value === '' ? undefined : String(value)
@@ -51,7 +51,7 @@ export function listPublishBoardPosts(database: DatabaseSync): PostBoardListData
     const bodyText = String(row.body_text ?? '')
     const storedGroupName = optionalString(row.group_name)
     // 旧在编行 group_name 为空：按 postId 回退解析（只服务在编标题占位；已发旧行不新增群名 chip）。
-    const groupName = storedGroupName ?? ((boardState === 'drafting' || boardState === 'ready') ? groupNameOfPostId(String(row.id)) : undefined)
+    const groupName = storedGroupName ?? ((boardState === 'drafting' || boardState === 'ready') ? realGroupNameOfPostId(String(row.id)) : undefined)
     const writerName = writerDisplayName(row.writer)
     return Object.freeze({
       postId: String(row.id),
