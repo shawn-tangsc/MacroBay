@@ -1,16 +1,38 @@
-import type {
-  EnsureHotTopicProofInput,
-  EnsureHotTopicProofResult,
-  HotTopicProof
-} from '@capabilities/intelligence/browser'
-
 /**
  * 申猴 → 巳蛇 候选来源读口（2026-12-24，§9.6）：热点 worthy 与白名单博主帖进候选池。
  *
  * 边界：we-media 不 import intelligence 实现、不直读 intelligence 的库表；由装配期经
  * `ports.readPorts.get('intelligence')?.postCandidateSourceReadPort` 晚取同一个读口对象。
  * 两者都只返回申猴自己的热点榜与博主帖读口结果，不碰交接单 / 线索 / 读者推送稿（E5）。
+ * 本文件只声明 we-media 自己消费的读口结构，不 import intelligence 的契约类型。
  */
+/** 申猴读口返回的数据证明投影（#85）；与 intelligence 读口结构兼容，不直引其类型。 */
+export type PostCandidateSourceHotTopicProof = Readonly<{
+  sourceName: string
+  sourceUrl: string
+  evidence: string
+  evidenceKind: 'fetched-article' | 'search-snippet'
+  /** UTC ISO。 */
+  fetchedAt: string
+  publishedAt?: string
+}>
+
+/** #85 旧热点候选一次性补证口入参（与 intelligence 读口结构兼容）。 */
+export type PostCandidateSourceEnsureHotTopicProofInput = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  firstSeenAt: string
+}>
+
+/** #85 旧热点候选一次性补证口结果（与 intelligence 读口结构兼容）。 */
+export type PostCandidateSourceEnsureHotTopicProofResult =
+  | Readonly<{ state: 'proven'; proof: PostCandidateSourceHotTopicProof }>
+  | Readonly<{ state: 'unproven' | 'exhausted' | 'filtered' }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+
 export type PostCandidateSourceWorthyItem = Readonly<{
   slug: string
   topicTag: string
@@ -33,7 +55,7 @@ export type PostCandidateSourceWorthyItem = Readonly<{
   newlyListed?: boolean
   rising?: boolean
   /** #85 已 proven 的数据证明（worthy/解读补写保留证明并保序）。 */
-  proof?: HotTopicProof
+  proof?: PostCandidateSourceHotTopicProof
   /** proof 是否 proven+eligible；无既有候选时仅 true 才允许 submit 新候选（旧候选补写忽略）。 */
   proofEligible?: boolean
 }>
@@ -176,7 +198,7 @@ export type PostCandidateSourceNewHotTopicItem = Readonly<{
   /** 首次抓到的时刻（UTC ISO）。 */
   firstCapturedAt: string
   /** #85 已 proven 且 eligible 的数据证明。 */
-  proof?: HotTopicProof
+  proof?: PostCandidateSourceHotTopicProof
 }>
 
 export type PostCandidateSourceNewHotTopicsQuery = Readonly<{
@@ -204,7 +226,9 @@ export type PostCandidateSourceReadPort = Readonly<{
   /** r55 §6.3 博主帖高增速提醒（intelligence 的 triggered 账本投影；只读，不新建候选/不自动生成）。 */
   readBloggerGrowthAlerts?: (input: PostCandidateSourceBloggerGrowthAlertsQuery) => Promise<PostCandidateSourceBloggerGrowthAlertsView>
   /** #85 旧热点候选一次性补证口（intelligence 幂等复用同一 proof）。 */
-  ensureHotTopicProof?: (input: EnsureHotTopicProofInput) => Promise<EnsureHotTopicProofResult>
+  ensureHotTopicProof?: (
+    input: PostCandidateSourceEnsureHotTopicProofInput
+  ) => Promise<PostCandidateSourceEnsureHotTopicProofResult>
 }>
 
 export type PostCandidateSourceBloggerGrowthAlert = Readonly<{

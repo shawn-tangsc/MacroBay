@@ -45,7 +45,12 @@ const EXEMPT_LOG_ONLY: Readonly<Record<string, string>> = {
   // `delivery-image-unavailable`）。这两条存在的意义正是**在翻译之前**把「这一版没有图」与
   // 「图读不出来」分开，所以不能合并成一个码。
   'poster-not-found': '简报海报表里没有这一行＝这一版没出过图；进读者前已翻译成 delivery-image-source-not-allowed',
-  'read-failed': '简报海报行在、文件缺失或读不出；进读者前已翻译成 delivery-image-unavailable（detail 再分 missing/read-failed）'
+  'read-failed': '简报海报行在、文件缺失或读不出；进读者前已翻译成 delivery-image-unavailable（detail 再分 missing/read-failed）',
+  // 发布帖子链路（publishChannelPostCore）：这三码只回给 publish_channel_post 工具的调用方，
+  // 不进频道设置页的失败原因栏（该栏只显示启用/新建/编辑/删除与自检的失败码）。
+  'empty-post': '发布帖子核心的空稿形状码：只回给 publish_channel_post 调用方，不进频道设置失败栏',
+  'not-configured': '发布帖子核心的端口未装配码：只回给 publish_channel_post 调用方，不进频道设置失败栏',
+  'handler-error': '发布帖子核心的投递抛错码：只回给 publish_channel_post 调用方，不进频道设置失败栏'
 }
 
 const CODE_PATTERN = /(?:code|stableErrorCode|runtimeReason)\s*:\s*'([a-z][a-z0-9-]*)'/gu
