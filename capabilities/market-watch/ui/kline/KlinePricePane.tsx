@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { CandlestickSeries, LineSeries, createChart, type IChartApi, type ISeriesApi, type MouseEventParams } from 'lightweight-charts'
+import {
+  CandlestickSeries,
+  LineSeries,
+  LineStyle,
+  createChart,
+  createSeriesMarkers,
+  type IChartApi,
+  type IPriceLine,
+  type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type MouseEventParams,
+  type Time
+} from 'lightweight-charts'
 import { IndicatorRenderer } from 'lightweight-charts-indicators/render'
 import {
   DrawingManager,
@@ -40,6 +52,7 @@ import {
 import type { KlineIndicatorLine } from './klineIndicators'
 import { KlineBandFillPrimitive } from './klineBandFillPrimitive'
 import type { KlineLibraryComputation } from './klineLibraryIndicators'
+import type { KlineOverlays } from './klineOverlays'
 
 type AttachableLineSeries = ISeriesApi<'Line'> & {
   attachPrimitive?: (primitive: KlineBandFillPrimitive) => void
@@ -66,6 +79,7 @@ type PricePaneProps = Readonly<{
   registerCrosshairTarget?: RegisterCrosshairTarget
   unregisterChart: UnregisterChart
   resolveText: ResolveText
+  overlays?: KlineOverlays
 }>
 
 export function PricePane(props: PricePaneProps): React.ReactElement {
@@ -75,6 +89,8 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
   const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
   const bollFillRef = useRef<Readonly<{ primitive: KlineBandFillPrimitive; series: ISeriesApi<'Line'> }> | undefined>(undefined)
   const libraryRendererRef = useRef(new Map<string, IndicatorRenderer>())
+  const overlayLinesRef = useRef<IPriceLine[]>([])
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | undefined>(undefined)
   const barsRef = useRef(props.chartBars)
   barsRef.current = props.chartBars
   const [hoverTime, setHoverTime] = useState<number | undefined>(undefined)
@@ -156,6 +172,8 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
         bollFillRef.current = undefined
       }
       manager.destroy()
+      overlayLinesRef.current = []
+      markersRef.current = undefined
       chart.remove()
       chartRef.current = undefined
       candleRef.current = undefined
@@ -221,6 +239,62 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     if (chart === undefined) return
     chart.timeScale().applyOptions({ visible: props.showTimeAxis })
   }, [props.showTimeAxis])
+
+  // 调用方叠加层：区间带上下沿、失效线与事件 markers；清旧再画新，不改 K 线与指标。
+  useEffect(() => {
+    const candles = candleRef.current
+    if (candles === undefined) return
+    for (const line of overlayLinesRef.current) {
+      try { candles.removePriceLine(line) } catch { /* chart may be gone */ }
+    }
+    overlayLinesRef.current = []
+    const overlays = props.overlays
+    if (overlays === undefined) {
+      markersRef.current?.setMarkers([])
+      return
+    }
+    const palette = readKlineChartPalette(containerRef.current)
+    const bandColor = overlays.dir === 'resistance'
+      ? palette.indicator[1] || palette.text
+      : palette.indicator[2] || palette.text
+    const pushPriceLine = (price: number, color: string, title: string): void => {
+      const line = candles.createPriceLine({
+        price,
+        color,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title
+      })
+      overlayLinesRef.current.push(line)
+    }
+    if (overlays.band !== undefined && overlays.band !== null) {
+      const [low, high] = overlays.band
+      pushPriceLine(low, bandColor, props.resolveText('overlayBandLow'))
+      pushPriceLine(high, bandColor, props.resolveText('overlayBandHigh'))
+    }
+    if (
+      overlays.invalidation !== undefined && overlays.invalidation !== null &&
+      overlays.status !== 'retired'
+    ) {
+      pushPriceLine(overlays.invalidation, palette.down || palette.text, props.resolveText('overlayInvalidation'))
+    }
+    if (overlays.markers !== undefined && overlays.markers.length > 0) {
+      if (markersRef.current === undefined) markersRef.current = createSeriesMarkers(candles, [])
+      markersRef.current.setMarkers(overlays.markers.map(marker => ({
+        time: timeOf(marker.time) as Time,
+        position: marker.position,
+        shape: marker.shape,
+        color: marker.color,
+        ...(marker.text === undefined ? {} : { text: marker.text })
+      })))
+    } else {
+      markersRef.current?.setMarkers([])
+    }
+  }, [
+    props.overlays, props.chartBars, props.language, props.timeZone,
+    props.symbol, props.interval, props.resolveText
+  ])
 
   // 主图叠加指标：同一 key 复用 series 只换数据；关掉的指标移除 series。
   useEffect(() => {

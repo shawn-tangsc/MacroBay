@@ -7,13 +7,16 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel'
+import type { KlineOverlays } from './klineOverlays'
 
 const chartCalls = vi.hoisted(() => ({
   charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }>,
   primitives: [] as unknown[],
   ranges: [] as Array<{ from: number; to: number }>,
   rangeHandlers: [] as Array<(range: { from: number; to: number }) => void>,
-  autoRangeFired: false
+  autoRangeFired: false,
+  priceLines: [] as Array<{ price: number; color: string; title: string; lineStyle: unknown }>,
+  markers: [] as unknown[]
 }))
 const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
@@ -28,6 +31,10 @@ vi.mock('lightweight-charts', () => {
     ColorType: { Solid: 'solid' },
     CrosshairMode: { Normal: 0 },
     LineStyle: { Dashed: 0 },
+    createSeriesMarkers: (_series: unknown, markers: unknown[]) => {
+      chartCalls.markers = markers
+      return { setMarkers: (next: unknown[]) => { chartCalls.markers = next } }
+    },
     createChart: () => {
       const record = { series: [] as Array<{ definition: unknown; options: unknown }> }
       chartCalls.charts.push(record)
@@ -45,7 +52,12 @@ vi.mock('lightweight-charts', () => {
             priceScale: () => ({ applyOptions: () => undefined }),
             applyOptions: () => undefined,
             attachPrimitive: (primitive: unknown) => { chartCalls.primitives.push(primitive) },
-            detachPrimitive: () => undefined
+            detachPrimitive: () => undefined,
+            createPriceLine: (options: { price: number; color: string; title: string; lineStyle: unknown }) => {
+              chartCalls.priceLines.push(options)
+              return options
+            },
+            removePriceLine: () => undefined
           }
         },
         removeSeries: () => undefined,
@@ -123,10 +135,16 @@ afterEach(async () => {
   chartCalls.ranges.length = 0
   chartCalls.rangeHandlers.length = 0
   chartCalls.autoRangeFired = false
+  chartCalls.priceLines.length = 0
+  chartCalls.markers.length = 0
   libraryRenderCalls.items.length = 0
 })
 
-async function mount(indicators: KlineIndicatorState, standardIndicators: readonly string[] = []): Promise<void> {
+async function mount(
+  indicators: KlineIndicatorState,
+  standardIndicators: readonly string[] = [],
+  overlays?: KlineOverlays
+): Promise<void> {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -139,6 +157,7 @@ async function mount(indicators: KlineIndicatorState, standardIndicators: readon
         children: createElement(MarketKlineChart, {
           bars, symbol: 'BTCUSDT', interval: '5m', language: 'zh-CN', timeZone: 'UTC',
           indicators, standardIndicators, drawings: [], tool: null,
+          ...(overlays === undefined ? {} : { overlays }),
           onToolChange: () => undefined, onDrawingsChange: () => undefined
         })
       })
@@ -184,5 +203,40 @@ describe('K 线图表组件接线', () => {
     const host = document.body
     expect(host.textContent).toContain('这个指标算不出来')
     expect(libraryRenderCalls.items.map(item => item.entryId)).toContain('rsi')
+  })
+
+  it('调用方 overlays：画带上下沿/失效线 priceLine 与事件 markers，退役不画失效线', async () => {
+    await mount(KLINE_DEFAULT_INDICATORS, [], {
+      dir: 'resistance',
+      band: [100, 120],
+      invalidation: 90,
+      markers: [{
+        time: bars[10]!.openMs,
+        position: 'aboveBar',
+        shape: 'arrowUp',
+        color: 'green',
+        text: '突破'
+      }]
+    })
+    expect(chartCalls.priceLines.map(line => [line.price, line.title])).toEqual([
+      [100, '带下沿'],
+      [120, '带上沿'],
+      [90, '失效线']
+    ])
+    expect(chartCalls.priceLines[0]?.color).toBe('ind2')
+    expect(chartCalls.priceLines[2]?.color).toBe('down')
+    expect(chartCalls.markers).toHaveLength(1)
+    expect((chartCalls.markers[0] as { time: number; text: string }).time).toBe(
+      Math.floor(bars[10]!.openMs / 1000)
+    )
+
+  })
+
+  it('调用方 overlays 退役后不画失效线，markers 清空', async () => {
+    await mount(KLINE_DEFAULT_INDICATORS, [], {
+      status: 'retired', band: [100, 120], invalidation: 90
+    })
+    expect(chartCalls.priceLines.map(line => line.price)).toEqual([100, 120])
+    expect(chartCalls.markers).toEqual([])
   })
 })

@@ -70,3 +70,82 @@ export * from './useDashboardFeedStatus'
 export * from './registerMarketStateHallDetail'
 export * from './agentAvatar'
 export * from './kline/MarketKlinePage'
+
+/* 行情 K 线公开件：产品页面（如交易厅）复用图组件与挂载契约；均为能力层内部件，不含产品代码。 */
+export { MarketKlineChart, type MarketKlineChartHandle } from './kline/MarketKlineChart'
+export type {
+  KlineOverlayMarker,
+  KlineOverlayMarkerPosition,
+  KlineOverlayMarkerShape,
+  KlineOverlays
+} from './kline/klineOverlays'
+export {
+  KLINE_DEFAULT_INDICATORS,
+  KLINE_DRAWING_GROUPS,
+  KLINE_DRAWING_POINT_COUNTS,
+  KLINE_DRAWING_TOOL_ORDER,
+  KLINE_INDICATOR_CATEGORY_ORDER,
+  KLINE_INDICATORS,
+  KLINE_RIGHT_GAP_RATIO,
+  KLINE_VISIBLE_BARS,
+  chartBarsOf,
+  followVisibleRange,
+  formatKlinePrice,
+  formatKlineTime,
+  intervalMsOf,
+  klineQueryInput,
+  klineQueryWindow,
+  klineStatusOf,
+  missingBarsTotal,
+  retentionDaysOf,
+  visibleBarsForWidth,
+  type KlineBarValues,
+  type KlineChartBar,
+  type KlineDrawingAnchor,
+  type KlineDrawingKind,
+  type KlineFormingBar,
+  type KlineIndicatorId,
+  type KlineIndicatorState,
+  type KlineInterval,
+  type KlineLanguage,
+  type KlineQueryInput,
+  type KlineQueryResult,
+  type KlineSymbol,
+  type KlineUserDrawing
+} from './kline/klineModel'
+export {
+  KLINE_FAVORITE_CONFIG_DEFAULTS,
+  KLINE_FAVORITE_MAX_LINES,
+  KLINE_SOURCE_OPTIONS,
+  type KlineFavoriteConfig,
+  type KlineFavoriteConfigs,
+  type KlineFavoriteLine,
+  type KlineFavoriteSource,
+  type KlineSettingField,
+  type KlineSettingFieldType
+} from './kline/klineIndicatorSettings'
+export {
+  KLINE_LIBRARY_INDICATOR_COUNT,
+  libraryIndicatorEntry,
+  type KlineLibraryComputation
+} from './kline/klineLibraryIndicators'
+export type {
+  KlineIndicatorComputation,
+  KlineIndicatorLine,
+  KlineIndicatorPoint
+} from './kline/klineIndicators'
+export {
+  MARKET_KLINE_INTERVALS,
+  MARKET_KLINE_INTERVAL_MS,
+  MARKET_KLINE_IPC_METHODS,
+  MARKET_KLINE_RETENTION_DAYS,
+  MARKET_KLINE_SOURCE_ID,
+  MARKET_KLINE_SYMBOLS,
+  type KlineCoverage,
+  type KlineDrawingsResult,
+  type KlineGap,
+  type KlineLastClosed,
+  type KlineQuote,
+  type MarketKlineInterval,
+  type MarketKlineSymbol
+} from '../kline/klineContracts'
