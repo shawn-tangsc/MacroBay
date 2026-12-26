@@ -287,20 +287,8 @@ export function decideCandidate(
       ) return dedupeTargetInvalid(database, `supersedesId:${supersedesId}:not-pooled-writable`)
     }
 
-    // §9.20 先处理同笔 supersedes 旧条离池，再数名额；准入/挤出/丢弃都在同一事务。
-    if (input.outcome === 'accept' && supersedesId !== undefined) {
-      const replaced = applySupersedeRow(database, {
-        oldId: supersedesId,
-        canonicalId: input.candidateId,
-        reason: `被同事件新进展替换（${input.candidateId}）`,
-        decidedByKind: 'agent',
-        decidedBy: input.decidedBy ?? 'zodiac-snake',
-        sessionId,
-        nowMs
-      })
-      if (!replaced) return dedupeTargetInvalid(database, `supersedesId:${supersedesId}:not-pooled-writable`, 'pending_gate')
-    }
-
+    // §9.20 / §9.45.5：先按现有池准入（旧条仍占名额），新观点被 dropped 时旧条不动；
+    // 准入成功后才替换旧条，且由旧条释放名额、不挤出别人。
     let poolAdmission: 'admitted' | 'evicted' | 'dropped' | undefined
     let evictedId: string | undefined
     if (input.outcome === 'accept' && scoreDims !== undefined) {
@@ -335,13 +323,19 @@ export function decideCandidate(
         nowMs,
         ...(input.hotBoard === undefined ? {} : { context: { hotBoard: input.hotBoard } })
       })
-      poolAdmission = admission.admission
-      evictedId = admission.evictedId
       if (admission.admission === 'dropped') {
+        poolAdmission = 'dropped'
         target = 'discarded'
         statusReason = POOL_CAP_DROP_REASON
+      } else if (supersedesId !== undefined) {
+        // 同分析师同题材替换：旧条离池正好腾出名额，不再把别人挤出；对外记作 admitted。
+        poolAdmission = 'admitted'
+      } else {
+        poolAdmission = admission.admission
+        evictedId = admission.evictedId
       }
     }
+    const replacesOld = input.outcome === 'accept' && supersedesId !== undefined && poolAdmission !== 'dropped'
 
     const scoreSet = scoreDims === undefined
       ? ''
@@ -358,7 +352,7 @@ export function decideCandidate(
     ).run(
       target, canWrite, validityKind, validityHours ?? null, validUntil ?? null,
       statusReason ?? null, validityReason ?? null, input.decidedBy ?? 'zodiac-snake', nowMs, judgedAt ?? null,
-      nowMs, duplicateOf ?? null, supersedesId ?? null,
+      nowMs, duplicateOf ?? null, replacesOld ? supersedesId! : null,
       ...(scoreDims === undefined
         ? []
         : [
@@ -372,6 +366,18 @@ export function decideCandidate(
     if (Number(changed.changes) !== 1) {
       database.exec('rollback')
       return Object.freeze({ ok: false, reason: 'conflict' })
+    }
+    if (replacesOld) {
+      const replaced = applySupersedeRow(database, {
+        oldId: supersedesId!,
+        canonicalId: input.candidateId,
+        reason: `被同事件新进展替换（${input.candidateId}）`,
+        decidedByKind: 'agent',
+        decidedBy: input.decidedBy ?? 'zodiac-snake',
+        sessionId,
+        nowMs
+      })
+      if (!replaced) return dedupeTargetInvalid(database, `supersedesId:${supersedesId!}:not-pooled-writable`, 'pending_gate')
     }
     if (evictedId !== undefined) {
       const evicted = database.prepare(

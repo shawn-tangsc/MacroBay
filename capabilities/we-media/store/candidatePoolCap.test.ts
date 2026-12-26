@@ -231,7 +231,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
       .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
   })
 
-  it('同笔 supersede 先释放名额：满 30 时替换旧条不挤出别人', () => {
+  it('同笔 supersede 先过准入：满 30 时替换旧条不挤出别人', () => {
     const { database, store } = seeded()
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'supersede')
@@ -243,7 +243,43 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
       status: 'discarded', superseded_by_candidate_id: id
     })
     expect(decisionsOf(database, 'material-last').some((entry) => entry.outcome === 'pool-cap-evicted')).toBe(false)
-    expect(rowOf(database, id).status).toBe('pooled')
+    expect(rowOf(database, id)).toMatchObject({ status: 'pooled', supersedes_candidate_id: 'material-last' })
+  })
+
+  it('新观点被 30 条上限丢弃：新 discarded、旧仍 pooled、旧不写 superseded_by', () => {
+    const { database, store } = seeded()
+    seedFullPool(database, 'material')
+    const oldBefore = rowOf(database, 'material-last')
+    const oldDecisionsBefore = decisionsOf(database, 'material-last')
+    const { id, session } = pendingCandidate(database, store, 'supersede-dropped')
+    const result = store.decideCandidate({
+      ...acceptInput(id, session, SCORE_LOW), supersedesId: 'material-last'
+    })
+    expect(result).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+    expect(rowOf(database, id)).toMatchObject({ status: 'discarded' })
+    expect(rowOf(database, id).supersedes_candidate_id ?? null).toBeNull()
+    expect(rowOf(database, 'material-last')).toEqual(oldBefore)
+    expect(decisionsOf(database, 'material-last')).toEqual(oldDecisionsBefore)
+    expect(decisionsOf(database, id).filter((entry) => entry.kind !== 'submit').map((entry) => [entry.kind, entry.to_status, entry.outcome])).toEqual([
+      ['gate', 'discarded', 'accept'],
+      ['discard', 'discarded', 'pool-cap-dropped']
+    ])
+  })
+
+  it('新观点未过初读（reject 带 supersedesId）：旧观点不动', () => {
+    const { database, store } = seeded()
+    seedFullPool(database, 'material')
+    const oldBefore = rowOf(database, 'material-last')
+    const oldDecisionsBefore = decisionsOf(database, 'material-last')
+    const { id, session } = pendingCandidate(database, store, 'supersede-reject')
+    const result = store.decideCandidate({
+      candidateId: id, sessionId: session, outcome: 'reject', canWrite: 'unwritable',
+      validityKind: 'none', score: SCORE_LOW, reason: '不收', supersedesId: 'material-last'
+    })
+    expect(result).toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'supersedesId-outcome' })
+    expect(rowOf(database, 'material-last')).toEqual(oldBefore)
+    expect(decisionsOf(database, 'material-last')).toEqual(oldDecisionsBefore)
+    expect(rowOf(database, id).status).toBe('pending_gate')
   })
 
   it('并发式两新候选只一个进（同分 65 与满池末位 0）：第二个撞同分丢弃', () => {

@@ -170,6 +170,11 @@ export {
   handleSubmitPostCandidate
 } from './candidates/toolHandlers'
 export {
+  submitInternalCandidate,
+  type InternalCandidateWriteInput,
+  type InternalCandidateWriteResult
+} from './candidates/internalCandidateWrite'
+export {
   WE_MEDIA_NOTIFICATION_EVENT_IDS,
   WE_MEDIA_PRODUCT_ID
 } from './contracts/weMediaIdentity'
