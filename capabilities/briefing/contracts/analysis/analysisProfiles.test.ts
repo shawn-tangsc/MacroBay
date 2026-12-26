@@ -136,15 +136,16 @@ describe('resolve the profile for one run', () => {
 })
 
 /**
- * 十份导读各有自己的开场口径：旧三层开场（01/03/04/05/08/09/10）保留「我刚发现了什么」那套；
- * 02 是辰龙短判断五问、06 是戌狗三问单段——两档按新口径各自断言稳定句，不再要求旧三层口号。
+ * 十份导读各有自己的开场口径：旧三层开场（01/03/04/05/08/10）保留「我刚发现了什么」那套；
+ * 02 是辰龙短判断五问、06 是戌狗三问单段、09 是酉鸡结构化 strategyCall 定调——三档按新口径
+ * 各自断言稳定句，不再要求旧三层口号。
  */
 describe('every profile keeps its own opening contract', () => {
   const profileEntries = Object.entries(analysisProfileTexts) as readonly (readonly [string, string])[]
   const profileTexts = profileEntries.map(([, text]) => text)
   const oldOpeningFiles = new Set([
     '01-market-state.md', '03-fear-greed.md', '04-capital.md', '05-etf-flows.md',
-    '08-macro-calendar.md', '09-session-open.md', '10-manual-rerun.md'
+    '08-macro-calendar.md', '10-manual-rerun.md'
   ])
   const textOf = (file: string): string => {
     const entry = profileEntries.find(([name]) => name === file)
@@ -178,6 +179,14 @@ describe('every profile keeps its own opening contract', () => {
     expect(text).toContain('总长 200–300 字')
     expect(text).not.toContain('第一句说我刚发现了什么')
     expect(text).not.toContain('按发现的顺序说')
+  })
+
+  it('checks the cross-asset strategist profile (09) against its own structured-call opening', () => {
+    const text = textOf('09-session-open.md')
+    expect(text).toContain('只交一份结构化 `strategyCall`（JSON）')
+    expect(text).toContain('整体一条**今天的主线**')
+    expect(text).toContain('第一句要短（不超过 60 字）')
+    expect(text).toContain('不把旧档三场开盘 / 五问 / 四段 / 盘口额度带进来')
   })
 
   it('checks the positioning three-question single-paragraph profile (06) against its new opening', () => {
