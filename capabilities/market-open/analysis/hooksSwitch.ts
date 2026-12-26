@@ -4,5 +4,5 @@
  * 直接引用这里；声明的身份必须在本能力已装配的 hooks 注册表中。
  */
 export const marketOpenAnalysisHooksSwitch: readonly Readonly<{ analysisId: string }>[] = Object.freeze([
-  Object.freeze({ analysisId: 'session-open' })
+  Object.freeze({ analysisId: 'daily-strategy' })
 ])

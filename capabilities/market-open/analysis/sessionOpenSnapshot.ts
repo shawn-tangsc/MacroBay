@@ -67,6 +67,11 @@ export function marketOpenRuntimeConfigured(): boolean {
   return configuredRuntime !== undefined
 }
 
+/** 新档快照构建读同一份已配置运行时（additive；旧档行为不变）。 */
+export function marketOpenRuntimePorts(): MarketOpenRuntimePorts | undefined {
+  return configuredRuntime
+}
+
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
 const READ_PORT_MISSING_ERROR = 'analysis-read-port-missing'
 /** 切换前平台合成 run 的 `policyVersion` 为空时的兜底；与市场分析触发策略同字。 */

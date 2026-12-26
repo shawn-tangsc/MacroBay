@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type {
   AnalysisCapabilityHookContribution,
   AnalysisCapabilityHooks,
-  AnalysisCapabilityHookSlots,
   AnalysisCapabilityPartialHookBase
 } from '@platform/ai/analysis-run/contracts/hooks'
 import {
@@ -14,20 +13,13 @@ import {
 
 import { MARKET_OPEN_ROOSTER_AGENT_ID } from '../agents/roles'
 import { marketOpenAnalysisHookContributions } from './hooks'
-import { sessionOpenProfile } from './sessionOpenProfile'
 
-/**
- * market-open 的能力分析钩子贡献（第 2 类交付契约）。
- *
- * 身份与产品 `analysisOrchestratorDeps.ts` 的 canonical 身份一致：
- * `market-open / market / session-open`；槽位经 `mergeAnalysisHookSlots` 并入同身份基础钩子后注册。
- */
 const baseHook = (): AnalysisCapabilityHooks => ({
   capabilityId: 'market-open',
   analysisKind: 'market',
-  analysisId: 'session-open',
+  analysisId: 'daily-strategy',
   matchTrigger: () => undefined,
-  buildPrompt: async () => ({ promptVersion: '09-session-open@1', outputSchemaVersion: 3, sections: [] }),
+  buildPrompt: async () => ({ promptVersion: 'daily-strategy@1', outputSchemaVersion: 3, sections: [] }),
   buildSnapshot: async () => ({
     id: 'snapshot-1',
     schemaVersion: 3,
@@ -35,7 +27,7 @@ const baseHook = (): AnalysisCapabilityHooks => ({
     asOf: '2026-01-01T00:00:00.000Z',
     dataCutoff: '2026-01-01T00:00:00.000Z',
     snapshotHash: 'hash-1',
-    profileId: 'session-open',
+    profileId: 'daily-strategy',
     facts: [],
     missingDomains: [],
     caveats: [],
@@ -47,97 +39,61 @@ const baseHook = (): AnalysisCapabilityHooks => ({
   validateOutput: () => ({ ok: true, output: {} })
 })
 
-const SESSION_OPEN_KEYS = ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open'] as const
-
-describe('market-open 能力分析钩子贡献', () => {
-  it('身份是 market-open / market / session-open，与 canonical 身份一致', () => {
+describe('market-open 能力分析钩子贡献（新档）', () => {
+  it('身份是 market-open / market / daily-strategy，旧五问档不再贡献', () => {
     expect(marketOpenAnalysisHookContributions).toHaveLength(1)
     expect(marketOpenAnalysisHookContributions[0]).toMatchObject({
       capabilityId: 'market-open',
       analysisKind: 'market',
-      analysisId: 'session-open'
+      analysisId: 'daily-strategy'
     })
   })
 
-  it('合并后平台能按三条开盘精确键解析触发来源，不认手动键与其他 schedule 键', () => {
+  it('只声明 08:00 新触发键，旧三场不再匹配', () => {
     const contribution = marketOpenAnalysisHookContributions[0]!
     const registry = createAnalysisHookRegistry()
     registry.register(mergeAnalysisHookSlots(baseHook(), contribution))
-    for (const slot of ['asia', 'europe', 'us'] as const) {
-      expect(registry.triggerOriginOf({ triggerKey: `schedule.${slot}.open` })).toMatchObject({
-        category: 'scheduledOpen',
-        matchedPrefix: `schedule.${slot}.open`,
-        moduleId: null
-      })
+    expect(registry.triggerOriginOf({ triggerKey: 'schedule.daily.open' })).toMatchObject({
+      category: 'scheduledOpen',
+      matchedPrefix: 'schedule.daily.open',
+      moduleId: null
+    })
+    for (const legacy of ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open']) {
+      expect(registry.triggerOriginOf({ triggerKey: legacy })).toBeUndefined()
     }
-    // 手动键与其他 schedule 键不归本包声明：它们由产品映射或对应能力各自归类。
     expect(registry.triggerOriginOf({ triggerKey: 'manual.refresh' })).toBeUndefined()
-    expect(registry.triggerOriginOf({ triggerKey: 'schedule.macro.daily' })).toBeUndefined()
-    expect(contribution.slots.triggerKeys?.map(item => item.prefix)).toEqual([...SESSION_OPEN_KEYS])
+    expect(contribution.slots.triggerKeys?.map(item => item.prefix)).toEqual(['schedule.daily.open'])
   })
 
-  it('可读名、缺口、读数指标、档位、对话档与署名角色都从能力内事实取出', async () => {
-    const slots = marketOpenAnalysisHookContributions[0]!.slots
-    const readable = await slots.readableNames?.()
-    expect(readable?.term?.['asia']?.['zh-CN']).toBe('亚洲盘')
-    expect(readable?.term?.['late-catch-up']?.['zh-CN']).toBe('迟到补跑')
-    expect(readable?.caveat?.['session-history-missing']?.['zh-CN']).toBe('这一档没有该时段历史读数')
-
-    expect((await slots.caveats?.())?.map(item => item.code)).toEqual([
-      'session-open-summary-missing',
-      'session-history-missing',
-      'session-plan-gap'
-    ])
-
-    const profileMetrics = new Set(sessionOpenProfile.questions.flatMap(question => question.metrics))
-    const contextMetrics = await slots.contextMetrics?.()
-    expect(contextMetrics?.map(item => item.code).sort()).toEqual([...profileMetrics].sort())
-    expect(contextMetrics?.every(item => Array.isArray(item.factIds))).toBe(true)
-
+  it('slots 与 base 都由新档提供：没有对话档，有四个基础钩子', async () => {
+    const contribution = marketOpenAnalysisHookContributions[0]!
+    const slots = contribution.slots
+    expect((slots as Record<string, unknown>).dialogue).toBeUndefined()
     expect(slots.profiles).toHaveLength(1)
     expect(slots.profiles?.[0]).toMatchObject({
-      id: sessionOpenProfile.id,
-      triggerKeys: [...SESSION_OPEN_KEYS],
-      promptVersion: '09-session-open@1'
+      id: 'daily-strategy',
+      triggerKeys: ['schedule.daily.open', 'manual.refresh', 'manual.initial'],
+      promptVersion: 'daily-strategy@1'
     })
-    expect((slots.dialogue?.profiles ?? []).map(profile => typeof profile === 'string' ? profile : profile.id)).toEqual([sessionOpenProfile.id])
     expect(slots.agentRole?.()).toMatchObject({
       agentId: MARKET_OPEN_ROOSTER_AGENT_ID,
       roleKey: 'scheduledOpen'
     })
-  })
-
-  it('没有开盘专属内容检查/自审规则时不造空壳槽位', () => {
-    const slots: AnalysisCapabilityHookSlots = marketOpenAnalysisHookContributions[0]!.slots
-    expect(slots.contentChecks).toBeUndefined()
-    expect(slots.selfReview).toBeUndefined()
-  })
-
-  it('base 四个基础钩子都从本能力公开入口提供', async () => {
-    const base: AnalysisCapabilityPartialHookBase = marketOpenAnalysisHookContributions[0]!.base ?? {}
+    const base: AnalysisCapabilityPartialHookBase = contribution.base ?? {}
     expect(base).toMatchObject({
       matchTrigger: expect.any(Function),
       buildPrompt: expect.any(Function),
       buildSnapshot: expect.any(Function),
       validateOutput: expect.any(Function)
     })
-    expect(base?.matchTrigger?.({ triggerKey: 'schedule.europe.open' })).toMatchObject({
+    expect(base.matchTrigger?.({ triggerKey: 'schedule.daily.open' })).toMatchObject({
       capabilityId: 'market-open',
       analysisKind: 'market',
-      analysisId: 'session-open',
-      profileId: sessionOpenProfile.id
+      analysisId: 'daily-strategy',
+      profileId: 'daily-strategy'
     })
-    const spec = await base?.buildPrompt?.({
-      run: {
-        id: 'mi-ar-1', analysisKind: 'market', triggerKey: 'schedule.asia.open',
-        queuedAt: '2026-10-14T00:09:00.000Z', eventGroupId: 'mi-eg-1'
-      } as never,
-      now: '2026-10-14T00:09:00.000Z',
-      timeZone: 'Asia/Shanghai',
-      getLanguage: async () => 'zh-CN'
-    })
-    expect(spec?.profileId).toBe(sessionOpenProfile.id)
-    expect(spec?.sections?.map(section => section.id)).toContain('slices')
+    expect(base.matchTrigger?.({ triggerKey: 'schedule.europe.open' })).toBeUndefined()
+    expect(base.matchTrigger?.({ triggerKey: 'manual.refresh' })).toMatchObject({ analysisId: 'daily-strategy' })
   })
 
   it('只给两个方法时，合并后 buildSnapshot/validateOutput 仍是产品基座', () => {
@@ -157,11 +113,5 @@ describe('market-open 能力分析钩子贡献', () => {
     expect(selected.buildPrompt).toBe(contribution.base?.buildPrompt)
     expect(selected.buildSnapshot).toBe(contribution.base?.buildSnapshot)
     expect(selected.validateOutput).toBe(contribution.base?.validateOutput)
-    expect(selected.matchTrigger({ triggerKey: 'schedule.asia.open' })).toMatchObject({
-      capabilityId: 'market-open',
-      analysisKind: 'market',
-      analysisId: 'session-open'
-    })
-    expect(selected.buildPrompt).not.toBe(fallback.buildPrompt)
   })
 })

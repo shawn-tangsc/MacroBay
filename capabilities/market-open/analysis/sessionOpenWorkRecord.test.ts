@@ -126,7 +126,7 @@ describe('W2 market-open buildWorkRecord / 内容 provider', () => {
     database.close()
   })
 
-  it('base 挂上 buildWorkRecord', () => {
-    expect(marketOpenAnalysisHookContributions[0]?.base?.buildWorkRecord).toBe(buildSessionOpenWorkRecord)
+  it('新档 base 不再挂旧 buildWorkRecord（新档记录/摘要由发布路径生成）', () => {
+    expect((marketOpenAnalysisHookContributions[0]?.base as Record<string, unknown> | undefined)?.buildWorkRecord).toBeUndefined()
   })
 })
