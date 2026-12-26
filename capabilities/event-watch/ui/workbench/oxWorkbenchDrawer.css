@@ -19,7 +19,7 @@
   min-height: 58px;
   padding: 0 18px 0 22px;
 }
-.mi-calendar-detail .ant-drawer-title { color: var(--text-strong); font-size: 16px; font-weight: 700; letter-spacing: .04em; }
+.mi-calendar-detail .ant-drawer-title { color: var(--text-strong); font-size: 16px; font-weight: 650; letter-spacing: .04em; }
 .mi-calendar-detail .ant-drawer-body { padding: 0; background: transparent; overflow-y: auto; }
 .mi-calendar-detail .ant-drawer-close { color: var(--text-secondary); }
 .mi-calendar-detail-layer { position: fixed; inset: 0; z-index: 1200; }
@@ -45,7 +45,7 @@
 .mi-calendar-detail-container .mi-economic-calendar__inspector > h2 {
   margin: 0;
   font-size: 28px;
-  font-weight: 750;
+  font-weight: 650;
   line-height: 1.2;
   letter-spacing: .01em;
   background: linear-gradient(90deg, #fff, #d9ccff);
