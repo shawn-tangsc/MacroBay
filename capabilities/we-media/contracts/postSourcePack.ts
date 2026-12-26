@@ -4,8 +4,6 @@
  * 形状 additive：工作记录 `payload.sourcePack` 与「素材单」的 `fields.sourcePack` 共用这一处归一。
  * 只校验结构与闭集，不判内容、不截断原文；缺的键保留 null，不拿别的东西凑。
  */
-import { createHash } from 'node:crypto'
-
 export const POST_SOURCE_PACK_VERSION = 1 as const
 
 export const POST_SOURCE_PACK_KINDS = [
@@ -182,28 +180,4 @@ export function canonicalSourcePackArgs(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalSourcePackArgs).join(',')}]`
   const record = value as Record<string, unknown>
   return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonicalSourcePackArgs(record[key])}`).join(',')}}`
-}
-
-function sourcePackRefDigestOf(value: unknown): string {
-  return createHash('sha256').update(canonicalSourcePackArgs(value)).digest('hex').slice(0, 8)
-}
-
-/**
- * 写帖群取数闸与苍鳞 sourcePack 共用的唯一 ref 生成：
- * 放行取数时回执带 `sourcePackRef`（苍鳞照抄进 sourcePack）；后续同参只回 pack-ref，ref 在包内必能命中。
- */
-export function postSourcePackRefOf(toolName: string, args: unknown): string {
-  const record = recordOf(args)
-  const rawItemId = textOf(record?.itemId)
-  const itemId = rawItemId ?? ''
-  if (toolName === 'get_news_material') {
-    return itemId === '' ? `news:q:${sourcePackRefDigestOf(args)}` : `news:${itemId}`
-  }
-  if (toolName === 'get_news_sentiment_item') {
-    return itemId === '' ? `sentiment:q:${sourcePackRefDigestOf(args)}` : `sentiment:${itemId}`
-  }
-  if (toolName === 'get_blogger_posts') {
-    return itemId === '' ? `blogger-post:q:${sourcePackRefDigestOf(args)}` : `blogger-post:${itemId}`
-  }
-  return `reading:${toolName}:${sourcePackRefDigestOf(args)}`
 }

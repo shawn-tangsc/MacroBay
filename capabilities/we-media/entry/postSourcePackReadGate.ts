@@ -6,6 +6,8 @@
  *   其它棒取数回 `pack-readonly`；已有缓存的同参调用先回 `pack-ref`。
  * - 缓存只在单内、随单结束清理，不跨单复用。
  */
+import { createHash } from 'node:crypto'
+
 import { readDshSessionPendingToolCalls } from '@platform/ai/agent/frameworks/dsh/dshRunUsage'
 import { readDshRoomMemberSessions, type DshRoomMemberSession } from '@platform/ai/agent/frameworks/dsh/dshPostgenRoomMembers'
 import { runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
@@ -17,11 +19,45 @@ import {
 
 import {
   canonicalSourcePackArgs,
-  isPostSourcePackReadTool,
-  postSourcePackRefOf
+  isPostSourcePackReadTool
 } from '../contracts/postSourcePack'
 
-export { postSourcePackRefOf } from '../contracts/postSourcePack'
+function recordOf(raw: unknown): Record<string, unknown> | undefined {
+  return raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as Record<string, unknown>
+    : undefined
+}
+
+function textOf(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.trim() !== '' ? raw : null
+}
+
+function sourcePackRefDigestOf(value: unknown): string {
+  return createHash('sha256').update(canonicalSourcePackArgs(value)).digest('hex').slice(0, 8)
+}
+
+/**
+ * 写帖群取数闸与苍鳞 sourcePack 共用的唯一 ref 生成：
+ * 放行取数时回执带 `sourcePackRef`（苍鳞照抄进 sourcePack）；后续同参只回 pack-ref，ref 在包内必能命中。
+ *
+ * 哈希走 node:crypto，只放主进程入口；`contracts/postSourcePack.ts` 会被渲染层上下文引用，
+ * 必须保持纯形状（不含 node-only 模块）。
+ */
+export function postSourcePackRefOf(toolName: string, args: unknown): string {
+  const record = recordOf(args)
+  const rawItemId = textOf(record?.itemId)
+  const itemId = rawItemId ?? ''
+  if (toolName === 'get_news_material') {
+    return itemId === '' ? `news:q:${sourcePackRefDigestOf(args)}` : `news:${itemId}`
+  }
+  if (toolName === 'get_news_sentiment_item') {
+    return itemId === '' ? `sentiment:q:${sourcePackRefDigestOf(args)}` : `sentiment:${itemId}`
+  }
+  if (toolName === 'get_blogger_posts') {
+    return itemId === '' ? `blogger-post:q:${sourcePackRefDigestOf(args)}` : `blogger-post:${itemId}`
+  }
+  return `reading:${toolName}:${sourcePackRefDigestOf(args)}`
+}
 
 const POSTGEN_PREFIX = 'postgen:'
 const POSTGEN_ROOM_STEP = '素材单'
