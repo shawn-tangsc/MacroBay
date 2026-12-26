@@ -344,6 +344,14 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(angle).not.toContain('默认 72 小时')
   })
 
+  it('前瞻口径收紧：只限财报预告/指引/前瞻，不含公司计划/分析师预测/个人观点', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    expect(gate).toContain('「前瞻」只限财报预告/指引/前瞻')
+    expect(gate).toContain('不含一般公司经营计划')
+    expect(gate).toContain('行业或投行/分析师预测、个人分析师观点')
+    expect(gate).toContain('这些按普通 12 小时，超 12 小时即旧闻不收')
+  })
+
   it('时效权重 25 与未来预期硬判据（用户 2026-12-25）', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     expect(gate).toContain('时效与势能 25')
@@ -353,9 +361,9 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(gate).toContain('只能复述现状/日线形态/旧读数/已发生的事实 → `reject`')
   })
 
-  it('热点初判不因只有热榜标题就拒（用户 2026-12-25 口径）', () => {
+  it('热点候选须带数据证明（2026-12-26 用户口径，覆盖 12-25 仅标题即收）', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
-    for (const phrase of ['不因只有标题就拒', '经过市场检验的信号', '没有正文、没有署名来源或链接', '只有已过期/掉榜/已热透/同题重复才不收']) {
+    for (const phrase of ['热点候选须有数据证明', '来源链接 + 原文/可核数据', '无证明不入池、不生成', '只有已过期/掉榜/已热透/同题重复才不收']) {
       expect(gate).toContain(phrase)
     }
   })
