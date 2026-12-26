@@ -448,8 +448,16 @@ export function PortfolioTrades(props: PortfolioTradesProps): ReactElement {
             <div className="retrospect-trade-group__head">
               <h4>{t('retrospect.trades.market.spot')}</h4>
               <span>{spotRows.length}</span>
+              <Popover
+                lines={[{ labelKey: 'retrospect.trades.spotNote' }]}
+                resolveText={t}
+                trigger={(triggerProps) => <IconButton
+                  ariaLabelKey="retrospect.settings.infoAria"
+                  icon={Info}
+                  resolveText={t}
+                  size="sm"
+                  {...triggerProps} />} />
             </div>
-            <p className="retrospect-trades__meta retrospect-trade-group__note">{t('retrospect.trades.spotNote')}</p>
             {spotRows.map((trade) => <TradeRow
               baseAsset={baseAssetOf(trade)}
               exchangeName={exchangeNameOf(trade.exchangeId)}

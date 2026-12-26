@@ -200,7 +200,13 @@ describe('交易页签（B3-4）', () => {
     expect(groups.map((group) => group.getAttribute('data-market'))).toEqual(['spot', 'derivative'])
     expect(groups[0]?.querySelector('.retrospect-trade-group__head')?.textContent).toBe('现货2')
     expect(groups[1]?.querySelector('.retrospect-trade-group__head')?.textContent).toBe('合约1')
-    expect(groups[0]?.textContent).toContain('现货尽量回溯到交易所可取回的最早记录')
+    // 说明句不再占正文，收进现货分组标题旁的 ⓘ 浮层
+    expect(groups[0]?.querySelector('.retrospect-trade-group__note')).toBeNull()
+    const noteTrigger = groups[0]?.querySelector<HTMLButtonElement>('.retrospect-trade-group__head button')
+    expect(noteTrigger?.getAttribute('aria-label')).toBe('说明')
+    await act(async () => noteTrigger!.click())
+    await flush()
+    expect(document.body.textContent).toContain('现货尽量回溯到交易所可取回的最早记录')
     // 默认全部时间：半年前平仓的长期现货照常列出；主动选 7 天才被过滤
     expect(host.textContent).toContain('2026-06-01')
     const time = selectByLabel(host, '时间范围')

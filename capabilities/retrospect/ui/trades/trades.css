@@ -113,10 +113,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.retrospect-trade-group__note {
-  margin-bottom: 4px;
-}
-
 .retrospect-trade-row {
   display: flex;
   flex-direction: column;
