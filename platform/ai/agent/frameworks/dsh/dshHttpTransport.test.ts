@@ -372,9 +372,9 @@ describe('DSH host 桥传输层', () => {
     const first = await transport.readProgress!('session-abc')
     const second = await transport.readProgress!('session-abc')
 
-    // 没有 bot 正文：events/usage 保持 0；steps 1/2、token 累计 100/200 是独立信号。
-    expect(first).toEqual({ events: 0, usage: 0, steps: 1, tokens: 100 })
-    expect(second).toEqual({ events: 0, usage: 0, steps: 2, tokens: 200 })
+    // 没有 bot 正文：events/usage 保持 0；steps（turns 1 + 闭合 steps 1/2 = 2/3）、token 100/200 是独立信号。
+    expect(first).toEqual({ events: 0, usage: 0, steps: 2, tokens: 100 })
+    expect(second).toEqual({ events: 0, usage: 0, steps: 3, tokens: 200 })
   })
 
   it('a 140s run whose first bot text comes at the end is not misclassified as dsh-run-not-started', async () => {

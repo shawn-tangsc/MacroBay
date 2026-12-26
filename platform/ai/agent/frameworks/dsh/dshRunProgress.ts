@@ -26,7 +26,7 @@ export function runProgressOf(input: Readonly<{
   const values = input.stats !== null && typeof input.stats === 'object'
     ? input.stats as Record<string, unknown>
     : undefined
-  const steps = numberField(values?.sessionStats, 'steps')
+  const steps = numberField(values?.sessionStats, 'steps') + numberField(values?.sessionStats, 'turns')
   const tokenUsage = values?.tokenUsage
   const tokens = tokenUsage !== null && typeof tokenUsage === 'object'
     ? Object.values(tokenUsage as Record<string, unknown>).reduce<number>((sum, value) => (

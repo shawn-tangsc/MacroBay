@@ -10,7 +10,7 @@ describe('runProgressOf：长推理期间也要能证明这一轮在动', () => 
         sessionStats: { turns: 1, steps: 2 },
         tokenUsage: { uncachedInputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheWriteTokens: 0 }
       }
-    })).toEqual({ events: 1, usage: 2, steps: 2, tokens: 120 })
+    })).toEqual({ events: 1, usage: 2, steps: 3, tokens: 120 })
   })
 
   it('没有 run-stats 时退回只看 bot 正文（老宿主/接口失败不改变原判据）', () => {
