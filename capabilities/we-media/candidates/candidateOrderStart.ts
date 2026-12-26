@@ -10,6 +10,14 @@ import type { CandidateToolPort } from './candidateToolPorts'
 import type { PickedCandidateSource } from '../store/candidatePick'
 import { currentPostCandidateSourceReadPort, type PostCandidateSourceHotTopicItem } from '../contracts/candidateSourcePort'
 import {
+  currentPostAnalysisEvidenceReader,
+  isInternalAnalysisSourceRef,
+  type PostAnalysisEvidence
+} from '../contracts/postAnalysisEvidence'
+import type { PostGenerationSeedCandidateWithSource } from '../contracts/postGenerationSeedSource'
+import type { PostGenerationRequestWithFrozenEvidence } from '../workflow/postGenerationFrozenEvidence'
+import { analysisEvidenceUnavailableOf } from '../evidence/postAnalysisEvidenceReader'
+import {
   SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf, startSourceTextOf
 } from './streamLines'
 
@@ -115,6 +123,26 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
   const candidateIds = realCandidates.map((candidate) => candidate.id)
   const channelPrimary = input.origin === 'channel' || primary.id.startsWith('channel:')
   const hotSnapshots = await hotTopicSnapshotsOf(candidates)
+  // §9.45.4：开单时按内部来源的 sourceRef 各调证据读口一次；结果只作素材单专属冻结证据。
+  const evidenceReader = currentPostAnalysisEvidenceReader()
+  const evidenceByRef = new Map<string, PostAnalysisEvidence>()
+  for (const candidate of candidates) {
+    if (candidate.sourceKind !== 'analysis' || !isInternalAnalysisSourceRef(candidate.sourceRef)) continue
+    const sourceRef = candidate.sourceRef!
+    if (evidenceByRef.has(sourceRef)) continue
+    let evidence: PostAnalysisEvidence
+    if (evidenceReader === undefined) {
+      evidence = analysisEvidenceUnavailableOf(sourceRef)
+    } else {
+      try {
+        evidence = await evidenceReader(sourceRef)
+      } catch {
+        evidence = analysisEvidenceUnavailableOf(sourceRef)
+      }
+    }
+    evidenceByRef.set(sourceRef, evidence)
+  }
+  const frozenAnalysisEvidence = Object.freeze([...evidenceByRef.values()])
   const gateOf = (candidateId: string): PostGenerationGateConclusion | undefined => {
     if (channelPrimary || candidateId.startsWith('channel:')) return undefined
     return port.candidateGateConclusion(candidateId) as PostGenerationGateConclusion | undefined
@@ -122,7 +150,7 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
   const seedCandidates: readonly PostGenerationSeedCandidate[] = candidates.map((candidate) => {
     const gate = gateOf(candidate.id)
     const isChannelSeed = input.origin === 'channel' || candidate.id.startsWith('channel:')
-    return Object.freeze({
+    const seed: PostGenerationSeedCandidateWithSource = Object.freeze({
       candidateId: candidate.id,
       pool: candidate.pool,
       role: candidate.role,
@@ -130,6 +158,10 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
       ...(candidate.title === undefined ? {} : { title: candidate.title }),
       ...(candidate.url === undefined ? {} : { url: candidate.url }),
       ...(candidate.userRequest === undefined ? {} : { userRequest: candidate.userRequest }),
+      sourceKind: candidate.sourceKind,
+      ...(candidate.sourceRef === undefined ? {} : { sourceRef: candidate.sourceRef }),
+      ...(candidate.sourceLabel === undefined ? {} : { sourceLabel: candidate.sourceLabel }),
+      ...(candidate.providerLabel === undefined ? {} : { providerLabel: candidate.providerLabel }),
       ...(isChannelSeed ? { origin: 'channel' as const } : {}),
       ...(gate === undefined ? {} : { gateConclusion: gate }),
       ...(candidate.sourceRef !== undefined && candidate.sourceRef.startsWith('square-hot-topic:')
@@ -139,6 +171,7 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
           })()
         : {})
     })
+    return seed as PostGenerationSeedCandidate
   })
   const body = primary.text
   const textEmpty = body.trim() === ''
@@ -146,7 +179,7 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
     primary.sourceKind === 'news' ? 'news' : primary.sourceKind === 'external' || textEmpty ? 'external' : 'quoted'
   const itemId = primary.sourceKind === 'news' ? primary.sourceRef : undefined
   const publishedAt = primary.sourcePublishedAt === undefined ? undefined : new Date(primary.sourcePublishedAt).toISOString()
-  const request: PostGenerationRequest = {
+  const request: PostGenerationRequestWithFrozenEvidence = {
     originPool: primary.pool,
     title: primary.title ?? '',
     body: textEmpty ? '' : body,
@@ -155,7 +188,8 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
     ...(itemId === undefined ? {} : { itemId }),
     ...(publishedAt === undefined ? {} : { publishedAt }),
     ...(input.readerMessage === undefined ? {} : { readerMessage: input.readerMessage }),
-    seedCandidates
+    seedCandidates,
+    ...(frozenAnalysisEvidence.length === 0 ? {} : { frozenAnalysisEvidence })
   }
 
   let resolveStart: ((workKey: string) => void) | undefined

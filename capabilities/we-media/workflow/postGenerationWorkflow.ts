@@ -37,6 +37,7 @@ import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf, recentPublishedForPrompt, type RecentPublishedPromptPost } from './postGenerationGoal'
 import { seedCandidatesPayloadOf } from './postGenerationSeeds'
+import { frozenAnalysisEvidenceOfRequest } from './postGenerationFrozenEvidence'
 import { originSetupOf, postgenStepDeliverablesOf } from './postGenerationOriginSteps'
 import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
 import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from './postGenerationStepStream'
@@ -145,7 +146,7 @@ export function createPostGenerationRunner(input: Readonly<{
     }
     /** 第 ⓪ 步：取申猴已落库的判读；观点主内容走固定来源说明，不调 readJudgementOf。 */
     const origin = originSetupOf(request, input.dataDir, material)
-    const { originPool, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable } = origin
+    const { originPool, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable, materialDeliverable } = origin
     if (!origin.isViewOrigin && judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
@@ -157,7 +158,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const writerSlot = stepActor(molin)
     /** §9.32 写手风格规则前移到生成前：每棒都提醒先看什么能写、什么不能写并自查。 */
     const writerSelfCheck = '；**按本条交接所附常驻核心的「生成前先看：什么能写、什么不能写」逐条自查**（风格/AI 味/模板腔/对仗/改稿腔/固定感叹/金句结尾/假想读者/粗话/表情/口头禅/情绪都在写前守；终审只审对错）'
-    const stepDeliverables = postgenStepDeliverablesOf({ initialDeliverable, topicDeliverable, prepDeliverable, writerSelfCheck })
+    const stepDeliverables = postgenStepDeliverablesOf({ initialDeliverable, topicDeliverable, prepDeliverable, writerSelfCheck, ...(materialDeliverable === undefined ? {} : { materialDeliverable }) })
     const recentPosts = recentPublishedForPrompt(input.recentPublished, input.log)
     /** 任务卡本体（暂不含「交付要求」那一项，见下面 workflow 的组装）。 */
     const card: GroupTaskWorkflow = {
@@ -186,7 +187,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: writerSlot, deliverable: stepDeliverables[7]!, minChars: 30 },
         { actor: stepActor(snake), deliverable: stepDeliverables[8]!, minChars: 4 }
       ],
-      wakeNextStep: postgenWakeNextStepHookOf({ material, judgement, originPool, recentPosts, now: nowDate, ...(request?.readerMessage === undefined ? {} : { readerMessage: request.readerMessage }), ...(request?.seedCandidates === undefined ? {} : { seedCandidates: request.seedCandidates }) }),
+      wakeNextStep: postgenWakeNextStepHookOf({ material, judgement, originPool, recentPosts, now: nowDate, ...(request?.readerMessage === undefined ? {} : { readerMessage: request.readerMessage }), ...(request?.seedCandidates === undefined ? {} : { seedCandidates: request.seedCandidates }), frozenAnalysisEvidence: frozenAnalysisEvidenceOfRequest(request) }),
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
       goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString(), request?.seedCandidates, originPool, recentPosts)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。

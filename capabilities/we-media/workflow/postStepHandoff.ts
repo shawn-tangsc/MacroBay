@@ -11,6 +11,9 @@ import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agen
 import { sourcePackHandoffTextOf, sourcePackOfSteps } from '../contracts/postSourcePack'
 import type { PostGenerationJudgement } from './postGenerationJudgement'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
+import type { PostAnalysisEvidence } from '../contracts/postAnalysisEvidence'
+import { seedCandidatesContainInternalAnalysis } from '../contracts/postGenerationSeedSource'
+import { frozenEvidenceHandoffTextOf } from './postGenerationFrozenEvidence'
 import { recentPostsBlockOf } from './postGenerationGoal'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
@@ -24,6 +27,8 @@ export type PostStepHandoffContext = Readonly<{
   originPool?: 'material' | 'view'
   readerMessage?: string
   seedCandidates?: readonly PostGenerationSeedCandidate[]
+  /** §9.45.4 素材单专属冻结证据；只在第 1 棒交接呈现，不进常驻 seed/seedCandidates payload。 */
+  frozenAnalysisEvidence?: readonly PostAnalysisEvidence[]
   recentPosts?: readonly RecentPublishedPromptPost[]
   nowMs?: number
   /** 交接构建时读书：sourcePack 读取时已过 expiresAt 标 stale。 */
@@ -96,7 +101,7 @@ function seedsSection(context: PostStepHandoffContext): PostStepHandoffSection {
 
 function judgementSection(context: PostStepHandoffContext): PostStepHandoffSection {
   const judgement = context.judgement
-  if (context.originPool === 'view') {
+  if (context.originPool === 'view' || judgement.source === 'candidate-view') {
     return sectionOf(
       'judgement',
       '主内容来源说明',
@@ -107,6 +112,16 @@ function judgementSection(context: PostStepHandoffContext): PostStepHandoffSecti
     return sectionOf('judgement', '申猴判读（已落库，原样，必留）', judgement.text === '' ? 'null' : judgement.text)
   }
   return sectionOf('judgement', '申猴判读（读不到，不许编）', judgement.message ?? 'null')
+}
+
+function frozenEvidenceSection(context: PostStepHandoffContext): PostStepHandoffSection | undefined {
+  const evidence = context.frozenAnalysisEvidence ?? []
+  const internalOrigin = seedCandidatesContainInternalAnalysis(context.seedCandidates)
+  if (!internalOrigin && evidence.length === 0) return undefined
+  const text = evidence.length === 0
+    ? '未随请求带入冻结证据：本单主内容来自内部分析，素材单不取数、不上网、不重搜；按缺证据如实写 sourcePack 缺口，不重试、不猜、不编。'
+    : frozenEvidenceHandoffTextOf(evidence)
+  return sectionOf('frozenEvidence', '素材单专属冻结证据（内部分析，原样写进 fields.sourcePack）', text)
 }
 
 function gateSection(context: PostStepHandoffContext): PostStepHandoffSection {
@@ -201,8 +216,10 @@ function requiredSections(
   switch (stepIndex) {
     case 0:
       return [material(), reader(), seeds(), judgement(), gate()]
-    case 1:
-      return [initial(), material(), reader(), seeds(), judgement(), gate()]
+    case 1: {
+      const frozen = frozenEvidenceSection(context)
+      return [initial(), material(), reader(), seeds(), judgement(), gate(), ...(frozen === undefined ? [] : [frozen])]
+    }
     case 2:
       return [initial(), materialSheet(), sourcePack(), material(), reader(), seeds(), judgement(), gate()]
     case 3:

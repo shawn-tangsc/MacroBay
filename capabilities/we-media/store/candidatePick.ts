@@ -13,6 +13,8 @@ export type PickedCandidateSource = Readonly<{
   url?: string
   sourceKind: CandidateSourceKind
   sourceRef?: string
+  sourceLabel?: string
+  providerLabel?: string
   sourcePublishedAt?: number
   userRequest?: string
 }>

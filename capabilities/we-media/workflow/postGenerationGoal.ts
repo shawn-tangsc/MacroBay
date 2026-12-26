@@ -9,6 +9,7 @@ import { eventTimeOf, type PostGenerationSeedCandidate } from '@platform/ai/agen
 import type { PostGenerationJudgement } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
+import { seedCandidatesContainInternalAnalysis } from '../contracts/postGenerationSeedSource'
 import { postgenRuleEmbedTextOf, postgenRulesReadLineOf, postgenToolUseLineOf } from './postgenStepRules'
 import {
   RECENT_PUBLISHED_PROMPT_LIMIT,
@@ -35,7 +36,8 @@ export function goalOf(
 ): string {
   const { canglin, snake, writer: writerName } = names
   const isView = originPool === 'view'
-  const judgementBlock = isView
+  const internalAnalysis = seedCandidatesContainInternalAnalysis(seedCandidates)
+  const judgementBlock = judgement.source === 'candidate-view'
     ? `主内容来源说明：${judgement.message ?? '本条主内容是观点/争议素材（非新闻），没有申猴新闻判读；观点只当观点、不当事实与读数'}`
     : judgement.state === 'available'
       ? `申猴判读（已落库，原样，只当材料；判能不能出、候选、开工卡都从它取，不重新编）：\n${judgement.text}`
@@ -48,9 +50,9 @@ export function goalOf(
         `现在：${nowIso ?? new Date().toISOString()}`
       ]
     : [
-        `把这条新闻写成一帖。`,
+        internalAnalysis ? `把这条素材写成一帖（内部分析/播报素材，非新闻）。` : `把这条新闻写成一帖。`,
         // 2026-12-14 用户：「内容不切，改成给 id 让人自取」——群开场只带标题与 id，不塞正文。
-        `素材（来自新闻库）：【${material.title}】`,
+        internalAnalysis ? `素材（内部分析/播报素材）：【${material.title}】` : `素材（来自新闻库）：【${material.title}】`,
         // 时效判据要的两个时间（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：代码只摆时间，判由初判做。
         // 两行分开（2026-12-14：素材发布时间**不是**事件时间；真样本发布 12-14、事件 01-10，混用会放行旧闻）。
         material.publishedAt.trim() === '' ? '素材发布时间：没取到' : `素材发布时间：${material.publishedAt}（原样）`,
@@ -75,7 +77,9 @@ export function goalOf(
     ...gateConclusionBlockOf(seedCandidates),
     judgementBlock,
     ...recentPostsBlockOf(recentPosts),
-    `原文/读数：本单原文、引文与读数由 ${canglin} 在【素材单】一棒一次取齐，写进素材单的 sourcePack（同 ref 只取一次、不重试；取不到/超时/过期写 status 与固定 reason）；其它棒只以这份 sourcePack 为准，不再调取数工具、不重试、不另找来源；缺的照 status/reason 写缺口。旧单没有 sourcePack 时照旧用开场素材、素材单与申猴判读。`,
+    internalAnalysis
+      ? `原文/读数：本单主内容来自内部分析/播报素材，素材单不取数、不上网、不重搜；冻结证据随第 1 棒交接给出，${canglin} 原样写进 fields.sourcePack（kind=analysis-evidence，content/data 不截断，失败也带 status/reason）；其它棒只以这份 sourcePack 为准，不重取、不猜、不编。`
+      : `原文/读数：本单原文、引文与读数由 ${canglin} 在【素材单】一棒一次取齐，写进素材单的 sourcePack（同 ref 只取一次、不重试；取不到/超时/过期写 status 与固定 reason）；其它棒只以这份 sourcePack 为准，不再调取数工具、不重试、不另找来源；缺的照 status/reason 写缺口。旧单没有 sourcePack 时照旧用开场素材、素材单与申猴判读。`,
     postgenRulesReadLineOf(),
     postgenRuleEmbedTextOf(0),
     postgenToolUseLineOf(),

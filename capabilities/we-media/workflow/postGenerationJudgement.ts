@@ -33,13 +33,26 @@ export type JudgementReason = typeof JUDGEMENT_REASONS[number]
 export const VIEW_ORIGIN_JUDGEMENT_MESSAGE =
   '本条主内容是观点/争议素材（非新闻），没有申猴新闻判读；观点只当观点、不当事实与读数；引用须带 @handle 与原帖链接'
 
+/** §9.45.6 内部分析观点（非 X 博主帖）：署名+来源分析条目，无 @handle/外链。 */
+export const INTERNAL_ANALYSIS_ORIGIN_JUDGEMENT_MESSAGE =
+  '本条主内容是内部分析观点（非新闻、非 X 博主帖），没有申猴新闻判读；观点只当观点、不当事实与读数；引用须用分析师本名+栏目署名与来源分析条目，不新造 @handle/外链、不露内部条目号/快照；数字必须对得上素材单冻结证据，写成判断式短文，不冒充分析师本人'
+
 /** 观点主内容起单：不调 `readJudgementOf`（没有 news itemId），用这条固定说明。 */
-export function viewOriginJudgementOf(): PostGenerationJudgement {
+export function viewOriginJudgementOf(options: Readonly<{
+  internalAnalysis?: boolean
+  sourceLabel?: string
+}> = {}): PostGenerationJudgement {
+  const base = options.internalAnalysis === true
+    ? INTERNAL_ANALYSIS_ORIGIN_JUDGEMENT_MESSAGE
+    : VIEW_ORIGIN_JUDGEMENT_MESSAGE
+  const message = options.internalAnalysis === true && options.sourceLabel !== undefined && options.sourceLabel.trim() !== ''
+    ? `${base}；本单署名：${options.sourceLabel}`
+    : base
   return Object.freeze({
     state: 'unavailable' as const,
     source: 'candidate-view' as const,
     itemId: '',
-    message: VIEW_ORIGIN_JUDGEMENT_MESSAGE,
+    message,
     text: ''
   })
 }

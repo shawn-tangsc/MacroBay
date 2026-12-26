@@ -102,6 +102,13 @@
 - 主内容来自候选观点池时，**不把 `get_news_material` 当本单新闻判读、不写 `itemId`**；按候选原文／标题里的 **@handle**、**原帖链接**、**发布时间**整理素材单并标「**观点**」。
 - 观点只当观点、**不当事实与读数**；帖内数字须能指回原帖或外链。`confirmation` 不适用于观点素材，不写已确认／未确认；其余项照常，缺就写缺。
 
+### 内部分析观点/播报素材取材（§9.45，2026-12-26）
+
+- 来源为内部分析（`sourceKind='analysis'` 且 `sourceRef` 为 `analysis-run:`/`calendar-interpretation:`/`calendar-broadcast:`）时：**不取数、不上网找原文、不重搜**；第 1 棒交接会带「素材单专属冻结证据」（含 ref/status/reason/content/data）。
+- 把冻结证据原样写进本棒 `fields.sourcePack`：每项 `kind='analysis-evidence'`、`ref` 按交接原样、`status`/`reason` 原样（失败也保留）、`content` 原文全文不截断、`data` 读数/口径/缺口原样；不重试、不猜、不编。
+- 素材单正文按《梳理素材》七项整理；读不到/失败按 status/reason 写缺口（如 `snapshot-missing`/`snapshot-hash-mismatch`/`archive-unavailable`/`not-found`）；不把观点当事实读数，不写假 @handle/外链，不露内部 runId/snapshotHash。
+- X 博主帖仍按「博主帖：只当观点／争议素材」处理（@handle+原帖链接）；内部分析不用 @handle/外链，引用署名+来源分析条目。
+
 ## 铁律
 
 - **取不到就说取不到**：「这条还没有素材」「**读不到素材库：原因**」——

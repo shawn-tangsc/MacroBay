@@ -1,5 +1,7 @@
 import type { PostGenerationSeedCandidate } from '@platform/ai/agent/capabilities/postGeneration'
 
+import { isInternalAnalysisSeed, seedSourceFieldsOf } from '../contracts/postGenerationSeedSource'
+
 function roleLabelOf(seed: PostGenerationSeedCandidate): string {
   if (seed.role === 'primary') return seed.pool === 'view' ? '主素材（观点）' : '主素材'
   return seed.role === 'supplementary' ? '补充素材' : '观点'
@@ -21,6 +23,18 @@ export function seedCandidatesBlockOf(
       ? '本单素材（候选池候选 + 频道读者提供）：'
       : '本单从候选池挑出（候选原文与用户口头要求都逐字照用，不改写、不忽略）：']
   for (const seed of seeds) {
+    if (isInternalAnalysisSeed(seed)) {
+      const source = seedSourceFieldsOf(seed)
+      const label = source.sourceLabel ?? source.providerLabel ?? '内部分析'
+      const titleBit = seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`
+      lines.push(`【${roleLabelOf(seed)}】来源：${label}${titleBit}`)
+      lines.push('内部证据已冻结在素材单：本单不另查内部条目号/快照、不重取、不上网；引用用分析师署名+来源分析条目')
+      if (seed.text.trim() !== '') lines.push(`原文：\n${seed.text}`)
+      if (seed.userRequest !== undefined && seed.userRequest.trim() !== '') {
+        lines.push(`用户口头要求（原话，照读不改写、不忽略）：${seed.userRequest}`)
+      }
+      continue
+    }
     const titleBit = seed.title === undefined || seed.title.trim() === '' ? '' : `｜标题：${seed.title}`
     lines.push(seed.origin === 'channel'
       ? `【${roleLabelOf(seed)}】${titleBit === '' ? '' : titleBit.replace(/^｜/u, '')}`

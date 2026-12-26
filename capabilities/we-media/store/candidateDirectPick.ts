@@ -11,7 +11,7 @@ export type CandidateDirectPickResult =
 
 const DIRECT_COLUMNS_SQL = `
   id, pool, status, can_write, valid_until, text, title, url,
-  source_kind, source_ref, source_published_at, user_request
+  source_kind, source_ref, source_label, provider_label, source_published_at, user_request
 `
 
 type DirectRow = Readonly<{
@@ -25,6 +25,8 @@ type DirectRow = Readonly<{
   url: string | null
   source_kind: string
   source_ref: string | null
+  source_label: string | null
+  provider_label: string | null
   source_published_at: number | null
   user_request: string | null
 }>
@@ -103,6 +105,8 @@ export function pickCandidateDirect(
         ...(textOf(row.url) === undefined ? {} : { url: String(row.url) }),
         sourceKind: row.source_kind as CandidateSourceKind,
         ...(textOf(row.source_ref) === undefined ? {} : { sourceRef: String(row.source_ref) }),
+        ...(textOf(row.source_label) === undefined ? {} : { sourceLabel: String(row.source_label) }),
+        ...(textOf(row.provider_label) === undefined ? {} : { providerLabel: String(row.provider_label) }),
         ...(numberOrUndefined(row.source_published_at) === undefined ? {} : { sourcePublishedAt: row.source_published_at! }),
         ...(textOf(row.user_request) === undefined ? {} : { userRequest: String(row.user_request) })
       })

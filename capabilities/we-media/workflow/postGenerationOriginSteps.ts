@@ -3,6 +3,7 @@ import type { PostGenerationRequest } from '@platform/ai/agent/capabilities/post
 import { readJudgementOf, viewOriginJudgementOf, type PostGenerationJudgement } from './postGenerationJudgement'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { postgenRulesHintOf as rulesHintOf } from './postgenStepRules'
+import { isInternalAnalysisSeed, seedSourceFieldsOf } from '../contracts/postGenerationSeedSource'
 
 export { postgenRulesHintOf } from './postgenStepRules'
 
@@ -20,6 +21,10 @@ export const PREP_DELIVERABLE_TEXT =
 export const FINAL_REVIEW_DELIVERABLE_TEXT =
   '终审：**只审对错，不审风格/AI 味**；逐条查：事实、数字与单位/时点/来源、逻辑与传导、身份视角、合规、交付格式（结论行、正文六段齐、回执与正文分开、正文≥200）、标题是成品且与正文一致（非计划/交接话、非正文首句/新闻原标题/群名，`postTitleOf` 有效）；结论：过 / 不过：改正文第 N 处 或 改标题（只退一轮）/ 不发（成功收口不发布）；**过**：调 `report_finished({status:\'succeeded\', detail:\'成稿（待发送）：<标题>\'})` 收成稿——**不要调 `publish_channel_post`**（成稿等用户点发送才已发）；终审不过/失败照旧报 failed'
 
+/** §9.45.4 内部分析主内容：素材单不取数，把冻结证据原样写成 sourcePack。 */
+export const INTERNAL_ANALYSIS_MATERIAL_DELIVERABLE_TEXT =
+  '素材单：本单主内容来自内部分析，不取数、不上网、不重搜；把第 1 棒交接里的素材单专属冻结证据原样写进 `fields.sourcePack`（每项 kind=`analysis-evidence`、ref=交接里的 ref、content 原文全文不截断、data 读数/口径/缺口原样；失败项也保留 status/reason，不重试、不猜、不编），并照《梳理素材》整理 materialSheet 七项；缺的写「缺：哪项＋为什么」'
+
 /**
  * 9 棒交付说明的唯一生成处（workflow 与步名守卫共用）：每条冒号前必须是标准步名之一，
  * 否则 `submit_delivery` 的【初判】等标记会与平台 `stepNameOf(spec)` 对不上。
@@ -29,11 +34,12 @@ export function postgenStepDeliverablesOf(input: Readonly<{
   topicDeliverable: string
   prepDeliverable: string
   writerSelfCheck: string
+  materialDeliverable?: string
 }>): readonly [string, string, string, string, string, string, string, string, string] {
-  const { initialDeliverable, topicDeliverable, prepDeliverable, writerSelfCheck } = input
+  const { initialDeliverable, topicDeliverable, prepDeliverable, writerSelfCheck, materialDeliverable } = input
   return [
     initialDeliverable + rulesHintOf(0),
-    '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻；`fields` 除 materialSheet 七项外必须带 `sourcePack`（v1：items[] 每项 ref/kind/title/url/publishedAt/fetchedAt/expiresAt/status/reason/content/data；同一 ref 只取一次、不重试；ok 的 content 原文全文不截断；取不到/超时/过期写 status 与固定 reason）' + rulesHintOf(1),
+    (materialDeliverable ?? '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻；`fields` 除 materialSheet 七项外必须带 `sourcePack`（v1：items[] 每项 ref/kind/title/url/publishedAt/fetchedAt/expiresAt/status/reason/content/data；同一 ref 只取一次、不重试；ok 的 content 原文全文不截断；取不到/超时/过期写 status 与固定 reason）') + rulesHintOf(1),
     topicDeliverable + writerSelfCheck + rulesHintOf(2),
     '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）' + rulesHintOf(3),
     prepDeliverable + writerSelfCheck + rulesHintOf(4),
@@ -49,10 +55,12 @@ export type PostGenerationOriginSetup = Readonly<{
   isViewOrigin: boolean
   /** §9.14 primary seed 带 gateConclusion → 第 0 棒接初判（不因首棒再判不写收口）。 */
   gatedOrigin: boolean
+  internalAnalysisOrigin: boolean
   judgement: PostGenerationJudgement
   initialDeliverable: string
   topicDeliverable: string
   prepDeliverable: string
+  materialDeliverable?: string
 }>
 
 /**
@@ -66,24 +74,51 @@ export function originSetupOf(
 ): PostGenerationOriginSetup {
   const originPool: 'material' | 'view' = request?.originPool === 'view' ? 'view' : 'material'
   const isViewOrigin = originPool === 'view'
-  const judgement = isViewOrigin ? viewOriginJudgementOf() : readJudgementOf(dataDir, material)
   const primarySeed = request?.seedCandidates?.find((seed) => seed.role === 'primary')
+  const internalAnalysisOrigin = primarySeed !== undefined && isInternalAnalysisSeed(primarySeed)
+  const primarySource = primarySeed === undefined ? undefined : seedSourceFieldsOf(primarySeed)
+  const judgement = internalAnalysisOrigin
+    ? viewOriginJudgementOf({ internalAnalysis: true, ...(primarySource?.sourceLabel === undefined ? {} : { sourceLabel: primarySource.sourceLabel }) })
+    : isViewOrigin
+      ? viewOriginJudgementOf()
+      : readJudgementOf(dataDir, material)
   const gatedOrigin = primarySeed?.gateConclusion !== undefined
   const initialDeliverable = gatedOrigin
-    ? (isViewOrigin
-        ? HANDOVER_INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读与读者要求', '依据本单观点/争议素材与读者要求')
-        : HANDOVER_INITIAL_DELIVERABLE_TEXT)
-    : (isViewOrigin
-        ? INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读，不自己猜', '依据本单观点/争议素材与读者要求，不自己猜')
-        : INITIAL_DELIVERABLE_TEXT)
-  const topicDeliverable = isViewOrigin
-    ? TOPIC_DELIVERABLE_TEXT.replace('基于申猴判读出 3 个观点', '基于本单观点/争议素材出 3 个观点')
-    : TOPIC_DELIVERABLE_TEXT
-  const prepDeliverable = isViewOrigin
+    ? (internalAnalysisOrigin
+        ? HANDOVER_INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读与读者要求', '依据本单内部分析观点/冻结证据与读者要求')
+        : isViewOrigin
+          ? HANDOVER_INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读与读者要求', '依据本单观点/争议素材与读者要求')
+          : HANDOVER_INITIAL_DELIVERABLE_TEXT)
+    : (internalAnalysisOrigin
+        ? INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读，不自己猜', '依据本单内部分析观点/冻结证据与读者要求，不自己猜')
+        : isViewOrigin
+          ? INITIAL_DELIVERABLE_TEXT.replace('依据申猴判读，不自己猜', '依据本单观点/争议素材与读者要求，不自己猜')
+          : INITIAL_DELIVERABLE_TEXT)
+  const topicDeliverable = internalAnalysisOrigin
+    ? TOPIC_DELIVERABLE_TEXT.replace('基于申猴判读出 3 个观点', '基于本单内部分析观点/冻结证据出 3 个观点')
+    : isViewOrigin
+      ? TOPIC_DELIVERABLE_TEXT.replace('基于申猴判读出 3 个观点', '基于本单观点/争议素材出 3 个观点')
+      : TOPIC_DELIVERABLE_TEXT
+  const prepDeliverable = internalAnalysisOrigin
     ? PREP_DELIVERABLE_TEXT.replace(
       '（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）',
-      '（传导 / 关键读数 / 什么情况下会变：关键读数/事实依据须能指回原帖或外部来源，观点不能当读数）'
+      '（传导 / 关键读数 / 什么情况下会变：关键读数/事实依据须能指回素材单冻结证据，观点不能当读数）'
     )
-    : PREP_DELIVERABLE_TEXT
-  return { originPool, isViewOrigin, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable }
+    : isViewOrigin
+      ? PREP_DELIVERABLE_TEXT.replace(
+        '（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）',
+        '（传导 / 关键读数 / 什么情况下会变：关键读数/事实依据须能指回原帖或外部来源，观点不能当读数）'
+      )
+      : PREP_DELIVERABLE_TEXT
+  return {
+    originPool,
+    isViewOrigin,
+    gatedOrigin,
+    internalAnalysisOrigin,
+    judgement,
+    initialDeliverable,
+    topicDeliverable,
+    prepDeliverable,
+    ...(internalAnalysisOrigin ? { materialDeliverable: INTERNAL_ANALYSIS_MATERIAL_DELIVERABLE_TEXT } : {})
+  }
 }

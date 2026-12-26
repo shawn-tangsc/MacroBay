@@ -101,11 +101,12 @@ describe('E5 不混入边界（2026-12-24）', () => {
     }
   })
 
-  it('we-media 只从 intelligence 的 readPorts 取 postNewsReadPort 与 postCandidateSourceReadPort', () => {
+  it('we-media 只从 intelligence 取新闻/候选来源读口，并从 event-watch 取 §9.45 公开证据读口', () => {
     const runtime = readFileSync(resolve(here, '../entry/configureWeMediaRuntime.ts'), 'utf8')
     const keys = [...runtime.matchAll(/readPorts\.get(?:<[^>]*>)?\(\s*'([^']+)'\s*\)/gu)].map((match) => match[1])
-    expect([...new Set(keys)]).toEqual(['intelligence'])
+    expect([...new Set(keys)].sort()).toEqual(['event-watch', 'intelligence'])
     expect(runtime).toContain('postCandidateSourceReadPort')
+    expect(runtime).toContain('eventWatchEvidencePort')
     expect(runtime).not.toMatch(/queryMonkeyHandoff|handoffReadPort|leadReadPort|readerPush/iu)
     const contract = readFileSync(resolve(here, '../contracts/candidateSourcePort.ts'), 'utf8')
     expect(contract).toContain('readWorthyTopics')
@@ -390,5 +391,37 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
       expect(source).not.toContain('startFreshPart')
       expect(source).not.toContain('new-part')
     }
+  })
+})
+
+
+describe('§9.45 内部分析进观点池与冻结证据（2026-12-26）', () => {
+  it('初读/素材/写稿/审稿技能都写明内部分析证据、署名+来源条目、无假 @handle/外链与判断式短文', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    for (const phrase of ['analysisEvidence', '证据可核度', 'snapshot-hash-mismatch', '8 小时', 'supersedesId', '不豁免、不直通']) {
+      expect(gate).toContain(phrase)
+    }
+    const material = readFileSync(resolve(here, '../skills/publish-material/SKILL.md'), 'utf8')
+    for (const phrase of ['内部分析观点/播报素材取材', 'analysis-evidence', '不取数、不上网找原文、不重搜', '不露内部 runId/snapshotHash']) {
+      expect(material).toContain(phrase)
+    }
+    const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
+    for (const phrase of ['内部分析观点/播报素材', '判断式短文', '来源分析条目', '不新造 **@handle**/外链', '不冒充分析师本人']) {
+      expect(write).toContain(phrase)
+    }
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    for (const phrase of ['内部分析观点/播报素材核对', 'analysis-evidence', '来源分析条目', '不冒充分析师本人']) {
+      expect(review).toContain(phrase)
+    }
+    // X 博主帖旧规则仍在（只限 X），不是被删掉后让所有观点都没有出处要求。
+    expect(material).toContain('博主帖：只当观点／争议素材')
+    expect(write).toContain('博主帖只能当观点／争议素材（仅 X 博主帖）')
+    expect(review).toContain('博主帖引用核对')
+    const generatedMaterial = readFileSync(resolve(here, '../skills/postgen/1-material/SKILL.md'), 'utf8')
+    expect(generatedMaterial).toContain('内部分析观点/播报素材取材')
+    const generatedPrep = readFileSync(resolve(here, '../skills/postgen/4-prep/02-part.md'), 'utf8')
+    expect(generatedPrep).toContain('判断式短文')
+    const generatedReview = readFileSync(resolve(here, '../skills/postgen/8-final-review/SKILL.md'), 'utf8')
+    expect(generatedReview).toContain('内部分析观点/播报素材核对')
   })
 })
