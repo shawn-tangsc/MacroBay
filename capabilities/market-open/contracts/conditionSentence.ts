@@ -61,6 +61,41 @@ function readingName(condition: Extract<InvalidationCondition, { kind: 'reading-
   return `${reading.capability} · ${reading.metric} · ${reading.subject}`
 }
 
+/**
+ * 触发句的「条件短语」（不带「就不算数」尾巴）：失效通知正文 = 时刻 + 这句 + 当时价格 / 读数。
+ * 与 `conditionSentenceOf` 用同一份确认方式映射，保证读者面句子与监听条件一致。
+ */
+export function conditionTriggerPhraseOf(
+  resolved: ResolvedConditionForSentence,
+  levels: ConditionLevelsForSentence,
+  language: ConditionSentenceLanguage
+): string {
+  const condition = resolved.condition
+  const above = condition.comparator === 'above'
+  if (condition.kind === 'price') {
+    const price = priceOf(resolved, levels)
+    const value = price === null ? '—' : formatPrice(price, language)
+    const confirmation: PriceConfirmation = condition.confirmation ?? 'quote'
+    if (language === 'zh-CN') {
+      if (confirmation === '1h-close') return above ? `1 小时收在 ${value} 以上` : `1 小时收在 ${value} 以下`
+      if (confirmation === 'utc-day-close') return above ? `UTC 日线收在 ${value} 以上` : `UTC 日线收在 ${value} 以下`
+      return above ? `碰到 ${value}` : `碰到 ${value} 以下`
+    }
+    if (confirmation === '1h-close') return above ? `a 1-hour close above ${value}` : `a 1-hour close below ${value}`
+    if (confirmation === 'utc-day-close') return above ? `a UTC daily close above ${value}` : `a UTC daily close below ${value}`
+    return above ? `price touches ${value}` : `price touches ${value} or below`
+  }
+  const name = readingName(condition)
+  if (condition.kind === 'reading-level') {
+    const level = typeof condition.level === 'number' ? String(condition.level) : '—'
+    if (language === 'en-US') return above ? `${name} above ${level}` : `${name} below ${level}`
+    return above ? `${name} 高于 ${level}` : `${name} 低于 ${level}`
+  }
+  const delta = typeof condition.delta === 'number' ? String(condition.delta) : '—'
+  if (language === 'en-US') return above ? `${name} moves up by ${delta} or more` : `${name} moves down by ${delta} or more`
+  return above ? `${name} 上行达到 ${delta}` : `${name} 下行达到 ${delta}`
+}
+
 export function conditionSentenceOf(
   resolved: ResolvedConditionForSentence,
   levels: ConditionLevelsForSentence,

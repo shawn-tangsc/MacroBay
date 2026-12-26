@@ -4,6 +4,19 @@
  * 供其他能力在运行时入口之外引用纯规则，避免为了一个纯函数把整个能力运行时入口拖进模块图。
  */
 export {
+  conditionSentenceOf,
+  conditionTriggerPhraseOf,
+  type ConditionSentenceLanguage,
+  type ResolvedConditionForSentence,
+  type ConditionLevelsForSentence
+} from './contracts/conditionSentence'
+export {
+  intradayAnomalyRules,
+  intradayRuleEnabled,
+  INTRADAY_ANOMALY_RULES_VERSION
+} from './contracts/anomalyRules'
+export { intradayAnomalySentenceOf, intradayAnomalyLinesOf } from './records/intradayAnomalySentence'
+export {
   slotDedupeDay,
   slotInstantAtOrBefore,
   slotInstantsWithin,

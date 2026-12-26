@@ -76,7 +76,35 @@ export {
   type MarketOpenSlotId,
   type SessionSlotInstant
 } from './jobs/dailyOpenSlot'
-export { MARKET_OPEN_SESSION_SLOTS_JOB } from './jobs/jobIds'
+export { MARKET_OPEN_SESSION_SLOTS_JOB, MARKET_OPEN_VERDICT_WATCH_JOB } from './jobs/jobIds'
+export { marketOpenVerdictWatchJobDefinition, MARKET_OPEN_VERDICT_WATCH_INTERVAL_MS } from './jobs/verdictWatchJobDefinition'
+export {
+  createVerdictWatcher,
+  type VerdictWatchDeps,
+  type VerdictWatchTickResult
+} from './jobs/verdictWatch'
+export {
+  intradayAnomalyRules,
+  INTRADAY_ANOMALY_RULES_VERSION,
+  INTRADAY_LIQUIDATION_SAMPLE_POLICY,
+  INTRADAY_R1_MIN_RETURN_FORMULA,
+  INTRADAY_R5_THRESHOLD_PERCENT,
+  intradayRuleEnabled
+} from './contracts/anomalyRules'
+export { verdictInvalidatedPushCopyOf } from './records/verdictInvalidatedCopy'
+export { intradayAlertPushCopyOf, intradayTriggerInstantOf } from './records/intradayAlertCopy'
+export { intradayAnomalySentenceOf, intradayAnomalyLinesOf, percentileHitsOf } from './records/intradayAnomalySentence'
+export {
+  recordIntradayReviewResult,
+  isIntradayReviewOutput,
+  intradayReviewAnalysisOutputOf,
+  type IntradayReviewRecordRun,
+  type IntradayReviewRecordOutcome
+} from './records/intradayReviewResult'
+export {
+  notifyMarketOpenVerdictInvalidated,
+  notifyMarketOpenIntradayAlert
+} from './notifications/verdictReadyNotifier'
 
 /* ④ 记录内容：盘口成功行的 payload、摘要缺口句、酉鸡的记录结构声明。 */
 export { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './records/sessionOpenWorkLog'

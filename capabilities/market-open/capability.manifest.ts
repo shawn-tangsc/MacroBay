@@ -16,7 +16,7 @@ import type { CapabilityAnalysisDeclaration } from '@platform/capability-registr
 import {
   MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration
 } from './agents/roles'
-import { MARKET_OPEN_SESSION_SLOTS_JOB } from './jobs/jobIds'
+import { MARKET_OPEN_SESSION_SLOTS_JOB, MARKET_OPEN_VERDICT_WATCH_JOB } from './jobs/jobIds'
 import { marketOpenNotificationEvents } from './notifications/events'
 
 export { MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration }
@@ -38,7 +38,7 @@ export type MarketOpenCapabilityManifest = Readonly<{
 export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketOpenRuntime' }) }),
   id: 'market-open',
-  version: 7,
+  version: 8,
   name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
   summary: Object.freeze({
     'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
@@ -61,7 +61,10 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'marketOpenAnalysisHooksSwitch' })
   }),
   /** 三场开盘定时作业声明：作业定义由本包 `jobs/sessionSlotJobDefinition.ts` 提供，平台生成装配注册。 */
-  jobs: Object.freeze([Object.freeze({ id: MARKET_OPEN_SESSION_SLOTS_JOB })])
+  jobs: Object.freeze([
+    Object.freeze({ id: MARKET_OPEN_SESSION_SLOTS_JOB }),
+    Object.freeze({ id: MARKET_OPEN_VERDICT_WATCH_JOB })
+  ])
 })
 
 export { marketOpenAgentRoles } from './agents/roles'

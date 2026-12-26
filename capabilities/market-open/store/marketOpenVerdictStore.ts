@@ -546,7 +546,7 @@ export function createMarketOpenVerdictStore(filePath: string) {
 
     updateIntradayReview(
       reviewId: string,
-      patch: Readonly<Partial<Pick<IntradayReview, 'status' | 'output' | 'failureCode' | 'completedAt' | 'analysisRunId' | 'anomalyIds'>>>
+      patch: Readonly<Partial<Pick<IntradayReview, 'status' | 'output' | 'failureCode' | 'completedAt' | 'analysisRunId' | 'anomalyIds' | 'dataCutoff'>>>
     ): MarketOpenReviewUpdateOutcome {
       try {
         const row = database.prepare('select payload_json from market_open_intraday_reviews where review_id = ?')

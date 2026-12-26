@@ -38,9 +38,14 @@ export function sourceAgentIdOfRun(
 import type { AnalysisLine } from './analysisLines'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import {
+  MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY,
   dailyStrategyAnalysisOutputOf,
+  intradayReviewAnalysisOutputOf,
+  isIntradayReviewOutput,
   isStrategyCallOutput,
+  notifyMarketOpenIntradayAlert,
   publishDailyStrategyVerdict,
+  recordIntradayReviewResult,
   validateAnalysisModelOutput,
   type ValidatedAnalysisModelOutput
 } from '@capabilities/market-open'
@@ -134,6 +139,41 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
       const timeline = platformBuildPublishedTimeline(run, summary, deps.idFactory, marketRecordPolicy)
       deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
       return
+    }
+    // 酉鸡盘中复判（intraday-review）：只把 { intradayReview } 写回原记录版本的复判条目，
+    // 不改 RecordRevision、不出新版本、不进往期；运行仓记一份最小摘要；成功后才推「盘中异动」。
+    if (isIntradayReviewOutput(output)) {
+      const stored = recordIntradayReviewResult({
+        run: {
+          id: run.id,
+          triggerKey: run.triggerKey,
+          triggerEventKey: (run as { triggerEventKey?: string | null }).triggerEventKey ?? null,
+          eventGroupId: run.eventGroupId
+        },
+        output,
+        now: deps.now,
+        ...(deps.snapshot?.asOf === undefined ? {} : { dataCutoff: deps.snapshot.asOf })
+      })
+      const summaryOutput = intradayReviewAnalysisOutputOf(stored.review, deps.proseLanguage) as never
+      const summary = platformBuildAnalysisSummary(
+        run, summaryOutput, nextSummaryVersionOf(deps.repository, run.eventGroupId, group.currentSummaryId),
+        deps.now, deps.idFactory, marketRecordPolicy, deps.proseLanguage
+      )
+      const timeline = platformBuildPublishedTimeline(run, summary, deps.idFactory, marketRecordPolicy)
+      deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
+      if (stored.state === 'updated') {
+        await notifyMarketOpenIntradayAlert({
+          revision: stored.revision,
+          review: stored.review,
+          anomalies: stored.anomalies,
+          timeZone: deps.timeZone ?? 'UTC'
+        }).catch(() => false)
+      }
+      return
+    }
+    // 盘中复判跑出非 `{ intradayReview }` 形状：按复判没出来失败，不拿通用摘要路径兜底。
+    if (run.triggerKey === MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY) {
+      throw new Error('market-open-intraday-output-invalid')
     }
     /**
      * 版本号取**这一组已有的最大版本 + 1**，不取「当前摘要指针那一版的 + 1」。

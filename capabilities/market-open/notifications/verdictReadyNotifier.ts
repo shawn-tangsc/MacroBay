@@ -9,7 +9,15 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import type { DerivationSnapshot } from '../records/dailyStrategyDerivation'
 import { verdictReadyPushCopyOf } from '../records/verdictReadyCopy'
-import type { RecordRevision } from '../contracts/verdictRecord'
+import { verdictInvalidatedPushCopyOf } from '../records/verdictInvalidatedCopy'
+import { intradayAlertPushCopyOf, intradayTriggerInstantOf } from '../records/intradayAlertCopy'
+import type {
+  IntradayAnomaly,
+  IntradayReview,
+  InvalidationEvent,
+  InstrumentVerdict,
+  RecordRevision
+} from '../contracts/verdictRecord'
 import { MARKET_OPEN_NOTIFICATION_EVENT_IDS } from './events'
 
 export type MarketOpenNotificationSubmit = (
@@ -60,6 +68,99 @@ export async function notifyMarketOpenVerdictReady(input: Readonly<{
     if (!accepted) {
       configuredLog?.('warn', 'MARKET_OPEN_NOTIFICATION_NOT_ACCEPTED', { eventTypeId })
     }
+    return accepted
+  } catch (error) {
+    configuredLog?.('warn', 'MARKET_OPEN_NOTIFICATION_SUBMIT_FAILED', {
+      eventTypeId,
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return false
+  }
+}
+
+
+/**
+ * 判断失效通知：监听作业**首次写入失效事件后**调用（`inserted` 才发，重 tick/重启不重发）。
+ * 失败只吞异常并留日志，不把已写入的失效事件改回去。
+ */
+export async function notifyMarketOpenVerdictInvalidated(input: Readonly<{
+  revision: RecordRevision
+  instrument: InstrumentVerdict
+  event: InvalidationEvent
+  timeZone: string
+}>): Promise<boolean> {
+  const submit = configuredSubmit
+  if (submit === undefined) return false
+  const eventTypeId = MARKET_OPEN_NOTIFICATION_EVENT_IDS.verdictInvalidated
+  const rendered = verdictInvalidatedPushCopyOf(input)
+  const request = {
+    eventTypeId,
+    producerId: 'market-open',
+    dedupeVars: {
+      builder: 'template',
+      vars: {
+        recordId: input.revision.recordId,
+        version: String(input.revision.version),
+        instrument: input.event.instrument,
+        horizon: input.event.horizon
+      }
+    },
+    rendered,
+    actions: [],
+    occurredAt: input.event.triggeredAt,
+    sourceAgentId: 'zodiac-rooster'
+  } as unknown as NotificationSubmitRequest
+  try {
+    const outcome = await submit(request)
+    const accepted = outcome !== null && typeof outcome === 'object'
+      && (outcome as { kind?: unknown }).kind !== 'rejected'
+    if (!accepted) configuredLog?.('warn', 'MARKET_OPEN_NOTIFICATION_NOT_ACCEPTED', { eventTypeId })
+    return accepted
+  } catch (error) {
+    configuredLog?.('warn', 'MARKET_OPEN_NOTIFICATION_SUBMIT_FAILED', {
+      eventTypeId,
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return false
+  }
+}
+
+/**
+ * 盘中异动通知：复判成功写回（状态从 pending/running 变 succeeded）后调用一次；
+ * `(recordId, version, reviewId)` 至多一条；失败只记日志，不改复判结果。
+ */
+export async function notifyMarketOpenIntradayAlert(input: Readonly<{
+  revision: RecordRevision
+  review: IntradayReview
+  anomalies: readonly IntradayAnomaly[]
+  timeZone: string
+}>): Promise<boolean> {
+  const submit = configuredSubmit
+  if (submit === undefined) return false
+  const eventTypeId = MARKET_OPEN_NOTIFICATION_EVENT_IDS.intradayAlert
+  const rendered = intradayAlertPushCopyOf(input)
+  const occurredAt = intradayTriggerInstantOf(input.anomalies) ?? input.review.completedAt ?? input.review.createdAt
+  const request = {
+    eventTypeId,
+    producerId: 'market-open',
+    dedupeVars: {
+      builder: 'template',
+      vars: {
+        recordId: input.revision.recordId,
+        version: String(input.revision.version),
+        reviewId: input.review.reviewId
+      }
+    },
+    rendered,
+    actions: [],
+    occurredAt,
+    sourceAgentId: 'zodiac-rooster'
+  } as unknown as NotificationSubmitRequest
+  try {
+    const outcome = await submit(request)
+    const accepted = outcome !== null && typeof outcome === 'object'
+      && (outcome as { kind?: unknown }).kind !== 'rejected'
+    if (!accepted) configuredLog?.('warn', 'MARKET_OPEN_NOTIFICATION_NOT_ACCEPTED', { eventTypeId })
     return accepted
   } catch (error) {
     configuredLog?.('warn', 'MARKET_OPEN_NOTIFICATION_SUBMIT_FAILED', {

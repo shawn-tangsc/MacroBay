@@ -192,7 +192,11 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   eventTradeWaitTriggered: 'market-intelligence.event-trade.wait-triggered',
   eventTradeExpiryReview: 'market-intelligence.event-trade.expiry-review',
   /** 酉鸡 · 跨资产策略师（2026-12-26）：08:00 开盘定调；独立事件、默认开、可单独关。 */
-  marketOpenVerdictReady: 'market-intelligence.market-open.verdict.ready'
+  marketOpenVerdictReady: 'market-intelligence.market-open.verdict.ready',
+  /** 酉鸡「判断失效」（2026-12-26）：一条判断（记录+版本+标的+24h）至多一条；独立开关。 */
+  marketOpenVerdictInvalidated: 'market-intelligence.market-open.verdict.invalidated',
+  /** 酉鸡「盘中异动」（2026-12-26）：复判成功才推一条；独立开关、不复用开盘定调/判断失效。 */
+  marketOpenIntradayAlert: 'market-intelligence.market-open.intraday.alert'
 })
 
 /**

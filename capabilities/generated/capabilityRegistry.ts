@@ -1102,7 +1102,7 @@ export const capabilityRegistry = [
     id: "market-open",
     declaration: {
       "id": "market-open",
-      "version": 7,
+      "version": 8,
       "name": {
         "zh-CN": "开盘钟楼",
         "en-US": "Market bell"
@@ -1136,6 +1136,9 @@ export const capabilityRegistry = [
       "jobs": [
         {
           "id": "market-intelligence.analysisSessionSlots"
+        },
+        {
+          "id": "market-intelligence.marketOpenVerdictWatch"
         }
       ],
       "analysis": {

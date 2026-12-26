@@ -14,7 +14,9 @@ const MARKET_OPEN_NOTIFICATION_NAMESPACE_PARTS = ['market', 'intelligence'] as c
 const MARKET_OPEN_NOTIFICATION_NAMESPACE = MARKET_OPEN_NOTIFICATION_NAMESPACE_PARTS.join('-')
 
 export const MARKET_OPEN_NOTIFICATION_EVENT_IDS = Object.freeze({
-  verdictReady: `${MARKET_OPEN_NOTIFICATION_NAMESPACE}.market-open.verdict.ready`
+  verdictReady: `${MARKET_OPEN_NOTIFICATION_NAMESPACE}.market-open.verdict.ready`,
+  verdictInvalidated: `${MARKET_OPEN_NOTIFICATION_NAMESPACE}.market-open.verdict.invalidated`,
+  intradayAlert: `${MARKET_OPEN_NOTIFICATION_NAMESPACE}.market-open.intraday.alert`
 } as const)
 
 export const marketOpenNotificationEvents: readonly NotificationEventDeclaration[] = Object.freeze([
@@ -24,6 +26,26 @@ export const marketOpenNotificationEvents: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: ['channel'],
     dedupeKeyTemplate: 'market-open:verdict:{recordId}:{version}',
+    dedupeUnit: 'occurrence',
+    requestedBypassQuietHours: false
+  }),
+  // 判断失效（产品 §17.2 / 技术契约 §3.1）：单独一条短推送，一条判断（record+version+标的+24h）至多一条。
+  notificationEvent(MARKET_OPEN_NOTIFICATION_EVENT_IDS.verdictInvalidated, {
+    category: 'reminder',
+    body: true,
+    requiresUserAction: false,
+    requestedDisruptionLevels: ['channel'],
+    dedupeKeyTemplate: 'market-open:invalidation:{recordId}:{version}:{instrument}:{horizon}',
+    dedupeUnit: 'occurrence',
+    requestedBypassQuietHours: false
+  }),
+  // 盘中异动（产品 §18.5）：复判成功才推一条；同一次复判合并多条异动也只一条。
+  notificationEvent(MARKET_OPEN_NOTIFICATION_EVENT_IDS.intradayAlert, {
+    category: 'reminder',
+    body: true,
+    requiresUserAction: false,
+    requestedDisruptionLevels: ['channel'],
+    dedupeKeyTemplate: 'market-open:intraday:{recordId}:{version}:{reviewId}',
     dedupeUnit: 'occurrence',
     requestedBypassQuietHours: false
   })

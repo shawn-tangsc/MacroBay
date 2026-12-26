@@ -219,6 +219,13 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.marketOpenVerdictReady)]: '🐔 酉鸡 · 开盘定调',
     [BODY(IDS.marketOpenVerdictReady)]: '今天的开盘定调已发布。',
     [REASON(IDS.marketOpenVerdictReady)]: '你打开了酉鸡开盘定调提醒。',
+    // 酉鸡：判断失效 / 盘中异动（2026-12-26）。成品句由 market-open 侧 rendered 覆盖，这里三格是模板/回退。
+    [TITLE(IDS.marketOpenVerdictInvalidated)]: '🐔 酉鸡 · 判断失效',
+    [BODY(IDS.marketOpenVerdictInvalidated)]: '一条 24 小时判断已不算数。',
+    [REASON(IDS.marketOpenVerdictInvalidated)]: '你打开了酉鸡判断失效提醒。',
+    [TITLE(IDS.marketOpenIntradayAlert)]: '🐔 酉鸡 · 盘中异动',
+    [BODY(IDS.marketOpenIntradayAlert)]: '盘中出现了需要复判的异动。',
+    [REASON(IDS.marketOpenIntradayAlert)]: '你打开了酉鸡盘中异动提醒。',
     // 分析额度那条正文里的线名：句子属于产品自己的分析线，平台文案表里不再寄存（v2.59）。
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
@@ -336,6 +343,13 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.marketOpenVerdictReady)]: '🐔 Rooster · Opening Call',
     [BODY(IDS.marketOpenVerdictReady)]: "Today's opening call has been published.",
     [REASON(IDS.marketOpenVerdictReady)]: 'You turned on Rooster opening-call alerts.',
+    // Rooster invalidation and intraday alerts (rendered copy overrides these fallbacks).
+    [TITLE(IDS.marketOpenVerdictInvalidated)]: '🐔 Rooster · Call invalidated',
+    [BODY(IDS.marketOpenVerdictInvalidated)]: 'A 24-hour call no longer counts.',
+    [REASON(IDS.marketOpenVerdictInvalidated)]: 'You turned on Rooster invalidation alerts.',
+    [TITLE(IDS.marketOpenIntradayAlert)]: '🐔 Rooster · Intraday alert',
+    [BODY(IDS.marketOpenIntradayAlert)]: 'An intraday move needs a recheck.',
+    [REASON(IDS.marketOpenIntradayAlert)]: 'You turned on Rooster intraday alerts.',
     // Line names used inside the analysis-quota sentence: they belong to this product's analysis lines,
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',

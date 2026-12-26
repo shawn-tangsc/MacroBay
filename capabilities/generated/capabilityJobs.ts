@@ -169,6 +169,10 @@ export const capabilityJobs = [
     "capabilityId": "market-open"
   },
   {
+    "id": "market-intelligence.marketOpenVerdictWatch",
+    "capabilityId": "market-open"
+  },
+  {
     "id": "market-intelligence.marketStateWeekly",
     "capabilityId": "market-watch"
   },
