@@ -1,6 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MacroCalendarInterpretationInput, MacroCalendarInterpretationView } from '../contracts/economicCalendarQueryContracts'
+import type {
+  CalendarInternalEvidence,
+  CalendarInterpretationEvidenceInput
+} from '../contracts/calendarInternalEvidenceContracts'
 import { registeredEventNames } from '../contracts/indicatorNames'
 import { gradeCalendarEvent } from './calendarEventImportance'
 import { nameForMetricKey } from './marketCalendarCodeNames'
@@ -65,6 +69,11 @@ export type MacroCalendarInterpretationService = Readonly<{
    * **没有行不算挡住**：没解读过就是该试，这是 2026-12-11 那轮 48 条全被吃掉的反面。
    */
   autoRetryBlock: (input: MacroCalendarInterpretationInput) => CalendarInterpretationAutoRetryBlock
+  /**
+   * 内部分析证据读口（§9.45.4）：读 ready 行并用生成器同一个 `buildCalendarInterpretationEnvelope`
+   * 重建信封、重算 hash 与行上 `snapshot_hash` 比；读不到/指纹不一致给固定 reason，不重取不猜。
+   */
+  evidence: (input: CalendarInterpretationEvidenceInput) => CalendarInternalEvidence
 }>
 
 /** 「这一条自动路径还会不会再试」的判定结果：挡住它的是哪一行。 */
@@ -94,6 +103,8 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
     periodKey?: string
     /** 第几版（重生成 +1）：推送去重键要带它，否则新版会被当成同一份数据重推而丢掉。 */
     generation: number
+    /** 这一份是缓存命中（不是「从没有到 ready」的这一刻）：观点卡只投新出稿的那一次。 */
+    cached: boolean
   }>) => void
   /** 往期读多少个月：够覆盖季度指标的三期即可（GDP 是季频）。 */
   historyMonths?: number
@@ -250,26 +261,7 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       locale: input.locale,
       values: displayValues(revision),
       trigger,
-      buildEnvelope: () => buildCalendarInterpretationEnvelope({
-        event: {
-          eventKey: input.eventKey,
-          title: readableName(revision, input.locale),
-          country: revision.countryCode,
-          importance: revision.importanceGrade ?? 'medium',
-          periodKey: revision.periodKey,
-          scheduledDate: revision.scheduledDate,
-          ...(revision.scheduledAt === undefined ? {} : { scheduledAt: revision.scheduledAt }),
-          ...(revision.actual === undefined ? {} : { actual: revision.actual.displayValue }),
-          ...(revision.previous === undefined ? {} : { previous: revision.previous.displayValue }),
-          ...(revision.consensus === undefined ? {} : { consensus: revision.consensus.displayValue }),
-          // 原始值只作为「引用的数有没有出处」的补充：展示串会被精度取整，原文的那一位才是源给的数。
-          ...(revision.actual?.numericValue === undefined ? {} : { actualNumber: revision.actual.numericValue }),
-          ...(revision.previous?.numericValue === undefined ? {} : { previousNumber: revision.previous.numericValue }),
-          ...(revision.consensus?.numericValue === undefined ? {} : { consensusNumber: revision.consensus.numericValue }),
-          source: sourceNameOf(revision.providerId)
-        },
-        history: historyOf(revision)
-      })
+      buildEnvelope: () => envelopeOf(input.eventKey, revision, input.locale)
     })
     if (result.state === 'ready') {
       /**
@@ -278,6 +270,7 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
        */
       deps.onReady?.({ eventKey: input.eventKey, dataKey: resolved.dataKey,
         generatedAt: result.generatedAt, locale: input.locale, generation,
+        cached: result.cached,
         title: readableName(revision, input.locale),
         ...(revision.periodKey === undefined || revision.periodKey === '' ? {} : { periodKey: revision.periodKey }) })
       return { state: 'ready', text: result.text, generatedAt: result.generatedAt,
@@ -345,11 +338,83 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       }))
   }
 
+  /** 解读冻结信封的唯一拼装（生成与证据重建共用同一份，口径不漂）。 */
+  function envelopeOf(
+    eventKey: string,
+    revision: MacroCalendarRevision,
+    locale: 'zh-CN' | 'en-US'
+  ): ReturnType<typeof buildCalendarInterpretationEnvelope> {
+    return buildCalendarInterpretationEnvelope({
+      event: {
+        eventKey,
+        title: readableName(revision, locale),
+        country: revision.countryCode,
+        importance: revision.importanceGrade ?? 'medium',
+        periodKey: revision.periodKey,
+        scheduledDate: revision.scheduledDate,
+        ...(revision.scheduledAt === undefined ? {} : { scheduledAt: revision.scheduledAt }),
+        ...(revision.actual === undefined ? {} : { actual: revision.actual.displayValue }),
+        ...(revision.previous === undefined ? {} : { previous: revision.previous.displayValue }),
+        ...(revision.consensus === undefined ? {} : { consensus: revision.consensus.displayValue }),
+        // 原始值只作为「引用的数有没有出处」的补充：展示串会被精度取整，原文的那一位才是源给的数。
+        ...(revision.actual?.numericValue === undefined ? {} : { actualNumber: revision.actual.numericValue }),
+        ...(revision.previous?.numericValue === undefined ? {} : { previousNumber: revision.previous.numericValue }),
+        ...(revision.consensus?.numericValue === undefined ? {} : { consensusNumber: revision.consensus.numericValue }),
+        source: sourceNameOf(revision.providerId)
+      },
+      history: historyOf(revision)
+    })
+  }
+
   return {
     autoRetryBlock,
     read,
     request: (input) => generate(input, 'request'),
-    backfill: (input, facts) => generate(input, 'auto', facts)
+    backfill: (input, facts) => generate(input, 'auto', facts),
+    evidence: (input) => {
+      const fetchedAt = deps.now()
+      const sourceRef = `calendar-interpretation:${input.eventKey}:${input.dataKey}:${input.locale}`
+      const failed = (
+        status: 'unavailable' | 'failed',
+        reason: CalendarInternalEvidence['reason'],
+        publishedAt: string | null = null
+      ): CalendarInternalEvidence => Object.freeze({
+        sourceRef, status, reason, title: null, publishedAt, fetchedAt, content: null, data: null
+      })
+      if (input.locale !== 'zh-CN') return failed('failed', 'invalid-shape')
+      const row = readCalendarInterpretation(deps.database, {
+        eventKey: input.eventKey, dataKey: input.dataKey, locale: input.locale
+      })
+      if (row === undefined || row.state !== 'ready' || row.text === undefined || row.text.trim() === '') {
+        return failed('unavailable', 'not-found')
+      }
+      // 重建只认事件公开读口当前 facts；读不到就是缺快照（不重取、不猜）。
+      const facts = deps.readFacts?.({ eventKey: input.eventKey, locale: 'zh-CN' })
+      if (facts === undefined) return failed('unavailable', 'snapshot-missing', row.generatedAt)
+      const resolved = resolve({ eventKey: input.eventKey, locale: 'zh-CN' }, facts)
+      if (resolved === undefined) return failed('unavailable', 'snapshot-missing', row.generatedAt)
+      const rebuilt = envelopeOf(input.eventKey, resolved.revision, 'zh-CN')
+      if (rebuilt.snapshotHash !== row.snapshotHash) {
+        return failed('failed', 'snapshot-hash-mismatch', row.generatedAt)
+      }
+      return Object.freeze({
+        sourceRef, status: 'ok', reason: null,
+        title: rebuilt.envelope.event.title, publishedAt: row.generatedAt, fetchedAt,
+        content: row.text,
+        data: Object.freeze({
+          kind: 'calendar-interpretation',
+          eventKey: input.eventKey, dataKey: input.dataKey, locale: input.locale,
+          generatedAt: row.generatedAt,
+          snapshotHash: rebuilt.snapshotHash,
+          evidenceScope: rebuilt.evidenceScope,
+          event: rebuilt.envelope.event,
+          values: rebuilt.envelope.values,
+          ...(rebuilt.envelope.numeric === undefined ? {} : { numeric: rebuilt.envelope.numeric }),
+          ...(rebuilt.envelope.history === undefined ? {} : { history: rebuilt.envelope.history }),
+          envelope: rebuilt.envelope
+        })
+      })
+    }
   }
 }
 

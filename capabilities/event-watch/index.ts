@@ -91,6 +91,7 @@ export * from './contracts/marketCalendarPageFieldContracts'
 export * from './contracts/marketCalendarPageShape'
 export * from './contracts/marketCalendarQueryContracts'
 export * from './contracts/macroReleaseReadContracts'
+export * from './contracts/calendarInternalEvidenceContracts'
 export * from './contracts/marketCalendarShapeDiagnostics'
 export * from './contracts/marketCalendarSurprise'
 export * from './contracts/marketCalendarWriteFailureContract'
@@ -462,6 +463,7 @@ export {
   type WebBackfillInput, type InterpretationInput, type InterpretationAppendPort
 } from './store/workLogLateRows'
 export * from './contracts/jobIds'
+export * from './application/calendarInternalCandidatePort'
 
 export * from './macro-calendar/implementationExports'
 export { createMacroCalendarJobsWiring } from './macro-calendar/calendarJobsWiring'
@@ -514,7 +516,7 @@ export {
 } from './tools/searchReleaseValueHandler'
 
 export * from './public-query/exports'
-export { configureEventWatchReadPorts, configureEventWatchCalendarBackend, eventWatchReadPorts, type EventWatchCalendarBackendHandle } from './public-query/eventWatchReadPorts'
+export { configureEventWatchReadPorts, configureEventWatchInternalEvidencePort, configureEventWatchCalendarBackend, eventWatchReadPorts, type EventWatchCalendarBackendHandle } from './public-query/eventWatchReadPorts'
 export {
   configureEventWatchIpc,
   setEventWatchIpcDeps,

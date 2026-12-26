@@ -73,7 +73,7 @@ function harness() {
         outcome: { state: 'completed' as const, runId: 'run-1', text: '核心通胀同比继续回落，方向与官方公布一致，后续看核心分项。' },
         runId: 'run-1', mode: 'terminal' as const, fieldNames: ['output'], replayed: false
       }),
-      startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })
+      startFreshPart: async () => ({ state: 'started' as const, sessionId: 'session-fresh' })
     },
     botId: 'session-ox'
   })

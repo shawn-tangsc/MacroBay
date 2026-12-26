@@ -12,6 +12,7 @@ import {
 } from './calendarReleaseBroadcast'
 import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
+import { emitCalendarBroadcastMaterialCandidates, calendarBroadcastMaterialItemsOf } from './calendarInternalCandidates'
 import { dueInterpretationEventKeys } from './calendarInterpretationReleaseDue'
 import type {
   CalendarBroadcastCandidate as CalendarReminderCandidate,
@@ -348,6 +349,7 @@ export function registerCalendarEventReminderJob(
           submit: { state: 'delivered' },
           submittedAt: deps.now()
         })
+        void emitCalendarBroadcastMaterialCandidates({ items: calendarBroadcastMaterialItemsOf(candidate.items, candidate.scheduledAt), timeZone: deps.timeZone() })
       } catch {
         // 采集与日历本身不受影响；平台的诊断里有这次失败。记录里落一行 `failed`，
         // 让「提交这一跳炸了」也能在播报记录里查到，而不是只在日志里。

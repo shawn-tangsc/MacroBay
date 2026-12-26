@@ -37,7 +37,7 @@ describe('日历解读：调用点换成 DSH 丑牛', () => {
           runId: 'run-1', mode: 'terminal', fieldNames: ['output'], replayed: false
         }
       },
-      startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
+      startFreshPart: async () => ({ state: 'started', sessionId: 'session-fresh' } as const)
     }
     // 旧链路：真被调到会「成功」，这样红证是「打错了通道」，而不是「打回来一个 undefined」。
     const legacyInvoke = vi.fn(async () => ({

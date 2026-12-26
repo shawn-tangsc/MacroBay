@@ -6,6 +6,7 @@ import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastDedupeKey, calendarBroadcastItemsOf,
   calendarBroadcastRemainingMinutes, objectNamesMergedOf } from './calendarReleaseBroadcast'
 import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
+import { emitCalendarBroadcastMaterialCandidates, calendarBroadcastMaterialItemsOf } from './calendarInternalCandidates'
 
 /**
  * **复盘区「再试一次」**（用户 2026-12-10；Chief 判据）：把某一批（同一 `scheduledAt` + `triggerMode`）
@@ -134,6 +135,7 @@ export async function retryCalendarBroadcastBatch(
       return unavailable('not-delivered')
     }
     record({ state: 'delivered' })
+    void emitCalendarBroadcastMaterialCandidates({ items: calendarBroadcastMaterialItemsOf(candidate.items, candidate.scheduledAt), timeZone: deps.timeZone() })
     return Object.freeze({ state: 'queued', attempt })
   } catch {
     record({ state: 'failed', failureCode: 'submit-error' })

@@ -7,6 +7,12 @@ import type { PolicyPathFactStore } from '@capabilities/macro-research'
 import type { PolicyPathObservationStore } from '@capabilities/macro-research'
 import type { PolicyPathMarketLinkStore } from '@capabilities/macro-research'
 import type { MacroReleaseReadResult } from '../contracts/macroReleaseReadContracts'
+import type {
+  CalendarBroadcastEvidenceInput,
+  CalendarInternalEvidence,
+  CalendarInternalEvidenceReadPort,
+  CalendarInterpretationEvidenceInput
+} from '../contracts/calendarInternalEvidenceContracts'
 import type { ZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
 
 /** event-watch 日历后端对 macro-research 暴露的同进程句柄（政策路径存储与分析/查询共用同一个库句柄）。 */
@@ -42,6 +48,7 @@ export function configureEventWatchCalendarBackend(
 const calendarReadPort = createCalendarReadPort()
 let boundRefreshNow: ((input: Readonly<{ timeoutMs: number }>) => Promise<unknown>) | undefined
 let boundMacroReleaseRead: ((input: unknown) => Promise<MacroReleaseReadResult>) | undefined
+let boundInternalEvidence: CalendarInternalEvidenceReadPort | undefined
 
 /** 源档案/开关变化后由 data-sources 经读口转给日历运行时的三个动作。 */
 export type EventWatchSourceWatchPort = Readonly<{
@@ -76,6 +83,31 @@ export function configureEventWatchCalendarCommands(
   boundRefreshNow = input?.refreshNow
 }
 
+/** 内部分析证据读口（§9.45.4）：装配根晚绑定解读信封重建校验与播报快照读口；传 undefined 供用例清理。 */
+export function configureEventWatchInternalEvidencePort(port: CalendarInternalEvidenceReadPort | undefined): void {
+  boundInternalEvidence = port
+}
+
+function internalEvidenceUnavailable(sourceRef: string): CalendarInternalEvidence {
+  return Object.freeze({
+    sourceRef, status: 'unavailable', reason: 'archive-unavailable', title: null, publishedAt: null,
+    fetchedAt: new Date().toISOString(), content: null, data: null
+  })
+}
+
+async function readInternalEvidence<TInput>(
+  sourceRef: string,
+  read: ((input: TInput) => CalendarInternalEvidence | Promise<CalendarInternalEvidence>) | undefined,
+  input: TInput
+): Promise<CalendarInternalEvidence> {
+  if (read === undefined) return internalEvidenceUnavailable(sourceRef)
+  try {
+    return await read(input)
+  } catch {
+    return internalEvidenceUnavailable(sourceRef)
+  }
+}
+
 export const eventWatchReadPorts = Object.freeze({
   calendarOfficialFeeds: calendarOfficialFeedsProjectionPort(),
   queryMacroEconomicCalendarMonth: calendarReadPort.queryMacroEconomicCalendarMonth,
@@ -87,6 +119,15 @@ export const eventWatchReadPorts = Object.freeze({
     boundMacroReleaseRead === undefined
       ? Promise.resolve({ state: 'unavailable', failureCode: 'query-unavailable' } as const)
       : boundMacroReleaseRead(input),
+  /** 内部分析证据读口（we-media 开单/初读只读核证据）：未绑定时回 unavailable/archive-unavailable。 */
+  readCalendarInterpretationEvidence: (input: CalendarInterpretationEvidenceInput): Promise<CalendarInternalEvidence> =>
+    readInternalEvidence(
+      `calendar-interpretation:${input.eventKey}:${input.dataKey}:${input.locale}`,
+      boundInternalEvidence?.readCalendarInterpretationEvidence, input),
+  readCalendarBroadcastEvidence: (input: CalendarBroadcastEvidenceInput): Promise<CalendarInternalEvidence> =>
+    readInternalEvidence(
+      `calendar-broadcast:${input.eventKey}:${input.scheduledAt}`,
+      boundInternalEvidence?.readCalendarBroadcastEvidence, input),
   calendarCommands: Object.freeze({
     refreshNow: (input: Readonly<{ timeoutMs: number }>) =>
       boundRefreshNow === undefined

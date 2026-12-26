@@ -1,7 +1,8 @@
 import { calendarNotificationAuthor } from '../application/calendarPorts'
 
 /**
- * 宏观日历这条线推出的通知（播报、解读……）**署谁**：辰龙（`macro-calendar` 那行）。
+ * 宏观日历这条线推出的通知（播报、解读……）**署谁**：丑牛（运行时实际绑定是
+ * `eventWatchActorDeclaration.actorKey = zodiac-ox`；旧注释写「辰龙」是归属误记）。
  *
  * 只认角色表一处（产品绑定 `CalendarNotificationAuthorPort` → `notificationAuthorOf` → `agentRoles`）。2026-12-15 之前：播报的发布类与日期类
  * 各写死 `macro-event-analyst`（已退役的智能体），解读推送干脆一个作者都不传——读者在手机上回复，

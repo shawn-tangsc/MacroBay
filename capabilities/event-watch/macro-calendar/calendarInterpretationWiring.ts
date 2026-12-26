@@ -16,6 +16,10 @@ import { interpretationFactsOfEvent } from './interpretation/calendarInterpretat
 import { setCalendarInterpretationReleaseRunner } from './interpretation/calendarInterpretationReleaseBridge'
 import { readCalendarInterpretation, recordCalendarInterpretationDelivered } from './interpretation/calendarEventInterpretationStore'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService } from './macroCalendarEventInterpretationService'
+import { calendarInterpretationViewCandidateOf } from './calendarInternalCandidates'
+import { submitCalendarInternalCandidate } from '../application/calendarInternalCandidatePort'
+import { configureEventWatchInternalEvidencePort } from '../public-query/eventWatchReadPorts'
+import { createCalendarBroadcastEvidenceReader } from './calendarInternalEvidence'
 import type { MacroCalendarRepository } from './macroCalendarRepository'
 import { eventWatchActorDeclaration } from '../contracts/workLogActorDeclaration'
 import { eventWatchWorkLogWritePoints } from '../store/eventWatchWorkLogWritePoints'
@@ -97,6 +101,10 @@ async function defaultResolveDshRuntime(): Promise<CalendarInterpretationRuntime
 
 export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretationWiringDeps): MacroCalendarInterpretationService {
   const now = deps.now ?? (() => new Date().toISOString())
+  const writeLog = (level: 'info' | 'warn', event: string, fields?: Readonly<Record<string, unknown>>): void => {
+    if (deps.log !== undefined) deps.log(level, event, fields)
+    else console.log(JSON.stringify({ marker: event, ...fields }))
+  }
   /** 没试的那条一天只记一次（事件 × UTC 日 × 结果）：后台每 10 分钟重看同一批。 */
   const interpretationNotAttemptedSeen = new Set<string>()
   /**
@@ -210,6 +218,48 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
           })
         }
       }
+      /**
+       * 内部分析进观点池（用户 2026-12-26 批准，§9.45.3）：解读从没有到 ready 的 zh-CN 一行
+       * 即投一张观点卡（与上面殿行、推送同一出稿时刻）；en-US 不另投；缓存命中（已有 ready 行，
+       * 如补生成/旧记录）不重投；重生成仍用同一个幂等键（不含 generation），由候选写口收口。
+       * 不额外调模型、不改写正文；失败只记日志，不回滚解读。
+       */
+      if (entry.locale === 'zh-CN' && entry.cached !== true) {
+        let text: string | undefined
+        try {
+          const row = readCalendarInterpretation(deps.database, {
+            eventKey: entry.eventKey, dataKey: entry.dataKey, locale: 'zh-CN'
+          })
+          text = row?.state === 'ready' ? row.text : undefined
+        } catch {
+          text = undefined
+        }
+        if (text === undefined || text.trim() === '') {
+          writeLog('warn', 'MI_CALENDAR_INTERPRETATION_CANDIDATE_SKIPPED', {
+            eventKey: entry.eventKey, dataKey: entry.dataKey, reason: 'text-unreadable'
+          })
+        } else {
+          let scheduledAt: string | undefined
+          try {
+            scheduledAt = deps.queryEventByKey?.({
+              eventKey: entry.eventKey, locale: 'zh', asOf: now()
+            })?.scheduledAt
+          } catch {
+            scheduledAt = undefined
+          }
+          const candidate = calendarInterpretationViewCandidateOf({
+            eventKey: entry.eventKey, dataKey: entry.dataKey, generatedAt: entry.generatedAt,
+            ...(scheduledAt === undefined ? {} : { scheduledAt }), text
+          })
+          if (candidate === undefined) {
+            writeLog('warn', 'MI_CALENDAR_INTERPRETATION_CANDIDATE_SKIPPED', {
+              eventKey: entry.eventKey, dataKey: entry.dataKey, reason: 'candidate-invalid'
+            })
+          } else {
+            void submitCalendarInternalCandidate(candidate, writeLog)
+          }
+        }
+      }
     },
     generator: createCalendarInterpretationGenerator({
       database: deps.database, now,
@@ -274,6 +324,15 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
     setCalendarInterpretationReleaseRunner((eventKeys) => onRelease.runOnce(eventKeys),
       (event, fields) => deps.log?.('warn', event, fields))
   }
+  // 内部分析证据读口（§9.45.4）：解读重建信封校验 + 播报首发布快照，经公开读口公开给 we-media。
+  configureEventWatchInternalEvidencePort({
+    readCalendarInterpretationEvidence: input => interpretation.evidence(input),
+    ...(deps.queryEventByKey === undefined ? {} : {
+      readCalendarBroadcastEvidence: createCalendarBroadcastEvidenceReader({
+        queryEventByKey: deps.queryEventByKey, now
+      })
+    })
+  })
   return interpretation
 }
 

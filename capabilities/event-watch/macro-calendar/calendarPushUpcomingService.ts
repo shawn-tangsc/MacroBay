@@ -9,6 +9,7 @@ import { buildCalendarManualBroadcast } from './calendarManualBroadcast'
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
 import { objectNamesMergedOf } from './calendarReleaseBroadcast'
 import { localClockOf, tomorrowOf } from './calendarEventReminderJob'
+import { emitCalendarBroadcastMaterialCandidates } from './calendarInternalCandidates'
 
 /**
  * **手动触发丑牛播报**（用户 2026-12-04 11:44）的提交一跳。
@@ -188,6 +189,20 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
       ...(channels[0] === undefined ? {} : { channelName: channels[0] }),
       channelState: sent.state ?? 'sent-accepted',
       detail: `channels=${channels.join('|') || '—'} overflow=${built.overflow}`
+    })
+    void emitCalendarBroadcastMaterialCandidates({
+      items: built.items.flatMap((item) => {
+        if (item.eventKey.startsWith('daytype:')) return []
+        const event = read.events.find((candidate) =>
+          candidate.eventKey === item.eventKey && candidate.scheduledAt === item.scheduledAt)
+        return event === undefined ? [] : [{
+          eventKey: item.eventKey, title: item.title, scheduledAt: item.scheduledAt,
+          ...(event.periodKey === undefined ? {} : { periodKey: event.periodKey }),
+          ...(event.consensus === undefined ? {} : { consensus: event.consensus }),
+          ...(event.official === undefined ? {} : { official: event.official })
+        }]
+      }),
+      timeZone: deps.timeZone()
     })
     return { state: 'sent', channels, items: built.items.length, overflow: built.overflow }
   }

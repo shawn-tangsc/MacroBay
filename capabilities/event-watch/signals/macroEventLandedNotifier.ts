@@ -223,7 +223,8 @@ export function buildMacroEventLandedRequest(landing: MacroEventLanding): Notifi
      * **谁产出了这条通知**（通道线 2026-12-06）：手机「回复某条推送」按它把问题落回这个角色。
      * 不传也能发，但回复只会落到默认角色；键来自产品清单，不写中文标题、不从标题反解。
      */
-    // 宏观发布这条由辰龙产出（旧 `macro-event-analyst` 已退役，2026-12-10）；作者从能力作者端口取。
+    // 宏观发布这条实际归丑牛（`eventWatchActorDeclaration.actorKey = zodiac-ox`；旧
+    // `macro-event-analyst` 与更早的误写「辰龙」都不是这条的作者）；作者从能力作者端口取。
     ...macroCalendarAuthorField(),
     dedupeVars: { builder: 'template', vars: { eventId: landing.eventId, releaseAt: landing.releaseAt } },
     rendered,

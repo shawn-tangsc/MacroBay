@@ -53,7 +53,9 @@ import { createOxDivisionIpcHandler } from '@capabilities/event-watch/ipc/oxDivi
 import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/contracts/oxDivisionIpc'
 import { configureEventWatchIpc } from '../ipc/registerEventWatchIpc'
 import { searchReleaseValueDepsOfPorts } from '../tools/searchReleaseValueToolHandler'
-import { configureEventWatchCalendarBackend, configureEventWatchSourceWatchPort } from '../public-query/eventWatchReadPorts'
+import {
+  configureEventWatchCalendarBackend, configureEventWatchInternalEvidencePort, configureEventWatchSourceWatchPort
+} from '../public-query/eventWatchReadPorts'
 import type { EventWatchCalendarPlatformPorts } from './eventWatchCalendarRuntime'
 
 type EventWatchCalendarBackend = ReturnType<typeof import('@capabilities/event-watch').createMacroCalendarScheduleBackend>
@@ -111,6 +113,7 @@ export function resetEventWatchCalendarRuntimeState(): void {
   configuredSyncSchedules = undefined
   configuredSourceToggleListeners = new Map()
   configureEventWatchSourceWatchPort(undefined)
+  configureEventWatchInternalEvidencePort(undefined)
 }
 
 export type EventWatchCalendarCompositionInput = Readonly<{
