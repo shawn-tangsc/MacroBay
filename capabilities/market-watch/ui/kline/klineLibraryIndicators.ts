@@ -7,6 +7,7 @@ import {
   type KlineLibraryIndicatorEntry
 } from './klineLibraryIndicatorCatalog'
 import { KLINE_LIBRARY_CALCULATORS } from './klineLibraryIndicators.generated'
+import { effectiveLibraryInputs } from './klineIndicatorSettings'
 
 /** 指标库可用的 160 个指标（115 个内置 + 45 个 K 线形态）：不含社区移植与 3 个需其它品种数据的标准指标。 */
 export const KLINE_LIBRARY_INDICATOR_COUNT = KLINE_LIBRARY_INDICATORS.length
@@ -32,6 +33,8 @@ export type KlineLibraryComputation = Readonly<{
   id: string
   entry: KlineLibraryIndicatorEntry
   bars: readonly LibraryBar[]
+  /** 本次计算实际用的参数（库默认值 + 用户覆盖）。 */
+  inputs: Readonly<Record<string, unknown>>
   /** 计算成功时是库的原始结果（plots / fills / markers / drawings 原样交给库的渲染器）。 */
   result?: ReturnType<IndicatorRegistryEntry['calculate']>
   /** 计算失败时是库/指标给出的原始原因（第三方的英文错误，作为数据展示，不翻译也不改写）。 */
@@ -99,7 +102,8 @@ export function computeLibraryIndicators(
   bars: readonly KlineBarValues[],
   ids: readonly string[],
   symbol: MarketKlineSymbol,
-  interval: MarketKlineInterval
+  interval: MarketKlineInterval,
+  overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {}
 ): readonly KlineLibraryComputation[] {
   if (ids.length === 0 || bars.length === 0) return []
   const sourceBars = libraryBarsOf(bars)
@@ -109,11 +113,12 @@ export function computeLibraryIndicators(
     const entry = ENTRY_BY_ID.get(id)
     const calculate: IndicatorRegistryEntry['calculate'] | undefined = KLINE_LIBRARY_CALCULATORS[id]
     if (entry === undefined || calculate === undefined) continue
+    const inputs = effectiveLibraryInputs(entry.defaultInputs, overrides[id])
     try {
-      const result = calculate(sourceBars as never, entry.defaultInputs, chart)
-      computations.push({ id, entry, bars: sourceBars, result })
+      const result = calculate(sourceBars as never, inputs, chart)
+      computations.push({ id, entry, bars: sourceBars, inputs, result })
     } catch (error) {
-      computations.push({ id, entry, bars: sourceBars, failure: failureMessage(error) })
+      computations.push({ id, entry, bars: sourceBars, inputs, failure: failureMessage(error) })
     }
   }
   return computations

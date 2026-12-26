@@ -4,8 +4,10 @@ import { OVERLAY_SPECS } from 'lightweight-charts-drawing'
 import { USER_DRAWING_KINDS } from '../../kline/klineContracts'
 import { resolveMarketKlineText } from '../../i18n/klineText'
 import {
+  KLINE_DRAWING_GROUPS,
   KLINE_DRAWING_POINT_COUNTS,
-  KLINE_DRAWING_TOOL_ORDER
+  KLINE_DRAWING_TOOL_ORDER,
+  KLINE_INDICATOR_CATEGORY_ORDER
 } from './klineModel'
 import {
   KLINE_LIBRARY_INDICATORS
@@ -73,6 +75,15 @@ describe('K 线指标库目录', () => {
   it('不认识的指标 id 不产生卡片', () => {
     expect(computeLibraryIndicators(bars, ['not-in-catalog'], 'BTCUSDT', '5m')).toEqual([])
   })
+
+  it('用户改过的参数覆盖库默认值，并随计算结果带给渲染器', () => {
+    const computed = computeLibraryIndicators(
+      bars, ['sma'], 'BTCUSDT', '5m', { sma: { len: 3 } }
+    )
+    expect(computed[0]?.inputs.len).toBe(3)
+    expect(computed[0]?.inputs.src).toBe('close')
+    expect(computed[0]?.failure).toBeUndefined()
+  })
 })
 
 describe('画线工具目录与后端许可', () => {
@@ -107,5 +118,22 @@ describe('画线工具目录与后端许可', () => {
       expect(resolveMarketKlineText('zh-CN', `tool.${kind}`), kind).not.toBe('')
       expect(resolveMarketKlineText('en-US', `tool.${kind}`), kind).not.toBe('')
     }
+  })
+
+  it('画图分组把 70 种工具不重不漏地分成 8 组，并有两语组名', () => {
+    const grouped = KLINE_DRAWING_GROUPS.flatMap(group => [...group.kinds])
+    expect(grouped).toHaveLength(70)
+    expect(new Set(grouped).size).toBe(70)
+    expect([...grouped].sort()).toEqual([...KLINE_DRAWING_TOOL_ORDER].sort())
+    for (const group of KLINE_DRAWING_GROUPS) {
+      expect(group.kinds.length, group.labelKey).toBeGreaterThan(0)
+      expect(resolveMarketKlineText('zh-CN', group.labelKey), group.labelKey).not.toBe('')
+      expect(resolveMarketKlineText('en-US', group.labelKey), group.labelKey).not.toBe('')
+    }
+  })
+
+  it('指标分类顺序覆盖目录里的所有分类，且没有多余分类', () => {
+    const catalogCategories = new Set(KLINE_LIBRARY_INDICATORS.map(entry => entry.category))
+    expect(new Set(KLINE_INDICATOR_CATEGORY_ORDER)).toEqual(catalogCategories)
   })
 })

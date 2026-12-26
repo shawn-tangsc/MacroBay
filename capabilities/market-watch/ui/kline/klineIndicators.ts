@@ -1,6 +1,12 @@
 import { ATR, BollingerBands, EMA, KDJ, MACD, RSI, SMA } from 'lightweight-charts-indicators'
 
 import type { KlineBarValues, KlineIndicatorId, KlineIndicatorState } from './klineModel'
+import {
+  KLINE_FAVORITE_INPUT_DEFAULTS,
+  positiveFactor,
+  positivePeriod,
+  type KlineFavoriteInputs
+} from './klineIndicatorSettings'
 
 /**
  * 指标计算（不自研公式）：统一用 lightweight-charts-indicators（MIT，轻量图表的第三方指标库）。
@@ -59,39 +65,46 @@ const line = (
 
 export function computeKlineIndicators(
   bars: readonly KlineBarValues[],
-  state: KlineIndicatorState
+  state: KlineIndicatorState,
+  inputs: KlineFavoriteInputs = KLINE_FAVORITE_INPUT_DEFAULTS
 ): Partial<Record<KlineIndicatorId, KlineIndicatorComputation>> {
   if (bars.length === 0) return {}
   const source = barsOf(bars)
   const result: Partial<Record<KlineIndicatorId, KlineIndicatorComputation>> = {}
 
   if (state.MA) {
-    const fast = SMA.calculate(source, { len: 5 })
-    const slow = SMA.calculate(source, { len: 10 })
+    const fastPeriod = positivePeriod(inputs.MA.fast, 5)
+    const slowPeriod = positivePeriod(inputs.MA.slow, 10)
+    const fast = SMA.calculate(source, { len: fastPeriod })
+    const slow = SMA.calculate(source, { len: slowPeriod })
     result.MA = {
       id: 'MA', lines: [
-        line('ma5', 'lineMa', 1, fast.plots.plot0, { period: 5 }),
-        line('ma10', 'lineMa', 2, slow.plots.plot0, { period: 10 })
+        line(`ma${fastPeriod}`, 'lineMa', 1, fast.plots.plot0, { period: fastPeriod }),
+        line(`ma${slowPeriod}`, 'lineMa', 2, slow.plots.plot0, { period: slowPeriod })
       ]
     }
   }
 
   if (state.EMA) {
-    const fast = EMA.calculate(source, { length: 12 })
-    const slow = EMA.calculate(source, { length: 26 })
+    const fastPeriod = positivePeriod(inputs.EMA.fast, 12)
+    const slowPeriod = positivePeriod(inputs.EMA.slow, 26)
+    const fast = EMA.calculate(source, { length: fastPeriod })
+    const slow = EMA.calculate(source, { length: slowPeriod })
     result.EMA = {
       id: 'EMA', lines: [
-        line('ema12', 'lineEma', 3, fast.plots.plot0, { period: 12 }),
-        line('ema26', 'lineEma', 4, slow.plots.plot0, { period: 26 })
+        line(`ema${fastPeriod}`, 'lineEma', 3, fast.plots.plot0, { period: fastPeriod }),
+        line(`ema${slowPeriod}`, 'lineEma', 4, slow.plots.plot0, { period: slowPeriod })
       ]
     }
   }
 
   if (state.BOLL) {
-    const boll = BollingerBands.calculate(source, { length: 20, mult: 2 })
+    const period = positivePeriod(inputs.BOLL.period, 20)
+    const mult = positiveFactor(inputs.BOLL.mult, 2)
+    const boll = BollingerBands.calculate(source, { length: period, mult })
     result.BOLL = {
       id: 'BOLL', lines: [
-        line('boll-mid', 'lineBoll', 5, boll.plots.plot0, { period: 20 }),
+        line('boll-mid', 'lineBoll', 5, boll.plots.plot0, { period }),
         line('boll-up', 'lineUpper', 6, boll.plots.plot1),
         line('boll-low', 'lineLower', 6, boll.plots.plot2)
       ]
@@ -99,7 +112,10 @@ export function computeKlineIndicators(
   }
 
   if (state.MACD) {
-    const macd = MACD.calculate(source, { fastLength: 12, slowLength: 26, signalLength: 9 })
+    const fast = positivePeriod(inputs.MACD.fast, 12)
+    const slow = positivePeriod(inputs.MACD.slow, 26)
+    const signal = positivePeriod(inputs.MACD.signal, 9)
+    const macd = MACD.calculate(source, { fastLength: fast, slowLength: slow, signalLength: signal })
     result.MACD = {
       id: 'MACD', lines: [
         line('macd-hist', 'lineMacd', 1, macd.plots.plot0, undefined, 'histogram'),
@@ -110,14 +126,17 @@ export function computeKlineIndicators(
   }
 
   if (state.RSI) {
-    const rsi = RSI.calculate(source, { length: 14 })
+    const period = positivePeriod(inputs.RSI.period, 14)
+    const rsi = RSI.calculate(source, { length: period })
     result.RSI = {
-      id: 'RSI', lines: [line('rsi14', 'lineRsi', 3, rsi.plots.plot0, { period: 14 })]
+      id: 'RSI', lines: [line(`rsi${period}`, 'lineRsi', 3, rsi.plots.plot0, { period })]
     }
   }
 
   if (state.KDJ) {
-    const kdj = KDJ.calculate(source, { period: 9, signal: 3 })
+    const period = positivePeriod(inputs.KDJ.period, 9)
+    const signal = positivePeriod(inputs.KDJ.signal, 3)
+    const kdj = KDJ.calculate(source, { period, signal })
     result.KDJ = {
       id: 'KDJ', lines: [
         line('kdj-k', 'lineK', 1, kdj.plots.plot0),
@@ -128,9 +147,10 @@ export function computeKlineIndicators(
   }
 
   if (state.ATR) {
-    const atr = ATR.calculate(source, { length: 14 })
+    const period = positivePeriod(inputs.ATR.period, 14)
+    const atr = ATR.calculate(source, { length: period })
     result.ATR = {
-      id: 'ATR', lines: [line('atr14', 'lineAtr', 4, atr.plots.plot0, { period: 14 })]
+      id: 'ATR', lines: [line(`atr${period}`, 'lineAtr', 4, atr.plots.plot0, { period })]
     }
   }
 

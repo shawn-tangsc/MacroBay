@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
+import { Settings } from 'lucide-react'
 
+import { IconButton } from '@platform/ui/components/icon-button'
 import { Modal } from '@platform/ui/components/modal'
 
 import { useMarketKlineTextKey } from '../../i18n/klineText'
@@ -14,17 +16,36 @@ import {
   KLINE_LIBRARY_INDICATORS,
   type KlineLibraryIndicatorEntry
 } from './klineLibraryIndicatorCatalog'
+import {
+  KLINE_FAVORITE_SETTING_FIELDS,
+  effectiveFavoriteInputs,
+  effectiveLibraryInputs,
+  librarySettingFields,
+  type KlineFavoriteInputs,
+  type KlineSettingField
+} from './klineIndicatorSettings'
+import { KlineIndicatorSettingsPanel } from './KlineIndicatorSettingsPanel'
 
 export type KlineIndicatorPickerProps = Readonly<{
   open: boolean
   indicators: KlineIndicatorState
   standardIndicators: readonly string[]
+  favoriteInputs: KlineFavoriteInputs
+  standardInputs: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   onToggleIndicator: (id: KlineIndicatorId) => void
   onToggleStandard: (id: string) => void
+  onFavoriteInputChange: (id: KlineIndicatorId, key: string, value: number) => void
+  onStandardInputChange: (id: string, key: string, value: unknown) => void
+  onResetFavoriteInputs: (id: KlineIndicatorId) => void
+  onResetStandardInputs: (id: string) => void
   onClose: () => void
 }>
 
 const FAVORITES = 'favorites'
+
+type Editing =
+  | Readonly<{ scope: 'favorite'; id: KlineIndicatorId }>
+  | Readonly<{ scope: 'library'; id: string }>
 
 export const KLINE_CATEGORY_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
   'Moving Averages': 'categoryMovingAverages',
@@ -52,6 +73,7 @@ export function KlineIndicatorPicker(props: KlineIndicatorPickerProps): ReactEle
   const resolve = useMarketKlineTextKey()
   const [query, setQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<string>(FAVORITES)
+  const [editing, setEditing] = useState<Editing | null>(null)
 
   const normalizedQuery = query.trim().toLowerCase()
   const searching = normalizedQuery !== ''
@@ -90,45 +112,109 @@ export function KlineIndicatorPicker(props: KlineIndicatorPickerProps): ReactEle
   }
 
   const libraryRow = (entry: KlineLibraryIndicatorEntry): ReactElement => (
-    <label key={entry.id} className="mi-kline-picker__row" title={entry.description ?? entry.name}>
-      <input
-        type="checkbox"
-        data-test={`kline-library-${entry.id}`}
-        checked={props.standardIndicators.includes(entry.id)}
-        onChange={() => props.onToggleStandard(entry.id)}
+    <div key={entry.id} className="mi-kline-picker__row" title={entry.description ?? entry.name}>
+      <label className="mi-kline-picker__row-main">
+        <input
+          type="checkbox"
+          data-test={`kline-library-${entry.id}`}
+          checked={props.standardIndicators.includes(entry.id)}
+          onChange={() => props.onToggleStandard(entry.id)}
+        />
+        <span className="mi-kline-picker__name">{entry.name}</span>
+        <span className="mi-kline-picker__code">{entry.shortName || entry.id}</span>
+      </label>
+      <IconButton
+        icon={Settings}
+        size="sm"
+        ariaLabelKey="kline.indicatorSettingsAria"
+        tooltipKey="kline.indicatorSettingsAria"
+        resolveText={resolve}
+        dataAttributes={{ 'data-test': `kline-library-settings-${entry.id}` }}
+        onSelect={() => setEditing({ scope: 'library', id: entry.id })}
       />
-      <span className="mi-kline-picker__name">{entry.name}</span>
-      <span className="mi-kline-picker__code">{entry.shortName || entry.id}</span>
-    </label>
+    </div>
   )
 
   const favoriteRow = (indicator: (typeof KLINE_INDICATORS)[number]): ReactElement => (
-    <label key={indicator.id} className="mi-kline-picker__row">
-      <input
-        type="checkbox"
-        data-test={`kline-favorite-${indicator.id}`}
-        checked={props.indicators[indicator.id]}
-        onChange={() => props.onToggleIndicator(indicator.id)}
+    <div key={indicator.id} className="mi-kline-picker__row">
+      <label className="mi-kline-picker__row-main">
+        <input
+          type="checkbox"
+          data-test={`kline-favorite-${indicator.id}`}
+          checked={props.indicators[indicator.id]}
+          onChange={() => props.onToggleIndicator(indicator.id)}
+        />
+        <span className="mi-kline-picker__name">{resolve(indicator.labelKey)}</span>
+        <span className="mi-kline-picker__code">{indicator.id}</span>
+      </label>
+      <IconButton
+        icon={Settings}
+        size="sm"
+        ariaLabelKey="kline.indicatorSettingsAria"
+        tooltipKey="kline.indicatorSettingsAria"
+        resolveText={resolve}
+        dataAttributes={{ 'data-test': `kline-favorite-settings-${indicator.id}` }}
+        onSelect={() => setEditing({ scope: 'favorite', id: indicator.id })}
       />
-      <span className="mi-kline-picker__name">{resolve(indicator.labelKey)}</span>
-      <span className="mi-kline-picker__code">{indicator.id}</span>
-    </label>
+    </div>
   )
+
+  const editingEntry = editing?.scope === 'library' ? CATALOG_BY_ID.get(editing.id) : undefined
+  const editingFavorite = editing?.scope === 'favorite'
+    ? KLINE_INDICATORS.find(indicator => indicator.id === editing.id)
+    : undefined
+  const settingsFields: readonly KlineSettingField[] = editing === null
+    ? []
+    : editing.scope === 'favorite'
+      ? KLINE_FAVORITE_SETTING_FIELDS[editing.id].map(field => ({ ...field, title: '' }))
+      : librarySettingFields(editingEntry?.inputConfig)
+  const settingsValues: Readonly<Record<string, unknown>> = editing === null
+    ? {}
+    : editing.scope === 'favorite'
+      ? effectiveFavoriteInputs(editing.id, props.favoriteInputs[editing.id])
+      : effectiveLibraryInputs(editingEntry?.defaultInputs ?? {}, props.standardInputs[editing.id])
+  const settingsTitle = editing === null
+    ? ''
+    : editing.scope === 'favorite'
+      ? resolve(editingFavorite?.labelKey ?? 'indicatorsLabel')
+      : (editingEntry?.name ?? editing.id)
+  const settingsSubtitle = editing?.scope === 'library' ? editingEntry?.shortName : undefined
+  const onSettingChange = (field: KlineSettingField, value: unknown): void => {
+    if (editing === null) return
+    if (editing.scope === 'favorite') {
+      if (typeof value === 'number') props.onFavoriteInputChange(editing.id, field.id, value)
+      return
+    }
+    props.onStandardInputChange(editing.id, field.id, value)
+  }
+  const onSettingReset = (): void => {
+    if (editing === null) return
+    if (editing.scope === 'favorite') props.onResetFavoriteInputs(editing.id)
+    else props.onResetStandardInputs(editing.id)
+  }
 
   return (
     <Modal
       open={props.open}
       width="standard"
       onClose={props.onClose}
-      titleKey="kline.indicatorPickerTitle"
+      titleKey={editing === null ? 'kline.indicatorPickerTitle' : 'kline.indicatorSettingsAria'}
       resolveText={resolve}
       footer={(
-        <button type="button" className="mi-kline__primary" onClick={props.onClose}>
-          {resolve('done')}
-        </button>
+        <div className="mi-kline-picker__footer">
+          {editing === null ? null : (
+            <button type="button" className="mi-kline__secondary" onClick={() => setEditing(null)}>
+              {resolve('back')}
+            </button>
+          )}
+          <button type="button" className="mi-kline__primary" onClick={props.onClose}>
+            {resolve('done')}
+          </button>
+        </div>
       )}
     >
-      <div className="mi-kline-picker" data-test="kline-indicator-picker">
+      {editing === null ? (
+        <div className="mi-kline-picker" data-test="kline-indicator-picker">
         <nav className="mi-kline-picker__nav" aria-label={resolve('indicatorCategoryAria')}>
           <button
             type="button"
@@ -196,7 +282,17 @@ export function KlineIndicatorPicker(props: KlineIndicatorPickerProps): ReactEle
             )}
           </div>
         </div>
-      </div>
+        </div>
+      ) : (
+        <KlineIndicatorSettingsPanel
+          title={settingsTitle}
+          {...(settingsSubtitle === undefined || settingsSubtitle === '' ? {} : { subtitle: settingsSubtitle })}
+          fields={settingsFields}
+          values={settingsValues}
+          onChange={onSettingChange}
+          onReset={onSettingReset}
+        />
+      )}
     </Modal>
   )
 }

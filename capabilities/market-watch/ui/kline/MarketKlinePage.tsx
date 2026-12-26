@@ -16,6 +16,10 @@ import { KlineDrawingPicker } from './KlineDrawingPicker'
 import { KlineIndicatorPicker, uniqueStandardIndicators } from './KlineIndicatorPicker'
 import { KlineToolbar } from './KlineToolbar'
 import { marketKlineClient } from './klineClient'
+import {
+  KLINE_FAVORITE_INPUT_DEFAULTS,
+  type KlineFavoriteInputs
+} from './klineIndicatorSettings'
 import type { MarketKlineChartHandle } from './MarketKlineChart'
 import {
   KLINE_DEFAULT_INDICATORS,
@@ -45,6 +49,8 @@ export function MarketKlinePage(): ReactElement {
   const [interval, setInterval] = useState<MarketKlineInterval>('5m')
   const [indicators, setIndicators] = useState<KlineIndicatorState>(KLINE_DEFAULT_INDICATORS)
   const [standardIndicators, setStandardIndicators] = useState<readonly string[]>([])
+  const [favoriteInputs, setFavoriteInputs] = useState<KlineFavoriteInputs>(KLINE_FAVORITE_INPUT_DEFAULTS)
+  const [standardInputs, setStandardInputs] = useState<Readonly<Record<string, Readonly<Record<string, unknown>>>>>({})
   const [indicatorPickerOpen, setIndicatorPickerOpen] = useState(false)
   const [drawingPickerOpen, setDrawingPickerOpen] = useState(false)
   const [tick, setTick] = useState(0)
@@ -129,6 +135,22 @@ export function MarketKlinePage(): ReactElement {
       return parsed.includes(id) ? parsed.filter(item => item !== id) : [...parsed, id]
     })
   }, [])
+  const setFavoriteInput = useCallback((id: KlineIndicatorId, key: string, value: number) => {
+    setFavoriteInputs(prev => ({ ...prev, [id]: { ...prev[id], [key]: value } }))
+  }, [])
+  const setStandardInput = useCallback((id: string, key: string, value: unknown) => {
+    setStandardInputs(prev => ({ ...prev, [id]: { ...(prev[id] ?? {}), [key]: value } }))
+  }, [])
+  const resetFavoriteInputs = useCallback((id: KlineIndicatorId) => {
+    setFavoriteInputs(prev => ({ ...prev, [id]: { ...KLINE_FAVORITE_INPUT_DEFAULTS[id] } }))
+  }, [])
+  const resetStandardInputs = useCallback((id: string) => {
+    setStandardInputs(prev => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }, [])
   const deleteSelected = useCallback(() => chartRef.current?.deleteSelected(), [])
 
   const result = view.kind === 'ready' ? view.result : undefined
@@ -158,8 +180,14 @@ export function MarketKlinePage(): ReactElement {
         open={indicatorPickerOpen}
         indicators={indicators}
         standardIndicators={standardIndicators}
+        favoriteInputs={favoriteInputs}
+        standardInputs={standardInputs}
         onToggleIndicator={toggleIndicator}
         onToggleStandard={toggleStandardIndicator}
+        onFavoriteInputChange={setFavoriteInput}
+        onStandardInputChange={setStandardInput}
+        onResetFavoriteInputs={resetFavoriteInputs}
+        onResetStandardInputs={resetStandardInputs}
         onClose={() => setIndicatorPickerOpen(false)}
       />
       <KlineDrawingPicker
@@ -234,6 +262,8 @@ export function MarketKlinePage(): ReactElement {
               timeZone={timeZone}
               indicators={indicators}
               standardIndicators={standardIndicators}
+              favoriteInputs={favoriteInputs}
+              standardInputs={standardInputs}
               drawings={drawings}
               tool={tool}
               onToolChange={setTool}

@@ -55,7 +55,7 @@ export function LibraryIndicatorPane(props: LibraryIndicatorPaneProps): React.Re
     if (failed || renderer === undefined || computation.result === undefined) return
     try {
       renderer.render(computation.entry, computation.result, [...computation.bars], {
-        inputs: computation.entry.defaultInputs,
+        inputs: { ...computation.inputs },
         reuseSeries: true,
         lastValueVisible: true,
         titleVisible: true,

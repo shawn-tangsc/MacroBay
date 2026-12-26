@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { KlineBarValues } from './klineModel'
 import { computeKlineIndicators, lastIndicatorValue } from './klineIndicators'
+import { KLINE_FAVORITE_INPUT_DEFAULTS } from './klineIndicatorSettings'
 
 const bars = (count: number): KlineBarValues[] => Array.from({ length: count }, (_, index) => {
   const base = 100 + Math.sin(index / 3) * 5
@@ -37,5 +38,21 @@ describe('K 线指标计算（第三方库）', () => {
     expect(computeKlineIndicators([], {
       MA: true, EMA: true, BOLL: true, MACD: true, RSI: true, KDJ: true, ATR: true
     })).toEqual({})
+  })
+
+  it('常用预设的自定义参数真正传给计算与图例（MA 7/25、RSI 7）', () => {
+    const result = computeKlineIndicators(
+      bars(80),
+      { MA: true, EMA: false, BOLL: false, MACD: false, RSI: true, KDJ: false, ATR: false },
+      {
+        ...KLINE_FAVORITE_INPUT_DEFAULTS,
+        MA: { fast: 7, slow: 25 },
+        RSI: { period: 7 }
+      }
+    )
+    expect(result.MA?.lines.map(line => line.key)).toEqual(['ma7', 'ma25'])
+    expect(result.MA?.lines.map(line => line.labelParams?.period)).toEqual([7, 25])
+    expect(result.RSI?.lines[0]?.key).toBe('rsi7')
+    expect(result.RSI?.lines[0]?.labelParams?.period).toBe(7)
   })
 })

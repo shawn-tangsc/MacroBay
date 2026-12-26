@@ -32,6 +32,8 @@ vi.mock('./MarketKlineChart', async () => {
       forming?: unknown
       indicators?: Record<string, boolean>
       standardIndicators?: readonly string[]
+      favoriteInputs?: { MA?: { fast?: number } }
+      standardInputs?: Record<string, Record<string, unknown>>
       tool?: string | null
     }, _ref: unknown) {
       return React.createElement('div', {
@@ -39,6 +41,8 @@ vi.mock('./MarketKlineChart', async () => {
         'data-forming': props.forming === undefined ? '0' : '1',
         'data-indicators': Object.entries(props.indicators ?? {}).filter(([, on]) => on).map(([key]) => key).join(','),
         'data-standard': (props.standardIndicators ?? []).join(','),
+        'data-ma-fast': String(props.favoriteInputs?.MA?.fast ?? ''),
+        'data-rsi-length': String(props.standardInputs?.rsi?.length ?? ''),
         'data-tool': props.tool ?? ''
       })
     })
@@ -195,6 +199,60 @@ describe('行情 K 线页面', () => {
     await act(async () => { rsi!.click() })
     await flush()
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-standard')).toBe('rsi')
+  })
+
+  it('常用预设 MA 有自己的设置项：改快线周期立刻传给图组件，恢复默认回到 5', async () => {
+    mocks.query.mockResolvedValue(availableResult)
+    const host = await mount()
+    const entry = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-entry"]')
+    await act(async () => { entry!.click() })
+    await flush()
+    const gear = document.body.querySelector<HTMLButtonElement>('[data-test="kline-favorite-settings-MA"]')
+    expect(gear).not.toBeNull()
+    await act(async () => { gear!.click() })
+    await flush()
+    expect(document.body.querySelector('[data-test="kline-indicator-settings"]')).not.toBeNull()
+    const fast = document.body.querySelector<HTMLInputElement>('[data-test="kline-setting-fast"]')
+    expect(fast?.value).toBe('5')
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      setter.call(fast, '7')
+      fast!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-fast')).toBe('7')
+    const reset = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent === '恢复默认')
+    expect(reset).not.toBeUndefined()
+    await act(async () => { reset!.click() })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-fast')).toBe('5')
+  })
+
+  it('指标库指标也有自己的设置项：RSI 的 length 可改并传给图组件', async () => {
+    mocks.query.mockResolvedValue(availableResult)
+    const host = await mount()
+    const entry = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-entry"]')
+    await act(async () => { entry!.click() })
+    await flush()
+    const oscillators = document.body.querySelector<HTMLButtonElement>(
+      '[data-test="kline-indicator-category-Oscillators"]'
+    )
+    await act(async () => { oscillators!.click() })
+    await flush()
+    const gear = document.body.querySelector<HTMLButtonElement>('[data-test="kline-library-settings-rsi"]')
+    expect(gear).not.toBeNull()
+    await act(async () => { gear!.click() })
+    await flush()
+    const length = document.body.querySelector<HTMLInputElement>('[data-test="kline-setting-length"]')
+    expect(length?.value).toBe('14')
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      setter.call(length, '7')
+      length!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-rsi-length')).toBe('7')
   })
 
   it('「画图」入口打开工具弹窗，列出 70 种几何工具，选中后工具栏显示当前工具', async () => {

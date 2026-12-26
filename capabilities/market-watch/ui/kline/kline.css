@@ -324,10 +324,13 @@
   cursor: pointer;
 }
 .mi-kline-picker__row:hover { background: var(--surface-soft); }
-.mi-kline-picker__row input { flex: none; margin: 0; accent-color: var(--accent); }
+.mi-kline-picker__row-main { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.mi-kline-picker__row-main input,
+.mi-kline-setting--toggle input { flex: none; margin: 0; accent-color: var(--accent); }
 .mi-kline-picker__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-kline-picker__code { flex: none; color: var(--muted); }
 .mi-kline-picker__empty { margin: 0; padding: 8px; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); }
+.mi-kline-picker__footer { display: flex; justify-content: flex-end; gap: 8px; }
 .mi-kline-drawing-picker__panel-title {
   margin: 0;
   font-size: var(--font-meta);
@@ -366,6 +369,94 @@
 .mi-kline__drawing-option[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-soft); }
 .mi-kline__drawing-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mi-kline__drawing-option:disabled { color: var(--muted); cursor: not-allowed; }
+
+/* ── 单个指标的设置表单（字段来自指标库 inputConfig） ── */
+.mi-kline-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  height: 360px;
+  max-height: 60vh;
+}
+.mi-kline-settings__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mi-kline-settings__heading { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.mi-kline-settings__title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-section);
+  line-height: var(--line-section);
+  font-weight: 600;
+  color: var(--text);
+}
+.mi-kline-settings__subtitle { flex: none; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); }
+.mi-kline-settings__empty { margin: 0; padding: 8px; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); }
+.mi-kline-settings__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.mi-kline-settings__field-wrap { display: flex; flex-direction: column; gap: 4px; }
+.mi-kline-settings__group {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+.mi-kline-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+}
+.mi-kline-setting__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mi-kline-setting__input {
+  flex: 0 0 130px;
+  width: 130px;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+.mi-kline-setting__color {
+  flex: none;
+  width: 36px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+}
+.mi-kline-setting__input:focus-visible,
+.mi-kline-setting__color:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mi-kline-setting--toggle { justify-content: flex-start; gap: 8px; cursor: pointer; }
 
 @media (max-width: 1100px) {
   .mi-kline__group-label { display: none; }

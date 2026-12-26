@@ -154,7 +154,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       }
       try {
         renderer.render(computation.entry, computation.result, [...computation.bars], {
-          inputs: computation.entry.defaultInputs,
+          inputs: { ...computation.inputs },
           reuseSeries: true,
           lastValueVisible: true,
           titleVisible: true,
