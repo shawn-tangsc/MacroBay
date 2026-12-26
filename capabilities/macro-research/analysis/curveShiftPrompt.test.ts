@@ -53,6 +53,7 @@ describe('辰龙宏观解读五问（ust-rates 档）', () => {
     expect(byId.conclusion!.zh).toContain('偏多、偏空、震荡还是暂不判断')
     expect(byId.conclusion!.zh).toContain('不超过 50 字')
     expect(byId.conclusion!.zh).toContain('没把握就写暂不判断')
+    expect(byId.conclusion!.zh).toContain('不写缺口')
     expect(byId.why!.zh).toContain('数据意外')
     expect(byId.why!.zh).toContain('政策重定价')
     expect(byId.pricing!.zh).toContain('期望水平')
