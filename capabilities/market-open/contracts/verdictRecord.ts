@@ -179,7 +179,8 @@ export type ChangeSinceLast =
 export type InstrumentVerdict = Readonly<{
   instrument: VerdictInstrument
   priceBasis: PriceBasis
-  startPrice: number
+  /** 起点价：核心价读不到（price-unavailable no-call）时**省略该字段**，不补 0；有价时必填。 */
+  startPrice?: number
   sigma20d: Sigma20d
   neutralReturnBand: Readonly<{ upper: number; lower: number }> | null
   keyLevels: Readonly<{ above: KeyLevel | null; below: KeyLevel | null }>

@@ -385,8 +385,8 @@ export function deriveDailyStrategyRevision(input: Readonly<{
       opposeDomains: balance.oppose
     })
     const sigma20d: Sigma20d = sigma
-    // 核心价缺失（price-unavailable）：按 Chief 2026-12-26 口径省略 `startPrice` 字段（不补 0），
-    // 记录其余字段照出、该只三周期 no-call；契约类型暂仍写 number，读侧 format 遇 undefined 显示「—」。
+    // 核心价缺失（price-unavailable）：省略 `startPrice` 字段（不补 0），记录其余字段照出、该只三周期 no-call；
+    // 契约 `InstrumentVerdict.startPrice` 为可选，读侧/页面须按缺失处理。
     return {
       instrument,
       priceBasis: priceBasisOf(instrument),
@@ -405,7 +405,7 @@ export function deriveDailyStrategyRevision(input: Readonly<{
         text: condition.text, toDirection: condition.toDirection, readingRefs: condition.readingRefs
       })),
       changeSinceLast: changeSinceLastOf(call, facts, subject)
-    } as InstrumentVerdict
+    }
   })
   const revision: RecordRevision = {
     recordId,

@@ -16,7 +16,8 @@ export type ResolvedConditionForSentence = Readonly<{
 export type ConditionLevelsForSentence = Readonly<{
   above: Readonly<{ price: number }> | null
   below: Readonly<{ price: number }> | null
-  startPrice: number
+  /** 缺核心价的 no-call 标的没有起点价；无价格条件时不会被用到。 */
+  startPrice?: number
 }>
 
 function formatPrice(value: number, language: ConditionSentenceLanguage): string {
@@ -32,7 +33,7 @@ function priceOf(resolved: ResolvedConditionForSentence, levels: ConditionLevels
   if (resolved.condition.kind !== 'price') return null
   if (typeof resolved.resolvedLevel === 'number' && Number.isFinite(resolved.resolvedLevel)) return resolved.resolvedLevel
   const ref = resolved.condition.levelRef
-  if (ref === 'start-price') return levels.startPrice
+  if (ref === 'start-price') return levels.startPrice ?? null
   if (ref === '24h-high' || ref === '7d-high' || ref === 'prior-high') return levels.above?.price ?? null
   if (ref === '24h-low' || ref === '7d-low' || ref === 'prior-low') return levels.below?.price ?? null
   return null

@@ -179,12 +179,12 @@ function isActiveRevision(revision: RecordRevision, nowMs: number): boolean {
 function levelsOf(instrument: InstrumentVerdict): Readonly<{
   above: Readonly<{ price: number }> | null
   below: Readonly<{ price: number }> | null
-  startPrice: number
+  startPrice?: number
 }> {
   return {
     above: instrument.keyLevels.above === null ? null : { price: instrument.keyLevels.above.price },
     below: instrument.keyLevels.below === null ? null : { price: instrument.keyLevels.below.price },
-    startPrice: instrument.startPrice
+    ...(instrument.startPrice === undefined ? {} : { startPrice: instrument.startPrice })
   }
 }
 
