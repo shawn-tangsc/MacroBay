@@ -128,7 +128,8 @@ const fixture = () => {
       },
       chief: { keep: ['skill'], deny: ['request_secret'] },
       'channel-bot': { keep: ['skill'], deny: ['request_secret'] },
-      'group-relay': { keep: ['group_relay'], deny: ['skill', 'request_secret'] }
+      'group-relay': { keep: ['group_relay'], deny: ['skill', 'request_secret'] },
+      'zodiac-rooster': { keep: ['skill', 'schedule_list'], deny: ['request_secret'] }
     }
   }))
   return { dir, dshHome, policyFile, appLogFile }
@@ -243,6 +244,31 @@ describe('剪固定前缀插件：真实 DSH 语义（host 过滤 + restrict + g
     expect('tools' in filtered).toBe(false)
     const unmapped = makeAgent('s-selfcheck', tools)
     expect(await fire('system-prompt/assemble', undefined, { agent: unmapped }, async () => assembly)).toBe(assembly)
+  })
+
+  it('system-prompt/assemble 保留共享 guidance 段 tool:schedule（keep 含 schedule_* 时），无 schedule_* 才删', async () => {
+    const f = fixture()
+    const plugin = await loadPlugin()
+    const tools = makeTools()
+    const { ctx, fire } = makeCtx({ tools, agents: [] })
+    plugin.apply(ctx, configOf(f))
+    const rooster = makeAgent('s-rooster-now', tools, { preset: 'macrobay-scope-zodiac-rooster' })
+    await fire('agent/created', { agent: rooster })
+    const assembly = {
+      sections: [
+        { name: 'tool:schedule' },
+        { name: 'tool:subagent' },
+        { name: 'tool:unrelated' },
+        { name: 'persona' }
+      ]
+    }
+    const filtered = await fire('system-prompt/assemble', undefined, { agent: rooster }, async () => assembly) as typeof assembly
+    expect(filtered.sections.map((section) => section.name)).toEqual(['tool:schedule', 'persona'])
+    // 蛇的 keep 没有 schedule_*，共享段仍应删。
+    const snake = makeAgent('s-snake-now', tools, { preset: 'macrobay-scope-zodiac-snake' })
+    await fire('agent/created', { agent: snake })
+    const snakeFiltered = await fire('system-prompt/assemble', undefined, { agent: snake }, async () => ({ sections: [{ name: 'tool:schedule' }, { name: 'persona' }] })) as { sections: Array<{ name: string }> }
+    expect(snakeFiltered.sections.map((section) => section.name)).toEqual(['persona'])
   })
 
   it('无 header 时回退 state 映射：segments/群会话/房间 relay/任务会话命中；未映射不碰', async () => {

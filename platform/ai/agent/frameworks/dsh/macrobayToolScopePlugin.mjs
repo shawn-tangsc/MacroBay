@@ -319,7 +319,16 @@ export function apply(ctx, config = {}) {
       const filtered = result.sections.filter((section) => {
         const sectionName = section?.name
         if (typeof sectionName !== 'string' || !sectionName.startsWith('tool:')) return true
-        return entry.keep.has(sectionName.slice(5))
+        const suffix = sectionName.slice(5)
+        if (suffix.length === 0) return true
+        if (entry.keep.has(suffix)) return true
+        // 共享 guidance 段：如 tool:schedule 由四把 schedule_* 共用（dsh-tool-schedule/src/index.ts），
+        // 只要 keep 里有以 `${suffix}_` 开头的工具就保留该段。
+        const prefix = `${suffix}_`
+        for (const name of entry.keep) {
+          if (typeof name === 'string' && name.startsWith(prefix)) return true
+        }
+        return false
       })
       return filtered.length === result.sections.length ? result : { ...result, sections: filtered }
     })
