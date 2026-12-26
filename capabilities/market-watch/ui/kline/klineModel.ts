@@ -1,6 +1,7 @@
 import {
   MARKET_KLINE_INTERVAL_MS,
   MARKET_KLINE_RETENTION_DAYS,
+  USER_DRAWING_KINDS,
   type KlineQueryInput,
   type KlineQueryResult as BackendKlineQueryResult,
   type MarketKlineInterval,
@@ -109,43 +110,29 @@ export function formatKlinePrice(value: number, language: KlineLanguage): string
 }
 
 /**
- * 工具栏暴露的画线工具（都有 1–3 个「时间 + 价格」锚点）。
- * 旧数据里的 `horizontal` 别名继续可读，映射到 horizontal-line。
+ * 画线工具（纯点位几何类，锚点数来自 lightweight-charts-drawing 的 OVERLAY_SPECS）。
+ * 旧数据里的 `horizontal` 1 点别名继续可读，映射到 horizontal-line。
+ * 需要文字/图片/表格/自由手绘等额外载荷的工具不在这一层（后端同样不收）。
  */
-export const KLINE_DRAWING_POINT_COUNTS: Readonly<Record<string, number>> = Object.freeze({
-  horizontal: 1,
-  'horizontal-line': 1,
-  'horizontal-ray': 1,
-  'vertical-line': 1,
-  'cross-line': 1,
-  'trend-line': 2,
-  ray: 2,
-  'extended-line': 2,
-  arrow: 2,
-  rectangle: 2,
-  circle: 2,
-  'fib-retracement': 2,
-  'price-range': 2,
-  'date-range': 2,
-  'date-and-price-range': 2,
-  'info-line': 2,
-  'parallel-channel': 3,
-  triangle: 3,
-  pitchfork: 3
-})
+export const KLINE_DRAWING_POINT_COUNTS: Readonly<Record<string, number>> = USER_DRAWING_KINDS
 
-export const KLINE_TOOLBAR_TOOLS = Object.freeze([
-  { kind: 'trend-line', labelKey: 'toolTrend' },
-  { kind: 'ray', labelKey: 'toolRay' },
-  { kind: 'extended-line', labelKey: 'toolExtended' },
-  { kind: 'horizontal-line', labelKey: 'toolHorizontal' },
-  { kind: 'vertical-line', labelKey: 'toolVertical' },
-  { kind: 'cross-line', labelKey: 'toolCross' },
-  { kind: 'rectangle', labelKey: 'toolRectangle' },
-  { kind: 'parallel-channel', labelKey: 'toolChannel' },
-  { kind: 'fib-retracement', labelKey: 'toolFib' },
-  { kind: 'price-range', labelKey: 'toolMeasure' },
-  { kind: 'arrow', labelKey: 'toolArrow' }
+/** 选择面板里的顺序：把最常用的放在前头，其余按几何族排列（不改变后端合法集合）。 */
+export const KLINE_DRAWING_TOOL_ORDER = Object.freeze([
+  'horizontal-line', 'horizontal-ray', 'vertical-line', 'cross-line',
+  'trend-line', 'ray', 'extended-line', 'arrow', 'arrow-marker', 'arrow-mark-up', 'arrow-mark-down',
+  'rectangle', 'circle', 'ellipse', 'triangle', 'rotated-rectangle', 'price-range', 'date-range',
+  'date-and-price-range', 'fib-retracement', 'fib-channel', 'fib-time-zone', 'fib-circles', 'fib-spiral',
+  'fib-speed-resistance-fan', 'fib-speed-resistance-arcs', 'fib-wedge', 'trend-based-fib-time',
+  'trend-based-fib-extension', 'parallel-channel', 'disjoint-channel', 'flat-top-bottom', 'sector', 'curve',
+  'arc', 'double-curve', 'pitchfork', 'schiff-pitchfork', 'modified-schiff-pitchfork', 'inside-pitchfork',
+  'pitchfan', 'trend-angle', 'info-line', 'cyclic-lines', 'sine-line', 'time-cycles',
+  'gann-fan', 'gann-box', 'gann-square', 'gann-square-fixed',
+  'abcd-pattern', 'xabcd-pattern', 'cypher-pattern', 'triangle-pattern', 'head-and-shoulders',
+  'three-drives-pattern', 'elliott-impulse', 'elliott-correction', 'elliott-triangle',
+  'elliott-double-combo', 'elliott-triple-combo',
+  'long-position', 'short-position', 'position-forecast',
+  'anchored-vwap', 'regression-trend', 'anchored-volume-profile', 'fixed-range-volume-profile',
+  'flag-mark', 'price-label'
 ] as const)
 
 export type KlineDrawingKind = string
@@ -162,24 +149,10 @@ export type KlineUserDrawing = Readonly<{
   updatedAtMs: number
 }>
 
-export const DRAWING_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
-  horizontal: 'toolHorizontal',
-  'horizontal-line': 'toolHorizontal',
-  'trend-line': 'toolTrend',
-  ray: 'toolRay',
-  'extended-line': 'toolExtended',
-  'vertical-line': 'toolVertical',
-  'cross-line': 'toolCross',
-  rectangle: 'toolRectangle',
-  'parallel-channel': 'toolChannel',
-  'fib-retracement': 'toolFib',
-  'price-range': 'toolMeasure',
-  arrow: 'toolArrow'
-})
-
 export function drawingKindLabel(kind: string, resolve: (key: string) => string): string {
-  const key = DRAWING_LABEL_KEYS[kind]
-  return key === undefined ? kind : resolve(key)
+  const canonical = kind === 'horizontal' ? 'horizontal-line' : kind
+  const label = resolve(`tool.${canonical}`)
+  return label === '' ? canonical : label
 }
 
 /** 画线插件的一根 Drawing（只取本页暴露的工具；别的工具若被塞进 JSON 不回存）。 */
@@ -192,8 +165,7 @@ export type KlinePluginDrawing = Readonly<{
 /** 本地 kind → 插件 kind（旧 horizontal 别名映射到 horizontal-line；新工具原样）。 */
 export function pluginKindOf(kind: KlineDrawingKind): string | undefined {
   if (kind === 'horizontal') return 'horizontal-line'
-  return kind in KLINE_DRAWING_POINT_COUNTS && kind !== 'horizontal-line' ? kind
-    : kind === 'horizontal-line' ? 'horizontal-line' : undefined
+  return kind in KLINE_DRAWING_POINT_COUNTS ? kind : undefined
 }
 
 export function userKindOf(pluginKind: string): KlineDrawingKind | undefined {

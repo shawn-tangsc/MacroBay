@@ -1,52 +1,31 @@
-import { ArrowRight, ArrowUpRight, Crosshair, GitBranch, Layers, Minus, MousePointer2, MoveUpRight, MoveVertical, RefreshCw, Ruler, Square, Trash2, TrendingUp } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { LineChart, Pencil, RefreshCw } from 'lucide-react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 
 import { MARKET_KLINE_INTERVALS, type MarketKlineInterval, type MarketKlineSymbol } from '../../kline/klineContracts'
 import { useMarketKlineTextKey } from '../../i18n/klineText'
-import {
-  KLINE_INDICATORS,
-  KLINE_TOOLBAR_TOOLS,
-  type KlineIndicatorId,
-  type KlineIndicatorState
-} from './klineModel'
-
-const TOOL_ICONS: Readonly<Record<string, LucideIcon>> = Object.freeze({
-  'trend-line': TrendingUp,
-  ray: MoveUpRight,
-  'extended-line': ArrowRight,
-  'horizontal-line': Minus,
-  'vertical-line': MoveVertical,
-  'cross-line': Crosshair,
-  rectangle: Square,
-  'parallel-channel': Layers,
-  'fib-retracement': GitBranch,
-  'price-range': Ruler,
-  arrow: ArrowUpRight
-})
+import { drawingKindLabel, type KlineIndicatorState } from './klineModel'
 
 export type KlineToolbarProps = Readonly<{
   symbol: MarketKlineSymbol
   interval: MarketKlineInterval
   indicators: KlineIndicatorState
+  standardIndicatorCount: number
   tool: string | null
-  selectionCount: number
   chartReady: boolean
   loading: boolean
   onSymbol: (symbol: MarketKlineSymbol) => void
   onInterval: (interval: MarketKlineInterval) => void
-  onToggleIndicator: (id: KlineIndicatorId) => void
-  onTool: (tool: string | null) => void
-  onDeleteSelected: () => void
+  onOpenIndicators: () => void
+  onOpenDrawings: () => void
   onRefresh: () => void
 }>
 
-/** 常规行情软件式的顶部工具栏：品种、周期、指标、画线工具、刷新，全在一行里换行排布。 */
+/** 顶部工具栏：品种、周期、指标入口、画图入口、刷新；指标与画线工具各自收进弹窗，不在栏上铺开。 */
 export function KlineToolbar(props: KlineToolbarProps): ReactElement {
   const resolve = useMarketKlineTextKey()
-  const toolDisabled = !props.chartReady
+  const indicatorCount = Object.values(props.indicators).filter(Boolean).length + props.standardIndicatorCount
   return (
     <div className="mi-kline__toolbar" role="toolbar" aria-label={resolve('toolbarAria')}>
       <select
@@ -73,59 +52,35 @@ export function KlineToolbar(props: KlineToolbarProps): ReactElement {
         ))}
       </div>
 
-      <div className="mi-kline__group mi-kline__indicator-group" role="group" aria-label={resolve('indicatorsLabel')}>
-        <span className="mi-kline__group-label">{resolve('indicatorsLabel')}</span>
-        {KLINE_INDICATORS.map(indicator => (
-          <button
-            key={indicator.id}
-            type="button"
-            className="mi-kline__indicator-toggle"
-            data-test={`kline-indicator-${indicator.id}`}
-            aria-pressed={props.indicators[indicator.id]}
-            onClick={() => props.onToggleIndicator(indicator.id)}
-          >
-            {resolve(indicator.labelKey)}
-          </button>
-        ))}
-      </div>
+      <button
+        type="button"
+        className="mi-kline__entry"
+        data-test="kline-indicator-entry"
+        aria-haspopup="dialog"
+        aria-label={resolve('indicatorEntryAria', { count: indicatorCount })}
+        disabled={!props.chartReady}
+        onClick={props.onOpenIndicators}
+      >
+        <LineChart size={14} aria-hidden="true" />
+        <span>{resolve('indicatorsLabel')}</span>
+        {indicatorCount > 0 ? <span className="mi-kline__entry-count">{indicatorCount}</span> : null}
+      </button>
 
-      <div className="mi-kline__group mi-kline__drawing-group" role="group" aria-label={resolve('toolGroupAria')}>
-        <span className="mi-kline__group-label">{resolve('toolsLabel')}</span>
-        <IconButton
-          icon={MousePointer2}
-          size="md"
-          ariaLabelKey="kline.cursorAria"
-          resolveText={resolve}
-          pressed={props.tool === null}
-          disabled={toolDisabled}
-          onSelect={() => props.onTool(null)}
-          {...(toolDisabled ? {} : { tooltipKey: 'kline.toolCursor' })}
-        />
-        {KLINE_TOOLBAR_TOOLS.map(tool => {
-          const labelKey = `kline.${tool.labelKey}`
-          return (
-            <IconButton
-              key={tool.kind}
-              icon={TOOL_ICONS[tool.kind] ?? Ruler}
-              size="md"
-              ariaLabelKey={labelKey}
-              resolveText={resolve}
-              pressed={props.tool === tool.kind}
-              disabled={toolDisabled}
-              onSelect={() => props.onTool(tool.kind)}
-              {...(toolDisabled ? {} : { tooltipKey: labelKey })}
-            />
-          )
-        })}
-        <IconButton
-          icon={Trash2}
-          size="md"
-          ariaLabelKey="kline.drawingsDeleteSelected"
-          resolveText={resolve}
-          disabled={toolDisabled || props.selectionCount === 0}
-          onSelect={props.onDeleteSelected}
-        />
-      </div>
+      <button
+        type="button"
+        className="mi-kline__entry"
+        data-test="kline-drawing-entry"
+        aria-haspopup="dialog"
+        aria-label={resolve('drawingEntryAria')}
+        disabled={!props.chartReady}
+        onClick={props.onOpenDrawings}
+      >
+        <Pencil size={14} aria-hidden="true" />
+        <span>{resolve('drawingEntry')}</span>
+        {props.tool === null ? null : (
+          <span className="mi-kline__entry-active">{drawingKindLabel(props.tool, resolve)}</span>
+        )}
+      </button>
 
       <div className="mi-kline__toolbar-spacer" />
       <IconButton

@@ -2,12 +2,16 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import type { IChartApi, Logical, LogicalRange } from 'lightweight-charts'
 import type { DrawingManager } from 'lightweight-charts-drawing'
 
+import { InlineNotice } from '@platform/ui/components/inline-notice'
+
 import type { MarketKlineInterval, MarketKlineSymbol } from '../../kline/klineContracts'
 import { useMarketKlineTextKey } from '../../i18n/klineText'
 import { IndicatorPane } from './KlineIndicatorPane'
 import { PricePane } from './KlinePricePane'
 import { VolumePane } from './KlineVolumePane'
+import { LibraryIndicatorPane } from './LibraryIndicatorPane'
 import { computeKlineIndicators } from './klineIndicators'
+import { computeLibraryIndicators } from './klineLibraryIndicators'
 import {
   KLINE_INDICATORS,
   chartBarsOf,
@@ -21,6 +25,8 @@ import {
 
 export type MarketKlineChartHandle = Readonly<{ deleteSelected: () => void }>
 
+const NO_STANDARD_INDICATORS: readonly string[] = Object.freeze([])
+
 type Props = Readonly<{
   bars: readonly KlineBarValues[]
   forming?: KlineFormingBar
@@ -29,6 +35,7 @@ type Props = Readonly<{
   language: KlineLanguage
   timeZone: string
   indicators: KlineIndicatorState
+  standardIndicators?: readonly string[]
   drawings: readonly KlineUserDrawing[]
   tool: string | null
   onToolChange: (tool: string | null) => void
@@ -53,6 +60,11 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
     () => computeKlineIndicators(props.bars, props.indicators),
     [props.bars, props.indicators]
   )
+  const standardIndicators = props.standardIndicators ?? NO_STANDARD_INDICATORS
+  const libraryComputations = useMemo(
+    () => computeLibraryIndicators(props.bars, standardIndicators, props.symbol, props.interval),
+    [props.bars, standardIndicators, props.symbol, props.interval]
+  )
   const mainLines = useMemo(
     () => KLINE_INDICATORS
       .filter(indicator => indicator.pane === 'main' && props.indicators[indicator.id])
@@ -63,6 +75,16 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
     () => KLINE_INDICATORS.filter(indicator => indicator.pane === 'sub' && props.indicators[indicator.id]),
     [props.indicators]
   )
+  const libraryOverlays = useMemo(
+    () => libraryComputations.filter(item => item.entry.overlay),
+    [libraryComputations]
+  )
+  const librarySubIndicators = useMemo(
+    () => libraryComputations.filter(item => !item.entry.overlay),
+    [libraryComputations]
+  )
+  const renderableLibrarySubs = librarySubIndicators.filter(item => item.failure === undefined)
+  const failedOverlays = libraryOverlays.filter(item => item.failure !== undefined)
   const visibleBars = visibleBarsForWidth(width)
   barCountRef.current = chartBars.length
 
@@ -138,6 +160,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
       <PricePane
         chartBars={chartBars}
         mainLines={mainLines}
+        libraryIndicators={libraryOverlays}
         symbol={props.symbol}
         interval={props.interval}
         language={props.language}
@@ -157,7 +180,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
         chartBars={chartBars}
         language={props.language}
         timeZone={props.timeZone}
-        showTimeAxis={subIndicators.length === 0}
+        showTimeAxis={subIndicators.length === 0 && renderableLibrarySubs.length === 0}
         registerChart={registerChart}
         unregisterChart={unregisterChart}
         resolveText={resolveText}
@@ -174,13 +197,37 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
             chartBars={chartBars}
             language={props.language}
             timeZone={props.timeZone}
-            showTimeAxis={index === subIndicators.length - 1}
+            showTimeAxis={index === subIndicators.length - 1 && renderableLibrarySubs.length === 0}
             registerChart={registerChart}
             unregisterChart={unregisterChart}
             resolveText={resolveText}
           />
         )
       })}
+      {librarySubIndicators.map(computation => (
+        <LibraryIndicatorPane
+          key={computation.id}
+          computation={computation}
+          showTimeAxis={computation.failure === undefined
+            && renderableLibrarySubs.indexOf(computation) === renderableLibrarySubs.length - 1}
+          registerChart={registerChart}
+          unregisterChart={unregisterChart}
+          resolveText={resolveText}
+        />
+      ))}
+      {failedOverlays.map(computation => (
+        <section key={computation.id} className="mi-kline__card mi-kline__card--indicator">
+          <header className="mi-kline__card-head">
+            <div className="mi-kline__card-title">{computation.entry.shortName || computation.entry.name}</div>
+            <span className="mi-kline__card-sub">{computation.entry.name}</span>
+          </header>
+          <div className="mi-kline__library-error">
+            <InlineNotice tone="danger" wrap>
+              {resolveText('libraryIndicatorFailed', { reason: computation.failure ?? '' })}
+            </InlineNotice>
+          </div>
+        </section>
+      ))}
     </div>
   )
 })

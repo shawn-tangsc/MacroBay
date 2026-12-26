@@ -9,6 +9,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel'
 
 const chartCalls = vi.hoisted(() => ({ charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }> }))
+const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
 vi.mock('lightweight-charts', () => {
   const CandlestickSeries = { kind: 'candlestick' }
@@ -59,6 +60,15 @@ vi.mock('lightweight-charts-drawing', () => ({
   setNumberFormat: () => undefined
 }))
 
+vi.mock('lightweight-charts-indicators/render', () => ({
+  IndicatorRenderer: class {
+    render(entry: { id: string; overlay: boolean }, _result: unknown, _bars: unknown, options?: unknown) {
+      libraryRenderCalls.items.push({ entryId: entry.id, overlay: entry.overlay, options })
+    }
+    clear() { return undefined }
+  }
+}))
+
 vi.mock('./klineChartTheme', () => ({
   readKlineChartPalette: () => ({
     surface: 'surface', text: 'text', muted: 'muted', grid: 'grid', up: 'up', down: 'down',
@@ -86,9 +96,10 @@ afterEach(async () => {
   }
   document.body.replaceChildren()
   chartCalls.charts.length = 0
+  libraryRenderCalls.items.length = 0
 })
 
-async function mount(indicators: KlineIndicatorState): Promise<void> {
+async function mount(indicators: KlineIndicatorState, standardIndicators: readonly string[] = []): Promise<void> {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -100,7 +111,7 @@ async function mount(indicators: KlineIndicatorState): Promise<void> {
         timeZone: 'UTC',
         children: createElement(MarketKlineChart, {
           bars, symbol: 'BTCUSDT', interval: '5m', language: 'zh-CN', timeZone: 'UTC',
-          indicators, drawings: [], tool: null,
+          indicators, standardIndicators, drawings: [], tool: null,
           onToolChange: () => undefined, onDrawingsChange: () => undefined
         })
       })
@@ -128,5 +139,21 @@ describe('K 线图表组件接线', () => {
     expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
     expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(7) // MA5/10 + BOLL 3 + MACD 2
     expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(2) // 成交量 + MACD 柱
+  })
+
+  it('库指标：叠加型画在价格图上，副图型占一张独立卡', async () => {
+    await mount(KLINE_DEFAULT_INDICATORS, ['supertrend', 'rsi'])
+    expect(chartCalls.charts).toHaveLength(3) // 价格 + 成交量 + RSI 副图
+    expect(libraryRenderCalls.items.map(item => item.entryId).sort()).toEqual(['rsi', 'supertrend'])
+    const supertrend = libraryRenderCalls.items.find(item => item.entryId === 'supertrend')
+    expect(supertrend?.overlay).toBe(true)
+  })
+
+  it('库指标算不出来只占一张提示卡，不拖垮主图与其它指标', async () => {
+    await mount(KLINE_DEFAULT_INDICATORS, ['correlation-coefficient', 'rsi'])
+    expect(chartCalls.charts).toHaveLength(3)
+    const host = document.body
+    expect(host.textContent).toContain('这个指标算不出来')
+    expect(libraryRenderCalls.items.map(item => item.entryId)).toContain('rsi')
   })
 })

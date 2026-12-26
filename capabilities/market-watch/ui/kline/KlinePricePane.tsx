@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { CandlestickSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { IndicatorRenderer } from 'lightweight-charts-indicators/render'
 import { DrawingManager, setNumberFormat, type DrawingKind } from 'lightweight-charts-drawing'
 
 import { StatusPill } from '@platform/ui/components/status-pill'
@@ -27,10 +28,12 @@ import {
   type KlineUserDrawing
 } from './klineModel'
 import type { KlineIndicatorLine } from './klineIndicators'
+import type { KlineLibraryComputation } from './klineLibraryIndicators'
 
 type PricePaneProps = Readonly<{
   chartBars: readonly KlineChartBar[]
   mainLines: readonly KlineIndicatorLine[]
+  libraryIndicators: readonly KlineLibraryComputation[]
   symbol: MarketKlineSymbol
   interval: MarketKlineInterval
   language: KlineLanguage
@@ -52,6 +55,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
   const chartRef = useRef<IChartApi | undefined>(undefined)
   const candleRef = useRef<ISeriesApi<'Candlestick'> | undefined>(undefined)
   const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
+  const libraryRendererRef = useRef(new Map<string, IndicatorRenderer>())
   const suppressRef = useRef(false)
   const lastPluginJsonRef = useRef('[]')
   const drawingsRef = useRef(props.drawings)
@@ -87,6 +91,10 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     chartRef.current = chart
     candleRef.current = candles
     overlayRef.current = new Map()
+    for (const renderer of libraryRendererRef.current.values()) {
+      try { renderer.clear() } catch { /* chart may be gone */ }
+    }
+    libraryRendererRef.current = new Map()
     props.managerRef.current = manager
     lastPluginJsonRef.current = '[]'
     props.registerChart('price', chart)
@@ -112,6 +120,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       chartRef.current = undefined
       candleRef.current = undefined
       overlayRef.current = new Map()
+      libraryRendererRef.current = new Map()
       props.managerRef.current = undefined
     }
   }, [props.symbol, props.interval, props.language, props.timeZone, props.registerChart, props.unregisterChart])
@@ -124,6 +133,38 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       open: bar.open, high: bar.high, low: bar.low, close: bar.close
     })))
   }, [props.chartBars, props.symbol, props.interval, props.language, props.timeZone])
+
+  // 库指标的主图叠加画法也交给库渲染器（先清掉上一轮不在选中集合里的）。
+  useEffect(() => {
+    const chart = chartRef.current
+    const candles = candleRef.current
+    if (chart === undefined || candles === undefined) return
+    const wanted = new Set(props.libraryIndicators.filter(item => item.failure === undefined).map(item => item.id))
+    for (const [id, renderer] of libraryRendererRef.current) {
+      if (wanted.has(id)) continue
+      try { renderer.clear() } catch { /* chart may be gone */ }
+      libraryRendererRef.current.delete(id)
+    }
+    for (const computation of props.libraryIndicators) {
+      if (computation.failure !== undefined || computation.result === undefined) continue
+      let renderer = libraryRendererRef.current.get(computation.id)
+      if (renderer === undefined) {
+        renderer = new IndicatorRenderer(chart, { mainSeries: candles })
+        libraryRendererRef.current.set(computation.id, renderer)
+      }
+      try {
+        renderer.render(computation.entry, computation.result, [...computation.bars], {
+          inputs: computation.entry.defaultInputs,
+          reuseSeries: true,
+          lastValueVisible: true,
+          titleVisible: true,
+          priceLineVisible: false
+        })
+      } catch {
+        // 单个库指标画不出来不拖垮主图和其它指标。
+      }
+    }
+  }, [props.libraryIndicators, props.chartBars.length, props.symbol, props.interval])
 
   useEffect(() => {
     const chart = chartRef.current

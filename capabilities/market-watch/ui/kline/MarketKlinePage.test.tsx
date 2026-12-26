@@ -31,11 +31,15 @@ vi.mock('./MarketKlineChart', async () => {
     MarketKlineChart: React.forwardRef(function MarketKlineChartStub(props: {
       forming?: unknown
       indicators?: Record<string, boolean>
+      standardIndicators?: readonly string[]
+      tool?: string | null
     }, _ref: unknown) {
       return React.createElement('div', {
         'data-test': 'kline-chart-stub',
         'data-forming': props.forming === undefined ? '0' : '1',
-        'data-indicators': Object.entries(props.indicators ?? {}).filter(([, on]) => on).map(([key]) => key).join(',')
+        'data-indicators': Object.entries(props.indicators ?? {}).filter(([, on]) => on).map(([key]) => key).join(','),
+        'data-standard': (props.standardIndicators ?? []).join(','),
+        'data-tool': props.tool ?? ''
       })
     })
   }
@@ -138,7 +142,7 @@ async function mount(): Promise<HTMLElement> {
 }
 
 describe('行情 K 线页面', () => {
-  it('顶部工具栏含品种、周期、指标与画线；有数据时价格/成交量/指标图挂出来', async () => {
+  it('顶部工具栏只有品种、周期、指标入口、画图入口与刷新，不把指标/画线工具铺开', async () => {
     mocks.query.mockResolvedValue(availableResult)
     const host = await mount()
     expect(mocks.query).toHaveBeenCalledWith(expect.objectContaining({
@@ -148,23 +152,59 @@ describe('行情 K 线页面', () => {
     expect(toolbar).not.toBeNull()
     expect(toolbar?.querySelector('select.mi-kline__select')).not.toBeNull()
     expect(toolbar?.querySelectorAll('.mi-kline__interval-option')).toHaveLength(6)
-    for (const id of ['MA', 'EMA', 'BOLL', 'MACD', 'RSI', 'KDJ', 'ATR']) {
-      expect(toolbar?.querySelector(`[data-test="kline-indicator-${id}"]`)).not.toBeNull()
-    }
+    expect(toolbar?.querySelector('[data-test="kline-indicator-entry"]')).not.toBeNull()
+    expect(toolbar?.querySelector('[data-test="kline-drawing-entry"]')).not.toBeNull()
+    expect(toolbar?.querySelectorAll('.mi-kline__indicator-toggle')).toHaveLength(0)
+    expect(toolbar?.querySelectorAll('.mi-kline__drawing-option')).toHaveLength(0)
     expect(host.querySelector('[data-test="kline-chart-stub"]')).not.toBeNull()
     expect(host.querySelector('.mi-kline__card')).toBeNull() // 图组件被 mock，卡片由降级后的 stub 代表
     expect(host.querySelector('.mi-kline__side')).toBeNull()
   })
 
-  it('指标开关在工具栏上：点 BOLL 就打开，图组件收到新的指标状态', async () => {
+  it('「指标」入口打开选择弹窗，勾选 BOLL 就生效，图组件收到新的指标状态', async () => {
     mocks.query.mockResolvedValue(availableResult)
     const host = await mount()
     const chart = host.querySelector('[data-test="kline-chart-stub"]')
     expect(chart?.getAttribute('data-indicators')).toBe('MA')
-    const boll = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-BOLL"]')
+    const entry = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-entry"]')
+    expect(entry).not.toBeNull()
+    await act(async () => { entry!.click() })
+    await flush()
+    expect(document.body.querySelector('[data-test="kline-indicator-picker"]')).not.toBeNull()
+    const boll = document.body.querySelector<HTMLInputElement>('[data-test="kline-favorite-BOLL"]')
     await act(async () => { boll!.click() })
-    expect(boll?.getAttribute('aria-pressed')).toBe('true')
+    await flush()
+    expect(boll?.checked).toBe(true)
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-indicators')).toContain('BOLL')
+  })
+
+  it('「指标」弹窗里可选指标库的标准指标，并传给图组件', async () => {
+    mocks.query.mockResolvedValue(availableResult)
+    const host = await mount()
+    const entry = host.querySelector<HTMLButtonElement>('[data-test="kline-indicator-entry"]')
+    await act(async () => { entry!.click() })
+    await flush()
+    const rsi = document.body.querySelector<HTMLInputElement>('[data-test="kline-library-rsi"]')
+    expect(rsi).not.toBeNull()
+    await act(async () => { rsi!.click() })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-standard')).toBe('rsi')
+  })
+
+  it('「画图」入口打开工具弹窗，列出 70 种几何工具，选中后工具栏显示当前工具', async () => {
+    mocks.query.mockResolvedValue(availableResult)
+    const host = await mount()
+    const entry = host.querySelector<HTMLButtonElement>('[data-test="kline-drawing-entry"]')
+    await act(async () => { entry!.click() })
+    await flush()
+    expect(document.body.querySelector('[data-test="kline-drawing-picker"]')).not.toBeNull()
+    expect(document.body.querySelectorAll('.mi-kline__drawing-option')).toHaveLength(71)
+    const trend = document.body.querySelector<HTMLButtonElement>('[data-test="kline-drawing-option-trend-line"]')
+    expect(trend).not.toBeNull()
+    await act(async () => { trend!.click() })
+    await flush()
+    expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-tool')).toBe('trend-line')
+    expect(host.querySelector('[data-test="kline-drawing-entry"]')?.textContent).toContain('趋势线')
   })
 
   it('刷新能带回实时未收盘最后一根', async () => {

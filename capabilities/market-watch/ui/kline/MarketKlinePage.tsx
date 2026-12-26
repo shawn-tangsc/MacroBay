@@ -12,6 +12,8 @@ import {
   type MarketKlineSymbol
 } from '../../kline/klineContracts'
 import { useMarketKlineTextKey } from '../../i18n/klineText'
+import { KlineDrawingPicker } from './KlineDrawingPicker'
+import { KlineIndicatorPicker, uniqueStandardIndicators } from './KlineIndicatorPicker'
 import { KlineToolbar } from './KlineToolbar'
 import { marketKlineClient } from './klineClient'
 import type { MarketKlineChartHandle } from './MarketKlineChart'
@@ -42,6 +44,9 @@ export function MarketKlinePage(): ReactElement {
   const [symbol, setSymbol] = useState<MarketKlineSymbol>('BTCUSDT')
   const [interval, setInterval] = useState<MarketKlineInterval>('5m')
   const [indicators, setIndicators] = useState<KlineIndicatorState>(KLINE_DEFAULT_INDICATORS)
+  const [standardIndicators, setStandardIndicators] = useState<readonly string[]>([])
+  const [indicatorPickerOpen, setIndicatorPickerOpen] = useState(false)
+  const [drawingPickerOpen, setDrawingPickerOpen] = useState(false)
   const [tick, setTick] = useState(0)
   const [view, setView] = useState<View>({ kind: 'loading' })
   const [drawings, setDrawings] = useState<readonly KlineUserDrawing[]>([])
@@ -118,6 +123,12 @@ export function MarketKlinePage(): ReactElement {
   const toggleIndicator = useCallback((id: KlineIndicatorId) => {
     setIndicators(prev => ({ ...prev, [id]: !prev[id] }))
   }, [])
+  const toggleStandardIndicator = useCallback((id: string) => {
+    setStandardIndicators(prev => {
+      const parsed = uniqueStandardIndicators(prev)
+      return parsed.includes(id) ? parsed.filter(item => item !== id) : [...parsed, id]
+    })
+  }, [])
   const deleteSelected = useCallback(() => chartRef.current?.deleteSelected(), [])
 
   const result = view.kind === 'ready' ? view.result : undefined
@@ -132,16 +143,33 @@ export function MarketKlinePage(): ReactElement {
         symbol={symbol}
         interval={interval}
         indicators={indicators}
+        standardIndicatorCount={standardIndicators.length}
         tool={tool}
-        selectionCount={selectionCount}
         chartReady={chartReady}
         loading={loading}
         onSymbol={setSymbol}
         onInterval={setInterval}
+        onOpenIndicators={() => setIndicatorPickerOpen(true)}
+        onOpenDrawings={() => setDrawingPickerOpen(true)}
+        onRefresh={refresh}
+      />
+
+      <KlineIndicatorPicker
+        open={indicatorPickerOpen}
+        indicators={indicators}
+        standardIndicators={standardIndicators}
         onToggleIndicator={toggleIndicator}
+        onToggleStandard={toggleStandardIndicator}
+        onClose={() => setIndicatorPickerOpen(false)}
+      />
+      <KlineDrawingPicker
+        open={drawingPickerOpen}
+        tool={tool}
+        selectionCount={selectionCount}
+        chartReady={chartReady}
         onTool={setTool}
         onDeleteSelected={deleteSelected}
-        onRefresh={refresh}
+        onClose={() => setDrawingPickerOpen(false)}
       />
 
       {saveFailed ? <InlineNotice tone="danger" wrap>{resolve('drawingsSaveFailed')}</InlineNotice> : null}
@@ -205,6 +233,7 @@ export function MarketKlinePage(): ReactElement {
               language={language}
               timeZone={timeZone}
               indicators={indicators}
+              standardIndicators={standardIndicators}
               drawings={drawings}
               tool={tool}
               onToolChange={setTool}

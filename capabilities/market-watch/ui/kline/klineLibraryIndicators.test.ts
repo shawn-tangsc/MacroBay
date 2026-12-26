@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { OVERLAY_SPECS } from 'lightweight-charts-drawing'
+
+import { USER_DRAWING_KINDS } from '../../kline/klineContracts'
+import { resolveMarketKlineText } from '../../i18n/klineText'
+import {
+  KLINE_DRAWING_POINT_COUNTS,
+  KLINE_DRAWING_TOOL_ORDER
+} from './klineModel'
+import {
+  KLINE_LIBRARY_INDICATORS
+} from './klineLibraryIndicatorCatalog'
+import {
+  KLINE_LIBRARY_CALCULATORS
+} from './klineLibraryIndicators.generated'
+import {
+  computeLibraryIndicators,
+  libraryIndicatorEntry,
+  KLINE_LIBRARY_INDICATOR_COUNT
+} from './klineLibraryIndicators'
+import type { KlineBarValues } from './klineModel'
+
+const NOW = Date.parse('2026-12-26T12:00:00.000Z')
+const bars: readonly KlineBarValues[] = Array.from({ length: 200 }, (_, index) => {
+  const close = 100 + Math.sin(index / 7) * 3 + index * 0.05
+  return {
+    openMs: NOW - (200 - index) * 300_000,
+    closeMs: NOW - (199 - index) * 300_000,
+    open: close - 0.2,
+    high: close + 0.6,
+    low: close - 0.7,
+    close,
+    volume: 10 + index,
+    sourceId: 'binance-futures-klines'
+  }
+})
+
+describe('K 线指标库目录', () => {
+  it('目录收的是 118 个标准指标 + 45 个 K 线形态（不含社区脚本），每个都有计算函数', () => {
+    expect(KLINE_LIBRARY_INDICATOR_COUNT).toBe(163)
+    expect(KLINE_LIBRARY_INDICATORS).toHaveLength(163)
+    expect(new Set(KLINE_LIBRARY_INDICATORS.map(entry => entry.id)).size).toBe(163)
+    expect(KLINE_LIBRARY_INDICATORS.every(entry => entry.group === 'standard' || entry.group === 'candlestick')).toBe(true)
+    for (const entry of KLINE_LIBRARY_INDICATORS) {
+      expect(KLINE_LIBRARY_CALCULATORS[entry.id], entry.id).toBeTypeOf('function')
+      expect(libraryIndicatorEntry(entry.id)?.name).toBe(entry.name)
+    }
+  })
+
+  it('标准指标用库的默认参数能算出结果（SMA / RSI / Supertrend / Ichimoku / Doji）', () => {
+    const computed = computeLibraryIndicators(
+      bars, ['sma', 'rsi', 'supertrend', 'ichimoku', 'doji'], 'BTCUSDT', '5m'
+    )
+    expect(computed).toHaveLength(5)
+    for (const item of computed) {
+      expect(item.failure, item.id).toBeUndefined()
+      expect(item.result, item.id).toBeDefined()
+    }
+  })
+
+  it('单个指标算不出来（要别的品种数据）只返回该指标的失败原因，不影响其它指标', () => {
+    const computed = computeLibraryIndicators(
+      bars, ['correlation-coefficient', 'rsi'], 'BTCUSDT', '5m'
+    )
+    expect(computed).toHaveLength(2)
+    expect(computed[0]?.id).toBe('correlation-coefficient')
+    expect(computed[0]?.failure).toBeTruthy()
+    expect(computed[0]?.result).toBeUndefined()
+    expect(computed[1]?.failure).toBeUndefined()
+    expect(computed[1]?.result).toBeDefined()
+  })
+
+  it('不认识的指标 id 不产生卡片', () => {
+    expect(computeLibraryIndicators(bars, ['not-in-catalog'], 'BTCUSDT', '5m')).toEqual([])
+  })
+})
+
+describe('画线工具目录与后端许可', () => {
+  it('UI 的 70 种几何画线和锚点数与后端 USER_DRAWING_KINDS 完全一致（旧 horizontal 别名除外）', () => {
+    const backendKinds = Object.fromEntries(
+      Object.entries(USER_DRAWING_KINDS).filter(([kind]) => kind !== 'horizontal')
+    )
+    const uiKinds = Object.fromEntries(
+      Object.entries(KLINE_DRAWING_POINT_COUNTS).filter(([kind]) => kind !== 'horizontal')
+    )
+    expect(Object.keys(uiKinds)).toHaveLength(70)
+    expect(uiKinds).toEqual(backendKinds)
+  })
+
+  it('70 种几何工具的锚点数与画线库 OVERLAY_SPECS 逐项一致', () => {
+    const excluded = new Set(['image', 'table', 'font-icon', 'polyline', 'path', 'brush', 'highlighter', 'ghost-feed', 'bar-pattern'])
+    const geometry = Object.values(OVERLAY_SPECS).filter(spec => !spec.textEditable && !excluded.has(spec.kind))
+    expect(geometry).toHaveLength(70)
+    for (const spec of geometry) {
+      expect(KLINE_DRAWING_POINT_COUNTS[spec.kind], spec.kind).toBe(spec.pointCount)
+    }
+  })
+
+  it('工具面板顺序覆盖全部 70 种，每种都有两语名称', () => {
+    expect(KLINE_DRAWING_TOOL_ORDER).toHaveLength(70)
+    expect(new Set(KLINE_DRAWING_TOOL_ORDER).size).toBe(70)
+    expect([...KLINE_DRAWING_TOOL_ORDER].sort()).toEqual(
+      Object.keys(KLINE_DRAWING_POINT_COUNTS).filter(kind => kind !== 'horizontal').sort()
+    )
+    for (const kind of KLINE_DRAWING_TOOL_ORDER) {
+      expect(KLINE_DRAWING_POINT_COUNTS[kind], kind).toBeGreaterThanOrEqual(1)
+      expect(resolveMarketKlineText('zh-CN', `tool.${kind}`), kind).not.toBe('')
+      expect(resolveMarketKlineText('en-US', `tool.${kind}`), kind).not.toBe('')
+    }
+  })
+})

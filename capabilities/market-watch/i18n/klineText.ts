@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
+import { marketKlineDrawingText } from '../ui/kline/klineDrawingText'
+
 /**
  * 行情 K 线图表模块的两语文案（market-watch 名下，经壳语言取）。
  * 所有可见字句、aria 名与原因句都只从这张表出，组件里不写字面量。
@@ -73,6 +75,29 @@ export const marketKlineText = {
     toolbarAria: 'K 线工具栏',
     toolsLabel: '画线',
     indicatorsLabel: '指标',
+    done: '完成',
+    drawingEntry: '画图',
+    drawingEntryAria: '选择画图工具',
+    drawingPickerTitle: '画图工具',
+    drawingDeleteSelectedCount: '删除选中（{count}）',
+    indicatorEntryAria: '选择指标（已选 {count} 个）',
+    indicatorPickerTitle: '选择指标',
+    indicatorSearchPlaceholder: '搜索指标（名称或代码）',
+    indicatorSearchAria: '搜索指标',
+    indicatorCategoryAria: '按分类筛选指标',
+    categoryAll: '全部分类',
+    categoryMovingAverages: '移动平均',
+    categoryVolatility: '波动率',
+    categoryChannels: '通道与带',
+    categoryMomentum: '动量',
+    categoryOscillators: '摆动指标',
+    categoryTrend: '趋势',
+    categoryVolume: '成交量',
+    categoryCandlestick: 'K 线形态',
+    indicatorFavoritesSection: '常用',
+    indicatorLibrarySection: '指标库（{count} 个）',
+    indicatorNoMatch: '没有匹配的指标',
+    libraryIndicatorFailed: '这个指标算不出来：{reason}',
     cardPrice: '价格',
     cardVolume: '成交量',
     indicatorSection: '指标',
@@ -109,7 +134,8 @@ export const marketKlineText = {
     lineD: 'D',
     lineJ: 'J',
     lineAtr: 'ATR{period}',
-    footer: '价格与成交量分卡显示；最后一根未收盘实时更新（不进本地已收盘库）；缺失用 —，断档留白。'
+    footer: '价格与成交量分卡显示；最后一根未收盘实时更新（不进本地已收盘库）；缺失用 —，断档留白。',
+    ...marketKlineDrawingText['zh-CN']
   },
   'en-US': {
     title: 'Market K-line',
@@ -177,6 +203,29 @@ export const marketKlineText = {
     toolbarAria: 'K-line toolbar',
     toolsLabel: 'Draw',
     indicatorsLabel: 'Indicators',
+    done: 'Done',
+    drawingEntry: 'Draw',
+    drawingEntryAria: 'Choose drawing tool',
+    drawingPickerTitle: 'Drawing tools',
+    drawingDeleteSelectedCount: 'Delete selected ({count})',
+    indicatorEntryAria: 'Choose indicators ({count} selected)',
+    indicatorPickerTitle: 'Choose indicators',
+    indicatorSearchPlaceholder: 'Search indicators (name or code)',
+    indicatorSearchAria: 'Search indicators',
+    indicatorCategoryAria: 'Filter indicators by category',
+    categoryAll: 'All categories',
+    categoryMovingAverages: 'Moving averages',
+    categoryVolatility: 'Volatility',
+    categoryChannels: 'Channels & bands',
+    categoryMomentum: 'Momentum',
+    categoryOscillators: 'Oscillators',
+    categoryTrend: 'Trend',
+    categoryVolume: 'Volume',
+    categoryCandlestick: 'Candlestick patterns',
+    indicatorFavoritesSection: 'Favorites',
+    indicatorLibrarySection: 'Indicator library ({count})',
+    indicatorNoMatch: 'No indicator matches',
+    libraryIndicatorFailed: 'This indicator could not be calculated: {reason}',
     cardPrice: 'Price',
     cardVolume: 'Volume',
     indicatorSection: 'Indicators',
@@ -213,7 +262,8 @@ export const marketKlineText = {
     lineD: 'D',
     lineJ: 'J',
     lineAtr: 'ATR{period}',
-    footer: 'Price and volume are separate cards; the last unclosed candle updates live (not saved to the closed-bar store); missing values show —, gaps stay blank.'
+    footer: 'Price and volume are separate cards; the last unclosed candle updates live (not saved to the closed-bar store); missing values show —, gaps stay blank.',
+    ...marketKlineDrawingText['en-US']
   }
 } as const
 
