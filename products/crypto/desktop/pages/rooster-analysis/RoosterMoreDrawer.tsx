@@ -159,11 +159,15 @@ function VersionsSection({ revision, resolveText }: Readonly<{ revision: Rooster
         ))}
       </ul>
       {revision.diff === null ? (
-        revision.versions.length <= 1 ? (
+        revision.version === 1 && revision.versions.length <= 1 ? (
           <div className="rooster-panel__note">{resolveText(`${BASE}.more.versions.onlyOne`)}</div>
+        ) : revision.version === 1 ? (
+          <div className="rooster-panel__note">{resolveText(`${BASE}.more.versions.noPrevious`)}</div>
         ) : (
           <div className="rooster-panel__missing">{resolveText(`${BASE}.more.versions.diffUnavailable`)}</div>
         )
+      ) : 'unavailable' in revision.diff ? (
+        <div className="rooster-panel__missing">{resolveText(`${BASE}.more.versions.diffUnavailable`)}</div>
       ) : (
         <div className="rooster-more__diff">
           <div className="rooster-more__meta">

@@ -9,13 +9,35 @@ import { standingTone } from '../../shared/rooster/roosterTone'
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
 
+function reviewFailureKey(code: string | undefined): string {
+  switch (code) {
+    case 'review-output-missing': return 'reviewOutputMissing'
+    case 'review-enqueue-lost': return 'reviewEnqueueLost'
+    case 'analysis-provider-error':
+    case 'analysis-provider-not-ready':
+    case 'analysis-timeout': return 'modelNoResponse'
+    case 'analysis-empty-answer':
+    case 'analysis-invalid-json':
+    case 'analysis-invalid-output-schema':
+    case 'analysis-missing-evidence': return 'incompleteContent'
+    case 'analysis-not-enabled': return 'notEnabled'
+    case 'analysis-cancelled':
+    case 'analysis-run-interrupted': return 'interrupted'
+    default: return 'unknown'
+  }
+}
+
 function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntradayReviewView; resolveText: ResolveText }>): ReactElement {
   const time = useRoosterTime()
   if (review.status === 'failed') {
     return (
       <div className="rooster-intraday__review rooster-intraday__review--failed">
         <div className="rooster-intraday__trigger">{resolveText(`${BASE}.intraday.triggered`, { time: time.compact(review.triggeredAt) })}</div>
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.intraday.failed`)}</div>
+        <div className="rooster-panel__missing">
+          {resolveText(`${BASE}.intraday.failedReason`, {
+            reason: resolveText(`${BASE}.intraday.failure.${reviewFailureKey(review.failureCode)}`)
+          })}
+        </div>
       </div>
     )
   }
@@ -27,7 +49,7 @@ function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntraday
           <span className="rooster-intraday__anomalies">
             {review.anomalies.map((anomaly, index) => (
               <span key={index} className="rooster-intraday__anomaly">
-                <em>{anomaly.ruleLabel}</em> {anomaly.text}
+                {anomaly}
               </span>
             ))}
           </span>

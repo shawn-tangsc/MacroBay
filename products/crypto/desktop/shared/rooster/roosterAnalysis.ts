@@ -182,7 +182,7 @@ export type RoosterIntradayStandingView = Readonly<{ instrument: RoosterInstrume
 export type RoosterIntradayReviewView = Readonly<{
   reviewId: string
   triggeredAt: string
-  anomalies: readonly Readonly<{ ruleLabel: string; text: string }>[]
+  anomalies: readonly string[]
   happened: string
   implication: string
   standing: readonly RoosterIntradayStandingView[]
@@ -233,7 +233,10 @@ export type RoosterRevisionView = Readonly<{
   intraday: RoosterIntradayView
   reviewSummary: RoosterReviewSummaryView
   missingData: readonly RoosterMissingDataView[]
-  diff: Readonly<{ fromVersion: number; toVersion: number; lines: readonly string[] }> | null
+  diff:
+    | Readonly<{ fromVersion: number; toVersion: number; lines: readonly string[] }>
+    | Readonly<{ unavailable: true; fromVersion: number; toVersion: number }>
+    | null
 }>
 
 export type RoosterRevisionRequest = Readonly<{ recordId: string; version: number }>

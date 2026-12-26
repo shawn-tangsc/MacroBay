@@ -1,7 +1,7 @@
 /**
  * 酉鸡 · 产品读模型：把读口数据映射成页面形状（定调 / 读数 / 图表 / 盘中异动）。
  */
-import { verdictStatusOf } from '@capabilities/market-open/browser'
+import { intradayAnomalyLinesOf, verdictStatusOf } from '@capabilities/market-open/browser'
 import type { RecordRevision } from '@capabilities/market-open/browser'
 
 import type {
@@ -258,7 +258,9 @@ export function mapCharts(
 export function mapIntraday(
   views: readonly IntradayReviewViewShape[] | null,
   count: number,
-  reasonCode: string
+  reasonCode: string,
+  language: RoosterReadLanguage,
+  timeZone: string
 ): RoosterIntradayView {
   if (views === null) return { state: 'unavailable', reasonCode }
   const reviews: RoosterIntradayReviewView[] = []
@@ -268,7 +270,7 @@ export function mapIntraday(
       reviews.push({
         reviewId: review.reviewId,
         triggeredAt: review.triggeredAt,
-        anomalies: review.anomalies.map((anomaly) => ({ ruleLabel: anomaly.ruleId, text: anomaly.triggerKey })),
+        anomalies: intradayAnomalyLinesOf(review.anomalies, language, timeZone),
         happened: '',
         implication: '',
         standing: [],
@@ -284,7 +286,7 @@ export function mapIntraday(
     reviews.push({
       reviewId: review.reviewId,
       triggeredAt: review.triggeredAt,
-      anomalies: review.anomalies.map((anomaly) => ({ ruleLabel: anomaly.ruleId, text: anomaly.triggerKey })),
+      anomalies: intradayAnomalyLinesOf(review.anomalies, language, timeZone),
       happened: output.happened.text,
       implication: output.implication.text,
       standing: output.standing.map((entry) => ({ instrument: entry.instrument, verdict: entry.value })),

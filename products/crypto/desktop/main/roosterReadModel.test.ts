@@ -172,6 +172,140 @@ describe('酉鸡产品读模型', () => {
     expect(view?.canRefresh).toBe(false)
   })
 
+  it('盘中异动：用读者固定句，不露规则编号/触发键；四段正文原样', async () => {
+    const review = {
+      reviewId: 'rev-1', recordId: 'rec-1', version: 1, triggerKey: 'market-open.intraday-review',
+      assetScope: 'btc' as const, analysisRunId: 'run-2', status: 'succeeded' as const,
+      triggeredAt: at, createdAt: at, completedAt: at, dataCutoff: at,
+      anomalies: [{
+        anomalyId: 'a1', ruleId: 'R2', ruleVersion: 'intraday-anomalies.v1', asset: 'btc' as const,
+        triggerKey: 'btc:R2:2026-12-26T00:00:00.000Z', closeAt: at, observedAt: at, observedValue: 93000,
+        threshold: 'level:92400', facts: { close: 93000, level: 92400, side: 'above' }
+      }],
+      output: {
+        schemaVersion: 1 as const,
+        happened: { text: '发生了什么原文', readingRefs: ['f1'] },
+        implication: { text: '意味着什么原文', readingRefs: ['f2'] },
+        standing: [{ instrument: 'btc' as const, value: 'holds' as const }],
+        watchNext: { text: '接下来看什么原文' }
+      }
+    }
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 1, anomalies: review.anomalies, reviews: [review] })
+    }), { recordId: 'rec-1', version: 1 })
+    const first = view?.intraday.state === 'available' ? view.intraday.reviews[0] : undefined
+    expect(first?.status).toBe('succeeded')
+    expect(first?.anomalies[0]).toBe('BTC 1 小时收在 92,400 以上，升破上方价位（收 93,000）')
+    expect(first?.anomalies.join(' ')).not.toContain('R2')
+    expect(first?.anomalies.join(' ')).not.toContain('btc:R2')
+    expect(first?.happened).toBe('发生了什么原文')
+    expect(first?.implication).toBe('意味着什么原文')
+    expect(first?.watchNext).toBe('接下来看什么原文')
+  })
+
+  it('复判失败：保留运行 failureCode 给页面映射，不写已不算数', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({
+        state: 'available', count: 1, anomalies: [],
+        reviews: [{
+          reviewId: 'rev-2', recordId: 'rec-1', version: 1, triggerKey: 'market-open.intraday-review',
+          assetScope: 'btc' as const, analysisRunId: 'run-3', status: 'failed' as const, failureCode: 'analysis-provider-error',
+          triggeredAt: at, createdAt: at, completedAt: at, anomalies: []
+        }]
+      })
+    }), { recordId: 'rec-1', version: 1 })
+    const first = view?.intraday.state === 'available' ? view.intraday.reviews[0] : undefined
+    expect(first?.status).toBe('failed')
+    expect(first?.failureCode).toBe('analysis-provider-error')
+    expect(view?.calls[0]?.status).toBe('pending-review')
+  })
+
+  it('版本差异：列方向/投入/关键位/失效条件/主要理由的变化；首版不编差异', async () => {
+    const base = revision()
+    const currentInstrument = base.instruments[0]!
+    const prior24 = currentInstrument.horizons[0]!
+    const current = revision({
+      version: 2,
+      instruments: [{
+        ...currentInstrument,
+        startPrice: 90500,
+        keyLevels: {
+          above: { price: 93000, basis: '24h-high', observedAt: at },
+          below: { price: 88500, basis: '24h-low', observedAt: at }
+        },
+        confidence: 'medium',
+        confidenceReasons: [{ code: 'support-oppose', supportDomains: 3, opposeDomains: 1 }],
+        horizons: [
+          {
+            ...prior24,
+            direction: 'bullish',
+            allocation: 'less',
+            invalidation: [{
+              condition: { kind: 'price', instrument: 'btc', confirmation: '1h-close', comparator: 'below', levelRef: '24h-low', windowEnd: expires },
+              resolvedLevel: 88500,
+              baseline: null
+            }]
+          },
+          ...currentInstrument.horizons.slice(1)
+        ],
+        why: { text: '新理由', evidenceRefIds: ['f1'] }
+      }]
+    })
+    const port = (recordVersion: number, rev: RecordRevision) => ({
+      queryMarketOpenRecord: async () => ({
+        state: 'available' as const,
+        record: {
+          recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 2,
+          versions: [{ version: 1, publishedAt: at, manualRefresh: false }, { version: 2, publishedAt: at, manualRefresh: true }]
+        }
+      }),
+      queryMarketOpenRevision: async () => ({ state: 'available' as const, revision: rev, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => recordVersion === 2
+        ? { state: 'available' as const, revision: base }
+        : { state: 'none' as const },
+      queryMarketOpenReadings: async () => ({ state: 'missing' as const }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' as const }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available' as const, count: 0, anomalies: [], reviews: [] })
+    })
+    const second = await readRoosterRevision(depsOf(port(2, current)), { recordId: 'rec-1', version: 2 })
+    expect(second?.diff).not.toBeNull()
+    if (second?.diff !== null && second?.diff !== undefined && !('unavailable' in second.diff)) {
+      expect(second.diff.fromVersion).toBe(1)
+      expect(second.diff.toVersion).toBe(2)
+      expect(second.diff.lines.join('\n')).toContain('24 小时 看跌 → 看涨')
+      expect(second.diff.lines.join('\n')).toContain('建议投入 照常 → 少')
+      expect(second.diff.lines.join('\n')).toContain('上方价位 92,400 → 93,000')
+      expect(second.diff.lines.join('\n')).toContain('下方价位 88,900 → 88,500')
+      expect(second.diff.lines.join('\n')).toContain('失效条件')
+      expect(second.diff.lines.join('\n')).toContain('主要理由')
+    }
+    const first = await readRoosterRevision(depsOf(port(1, base)), { recordId: 'rec-1', version: 1 })
+    expect(first?.diff).toBeNull()
+  })
+
+  it('版本差异读不到：上一版读取失败时标 unavailable，不编差异', async () => {
+    const current = revision({ version: 2 })
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 2, versions: [{ version: 1, publishedAt: at, manualRefresh: false }, { version: 2, publishedAt: at, manualRefresh: true }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: current, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'unreadable', reasonCode: 'store-read-failed' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 2 })
+    expect(view?.diff).toEqual({ unavailable: true, fromVersion: 1, toVersion: 2 })
+  })
+
   it('往期行映射：空列表回 empty，行回 available', async () => {
     const empty = await readRoosterRecords(depsOf(recordsPort({ state: 'available', rows: [] })), {})
     expect(empty.state).toBe('empty')

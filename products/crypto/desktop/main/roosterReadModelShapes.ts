@@ -66,6 +66,7 @@ export type AnomalyShape = Readonly<{
   observedAt?: string
   observedValue?: number
   threshold?: string
+  facts?: Readonly<Record<string, unknown>>
 }>
 
 export type IntradayReviewViewShape = IntradayReviewShape & Readonly<{

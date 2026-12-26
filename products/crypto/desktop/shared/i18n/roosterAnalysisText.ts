@@ -150,7 +150,7 @@ export const roosterAnalysisText = {
       versions: {
         title: '版本与差异', rule: '发布后原文不改；新数据另起一版',
         showDiff: '看两版差异', hideDiff: '收起差异',
-        onlyOne: '目前只有第 1 版，没有可对比的版本。', diffUnavailable: '两版差异没读到',
+        onlyOne: '目前只有第 1 版，没有可对比的版本。', noPrevious: '这是第 1 版，没有上一版可对比。', diffUnavailable: '两版差异没读到',
         diff: '第 {to} 版与第 {from} 版的差异', current: '当前查看'
       },
       record: {
@@ -163,6 +163,16 @@ export const roosterAnalysisText = {
     intraday: {
       title: '盘中异动', sub: '触发事实与盘中复判；只作附注，不改今天的判断',
       none: '今天没有触发盘中异动。', notChecked: '还没检查。', failed: '复判没出来', unavailable: '盘中异动没读到',
+      failedReason: '复判没出来 · 原因：{reason}',
+      failure: {
+        reviewOutputMissing: '复判结果没写回来',
+        reviewEnqueueLost: '复判没排上队',
+        modelNoResponse: '模型没回应',
+        incompleteContent: '生成的内容不完整',
+        notEnabled: '盘中复判没开启',
+        interrupted: '复判被打断',
+        unknown: '内部出错'
+      },
       triggered: '触发 {time}', dataCutoff: '数据到 {time}',
       happened: '发生了什么', implication: '意味着什么', standing: '原判断还成立吗', watchNext: '接下来看什么',
       holds: '仍成立', 'not-holds': '不成立', unclear: '看不清', rule: '规则触发'
@@ -345,7 +355,7 @@ export const roosterAnalysisText = {
       versions: {
         title: 'Versions and differences', rule: 'Published text is not edited; new data makes a new version',
         showDiff: 'Show differences', hideDiff: 'Hide differences',
-        onlyOne: 'Only version 1 exists, so there is nothing to compare.', diffUnavailable: 'The difference between the two versions could not be read',
+        onlyOne: 'Only version 1 exists, so there is nothing to compare.', noPrevious: 'This is version 1; there is no earlier version to compare.', diffUnavailable: 'The difference between the two versions could not be read',
         diff: 'Difference between version {to} and version {from}', current: 'Viewing'
       },
       record: {
@@ -358,6 +368,16 @@ export const roosterAnalysisText = {
     intraday: {
       title: 'Intraday moves', sub: 'Trigger facts and intraday re-reads; annotations only, today’s call is not changed',
       none: 'No intraday moves triggered today.', notChecked: 'Not checked yet.', failed: 'Re-read not produced', unavailable: 'Intraday moves could not be read',
+      failedReason: 'Re-read not produced · Reason: {reason}',
+      failure: {
+        reviewOutputMissing: 'the re-read result was not recorded',
+        reviewEnqueueLost: 'the re-read was not queued',
+        modelNoResponse: 'the model did not respond',
+        incompleteContent: 'the generated content was incomplete',
+        notEnabled: 'intraday re-reads are not enabled',
+        interrupted: 'the re-read was interrupted',
+        unknown: 'an internal error occurred'
+      },
       triggered: 'Triggered {time}', dataCutoff: 'Data as of {time}',
       happened: 'What happened', implication: 'What it means', standing: 'Does the original call still stand', watchNext: 'What to watch next',
       holds: 'Still holds', 'not-holds': 'Does not hold', unclear: 'Unclear', rule: 'Rule triggered'

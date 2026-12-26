@@ -16,6 +16,7 @@ import type {
   RoosterTodayView
 } from '../shared/rooster/roosterAnalysis'
 import { mapCalls, mapCharts, mapIntraday, mapReadings } from './roosterReadModelMap'
+import { revisionDiffLinesOf } from './roosterRevisionDiff'
 import {
   localDayKey,
   type MarketOpenReadPortShape,
@@ -137,7 +138,9 @@ export async function readRoosterRevision(
   const intraday = mapIntraday(
     intradayOutcome.state === 'available' ? intradayOutcome.reviews : null,
     intradayOutcome.state === 'available' ? intradayOutcome.count : 0,
-    intradayOutcome.state === 'unreadable' ? intradayOutcome.reasonCode : 'missing-block'
+    intradayOutcome.state === 'unreadable' ? intradayOutcome.reasonCode : 'missing-block',
+    language,
+    deps.timeZone
   )
   const mainline: RoosterMainlineView = revision.transmission === undefined
     ? { state: 'unavailable', links: [], dominantDriver: null, impacts: [], reasonCode: 'no-transmission' }
@@ -156,6 +159,16 @@ export async function readRoosterRevision(
   const isToday = localDayKey(revision.scheduledFor, deps.timeZone) === today
   const slotState = slot.state === 'available' ? slot.slot : null
   const generating = slotState?.state === 'running' || slotState?.state === 'retrying'
+  const previousSameRecord = previousOutcome.state === 'available'
+    && previousOutcome.revision.recordId === revision.recordId
+    && previousOutcome.revision.version === revision.version - 1
+    ? previousOutcome.revision
+    : null
+  const diff = revision.version <= 1
+    ? null
+    : previousSameRecord !== null
+      ? { fromVersion: previousSameRecord.version, toVersion: revision.version, lines: revisionDiffLinesOf(previousSameRecord, revision, language) }
+      : { unavailable: true as const, fromVersion: revision.version - 1, toVersion: revision.version }
   const missingData = [
     ...readings.state === 'available'
       ? readings.domains.filter((domain) => domain.state !== 'available').map((domain) => ({ label: domain.label, state: domain.state as never }))
@@ -185,7 +198,7 @@ export async function readRoosterRevision(
     intraday,
     reviewSummary: { state: 'illustrative' },
     missingData,
-    diff: null
+    diff
   }
 }
 
