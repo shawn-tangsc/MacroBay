@@ -1365,17 +1365,29 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
   const seed = '交接包X'
   const hooked: GroupTaskWorkflow = {
     ...workflow,
+    each: undefined,
+    steps: [
+      { actor: lead, deliverable: '初判：能', minChars: 1 },
+      { actor: second, deliverable: '选观点：第 1 条', minChars: 1 }
+    ],
+    markerStepOf: (data) => data.includes('初判') ? '初判' : data.includes('选观点') ? '选观点' : undefined,
     wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: seed } : undefined)
   }
   const makeWrappedRooms = (mode: 'ok' | 'skipped') => {
     const base = makeRooms({
       replies: () => 0,
       rows: (poll) => {
-        if (poll === 1) return [{ botId: lead.id, name: lead.name, text: '第一棒交付' }]
+        if (poll === 1) {
+          return [
+            // ack（无标记）只作聊天/监看，不填槽、不推进（R2）。
+            { botId: lead.id, name: lead.name, text: '收到，我这一棒负责初判：先读本棒规则和常驻核心。' },
+            { botId: lead.id, name: lead.name, text: '【初判】能' }
+          ]
+        }
         if (poll === 2) {
           return [
             { botId: second.id, name: second.name, text: `@${second.name} ${seed}` },
-            { botId: second.id, name: second.name, text: '第二棒交付' }
+            { botId: second.id, name: second.name, text: '【选观点】第 1 条' }
           ]
         }
         return []
@@ -1421,7 +1433,8 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     // 换段发生在发 seed 之前：最后一次 groupNewPart 出现在 seed post 之前。
     expect(rooms.order.lastIndexOf(`new-part:${second.id}`)).toBeLessThan(rooms.order.length - 1)
     // seed 文本进了房间，但不算任何一棒（注入的同文本行被排除）。
-    expect(result.steps.map((step) => step.data)).toEqual(['第一棒交付', '第二棒交付'])
+    expect(result.steps.map((step) => step.data)).toEqual(['【初判】能', '【选观点】第 1 条'])
+    expect(result.steps.map((step) => step.data).join('\n')).not.toContain('收到，我这一棒负责')
   })
 
   it('groupNewPart skipped（忙）：只记 group-new-part-fallback 日志，照常发 seed，不丢步骤、不重试', async () => {
@@ -1436,26 +1449,28 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     expect(rooms.newParts).toHaveLength(1)
     expect(rooms.posts).toContain(`@${second.name} ${seed}`)
     expect(logs.filter((line) => line.event === 'group-new-part-fallback')).toHaveLength(1)
-    expect(result.steps.map((step) => step.data)).toEqual(['第一棒交付', '第二棒交付'])
+    expect(result.steps.map((step) => step.data)).toEqual(['【初判】能', '【选观点】第 1 条'])
   })
 
   it('下一棒是 lateJoiner（苍鳞/墨鳞）也换段：groupNewPart 收到其宿主 id，不因不在 resolved.members 而跳过', async () => {
     const lateWorkflow: GroupTaskWorkflow = {
       ...workflow,
+      each: undefined,
       members: [lead],
       lateJoiners: [second.name],
       steps: [
-        { actor: lead, deliverable: '一个数据', minChars: 1 },
-        { actor: second, deliverable: '一个数据', minChars: 1 }
+        { actor: lead, deliverable: '初判：能', minChars: 1 },
+        { actor: second, deliverable: '选观点：第 1 条', minChars: 1 }
       ],
+      markerStepOf: (data) => data.includes('初判') ? '初判' : data.includes('选观点') ? '选观点' : undefined,
       wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: '交给晚加入的下一棒' } : undefined)
     }
     const base = makeRooms({
       bots: [lead, second],
       replies: () => 0,
       rows: (poll) => {
-        if (poll === 1) return [{ botId: lead.id, name: lead.name, text: '第一棒交付' }]
-        if (poll === 2) return [{ botId: second.id, name: second.name, text: '第二棒交付' }]
+        if (poll === 1) return [{ botId: lead.id, name: lead.name, text: '【初判】能' }]
+        if (poll === 2) return [{ botId: second.id, name: second.name, text: '【选观点】第 1 条' }]
         return []
       }
     })
@@ -1472,6 +1487,51 @@ describe('R2 按棒新上下文（2026-12-26 §9.38.2：wakeNextStep 钩子）',
     expect(result.ok).toBe(true)
     expect(newParts).toEqual([[second.id]])
     expect(base.posts).toContain(`@${second.name} 交给晚加入的下一棒`)
+  })
+
+  it('R2 只认显式 submit 推进（ack 不推进）；显式 submit 刷新 monitor 进度不误报 stalled', async () => {
+    const submitWorkflow: GroupTaskWorkflow = {
+      ...hooked,
+      stallMs: 700,
+      hardLimitMs: 900,
+      deadlineMs: 200,
+      wakeNextStep: ({ stepIndex }) => (stepIndex === 1 ? { text: '交给下一棒' } : undefined)
+    }
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    let t = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async () => {
+        polls += 1
+        if (polls === 3) {
+          submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        }
+        return { ok: true, value: [{ callId: 'c1', replies: [], speaking: [] }] }
+      }
+    }
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow: submitWorkflow,
+      ledger: { ...ledger, settled: () => ({ settled: false, reason: '还没交齐' }) },
+      deps: {
+        rooms: client,
+        onWorkKey: (key) => { workKey = key },
+        record: (_run, revision) => { revisions.push(revision) },
+        now: () => t,
+        sleep: async (ms) => { t += ms },
+        pollMs: 100
+      }
+    })
+    expect(result.ok).toBe(false)
+    // 显式 submit 推进：step0 落槽、cursor 推进到 step1，并给下一棒发了 seed。
+    expect(result.steps.map((step) => step.data)).toEqual(['能'])
+    expect(base.posts.some((text) => text.includes(`@${second.name} 交给下一棒`))).toBe(true)
+    // submit 刷新了 monitor 的最新进展：直到兜底收口都没有被误判 stalled。
+    const monitorStates = revisions.map((revision) => revision.monitor?.state).filter((state) => state !== undefined)
+    expect(monitorStates.length).toBeGreaterThan(0)
+    expect(monitorStates).not.toContain('stalled')
   })
 })
 

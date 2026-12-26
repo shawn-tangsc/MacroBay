@@ -178,7 +178,9 @@ export function noteGroupDelivery(
   const hash = contentHashOf(step.step.data.trim())
   const delivery = order!.deliveries.get(step.step.name)
   const last = delivery?.history.at(-1)
-  if (last !== undefined && last.contentHash === hash && last.via === 'group') {
+  // 同内容已有 submit（R2：交付只走 submit_delivery，群里可能还发一条同文回声）或连续同文群消息：
+  // 不追加第二笔历史，`subs` 才是真交付次数。
+  if (last !== undefined && last.contentHash === hash) {
     return Object.freeze({ ...step.step, submissions: Object.freeze([...delivery!.history]) })
   }
   const entry: GroupTaskStepSubmission = Object.freeze({

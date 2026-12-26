@@ -418,7 +418,6 @@ export async function runGroupTask(input: Readonly<{
     await wakeAt(cursor)
   }
 
-  // 中间版本：开跑/群建好/谁交了/谁正在写/还没结算都走这一口，同一行原地演进。
   const noteRunning = (detail: string): void => {
     lastSummary = detail
     const snapshot = snapshotOf(detail)
@@ -486,6 +485,7 @@ export async function runGroupTask(input: Readonly<{
       })
       cursor = patch.cursor
       const submitted = patch.applied
+      if (submitted > 0) progressAtMs = now()
       await maybeWake()
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
       if (speakingNow.length > 0) {
@@ -535,6 +535,7 @@ export async function runGroupTask(input: Readonly<{
         const marked = workflow.markerStepOf?.(textOf(row))
         const markedIndex = marked === undefined ? -1 : actors.specs.findIndex((spec) => stepNameOf(spec).startsWith(marked))
         const byOrder = markedIndex < 0
+        if (workflow.wakeNextStep !== undefined && byOrder) continue
         const target = byOrder ? stepIndexFor(actors.specs, cursor, speaker, assigned) : markedIndex
         if (target < 0) continue
         if (!byOrder) {
@@ -568,7 +569,6 @@ export async function runGroupTask(input: Readonly<{
       }
       if (fresh > 0 || submitted > 0) {
         progressed = true
-        // 业务真的上报了东西（有人交付 / 显式提交）：这才是「进展」，群聊刷屏不算。
         progressAtMs = observedAt
         // 提前结束（第 ① 步驳回）：业务判到此为止就立刻收口，不再等后面的步。
         if (cursor < specs.length) {
