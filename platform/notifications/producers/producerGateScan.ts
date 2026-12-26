@@ -254,8 +254,12 @@ function lookup(index: Map<string, string[]>, name: string): string | undefined 
 function findSubmitCalls(code: string): { start: number; argument: string }[] {
   const calls: { start: number; argument: string }[] = []
   // 允许链式写法（`deps\n  .submit({...})`）：前面那截可以有任意多个点，包括一个光秃秃的点。
-  // 名字以 submit 开头的都算（`submit(...)`、`deps.submit(...)`、`submitEvent(...)`）。
-  const pattern = /(^|[^\w$])(?:[\w$.]*\.)?submit\w*\s*\(/gu
+  // 通知提交点只认 `submit(...)` / `obj.submit(...)`（含 `deps.submit(...)`）与运行时内部的 `submitEvent(...)`。
+  // 其它以 submit 开头的函数是别的写口（例如 we-media 候选写口 `submitInternalCandidate`、
+  // 群任务投递 `submitGroupTaskDelivery`），参数里没有 eventTypeId；把它们当提交点会产生
+  // 「无法判定」的假阳性，不能靠扩未证清单消掉。若将来有通知生产者改走别的函数名，
+  // 门禁会以「没有提交点」报红（fail-closed），不会静默通过。
+  const pattern = /(^|[^\w$])(?:[\w$.]*\.)?(?:submit|submitEvent)\s*\(/gu
   let match: RegExpExecArray | null
   while ((match = pattern.exec(code)) !== null) {
     const openIndex = code.indexOf('(', match.index + match[0].length - 1)

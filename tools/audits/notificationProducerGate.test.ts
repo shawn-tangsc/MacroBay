@@ -281,6 +281,23 @@ describe('门禁自己的有效性（契约 §12.2）', () => {
     expect(result.unresolved).toEqual([])
   })
 
+  it('别的 submit* 写口不是通知提交点：候选写口不再产生假「无法判定」', () => {
+    // we-media 的候选写口名字以 submit 开头，但参数是候选载荷（没有 eventTypeId），
+    // 不是通知提交。扫描器只认 `submit(...)` / `.submit(...)`，其它 submit* 调用不算提交点。
+    const candidate = evaluate("submitInternalCandidate({ pool: 'view', text: 'x', sourceRef: 'r' })")
+    expect(candidate.produced).toEqual([])
+    expect(candidate.unresolved).toEqual([])
+    expect(candidate.missing).toEqual(['platform.job.failed-terminal', 'platform.job.repeated-failed'])
+    // 真正的通知提交（对象方法形式）仍然必须被识别。
+    const notification = evaluate("deps.submit({ eventTypeId: 'platform.job.failed-terminal' })")
+    expect(notification.produced).toEqual(['platform.job.failed-terminal'])
+    expect(notification.unresolved).toEqual([])
+    // 运行时内部的 submitEvent(...) 仍是通知提交点（platform.desktop.blocked 靠它）。
+    const runtimeSubmit = evaluate("submitEvent({ eventTypeId: 'platform.job.failed-terminal' })")
+    expect(runtimeSubmit.produced).toEqual(['platform.job.failed-terminal'])
+    expect(runtimeSubmit.unresolved).toEqual([])
+  })
+
   it('解析不到的写法报「无法判定」，不算通过', () => {
     const result = evaluate('submit(pickRequest(kind))')
     expect(result.produced).toEqual([])
