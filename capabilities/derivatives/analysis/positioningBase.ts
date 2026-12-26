@@ -34,6 +34,7 @@ import { isAnalysisDivergenceBlock, isMarketReactionFact } from '@capabilities/m
 import { DERIVATIVES_DOG_AGENT_ID } from '../agents/roles'
 import { derivativesAnalysisVocabulary } from './analysisVocabulary'
 import { positioningNarrativeSectionLabels, positioningProfile } from './positioningProfile'
+import { analysisPostCardDefect, withoutEmptyAnalysisPostCard } from './analysisPostCard'
 
 /**
  * derivatives 第 3 批 base 钩子的已实现部分（matchTrigger / buildPrompt）。
@@ -207,7 +208,8 @@ export const POSITIONING_OUTPUT_CONTRACT = [
   '- 强平带是估算：正文提到时写一次「估算 · 非交易所强平数据」，不得写成已发生的交易所强平。范围只写币安 USDT-M 永续（单所）、BTC/ETH，不写「全网」「全市场」。',
   '- 风平浪静时一句话就够；缺数据只在影响判断时一句带过；改口条件可核对（读数键 + 阈值 + 方向），不写「建议：…」「避免：…」两行模板。',
   '- 不判资金面 / 宏观 / 情绪；不读账户、不算个人强平价。',
-  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。'
+  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。',
+  '- 可选 postCard：{ text: "<观点卡>" }；存在=你决定把这次分析送进观点池，缺席或空=不送。只查形状（一个非空 text），不设字数/措辞门禁；何时送与写什么见技能。'
 ].join('\n')
 
 export async function buildPositioningPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
@@ -300,7 +302,7 @@ function validatorConfig(): OutputValidatorConfig {
     scenarioAssets: ['BTC', 'ETH'],
     sectionFields: marketAnalysisSectionFields,
     conclusionWrittenKeys: marketAnalysisConclusionFields.writtenKeys,
-    topLevelKeys: ANALYSIS_OUTPUT_TOP_LEVEL_KEYS,
+    topLevelKeys: [...ANALYSIS_OUTPUT_TOP_LEVEL_KEYS, 'postCard'],
     requiredOutputKeys: REQUIRED_OUTPUT_KEYS,
     // 戌狗没有方向题：direction 与顶层 directions 可省（若仍出现，五词闭集与完整形状照查）。
     directionRequired: positioningProfile.chipQuestionId !== undefined,
@@ -314,7 +316,7 @@ function validatorConfig(): OutputValidatorConfig {
     // 这里不引别包的规则、也不造空规则。
     contentChecks: [],
     isMarketReactionFact: fact => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),
-    extraShapeChecks: [record => sessionPlanDefect(record)],
+    extraShapeChecks: [record => sessionPlanDefect(record), record => analysisPostCardDefect(record.postCard)],
     divergencesShapeCheck: (value, maximumCollectionItems) => isAnalysisDivergenceBlock(value, maximumCollectionItems)
   }
 }
@@ -333,7 +335,7 @@ export async function validatePositioningOutput(input: AnalysisValidateContext):
       printedValuePairs: (change, locale) => printedChangeValuePairs(change, readableNames, locale)
     })
   const result = validateAnalysisOutput(
-    JSON.stringify(input.output),
+    JSON.stringify(withoutEmptyAnalysisPostCard(input.output)),
     {
       facts: input.snapshot.facts,
       evidenceRefs: input.snapshot.evidenceRefs,

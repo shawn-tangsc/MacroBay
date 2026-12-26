@@ -52,6 +52,7 @@ import {
 } from './eventTradeOutput'
 import { eventTradeProfileOfTriggerKey, type EventTradeProfile } from './eventTradeProfiles'
 import { ustRatesProfile } from './ustRatesProfile'
+import { analysisPostCardDefect, withoutEmptyAnalysisPostCard } from './analysisPostCard'
 
 /**
  * macro-research 第 3 批 base 钩子：matchTrigger / buildPrompt / validateOutput。
@@ -160,7 +161,8 @@ function slicesSection(): string {
 export const MACRO_RESEARCH_OUTPUT_CONTRACT = [
   '领域扩展（宏观/利率路径）：',
   '- 有政策路径事实时，conclusion.macro 必须以「政策与市场定价：」开头，逐项写下次会议日期、概率与档位、24 小时变化、政策目标区间、SEP 中位与会议日、上次票型；概率写水平约数并注明「市场定价」与截至时刻，缺失项写缺口；至少写出一条概率。',
-  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。'
+  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。',
+  '- 可选 postCard：{ text: "<观点卡>" }；存在=你决定把这次分析送进观点池，缺席或空=不送。只查形状（一个非空 text），不设字数/措辞门禁；何时送与写什么见技能。'
 ].join('\n')
 
 /** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与领域输出契约扩展都来自本包与 briefing 公开入口。 */
@@ -236,7 +238,7 @@ function sessionPlanDefect(record: Record<string, unknown>): `shape:${string}` |
   return isSessionPlanBlock(record.sessionPlan) ? undefined : 'shape:sessionPlan'
 }
 
-function validatorConfig(): OutputValidatorConfig {
+function validatorConfig(allowPostCard = false): OutputValidatorConfig {
   return {
     errorCodes: {
       invalidJson: MARKET_ANALYSIS_ERROR_CODES.invalidJson,
@@ -255,7 +257,7 @@ function validatorConfig(): OutputValidatorConfig {
     scenarioAssets: ['BTC', 'ETH'],
     sectionFields: marketAnalysisSectionFields,
     conclusionWrittenKeys: marketAnalysisConclusionFields.writtenKeys,
-    topLevelKeys: ANALYSIS_OUTPUT_TOP_LEVEL_KEYS,
+    topLevelKeys: allowPostCard ? [...ANALYSIS_OUTPUT_TOP_LEVEL_KEYS, 'postCard'] : ANALYSIS_OUTPUT_TOP_LEVEL_KEYS,
     requiredOutputKeys: REQUIRED_OUTPUT_KEYS,
     unsafeOutput: {
       ...marketAnalysisUnsafeOutputPolicy,
@@ -265,7 +267,9 @@ function validatorConfig(): OutputValidatorConfig {
     probabilityCitation: macroProbabilityCitationPolicy,
     contentChecks: [],
     isMarketReactionFact: fact => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),
-    extraShapeChecks: [record => sessionPlanDefect(record)],
+    extraShapeChecks: allowPostCard
+      ? [record => sessionPlanDefect(record), record => analysisPostCardDefect(record.postCard)]
+      : [record => sessionPlanDefect(record)],
     divergencesShapeCheck: (value, maximumCollectionItems) => isAnalysisDivergenceBlock(value, maximumCollectionItems)
   }
 }
@@ -429,14 +433,14 @@ export async function validateMacroResearchOutput(input: AnalysisValidateContext
       printedValuePairs: (change, locale) => printedChangeValuePairs(change, readableNames, locale)
     })
   const result = validateAnalysisOutput(
-    JSON.stringify(input.output),
+    JSON.stringify(withoutEmptyAnalysisPostCard(input.output)),
     {
       facts: input.snapshot.facts,
       evidenceRefs: input.snapshot.evidenceRefs,
       ...(changeValues === undefined ? {} : { changeValues }),
       ...(input.snapshot.trigger === undefined ? {} : { trigger: input.snapshot.trigger })
     },
-    validatorConfig(),
+    validatorConfig(true),
     resolveTriggerFocus(input.snapshot),
     {
       moduleId: input.run.moduleId ?? null,

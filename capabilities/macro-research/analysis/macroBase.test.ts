@@ -203,8 +203,9 @@ describe('macro-research base 钩子：题面与切片', () => {
     expect(sections.profile).toContain((ustRatesProfile.dragonSectionOrder ?? []).join(' → '))
     expect(sections.questions).toContain('用一句话给判断')
     expect(sections.questions).toContain('conclusion:')
-    expect(sections.slices).toContain('（不带新读数）')
-    expect(sections.slices).not.toContain('us-10y-yield')
+    // bbbf9317f 起 ust-rates 五问各有自己的切片读数（MACRO_READ_METRICS），slices 逐问列出指标。
+    expect(sections.slices).toContain('- conclusion:')
+    expect(sections.slices).toContain('us-10y-yield')
   })
 
   it('英文读者拿英文题面；schema 输出契约与共享校验策略同源', async () => {
@@ -303,5 +304,46 @@ describe('macro-research base 钩子：输出校验', () => {
     if (verdict.ok) {
       expect(verdict.contentNotes).toEqual([{ rule: 'policy-probability-citation', detail: 'policy-probability-absent' }])
     }
+  })
+})
+
+describe('macro-research base 钩子：可选 postCard（观点卡）', () => {
+  it('缺省不报错，合法 postCard 通过并保留在已校验输出里', async () => {
+    const without = await validateMacroResearchOutput(validateContextOf(validOutput()))
+    expect(without.ok).toBe(true)
+    if (without.ok) expect((without.output as Record<string, unknown>).postCard).toBeUndefined()
+
+    const output = validOutput()
+    output.postCard = { text: '实际利率回落，风险资产短期偏多，管到下次 FOMC。' }
+    const verdict = await validateMacroResearchOutput(validateContextOf(output))
+    expect(verdict.ok).toBe(true)
+    if (verdict.ok) {
+      expect((verdict.output as Record<string, unknown>).postCard).toEqual({ text: '实际利率回落，风险资产短期偏多，管到下次 FOMC。' })
+    }
+  })
+
+  it('空 postCard 按不送忽略，非字符串 / 非对象 / 多余键按形状拒', async () => {
+    for (const empty of [{ text: '' }, { text: '   ' }, {}, null]) {
+      const output = validOutput()
+      output.postCard = empty
+      const verdict = await validateMacroResearchOutput(validateContextOf(output))
+      expect(verdict.ok).toBe(true)
+      if (verdict.ok) expect((verdict.output as Record<string, unknown>).postCard).toBeUndefined()
+    }
+    for (const bad of ['一段文字', 42, { text: 123 }, { text: 'x', extra: true }, { body: 'x' }]) {
+      const output = validOutput()
+      output.postCard = bad
+      const verdict = await validateMacroResearchOutput(validateContextOf(output))
+      expect(verdict).toMatchObject({
+        ok: false,
+        errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema,
+        detailCode: 'shape:postCard'
+      })
+    }
+  })
+
+  it('输出契约写明可选 postCard 的形状与「存在=送、缺席=不送」', () => {
+    expect(MACRO_RESEARCH_OUTPUT_CONTRACT).toContain('postCard')
+    expect(MACRO_RESEARCH_OUTPUT_CONTRACT).toContain('不设字数')
   })
 })
