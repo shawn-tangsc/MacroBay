@@ -19,7 +19,11 @@ function revisionInputOf(payload: unknown): Readonly<{ recordId: string; version
   return { recordId, version }
 }
 
-export function registerRoosterAnalysisIpc(register: ProductIpcRegistrar, deps: RoosterReadDeps): void {
+export function registerRoosterAnalysisIpc(
+  register: ProductIpcRegistrar,
+  deps: RoosterReadDeps,
+  requestRefresh?: () => Promise<{ state: 'queued' } | { state: 'not-allowed'; reasonCode: string } | { state: 'unavailable'; reasonCode: string }>
+): void {
   register(PRODUCT_ID, ROOSTER_ANALYSIS_IPC_METHODS.today, async () => readRoosterToday(deps))
   register(PRODUCT_ID, ROOSTER_ANALYSIS_IPC_METHODS.revision, async (payload) => {
     const input = revisionInputOf(payload)
@@ -36,9 +40,12 @@ export function registerRoosterAnalysisIpc(register: ProductIpcRegistrar, deps: 
       ...(typeof query.limit === 'number' ? { limit: query.limit } : {})
     })
   })
-  // 手动重新判断的触发缝由 Agent 框架的运行时提供；未接前明确回 unavailable，不假装已排队。
-  register(PRODUCT_ID, ROOSTER_ANALYSIS_IPC_METHODS.refresh, async () => ({
-    state: 'unavailable',
-    reasonCode: 'refresh-not-wired'
-  }))
+  register(PRODUCT_ID, ROOSTER_ANALYSIS_IPC_METHODS.refresh, async () => {
+    if (requestRefresh === undefined) return { state: 'unavailable', reasonCode: 'refresh-not-wired' }
+    try {
+      return await requestRefresh()
+    } catch {
+      return { state: 'unavailable', reasonCode: 'refresh-failed' }
+    }
+  })
 }

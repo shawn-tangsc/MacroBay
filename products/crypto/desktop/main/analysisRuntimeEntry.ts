@@ -109,6 +109,15 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
         timeZone: ports.getTimeZone(),
         getLanguage: ports.getAppLanguage,
         now: ports.now
+      }, async () => {
+        try {
+          const outcome = await runtime.requestInitialAnalysis(undefined, undefined, 'refresh', 'manual')
+          return outcome.queued ? { state: 'queued' } : { state: 'unavailable', reasonCode: 'refresh-not-queued' }
+        } catch (error) {
+          const code = String((error as Error)?.message ?? error)
+          if (code === 'analysis-not-enabled') return { state: 'not-allowed', reasonCode: 'analysis-not-enabled' }
+          return { state: 'unavailable', reasonCode: code }
+        }
       })
       registerMarketAnalysisIpc(register, runtime.repository, {
         queryMacroEconomicCalendarMonth: (input) => eventWatch?.queryMacroEconomicCalendarMonth?.(input) as never,
