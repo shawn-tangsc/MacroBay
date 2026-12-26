@@ -190,4 +190,37 @@ describe('08:00 新档发布派生：strategyCall + 冻结快照 → RecordRevis
     expect(manual.revision.manualRefresh).toBe(true)
     expect(manual.revision.version).toBe(2)
   })
+
+  it('依据读数块：7 张卡 + 独立日程域；每项带 factRef/sourceId/sourceLabel；全部事实进来源索引', () => {
+    const facts = baseFacts()
+    const { readings } = deriveDailyStrategyRevision({
+      run, strategyCall: strategyCall(), snapshot: snapshotOf(facts), now: NOW, timeZone: 'Asia/Shanghai', version: 1
+    })
+    expect(readings.domains.map((domain) => domain.domain)).toEqual([
+      'rates', 'usd', 'gold', 'nasdaq', 'funding', 'capital', 'sentiment', 'calendar'
+    ])
+    const rates = readings.domains.find((domain) => domain.domain === 'rates')!
+    expect(rates.state).toBe('available')
+    expect(rates.items[0]).toMatchObject({
+      metric: 'us-10y-yield', sourceId: 'source', sourceLabel: '来源', factRef: expect.any(String)
+    })
+    const calendar = readings.domains.find((domain) => domain.domain === 'calendar')!
+    expect(calendar.items[0]).toMatchObject({ metric: 'scheduled-at', sourceId: 'source', sourceLabel: '来源' })
+    // 日程是独立域，不混进其他读数卡；没有读到的美元/黄金/纳指仍固定存在并标 empty/missing，不消失。
+    expect(rates.items.some((item) => item.metric === 'scheduled-at')).toBe(false)
+    expect(readings.domains.find((domain) => domain.domain === 'usd')!.state).toBe('empty')
+    expect(readings.domains.find((domain) => domain.domain === 'nasdaq')!.state).toBe('empty')
+
+    // 不进依据卡的跨资产价格/关键位也有来源索引（readingRefs 能解析到）。
+    const index = new Map((readings.facts ?? []).map((entry) => [entry.factRef, entry]))
+    const startPrice = facts.find((entry) => entry.metric === 'start-price')!
+    expect(index.get(startPrice.factId)).toMatchObject({
+      group: 'cross-asset', metric: 'start-price', subject: 'BTC', owner: 'market-watch',
+      sourceId: 'source', sourceLabel: '来源', observedAt: AS_OF
+    })
+    expect(index.get(facts.find((entry) => entry.metric === 'us-10y-yield')!.factId)).toMatchObject({
+      group: 'rates', metric: 'us-10y-yield', owner: 'macro-research'
+    })
+    expect(index.size).toBe(facts.length)
+  })
 })

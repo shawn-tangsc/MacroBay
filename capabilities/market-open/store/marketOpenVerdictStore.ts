@@ -18,15 +18,17 @@ import type {
   ChartSeriesBlock,
   IntradayAnomaly,
   IntradayReview,
+  IntradayWatchStatus,
   InvalidationCheck,
   InvalidationEvent,
   ReadingsBlock,
   RecordRevision
 } from '../contracts/verdictRecord'
+import { INTRADAY_CHECK_CATEGORIES } from '../contracts/verdictRecord'
 
 export const marketOpenVerdictStorePolicy = Object.freeze({
   fileName: 'market-open.sqlite',
-  schemaVersion: 1
+  schemaVersion: 2
 })
 
 export type MarketOpenWriteOutcome = 'inserted' | 'existing' | 'unavailable'
@@ -79,6 +81,15 @@ function readingsBlockProblem(value: unknown): string | undefined {
   if (b.schemaVersion !== 1) return 'schemaVersion'
   if (!isCanonicalUtc(b.asOf)) return 'asOf'
   if (!Array.isArray(b.domains)) return 'domains'
+  if (b.facts !== undefined) {
+    if (!Array.isArray(b.facts)) return 'facts'
+    for (const entry of b.facts) {
+      if (entry === null || typeof entry !== 'object') return 'facts'
+      const s = entry as unknown as Record<string, unknown>
+      if (!isNonEmptyString(s.factRef) || !isNonEmptyString(s.metric) || !isNonEmptyString(s.subject)
+        || !isNonEmptyString(s.sourceId) || !isNonEmptyString(s.group)) return 'facts'
+    }
+  }
   return undefined
 }
 
@@ -116,6 +127,20 @@ function checkProblem(value: unknown): string | undefined {
   if (typeof c.conditionIndex !== 'number' || !Number.isInteger(c.conditionIndex) || c.conditionIndex < 0) return 'conditionIndex'
   if (c.state !== 'met' && c.state !== 'not-met' && c.state !== 'undetermined') return 'state'
   if (!isCanonicalUtc(c.checkedAt)) return 'checkedAt'
+  return undefined
+}
+
+function intradayWatchStatusProblem(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return 'not-object'
+  const s = value as Partial<IntradayWatchStatus>
+  if (!isNonEmptyString(s.recordId)) return 'recordId'
+  if (typeof s.version !== 'number' || !Number.isInteger(s.version) || s.version < 1) return 'version'
+  if (!isCanonicalUtc(s.checkedAt)) return 'checkedAt'
+  if (!Array.isArray(s.uncheckedCategories)) return 'uncheckedCategories'
+  const allowed: readonly string[] = INTRADAY_CHECK_CATEGORIES
+  if (!s.uncheckedCategories.every((category) => typeof category === 'string' && allowed.includes(category))) {
+    return 'uncheckedCategories'
+  }
   return undefined
 }
 
@@ -217,6 +242,17 @@ function migrate(database: ReturnType<typeof openSqliteDatabase>): void {
         );
         create unique index if not exists market_open_intraday_review_per_trigger
           on market_open_intraday_reviews (record_id, version, trigger_key, asset_scope);
+      `)
+    }
+    if (current < 2) {
+      database.exec(`
+        create table if not exists market_open_intraday_watch_status (
+          record_id text not null,
+          version integer not null,
+          checked_at text not null,
+          payload_json text not null,
+          primary key (record_id, version)
+        );
       `)
     }
     database.exec(`pragma user_version = ${marketOpenVerdictStorePolicy.schemaVersion}`)
@@ -627,6 +663,41 @@ export function createMarketOpenVerdictStore(filePath: string) {
       const outcome = listIntradayReviewsOutcomeImpl(recordId, version)
       if (outcome.state === 'unreadable') throw new Error('market-open-store-read-failed')
       return outcome.rows
+    },
+
+    /** 监听作业写「这一版最近一次异动检查」：什么时候查过、哪类没查（按 `{recordId, version}` 覆盖最新）。 */
+    saveIntradayWatchStatus(status: IntradayWatchStatus): MarketOpenWriteOutcome {
+      if (intradayWatchStatusProblem(status) !== undefined) return 'unavailable'
+      try {
+        const result = database.prepare(
+          `insert into market_open_intraday_watch_status (record_id, version, checked_at, payload_json)
+           values (?, ?, ?, ?)
+           on conflict(record_id, version) do update set
+             checked_at = excluded.checked_at, payload_json = excluded.payload_json`
+        ).run(status.recordId, status.version, status.checkedAt, JSON.stringify(status))
+        return Number(result.changes) > 0 ? 'inserted' : 'existing'
+      } catch {
+        return 'unavailable'
+      }
+    },
+
+    readIntradayWatchStatusOutcome(recordId: string, version: number):
+      | { state: 'available'; status: IntradayWatchStatus }
+      | { state: 'missing' }
+      | { state: 'unreadable' } {
+      try {
+        const row = database.prepare(
+          'select payload_json from market_open_intraday_watch_status where record_id = ? and version = ?'
+        ).get(recordId, version) as { payload_json?: unknown } | undefined
+        if (row === undefined) return { state: 'missing' }
+        if (typeof row.payload_json !== 'string') return { state: 'unreadable' }
+        const parsed: unknown = JSON.parse(row.payload_json)
+        return intradayWatchStatusProblem(parsed) === undefined
+          ? { state: 'available', status: parsed as IntradayWatchStatus }
+          : { state: 'unreadable' }
+      } catch {
+        return { state: 'unreadable' }
+      }
     },
 
     /** 把异动事实挂到复判条目上（同拍多条异动合并进一次复判）。 */

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+
 import {
   createMarketOpenVerdictStore,
   marketOpenVerdictStorePolicy,
@@ -140,8 +142,33 @@ describe('market-open 判断记录 store', () => {
     expect(store.listIntradayAnomalies(recordId, 1)[0]?.reviewId).toBe('rv1')
   })
 
-  it('存储版本策略是 1，迁移幂等', () => {
-    expect(marketOpenVerdictStorePolicy.schemaVersion).toBe(1)
+  it('盘中检查状态：按 {recordId, version} 覆盖最新；没写过是 missing，读坏是 unreadable', () => {
+    const file = join(dir, 'verdict-watch-status.sqlite')
+    store = createMarketOpenVerdictStore(file)
+    const recordId = 'zodiac-rooster:open08:2026-12-26'
+    expect(store.readIntradayWatchStatusOutcome(recordId, 1)).toEqual({ state: 'missing' })
+    expect(store.saveIntradayWatchStatus({
+      recordId, version: 1, checkedAt: '2026-12-26T01:00:00.000Z', uncheckedCategories: ['news']
+    })).toBe('inserted')
+    expect(store.saveIntradayWatchStatus({
+      recordId, version: 1, checkedAt: '2026-12-26T02:00:00.000Z', uncheckedCategories: ['positioning', 'news']
+    })).toBe('inserted')
+    expect(store.readIntradayWatchStatusOutcome(recordId, 1)).toEqual({
+      state: 'available',
+      status: { recordId, version: 1, checkedAt: '2026-12-26T02:00:00.000Z', uncheckedCategories: ['positioning', 'news'] }
+    })
+    expect(store.saveIntradayWatchStatus({
+      recordId, version: 1, checkedAt: 'not-a-time', uncheckedCategories: ['news']
+    })).toBe('unavailable')
+    // 写坏行后读口必须区分「读不到」，不能当 missing。
+    const raw = openSqliteDatabase(file)
+    raw.exec("update market_open_intraday_watch_status set payload_json = '{broken'")
+    raw.close()
+    expect(store.readIntradayWatchStatusOutcome(recordId, 1)).toEqual({ state: 'unreadable' })
+  })
+
+  it('存储版本策略是 2，迁移幂等', () => {
+    expect(marketOpenVerdictStorePolicy.schemaVersion).toBe(2)
     const file = join(dir, 'verdict-reopen.sqlite')
     store = createMarketOpenVerdictStore(file)
     store.appendRevision(revision('r1', 1))

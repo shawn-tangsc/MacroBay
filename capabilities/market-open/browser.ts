@@ -47,12 +47,20 @@ export {
   reviewIdOfIntradayRun
 } from './contracts/triggerKeys'
 export {
+  INTRADAY_CHECK_CATEGORIES,
+  READING_CARD_KEYS,
   lateMinutesOf,
   marketOpenRecordIdOf,
   verdictExpiresAtOf,
   verdictStatusOf,
   VERDICT_HORIZONS,
   VERDICT_STATUSES,
+  type IntradayCheckCategory,
+  type IntradayWatchStatus,
+  type ReadingCardKey,
+  type ReadingFactGroup,
+  type ReadingFactSource,
+  type ReadingsBlock,
   type RecordRevision,
   type InstrumentVerdict,
   type VerdictStatus

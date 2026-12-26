@@ -182,6 +182,7 @@ export {
   type MarketOpenReadPorts,
   type MarketOpenRecordRow,
   type MarketOpenIntradayReviewView,
+  type MarketOpenReadingSourceView,
   type MarketOpenSlotStatus,
   type MarketOpenSlotRun
 } from './public-query/marketOpenReadPorts'
@@ -203,8 +204,13 @@ export {
   type InvalidationEvent,
   type InvalidationCheck,
   type IntradayAnomaly,
+  type IntradayCheckCategory,
   type IntradayReview,
   type IntradayReviewOutput,
+  type IntradayWatchStatus,
+  type ReadingCardKey,
+  type ReadingFactGroup,
+  type ReadingFactSource,
   type ReadingsBlock,
   type ChartSeriesBlock,
   type VerdictStatus,

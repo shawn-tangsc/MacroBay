@@ -309,8 +309,41 @@ export type IntradayReview = Readonly<{
   completedAt?: string
 }>
 
+/** 盘中异动规则类别（读者面 `{类别}没检查` 的键，与页面对应）。 */
+export const INTRADAY_CHECK_CATEGORIES = Object.freeze(['price', 'macro', 'positioning', 'news'] as const)
+export type IntradayCheckCategory = (typeof INTRADAY_CHECK_CATEGORIES)[number]
+
+/** 监听作业对 `{recordId, version}` 最近一次异动检查的真实记录：什么时候查过、哪类没查。 */
+export type IntradayWatchStatus = Readonly<{
+  recordId: string
+  version: number
+  checkedAt: string
+  uncheckedCategories: readonly IntradayCheckCategory[]
+}>
+
 /** 本次读数（冻结快照）块：该版生成时冻结的读数，发布后补到的不回填。 */
 export type ReadingsDomainState = 'available' | 'missing' | 'unavailable' | 'empty' | 'closed' | 'disabled'
+
+/** 依据页 7 张读数卡的固定分组（加日程卡；顺序即读者面顺序）。 */
+export const READING_CARD_KEYS = Object.freeze(['rates', 'usd', 'gold', 'nasdaq', 'funding', 'capital', 'sentiment', 'calendar'] as const)
+export type ReadingCardKey = (typeof READING_CARD_KEYS)[number]
+export type ReadingFactGroup = ReadingCardKey | 'cross-asset' | 'other'
+
+/**
+ * 该版冻结事实的来源索引项（`readingRefs` 经校验后解析成 factId，读侧用它映射到
+ * 可读读数名（metric/subject）、原主能力、来源与数据截至；不改 `readingRefs` 语义）。
+ */
+export type ReadingFactSource = Readonly<{
+  factRef: string
+  group: ReadingFactGroup
+  metric: string
+  subject: string
+  /** 原主能力 id（macro-research / market-watch / derivatives / funds-ledger / sentiment / event-watch / market-open）。 */
+  owner?: string
+  sourceId: string
+  sourceLabel?: string
+  observedAt?: string
+}>
 
 export type ReadingsBlock = Readonly<{
   schemaVersion: 1
@@ -328,8 +361,12 @@ export type ReadingsBlock = Readonly<{
       sourceId?: string
       sourceLabel?: string
       caveat?: string
+      /** 该读数对应的冻结事实句柄（`readingRefs` 解析用）；旧版冻结块可缺。 */
+      factRef?: string
     }>[]
   }>[]
+  /** 该版冻结快照里全部事实（不含 meta 清单）的来源索引；不直接渲染为读数卡。 */
+  facts?: readonly ReadingFactSource[]
 }>
 
 /** 图表冻结序列块：只存发布时抓到的真实序列；缺的按缺的数据（`state`），不画示意线。 */

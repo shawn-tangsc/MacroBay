@@ -24,6 +24,7 @@ import type { PriceFailureReason } from '@capabilities/shared-contracts'
 
 import type {
   IntradayAnomaly,
+  IntradayCheckCategory,
   IntradayReview,
   InstrumentVerdict,
   InvalidationCondition,
@@ -840,7 +841,17 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
             && !invalidatedInstruments.has(`${revision.recordId}|${revision.version}|${instrument.instrument}`)
             && nowMs < Date.parse(main.expiresAt)
         })
-        if (relevantInstruments.length === 0) continue
+        // 本版这一拍是否检查过哪些类别（不能拿失效求值行去猜；读侧直接读这条真实记录）。
+        let macroUnchecked = true
+        let priceUnchecked = false
+        let positioningUnchecked = false
+        if (relevantInstruments.length === 0) {
+          deps.store.saveIntradayWatchStatus({
+            recordId: revision.recordId, version: revision.version, checkedAt: now,
+            uncheckedCategories: ['news']
+          })
+          continue
+        }
 
         // R3 冻结日程（该版快照里的一级、接下来 24 小时、尚未发布日程）。
         const frozen = frozenScheduleOf(revision)
@@ -852,6 +863,7 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               ? (releasesResult as { releases: readonly unknown[] }).releases
               : undefined
             if (rows !== undefined) {
+              macroUnchecked = false
               for (const raw of rows) {
                 if (raw === null || typeof raw !== 'object') continue
                 const row = raw as Record<string, unknown>
@@ -952,6 +964,7 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
           }
           const current = await closedPriceOf(instrument, currentCloseKey)
           if (!current.ok) {
+            priceUnchecked = true
             lastCloseAttempt.set(watchKey, { closeKey: currentCloseKey, complete: false })
             continue
           }
@@ -960,6 +973,7 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
           if (r1Enabled) {
             const previous = await closedPriceOf(instrument, previousCloseKey)
             if (!previous.ok) {
+              priceUnchecked = true
               complete = false
             } else if (previous.price > 0 && current.price > 0) {
               const ret = current.price / previous.price - 1
@@ -1043,10 +1057,14 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
         // R5 分位（只认当时新一期读数；以读数自身 observedAt / 源期次作触发键，同一期不重复触发；stale 不判）。
         const percentileExtras = await percentileExtrasPromise
         const percentileBlock = (percentileExtras as { percentiles?: Record<string, unknown> } | undefined)?.percentiles
+        if (percentileBlock === undefined || percentileBlock.state !== 'available') positioningUnchecked = true
         if (percentileBlock !== undefined && percentileBlock.state === 'available') {
           for (const instrument of relevantInstruments) {
             const assetReading = percentileBlock[instrument.instrument] as Record<string, unknown> | undefined
-            if (assetReading?.state !== 'available' || assetReading.stale === true) continue
+            if (assetReading?.state !== 'available' || assetReading.stale === true) {
+              positioningUnchecked = true
+              continue
+            }
             const value = assetReading.value as Record<string, unknown> | undefined
             if (value === undefined || value === null || typeof value !== 'object') continue
             const observedAtRaw = typeof assetReading.observedAt === 'string' && Number.isFinite(Date.parse(assetReading.observedAt))
@@ -1120,10 +1138,19 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
         // R5 实际爆仓 1h 桶（只读交易所实际强平；不拿估算清算带冒充）。
         for (const instrument of relevantInstruments) {
           const segment = await liquidationOf(instrument.instrument)
-          if (segment === undefined || segment === null || typeof segment !== 'object') continue
+          if (segment === undefined || segment === null || typeof segment !== 'object') {
+            positioningUnchecked = true
+            continue
+          }
           const result = segment as Record<string, unknown>
-          if (result.state !== 'available' || result.stale === true) continue
-          if (!Array.isArray(result.value)) continue
+          if (result.state !== 'available' || result.stale === true) {
+            positioningUnchecked = true
+            continue
+          }
+          if (!Array.isArray(result.value)) {
+            positioningUnchecked = true
+            continue
+          }
           const bars = result.value
             .map((raw) => {
               if (raw === null || typeof raw !== 'object') return undefined
@@ -1138,7 +1165,10 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
             })
             .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
             .sort((left, right) => left.bucketMs - right.bucketMs)
-          if (bars.length === 0) continue
+          if (bars.length === 0) {
+            positioningUnchecked = true
+            continue
+          }
           const latest = bars[bars.length - 1]!
           if (latest.bucketMs <= publishedMs || latest.bucketMs > nowMs) continue
           const minHistoryMs = latest.bucketMs - INTRADAY_LIQUIDATION_SAMPLE_POLICY.windowHours * HOUR_MS
@@ -1146,7 +1176,10 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
             .filter((bar) => bar.bucketMs < latest.bucketMs && bar.bucketMs >= minHistoryMs)
             .map((bar) => bar.totalUsd)
             .filter((value) => Number.isFinite(value))
-          if (history.length < INTRADAY_LIQUIDATION_SAMPLE_POLICY.minimumHistoryBuckets) continue
+          if (history.length < INTRADAY_LIQUIDATION_SAMPLE_POLICY.minimumHistoryBuckets) {
+            positioningUnchecked = true
+            continue
+          }
           const sorted = [...history].sort((left, right) => left - right)
           const p99 = percentileValue(sorted, INTRADAY_R5_THRESHOLD_PERCENT.liquidationPercentile / 100)
           if (p99 === undefined || latest.totalUsd < p99) continue
@@ -1181,6 +1214,15 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
             if (existing !== undefined && existing.reviewId === undefined) newlyDetected.push(existing)
           }
         }
+        // 记下这一拍对该版真实检查到哪：页面据此说「到 HH:mm 检查过」/「{类别}没检查」。
+        const uncheckedCategories: IntradayCheckCategory[] = []
+        if (priceUnchecked) uncheckedCategories.push('price')
+        if (macroUnchecked) uncheckedCategories.push('macro')
+        if (positioningUnchecked) uncheckedCategories.push('positioning')
+        uncheckedCategories.push('news')
+        deps.store.saveIntradayWatchStatus({
+          recordId: revision.recordId, version: revision.version, checkedAt: now, uncheckedCategories
+        })
       }
 
       // 同拍合并 / 建复判 / 入队：以异常 createdAt 为同一时点；同拍有市场级触发就并成一次覆盖全部标的。

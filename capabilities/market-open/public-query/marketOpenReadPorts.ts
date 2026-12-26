@@ -12,6 +12,7 @@ import type {
   IntradayReviewOutput,
   InvalidationCheck,
   InvalidationEvent,
+  ReadingFactSource,
   ReadingsBlock,
   RecordRevision,
   VerdictStatus
@@ -94,6 +95,22 @@ export type MarketOpenIntradayReviewView = Readonly<{
   completedAt?: string
   anomalies: readonly IntradayAnomaly[]
 }>
+
+/** 引用出处解析结果（`readingRefs` → 冻结读数名 / 来源 / 数据截至）；解析不到明确标缺，不编。 */
+export type MarketOpenReadingSourceView =
+  | Readonly<{
+    state: 'resolved'
+    ref: string
+    factRef: string
+    group: ReadingFactSource['group']
+    metric: string
+    subject: string
+    owner?: string
+    sourceId: string
+    sourceLabel?: string
+    observedAt?: string
+  }>
+  | Readonly<{ state: 'missing'; ref: string; reasonCode: 'reading-source-not-frozen' }>
 
 const INSTRUMENT_ORDER: Readonly<Record<'btc' | 'eth', number>> = Object.freeze({ btc: 0, eth: 1 })
 
@@ -339,16 +356,33 @@ const marketOpenReadPortsObject = Object.freeze({
   },
 
   async queryMarketOpenIntradayReviews(input: Readonly<{ recordId: string; version: number }>): Promise<
-    | { state: 'available'; count: number; anomalies: readonly IntradayAnomaly[]; reviews: readonly MarketOpenIntradayReviewView[] }
+    | {
+      state: 'available'
+      count: number
+      anomalies: readonly IntradayAnomaly[]
+      reviews: readonly MarketOpenIntradayReviewView[]
+      /** 监听作业对这条版本是否真的查过（按作业写的记录，不拿失效求值行猜）。 */
+      checked: boolean
+      lastCheckedAt: string | null
+      checkedAt: string | null
+      /** 这一拍哪些类别没检查（price / macro / positioning / news）；已检查的类别不在此列。 */
+      uncheckedCategories: readonly string[]
+    }
     | { state: 'unreadable'; reasonCode: string }
   > {
     const store = configuredStore
     if (store === undefined) return UNREADABLE_MISSING_STORE
     const anomaliesOutcome = store.listIntradayAnomaliesOutcome(input.recordId, input.version)
     const reviewsOutcome = store.listIntradayReviewsOutcome(input.recordId, input.version)
-    if (anomaliesOutcome.state === 'unreadable' || reviewsOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
+    const watchOutcome = store.readIntradayWatchStatusOutcome(input.recordId, input.version)
+    if (anomaliesOutcome.state === 'unreadable' || reviewsOutcome.state === 'unreadable'
+      || watchOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
     const anomalies = anomaliesOutcome.rows
     const reviews = reviewsOutcome.rows
+    const watchStatus = watchOutcome.state === 'available' ? watchOutcome.status : undefined
+    const lastCheckedAt = watchStatus?.checkedAt ?? null
+    // 旧数据没有作业状态行时，已有异动/复判本身就是查过的证据；没查过就不冒充「已检查」。
+    const checked = watchStatus !== undefined || reviews.length > 0 || anomalies.length > 0
     const views: MarketOpenIntradayReviewView[] = reviews.map((review) => {
       const attached = anomalies.filter((anomaly) => anomaly.reviewId === review.reviewId)
       const triggeredAt = attached
@@ -371,7 +405,16 @@ const marketOpenReadPortsObject = Object.freeze({
         anomalies: attached
       }
     })
-    return { state: 'available', count: anomalies.length, anomalies, reviews: views }
+    return {
+      state: 'available',
+      count: anomalies.length,
+      anomalies,
+      reviews: views,
+      checked,
+      lastCheckedAt,
+      checkedAt: lastCheckedAt,
+      uncheckedCategories: watchStatus?.uncheckedCategories ?? []
+    }
   },
 
   /**
@@ -535,6 +578,50 @@ const marketOpenReadPortsObject = Object.freeze({
     if (outcome.state === 'unreadable') return UNREADABLE_STORE_READ
     if (outcome.state === 'missing') return { state: 'missing' }
     return { state: 'available', readings: outcome.block }
+  },
+
+  /**
+   * 引用出处解析：把该版 `why / counterEvidence / flipConditions / changeSinceLast / transmission`
+   * 里冻结的 fact 句柄（`readingRefs`）解析成冻结读数名（metric/subject，按展示层词表出中英）、
+   * 原主能力 `owner`、归属读数卡 `group`、来源 `sourceId/sourceLabel` 与数据截至 `observedAt`。
+   * 只读该版冻结的读数块；解析不到的 ref 明确标 `missing`（不编来源）。
+   */
+  async queryMarketOpenReadingSources(input: Readonly<{ recordId: string; version: number; refs: readonly string[] }>): Promise<
+    | { state: 'available'; sources: readonly MarketOpenReadingSourceView[] }
+    | { state: 'missing' }
+    | { state: 'unreadable'; reasonCode: string }
+  > {
+    const store = configuredStore
+    if (store === undefined) return UNREADABLE_MISSING_STORE
+    const outcome = store.readReadingsBlockOutcome(input.recordId, input.version)
+    if (outcome.state === 'unreadable') return UNREADABLE_STORE_READ
+    if (outcome.state === 'missing') return { state: 'missing' }
+    const index = new Map<string, ReadingFactSource>()
+    for (const entry of outcome.block.facts ?? []) index.set(entry.factRef, entry)
+    const seen = new Set<string>()
+    const sources: MarketOpenReadingSourceView[] = []
+    for (const ref of input.refs) {
+      if (typeof ref !== 'string' || ref === '' || seen.has(ref)) continue
+      seen.add(ref)
+      const found = index.get(ref)
+      if (found === undefined) {
+        sources.push({ state: 'missing', ref, reasonCode: 'reading-source-not-frozen' })
+        continue
+      }
+      sources.push({
+        state: 'resolved',
+        ref,
+        factRef: found.factRef,
+        group: found.group,
+        metric: found.metric,
+        subject: found.subject,
+        ...(found.owner === undefined ? {} : { owner: found.owner }),
+        sourceId: found.sourceId,
+        ...(found.sourceLabel === undefined ? {} : { sourceLabel: found.sourceLabel }),
+        ...(found.observedAt === undefined ? {} : { observedAt: found.observedAt })
+      })
+    }
+    return { state: 'available', sources }
   },
 
   async queryMarketOpenChartSeries(input: Readonly<{ recordId: string; version: number }>): Promise<

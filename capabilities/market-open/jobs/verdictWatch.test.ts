@@ -909,4 +909,61 @@ describe('复判结果与失败对账', () => {
     expect(hOld.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
     expect(hOld.store.listInvalidationChecks('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
   })
+
+  it('检查状态：作业每拍写 checkedAt 与真实没检查的类别（不拿失效求值行猜）', async () => {
+    const h = harness()
+    h.revision(revisionOf())
+    h.setClose('btc', '2026-12-26T08:00:00.000Z', 90000)
+    h.setClose('btc', '2026-12-26T09:00:00.000Z', 90100)
+    h.setClose('eth', '2026-12-26T08:00:00.000Z', 3000)
+    h.setClose('eth', '2026-12-26T09:00:00.000Z', 3010)
+    await h.watcher.runTick()
+    expect(h.store.readIntradayWatchStatusOutcome('zodiac-rooster:open08:2026-12-26', 1)).toEqual({
+      state: 'available',
+      status: {
+        recordId: 'zodiac-rooster:open08:2026-12-26', version: 1,
+        checkedAt: '2026-12-26T09:05:00.000Z',
+        // 价格为真读到并判过 → 不在里面；宏观/仓位读口没接 → 没检查；新闻规则未接 → 永远没检查。
+        uncheckedCategories: ['macro', 'positioning', 'news']
+      }
+    })
+
+    // 三类读口都可用时只报新闻没检查；价格读失败时补上 price。
+    const full = harness({
+      snapshot: { facts: macroFacts('美国 11 月 PCE', '2026-12-26T13:30:00.000Z') },
+      macroReleases: { state: 'available', releases: [] },
+      percentiles: {
+        percentiles: {
+          state: 'available',
+          btc: {
+            state: 'available', stale: false, observedAt: '2026-12-26T09:00:00.000Z',
+            value: { fundingRatePercentile: 50, openInterestChange4hPercentile: 50, openInterestChange24hPercentile: 50, ratioTopPositionsPercentile: 50 }
+          },
+          eth: {
+            state: 'available', stale: false, observedAt: '2026-12-26T09:00:00.000Z',
+            value: { fundingRatePercentile: 50, openInterestChange4hPercentile: 50, openInterestChange24hPercentile: 50, ratioTopPositionsPercentile: 50 }
+          }
+        }
+      },
+      liquidation: {
+        btc: { state: 'available', stale: false, value: liquidationBars('2026-12-26T08:00:00.000Z', 100) },
+        eth: { state: 'available', stale: false, value: liquidationBars('2026-12-26T08:00:00.000Z', 100) }
+      }
+    })
+    full.revision(revisionOf())
+    full.setClose('btc', '2026-12-26T08:00:00.000Z', 90000)
+    full.setClose('btc', '2026-12-26T09:00:00.000Z', 90100)
+    full.setClose('eth', '2026-12-26T08:00:00.000Z', 3000)
+    full.setClose('eth', '2026-12-26T09:00:00.000Z', 3010)
+    await full.watcher.runTick()
+    const fullStatus = full.store.readIntradayWatchStatusOutcome('zodiac-rooster:open08:2026-12-26', 1)
+    expect(fullStatus).toMatchObject({ state: 'available', status: { uncheckedCategories: ['news'] } })
+
+    const failed = harness()
+    failed.revision(revisionOf())
+    await failed.watcher.runTick()
+    expect(failed.store.readIntradayWatchStatusOutcome('zodiac-rooster:open08:2026-12-26', 1)).toMatchObject({
+      state: 'available', status: { uncheckedCategories: ['price', 'macro', 'positioning', 'news'] }
+    })
+  })
 })

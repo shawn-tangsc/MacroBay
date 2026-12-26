@@ -21,6 +21,9 @@ import type {
   NoCallCode,
   NoCallReason,
   PriceBasis,
+  ReadingCardKey,
+  ReadingFactGroup,
+  ReadingFactSource,
   ReadingsBlock,
   RecordRevision,
   ResolvedInvalidation,
@@ -29,7 +32,7 @@ import type {
   VerdictHorizon,
   VerdictInstrument
 } from '../contracts/verdictRecord'
-import { marketOpenRecordIdOf, verdictExpiresAtOf } from '../contracts/verdictRecord'
+import { marketOpenRecordIdOf, READING_CARD_KEYS, verdictExpiresAtOf } from '../contracts/verdictRecord'
 import { dailyOpenInstantFor } from '../jobs/dailyOpenSlot'
 import { slotDedupeDay } from '../jobs/sessionSlotCoverage'
 import { marketOpenSchedulePolicy } from '../jobs/sessionSlotSchedule'
@@ -43,7 +46,19 @@ export type DerivationSnapshot = Pick<EvidenceSnapshot, 'id' | 'snapshotHash' | 
 export type DailyStrategyRunIdentity = Readonly<{ id: string; triggerKey: string; queuedAt: string }>
 
 const INSTRUMENTS: readonly VerdictInstrument[] = Object.freeze(['btc', 'eth'])
-const CALENDAR_METRICS = new Set(['scheduled-at', 'scheduled-date', 'event-name', 'importance'])
+const CALENDAR_CARD_METRICS = new Set(['scheduled-at', 'scheduled-date', 'event-name', 'importance'])
+/** 日历域的全部事实型指标（卡片只画前四个；其余进来源索引，不丢）。 */
+const CALENDAR_FACT_METRICS = new Set([
+  'scheduled-at', 'scheduled-date', 'event-name', 'importance', 'lifecycle-state', 'official-release-date',
+  'actual', 'previous', 'consensus', 'surprise',
+  'reader-entered-actual', 'reader-entered-consensus', 'reader-entered-surprise'
+])
+/** 纳指事实的 subject（真指数 USTEC / 代币化代理 QQQUSDT，与跨资产投影同一词）。 */
+const NASDAQ_INDEX_SUBJECTS = new Set(['USTEC', 'QQQUSDT'])
+const READING_CARD_SOURCE_DOMAIN: Readonly<Record<ReadingCardKey, string>> = Object.freeze({
+  rates: 'macro', usd: 'macro', gold: 'macro', nasdaq: 'cross-asset',
+  funding: 'funding', capital: 'capital', sentiment: 'sentiment', calendar: 'macro'
+})
 const EVIDENCE_DOMAINS = ['cross-asset', 'rates', 'derivatives', 'capital', 'sentiment', 'calendar'] as const
 type EvidenceDomain = (typeof EVIDENCE_DOMAINS)[number]
 
@@ -85,7 +100,7 @@ function evidenceDomainOfFact(fact: Readonly<{ domain: string; metric: string }>
     case 'funding': return 'derivatives'
     case 'capital': return 'capital'
     case 'sentiment': return 'sentiment'
-    case 'macro': return CALENDAR_METRICS.has(fact.metric) ? 'calendar' : 'rates'
+    case 'macro': return CALENDAR_CARD_METRICS.has(fact.metric) ? 'calendar' : 'rates'
     default: return undefined
   }
 }
@@ -101,8 +116,8 @@ function readingFactOf(facts: readonly AgentFact[], reading: Readonly<{ capabili
       case 'derivatives': return fact.domain === 'funding'
       case 'funds-ledger': return fact.domain === 'capital'
       case 'sentiment': return fact.domain === 'sentiment'
-      case 'macro-research': return fact.domain === 'macro' && !CALENDAR_METRICS.has(fact.metric)
-      case 'event-watch': return fact.domain === 'macro' && CALENDAR_METRICS.has(fact.metric)
+      case 'macro-research': return fact.domain === 'macro' && !CALENDAR_CARD_METRICS.has(fact.metric)
+      case 'event-watch': return fact.domain === 'macro' && CALENDAR_CARD_METRICS.has(fact.metric)
       default: return false
     }
   }) ?? matches[0]
@@ -435,25 +450,65 @@ export function deriveDailyStrategyRevision(input: Readonly<{
   return { recordId, scheduledFor, revision, readings, charts }
 }
 
+/** 事实归属的依据读数卡（7 张卡 + 日程；跨资产里的 BTC/ETH/关键位等不进依据卡，只进来源索引）。 */
+function readingGroupOfFact(fact: Pick<AgentFact, 'domain' | 'subject' | 'metric'>): ReadingFactGroup {
+  if (fact.domain === 'macro') {
+    if (fact.subject === 'us-treasury' || fact.metric.startsWith('us-') || fact.metric.startsWith('policy-')) return 'rates'
+    if (fact.subject === 'usd-index' || fact.metric.startsWith('dollar-index-')) return 'usd'
+    if (fact.subject === 'gold' || fact.metric.startsWith('gold-')) return 'gold'
+    if (CALENDAR_FACT_METRICS.has(fact.metric)) return 'calendar'
+    return 'other'
+  }
+  if (fact.domain === 'cross-asset') return NASDAQ_INDEX_SUBJECTS.has(fact.subject) ? 'nasdaq' : 'cross-asset'
+  if (fact.domain === 'funding' || fact.domain === 'capital' || fact.domain === 'sentiment') return fact.domain
+  return 'other'
+}
+
+/** 原主能力 id（来源归属；读者面名称由展示层按 owner / group 词表翻）。 */
+function readingOwnerOfFact(fact: Pick<AgentFact, 'domain' | 'sourceId'>, group: ReadingFactGroup): string {
+  if (fact.sourceId === 'market-open-verdicts') return 'market-open'
+  switch (group) {
+    case 'rates': return 'macro-research'
+    case 'usd': case 'gold': case 'nasdaq': case 'cross-asset': return 'market-watch'
+    case 'calendar': return 'event-watch'
+    case 'funding': return 'derivatives'
+    case 'capital': return 'funds-ledger'
+    case 'sentiment': return 'sentiment'
+    default: return fact.domain === 'macro' ? 'macro-research' : 'market-open'
+  }
+}
+
 function readingsBlockOf(snapshot: DerivationSnapshot): ReadingsBlock {
-  const facts = snapshot.facts
+  const facts = snapshot.facts.filter((fact) => fact.domain !== 'meta')
   const missing = new Set(snapshot.missingDomains ?? [])
   const caveats = snapshot.caveats ?? []
   const calendarUnavailable = caveats.some((code) => code.includes('calendar')
     && (code.includes('unavailable') || code.includes('not-wired')))
-  const domains = ['cross-asset', 'macro', 'funding', 'capital', 'sentiment', 'calendar']
+  const factsIndex: ReadingFactSource[] = facts.map((fact) => {
+    const group = readingGroupOfFact(fact)
+    return {
+      factRef: fact.factId,
+      group,
+      metric: fact.metric,
+      subject: fact.subject,
+      owner: readingOwnerOfFact(fact, group),
+      sourceId: fact.sourceId,
+      ...(typeof fact.sourceLabel === 'string' && fact.sourceLabel !== '' ? { sourceLabel: fact.sourceLabel } : {}),
+      ...(fact.observedAt === null || fact.observedAt === undefined ? {} : { observedAt: fact.observedAt })
+    }
+  })
   return {
     schemaVersion: 1,
     asOf: snapshot.asOf,
-    domains: domains.map((domain) => {
-      const items = domain === 'calendar'
-        ? facts.filter((fact) => fact.domain === 'macro' && CALENDAR_METRICS.has(fact.metric))
-        : domain === 'macro'
-          ? facts.filter((fact) => fact.domain === 'macro' && !CALENDAR_METRICS.has(fact.metric))
-          : facts.filter((fact) => fact.domain === domain)
+    domains: READING_CARD_KEYS.map((domain) => {
+      const items = facts.filter((fact) => {
+        if (readingGroupOfFact(fact) !== domain) return false
+        return domain !== 'calendar' || CALENDAR_CARD_METRICS.has(fact.metric)
+      })
       const state = domain === 'calendar'
         ? items.length > 0 ? 'available' as const : calendarUnavailable ? 'missing' as const : 'empty' as const
-        : missing.has(domain) ? 'missing' as const : items.length > 0 ? 'available' as const : 'empty' as const
+        : items.length > 0 ? 'available' as const
+          : missing.has(READING_CARD_SOURCE_DOMAIN[domain]) ? 'missing' as const : 'empty' as const
       return {
         domain,
         state,
@@ -464,10 +519,12 @@ function readingsBlockOf(snapshot: DerivationSnapshot): ReadingsBlock {
           ...(fact.unit === null || fact.unit === undefined ? {} : { unit: fact.unit }),
           ...(fact.observedAt === null || fact.observedAt === undefined ? {} : { observedAt: fact.observedAt }),
           sourceId: fact.sourceId,
-          sourceLabel: fact.sourceLabel
+          sourceLabel: fact.sourceLabel,
+          factRef: fact.factId
         }))
       }
-    })
+    }),
+    facts: factsIndex
   }
 }
 

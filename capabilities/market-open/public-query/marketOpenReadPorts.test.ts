@@ -317,4 +317,102 @@ describe('market-open 读口', () => {
     expect(await marketOpenReadPorts.queryMarketOpenIntradayReviews({ recordId: DAY26, version: 1 }))
       .toEqual({ state: 'unreadable', reasonCode: 'store-read-failed' })
   })
+
+  it('盘中检查状态：读口返回真实 checked / lastCheckedAt / uncheckedCategories；没查过不冒充已检查', async () => {
+    const s = configure('2026-12-26T02:05:00.000Z')
+    const publishedAt = '2026-12-26T00:03:00.000Z'
+    const expiresAt = verdictExpiresAtOf(publishedAt, '24h')
+    s.appendRevision(revision(DAY26, 1, {
+      scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt,
+      instruments: [instrument('btc', 'bullish', expiresAt)]
+    }))
+    s.appendRevision(revision(DAY26, 2, {
+      scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt,
+      instruments: [instrument('btc', 'bullish', expiresAt)]
+    }))
+    s.saveIntradayWatchStatus({
+      recordId: DAY26, version: 1, checkedAt: '2026-12-26T02:04:00.000Z',
+      uncheckedCategories: ['positioning', 'news']
+    })
+    expect(await marketOpenReadPorts.queryMarketOpenIntradayReviews({ recordId: DAY26, version: 1 })).toMatchObject({
+      state: 'available', checked: true,
+      lastCheckedAt: '2026-12-26T02:04:00.000Z', checkedAt: '2026-12-26T02:04:00.000Z',
+      uncheckedCategories: ['positioning', 'news']
+    })
+    // 作业还没记录过的版本：checked=false、没有检查时刻、不编未检查类别。
+    expect(await marketOpenReadPorts.queryMarketOpenIntradayReviews({ recordId: DAY26, version: 2 })).toMatchObject({
+      state: 'available', checked: false, lastCheckedAt: null, checkedAt: null, uncheckedCategories: []
+    })
+  })
+
+  it('引用出处解析：fact 句柄 → 冻结读数键/归属卡/原主/来源/数据截至；未冻结的 ref 明确标 missing', async () => {
+    const s = configure()
+    const publishedAt = '2026-12-26T00:03:00.000Z'
+    const expiresAt = verdictExpiresAtOf(publishedAt, '24h')
+    s.appendRevision(revision(DAY26, 1, {
+      scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt,
+      instruments: [instrument('btc', 'bullish', expiresAt)]
+    }))
+    s.appendReadingsBlock(DAY26, 1, {
+      schemaVersion: 1,
+      asOf: publishedAt,
+      domains: [
+        {
+          domain: 'rates', state: 'available',
+          items: [{
+            metric: 'us-10y-yield', subject: 'us-treasury', value: 4.25, unit: 'percent',
+            observedAt: '2026-12-25T00:00:00.000Z', sourceId: 'fred-rates-liquidity',
+            sourceLabel: 'fred-rates-liquidity', factRef: 'f1'
+          }]
+        },
+        {
+          domain: 'calendar', state: 'available',
+          items: [{
+            metric: 'event-name', subject: 'economic-indicator', value: '美国 11 月 PCE',
+            observedAt: '2026-12-25T00:00:00.000Z', sourceId: 'macro-calendar-narwhal-economic-data',
+            sourceLabel: 'macro-calendar-narwhal-economic-data', factRef: 'f-cal'
+          }]
+        }
+      ],
+      facts: [
+        {
+          factRef: 'f1', group: 'rates', metric: 'us-10y-yield', subject: 'us-treasury',
+          owner: 'macro-research', sourceId: 'fred-rates-liquidity',
+          sourceLabel: 'fred-rates-liquidity', observedAt: '2026-12-25T00:00:00.000Z'
+        },
+        {
+          factRef: 'f-cross', group: 'cross-asset', metric: 'price-return-24h', subject: 'BTC',
+          owner: 'market-watch', sourceId: 'binance-spot-market',
+          sourceLabel: 'binance-spot-market', observedAt: '2026-12-26T00:00:00.000Z'
+        },
+        {
+          factRef: 'f-cal', group: 'calendar', metric: 'event-name', subject: 'economic-indicator',
+          owner: 'event-watch', sourceId: 'macro-calendar-narwhal-economic-data',
+          sourceLabel: 'macro-calendar-narwhal-economic-data', observedAt: '2026-12-25T00:00:00.000Z'
+        }
+      ]
+    })
+    const resolved = await marketOpenReadPorts.queryMarketOpenReadingSources({
+      recordId: DAY26, version: 1, refs: ['f1', 'f-cross', 'f1', 'f-unknown']
+    })
+    expect(resolved).toEqual({
+      state: 'available',
+      sources: [
+        {
+          state: 'resolved', ref: 'f1', factRef: 'f1', group: 'rates', metric: 'us-10y-yield',
+          subject: 'us-treasury', owner: 'macro-research', sourceId: 'fred-rates-liquidity',
+          sourceLabel: 'fred-rates-liquidity', observedAt: '2026-12-25T00:00:00.000Z'
+        },
+        {
+          state: 'resolved', ref: 'f-cross', factRef: 'f-cross', group: 'cross-asset',
+          metric: 'price-return-24h', subject: 'BTC', owner: 'market-watch',
+          sourceId: 'binance-spot-market', sourceLabel: 'binance-spot-market',
+          observedAt: '2026-12-26T00:00:00.000Z'
+        },
+        { state: 'missing', ref: 'f-unknown', reasonCode: 'reading-source-not-frozen' }
+      ]
+    })
+    expect(await marketOpenReadPorts.queryMarketOpenReadingSources({ recordId: DAY26, version: 9, refs: ['f1'] }))
+      .toEqual({ state: 'missing' })
+  })
 })
