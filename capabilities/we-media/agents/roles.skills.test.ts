@@ -350,6 +350,17 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(gate).toContain('不含一般公司经营计划')
     expect(gate).toContain('行业或投行/分析师预测、个人分析师观点')
     expect(gate).toContain('这些按普通 12 小时，超 12 小时即旧闻不收')
+    const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
+    expect(review).toContain('「前瞻」只限财报预告/指引/前瞻')
+    expect(review).toContain('不含一般公司经营计划')
+    const angle = readFileSync(resolve(here, '../skills/publish-angle/SKILL.md'), 'utf8')
+    expect(angle).toContain('前瞻」只限公司正式财报预告/指引/展望')
+    const initial = readFileSync(resolve(here, '../skills/postgen/0-initial/SKILL.md'), 'utf8')
+    expect(initial).toContain('「前瞻」只限财报预告/指引/前瞻')
+    const select = readFileSync(resolve(here, '../skills/postgen/3-select/SKILL.md'), 'utf8')
+    expect(select).toContain('前瞻」只限公司正式财报预告/指引/展望')
+    const origin = readFileSync(resolve(here, '../workflow/postGenerationOriginSteps.ts'), 'utf8')
+    expect(origin).toContain('「前瞻」只限公司正式财报预告/指引/展望')
   })
 
   it('时效权重 25 与未来预期硬判据（用户 2026-12-25）', () => {
