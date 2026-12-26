@@ -94,6 +94,10 @@
      处处写字面量，字号门禁就会随卡增加而涨——所以补成 token（2026-11-22，Chief）。 */
   --font-card-title: 13px;
   --line-card-title: 1.4;
+  /* 页面名 / 屏主题：16 / 1.35。此前按 ui-rules 记为「缺 token、按临时值写」，新页面每加一处
+     字号字面量就会把门禁顶高；补成 token 后同一档不再散落在页面里。 */
+  --font-page-title: 16px;
+  --line-page-title: 1.35;
 
   /*
    * Motion: durations and easing live here and nowhere else. A component that writes `180ms` or
@@ -279,6 +283,8 @@
      处处写字面量，字号门禁就会随卡增加而涨——所以补成 token（2026-11-22，Chief）。 */
   --font-card-title: 13px;
   --line-card-title: 1.4;
+  --font-page-title: 16px;
+  --line-page-title: 1.35;
 
   --warning: var(--caution);
   /* 卡片状态灯：同一色相压深的一套（白底上白化色阶只有约 1.4:1，立不住）。 */

@@ -70,6 +70,8 @@ describe('UI token file', () => {
       expect(block).toMatch(/--line-section:\s*1\.6;/)
       expect(block).toMatch(/--font-card-title:\s*13px;/)
       expect(block).toMatch(/--line-card-title:\s*1\.4;/)
+      expect(block).toMatch(/--font-page-title:\s*16px;/)
+      expect(block).toMatch(/--line-page-title:\s*1\.35;/)
     }
   })
 

@@ -52,7 +52,7 @@ Only four weights: **400 / 500 / 600 / 650**. Everything else (620, 680, 700, 75
 | Body sentence | 12 / 1.5 / 400 | `--font-body` / `--line-body` |
 | Group heading | 11.5 / 1.6 / 600 | `--font-section` / `--line-section` |
 | Reading note | 11.5 / 1.6 / 400 | same |
-| Page name (the screen's subject, e.g. a detail header) | 16 / 1.35 / 650 / `--text-strong` | **missing** (literal 16; the screen subject only — never a section title, never a row, **never a card header**: the config drawer's in-card title was removed, `3403c15`) |
+| Page name (the screen's subject, e.g. a detail header) | 16 / 1.35 / 650 / `--text-strong` | `--font-page-title` / `--line-page-title` (the screen subject only — never a section title, never a row, **never a card header**: the config drawer's in-card title was removed, `3403c15`) |
 | Card / section title | 13 / 1.4 / 650 | `--font-card-title` / `--line-card-title` |
 | Settings label | 13 / 1.4 / 400 | **missing** |
 | Table figure, axis | 11 / 1 / 400 or 600 + `tabular-nums` | **missing** |
