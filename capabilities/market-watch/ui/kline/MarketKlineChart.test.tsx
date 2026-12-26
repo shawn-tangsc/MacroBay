@@ -136,7 +136,7 @@ describe('K 线图表组件接线', () => {
     expect(chartCalls.charts).toHaveLength(2)
     const definitions = chartCalls.charts.flatMap(chart => chart.series.map(series => series.definition))
     expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
-    expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(2)
+    expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(4) // MA5/10 + 量图 MAVOL5/10
     expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(1)
   })
 
@@ -145,7 +145,7 @@ describe('K 线图表组件接线', () => {
     expect(chartCalls.charts).toHaveLength(3)
     const definitions = chartCalls.charts.flatMap(chart => chart.series.map(series => series.definition))
     expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
-    expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(7) // MA5/10 + BOLL 3 + MACD 2
+    expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(9) // MA5/10 + MAVOL 5/10 + BOLL 3 + MACD 2
     expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(2) // 成交量 + MACD 柱
     expect(chartCalls.primitives).toHaveLength(1) // BOLL 上轨—下轨面积带
   })

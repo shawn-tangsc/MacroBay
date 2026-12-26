@@ -74,15 +74,15 @@ export function loadKlineStoredSettings(storage: Storage | undefined): KlineStor
     })
   ) as unknown as KlineFavoriteConfigs
 
-  const standardInputs: Readonly<Record<string, Readonly<Record<string, unknown>>>> = isRecord(parsed.standardInputs)
+  const standardInputs = (isRecord(parsed.standardInputs)
     ? Object.fromEntries(Object.entries(parsed.standardInputs).filter(([id, value]) => CATALOG_IDS.has(id) && isRecord(value)))
-    : {}
-  const standardColors: Readonly<Record<string, Readonly<Record<string, string>>>> = isRecord(parsed.standardColors)
+    : {}) as Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  const standardColors = (isRecord(parsed.standardColors)
     ? Object.fromEntries(Object.entries(parsed.standardColors).filter(([id, value]) => CATALOG_IDS.has(id) && isRecord(value)))
-    : {}
-  const drawingStyles: Readonly<Record<string, Partial<DrawingStyle>>> = isRecord(parsed.drawingStyles)
+    : {}) as Readonly<Record<string, Readonly<Record<string, string>>>>
+  const drawingStyles = (isRecord(parsed.drawingStyles)
     ? Object.fromEntries(Object.entries(parsed.drawingStyles).filter(([, value]) => isRecord(value)))
-    : {}
+    : {}) as Readonly<Record<string, Partial<DrawingStyle>>>
 
   return { indicators, standardIndicators, favoriteConfigs, standardInputs, standardColors, drawingStyles }
 }

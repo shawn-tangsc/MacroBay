@@ -163,6 +163,7 @@ export const marketKlineText = {
     indicatorRsi: 'RSI',
     indicatorKdj: 'KDJ',
     indicatorAtr: 'ATR',
+    indicatorMavol: '成交量均线',
     lineMa: 'MA{period}',
     lineEma: 'EMA{period}',
     lineBoll: 'BOLL{period}',
@@ -176,6 +177,7 @@ export const marketKlineText = {
     lineD: 'D',
     lineJ: 'J',
     lineAtr: 'ATR{period}',
+    lineMavol: 'MAVOL{period}',
     footer: '价格与成交量分卡显示；最后一根未收盘实时更新（不进本地已收盘库）；缺失用 —，断档留白。',
     ...marketKlineDrawingText['zh-CN']
   },
@@ -333,6 +335,7 @@ export const marketKlineText = {
     indicatorRsi: 'RSI',
     indicatorKdj: 'KDJ',
     indicatorAtr: 'ATR',
+    indicatorMavol: 'Volume MA',
     lineMa: 'MA{period}',
     lineEma: 'EMA{period}',
     lineBoll: 'BOLL{period}',
@@ -346,6 +349,7 @@ export const marketKlineText = {
     lineD: 'D',
     lineJ: 'J',
     lineAtr: 'ATR{period}',
+    lineMavol: 'MAVOL{period}',
     footer: 'Price and volume are separate cards; the last unclosed candle updates live (not saved to the closed-bar store); missing values show —, gaps stay blank.',
     ...marketKlineDrawingText['en-US']
   }

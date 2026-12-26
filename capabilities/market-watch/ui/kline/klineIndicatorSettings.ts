@@ -43,13 +43,14 @@ export const KLINE_FAVORITE_CONFIG_DEFAULTS: KlineFavoriteConfigs = Object.freez
   MACD: { kind: 'macd', source: 'close', fast: 12, slow: 26, signal: 9, colors: Object.freeze({}) },
   RSI: { kind: 'lines', source: 'close', lines: Object.freeze([{ period: 14 }]) },
   KDJ: { kind: 'kdj', period: 9, signal: 3, colors: Object.freeze({}) },
-  ATR: { kind: 'lines', lines: Object.freeze([{ period: 14 }]) }
+  ATR: { kind: 'lines', lines: Object.freeze([{ period: 14 }]) },
+  MAVOL: { kind: 'lines', lines: Object.freeze([{ period: 5 }, { period: 10 }]) }
 })
 
 export const KLINE_FAVORITE_MAX_LINES = 6
 
 /** 可以自由增删线的常用预设（按指标自身定义：MA/EMA 多均线、RSI/ATR 多周期）。 */
-export const KLINE_FAVORITE_LINES_IDS: ReadonlySet<KlineIndicatorId> = new Set(['MA', 'EMA', 'RSI', 'ATR'])
+export const KLINE_FAVORITE_LINES_IDS: ReadonlySet<KlineIndicatorId> = new Set(['MA', 'EMA', 'RSI', 'ATR', 'MAVOL'])
 
 /** 指标库计算支持数据源的常用预设（KDJ/ATR 不支持 src）。 */
 export const KLINE_FAVORITE_SOURCE_IDS: ReadonlySet<KlineIndicatorId> = new Set(['MA', 'EMA', 'BOLL', 'MACD', 'RSI'])
@@ -59,6 +60,7 @@ export const KLINE_FAVORITE_LINE_DEFAULT_COLORS: Readonly<Record<KlineIndicatorI
   EMA: [3, 4, 1, 2, 5, 6],
   RSI: [3, 1, 2, 4, 5, 6],
   ATR: [4, 1, 2, 3, 5, 6],
+  MAVOL: [1, 2, 3, 4, 5, 6],
   BOLL: [5, 6, 6, 6],
   MACD: [1, 1, 2],
   KDJ: [1, 2, 3]
@@ -89,7 +91,8 @@ export function nextFavoriteLinePeriod(id: KlineIndicatorId, lines: readonly Kli
     MA: [5, 10, 20, 30, 60, 120],
     EMA: [12, 26, 50, 100, 200, 250],
     RSI: [14, 7, 21, 6, 28, 50],
-    ATR: [14, 7, 21, 10, 28, 50]
+    ATR: [14, 7, 21, 10, 28, 50],
+    MAVOL: [5, 10, 20, 30, 60, 120]
   }
   const pool = pools[id] ?? [5, 10, 20, 30, 60, 120]
   const used = new Set(lines.map(line => line.period))

@@ -103,6 +103,10 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
       .flatMap(indicator => computations[indicator.id]?.lines ?? []),
     [computations, props.indicators]
   )
+  const volumeLines = useMemo(
+    () => computations.MAVOL?.lines ?? [],
+    [computations]
+  )
   const subIndicators = useMemo(
     () => KLINE_INDICATORS.filter(indicator => indicator.pane === 'sub' && props.indicators[indicator.id]),
     [props.indicators]
@@ -229,6 +233,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
       />
       <VolumePane
         chartBars={chartBars}
+        overlayLines={volumeLines}
         language={props.language}
         timeZone={props.timeZone}
         showTimeAxis={subIndicators.length === 0 && renderableLibrarySubs.length === 0}

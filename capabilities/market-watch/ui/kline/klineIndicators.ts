@@ -207,6 +207,23 @@ export function computeKlineIndicators(
     }
   }
 
+  if (state.MAVOL) {
+    const config = configs.MAVOL
+    if (config.kind === 'lines') {
+      result.MAVOL = {
+        id: 'MAVOL',
+        lines: config.lines.map((item, index) => {
+          const period = positivePeriod(item.period, 5)
+          const computed = SMA.calculate(source, { len: period, src: 'volume' })
+          return line(
+            `mavol-${index}-${period}`, 'lineMavol', colorIndexOf('MAVOL', index),
+            computed.plots.plot0, { period }, 'line', item.color
+          )
+        })
+      }
+    }
+  }
+
   return result
 }
 

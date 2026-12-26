@@ -328,7 +328,7 @@ export function klineQueryInput(symbol: KlineSymbol, interval: KlineInterval, no
   return { symbol, interval, ...klineQueryWindow(interval, nowMs, bars) }
 }
 
-export type KlineIndicatorId = 'MA' | 'EMA' | 'BOLL' | 'MACD' | 'RSI' | 'KDJ' | 'ATR'
+export type KlineIndicatorId = 'MA' | 'EMA' | 'BOLL' | 'MACD' | 'RSI' | 'KDJ' | 'ATR' | 'MAVOL'
 export type KlineIndicatorState = Readonly<Record<KlineIndicatorId, boolean>>
 
 export const KLINE_INDICATORS = Object.freeze([
@@ -338,9 +338,10 @@ export const KLINE_INDICATORS = Object.freeze([
   { id: 'MACD', pane: 'sub', labelKey: 'indicatorMacd', defaultOn: true },
   { id: 'RSI', pane: 'sub', labelKey: 'indicatorRsi', defaultOn: false },
   { id: 'KDJ', pane: 'sub', labelKey: 'indicatorKdj', defaultOn: false },
-  { id: 'ATR', pane: 'sub', labelKey: 'indicatorAtr', defaultOn: false }
+  { id: 'ATR', pane: 'sub', labelKey: 'indicatorAtr', defaultOn: false },
+  { id: 'MAVOL', pane: 'volume', labelKey: 'indicatorMavol', defaultOn: true }
 ] as const)
 
 export const KLINE_DEFAULT_INDICATORS: KlineIndicatorState = Object.freeze({
-  MA: true, EMA: false, BOLL: false, MACD: false, RSI: false, KDJ: false, ATR: false
+  MA: true, EMA: false, BOLL: false, MACD: false, RSI: false, KDJ: false, ATR: false, MAVOL: true
 })

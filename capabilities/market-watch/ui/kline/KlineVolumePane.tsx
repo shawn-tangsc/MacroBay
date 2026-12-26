@@ -1,12 +1,23 @@
 import { useEffect, useRef } from 'react'
-import { HistogramSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 
 import { readKlineChartPalette, type KlineChartPalette } from './klineChartTheme'
-import { chartOptions, timeOf, type RegisterChart, type ResolveText, type UnregisterChart } from './klinePaneSupport'
+import {
+  IndicatorLegend,
+  chartOptions,
+  indicatorLineColor,
+  lineDataOf,
+  timeOf,
+  type RegisterChart,
+  type ResolveText,
+  type UnregisterChart
+} from './klinePaneSupport'
+import type { KlineIndicatorLine } from './klineIndicators'
 import type { KlineChartBar, KlineLanguage } from './klineModel'
 
 type VolumePaneProps = Readonly<{
   chartBars: readonly KlineChartBar[]
+  overlayLines: readonly KlineIndicatorLine[]
   language: KlineLanguage
   timeZone: string
   showTimeAxis: boolean
@@ -19,6 +30,7 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | undefined>(undefined)
   const seriesRef = useRef<ISeriesApi<'Histogram'> | undefined>(undefined)
+  const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
   const paletteRef = useRef<KlineChartPalette | undefined>(undefined)
 
   useEffect(() => {
@@ -32,6 +44,7 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
     })
     chartRef.current = chart
     seriesRef.current = series
+    overlayRef.current = new Map()
     paletteRef.current = palette
     props.registerChart('volume', chart)
     return () => {
@@ -39,6 +52,7 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
       chart.remove()
       chartRef.current = undefined
       seriesRef.current = undefined
+      overlayRef.current = new Map()
     }
   }, [props.language, props.timeZone, props.registerChart, props.unregisterChart])
 
@@ -53,6 +67,39 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
     })))
   }, [props.chartBars, props.language, props.timeZone])
 
+  // 量柱上的成交量均线（MAVOL 等）：同一 key 复用 series，只换数据/颜色。
+  useEffect(() => {
+    const chart = chartRef.current
+    const palette = paletteRef.current
+    if (chart === undefined || palette === undefined) return
+    const wanted = new Set(props.overlayLines.map(line => line.key))
+    for (const [key, series] of overlayRef.current) {
+      if (wanted.has(key)) continue
+      try { chart.removeSeries(series) } catch { /* chart may be gone */ }
+      overlayRef.current.delete(key)
+    }
+    const lastBar = props.chartBars[props.chartBars.length - 1]
+    const formingTime = lastBar?.forming === true ? Math.floor(lastBar.openMs / 1000) : undefined
+    for (const line of props.overlayLines) {
+      let series = overlayRef.current.get(line.key)
+      if (series === undefined) {
+        series = chart.addSeries(LineSeries, {
+          color: indicatorLineColor(line, palette),
+          priceScaleId: 'right',
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false
+        })
+        overlayRef.current.set(line.key, series)
+      }
+      if (typeof series.applyOptions === 'function') {
+        series.applyOptions({ color: indicatorLineColor(line, palette) })
+      }
+      series.setData(lineDataOf(line.points, formingTime))
+    }
+  }, [props.overlayLines, props.chartBars, props.language, props.timeZone])
+
   useEffect(() => {
     chartRef.current?.timeScale().applyOptions({ visible: props.showTimeAxis })
   }, [props.showTimeAxis])
@@ -61,6 +108,7 @@ export function VolumePane(props: VolumePaneProps): React.ReactElement {
     <section className="mi-kline__card mi-kline__card--volume">
       <header className="mi-kline__card-head">
         <div className="mi-kline__card-title">{props.resolveText('cardVolume')}</div>
+        <IndicatorLegend lines={props.overlayLines} resolveText={props.resolveText} language={props.language} />
       </header>
       <div className="mi-kline__canvas-wrap mi-kline__canvas-wrap--volume">
         <div ref={containerRef} className="mi-kline__canvas" data-test="kline-volume-canvas" />
