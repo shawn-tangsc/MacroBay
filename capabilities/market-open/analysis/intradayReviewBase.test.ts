@@ -19,5 +19,6 @@ describe('intradayReview trigger', () => {
     expect(spec.outputContract).toContain('holds | not-holds | unclear')
     expect(spec.outputContract).toContain('readingRefs')
     expect(spec.outputContract).not.toContain('strategyCall')
+    expect(spec.outputContract).toContain('postCard')
   })
 })

@@ -9,6 +9,7 @@ import {
   intradayReviewUnknownReadingRefs,
   type IntradayReviewValidationContext
 } from './intradayReviewShape'
+import { analysisPostCardOf, withoutEmptyAnalysisPostCard } from './analysisPostCard'
 
 /** 该版有 24 小时判断的标的（快照里 `original-direction-24h` 事实；no-call 不在此列）。 */
 export function intradayReviewInstrumentsOfSnapshot(snapshot: Pick<EvidenceSnapshot, 'facts'>): readonly string[] {
@@ -36,7 +37,11 @@ export function intradayReviewValidationContextOf(input: Readonly<{
  */
 export function validateIntradayReviewOutput(input: AnalysisValidateContext): AnalysisValidationVerdict<unknown> {
   const context = intradayReviewValidationContextOf({ snapshot: input.snapshot })
-  const parsed = parseIntradayReviewOutput(input.output, context)
+  const output = withoutEmptyAnalysisPostCard(input.output)
+  const postCard = typeof output === 'object' && output !== null && !Array.isArray(output)
+    ? analysisPostCardOf((output as Record<string, unknown>).postCard)
+    : undefined
+  const parsed = parseIntradayReviewOutput(output, context)
   if (!parsed.ok) {
     return {
       ok: false,
@@ -50,7 +55,10 @@ export function validateIntradayReviewOutput(input: AnalysisValidateContext): An
     if (input.settleContent === true) {
       return {
         ok: true,
-        output: { intradayReview: resolveIntradayReviewReferences(parsed.value, context) },
+        output: {
+          intradayReview: resolveIntradayReviewReferences(parsed.value, context),
+          ...(postCard === undefined ? {} : { postCard })
+        },
         contentNotes: [{ rule: 'fact:unknown-reading-ref', detail: unknownRefs.join(',') }]
       }
     }
@@ -64,6 +72,9 @@ export function validateIntradayReviewOutput(input: AnalysisValidateContext): An
   }
   return {
     ok: true,
-    output: { intradayReview: resolveIntradayReviewReferences(parsed.value, context) }
+    output: {
+      intradayReview: resolveIntradayReviewReferences(parsed.value, context),
+      ...(postCard === undefined ? {} : { postCard })
+    }
   }
 }

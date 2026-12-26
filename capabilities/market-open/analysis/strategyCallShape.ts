@@ -23,6 +23,7 @@ import {
   type VerdictInstrument,
   type VerdictTransmission
 } from '../contracts/verdictRecord'
+import { analysisPostCardDefect } from './analysisPostCard'
 
 export const strategyCallDirections = VERDICT_DIRECTIONS
 export type StrategyCallDirection = VerdictDirection
@@ -150,10 +151,12 @@ function readingRefList(refs: unknown): refs is readonly string[] {
   return Array.isArray(refs) && refs.every(ref => typeof ref === 'string' && ref.trim().length > 0)
 }
 
-/** 顶层只有 `strategyCall` 一个键，且它必须是对象。 */
+/** 顶层是 `strategyCall` 一个必填键，可再带可选的 `postCard`；其它键一律拒。 */
 export function strategyCallDefectOf(output: unknown): string | undefined {
-  if (!isRecord(output) || !exactKeys(output, ['strategyCall']) || !isRecord(output.strategyCall)) return 'shape:strategyCall'
-  return undefined
+  if (!isRecord(output)) return 'shape:strategyCall'
+  if (Object.keys(output).some(key => key !== 'strategyCall' && key !== 'postCard')) return 'shape:strategyCall'
+  if (!isRecord(output.strategyCall)) return 'shape:strategyCall'
+  return analysisPostCardDefect(output.postCard)
 }
 
 function parseReadingRef(value: unknown): StrategyCallReadingRef | undefined {

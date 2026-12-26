@@ -22,6 +22,7 @@ describe('dailyStrategy trigger', () => {
     expect(spec.outputContract).toContain('1h-close')
     expect(spec.outputContract).toContain('btc')
     expect(spec.outputContract).toContain('eth')
+    expect(spec.outputContract).toContain('postCard')
     expect(spec.sections.map(section => section.id)).toContain('guide')
   })
 })

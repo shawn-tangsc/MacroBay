@@ -7,6 +7,7 @@
  */
 
 import type { IntradayReviewOutput, StandingValue, VerdictInstrument } from '../contracts/verdictRecord'
+import { analysisPostCardDefect } from './analysisPostCard'
 
 export const intradayStandingValues = Object.freeze(['holds', 'not-holds', 'unclear'] as const)
 export type IntradayStandingValue = StandingValue
@@ -47,8 +48,10 @@ function readingRefList(refs: unknown): refs is readonly string[] {
 }
 
 export function intradayReviewDefectOf(output: unknown): string | undefined {
-  if (!isRecord(output) || !exactKeys(output, ['intradayReview']) || !isRecord(output.intradayReview)) return 'shape:intradayReview'
-  return undefined
+  if (!isRecord(output)) return 'shape:intradayReview'
+  if (Object.keys(output).some(key => key !== 'intradayReview' && key !== 'postCard')) return 'shape:intradayReview'
+  if (!isRecord(output.intradayReview)) return 'shape:intradayReview'
+  return analysisPostCardDefect(output.postCard)
 }
 
 export function parseIntradayReviewOutput(output: unknown, context: IntradayReviewValidationContext): IntradayReviewParseResult {

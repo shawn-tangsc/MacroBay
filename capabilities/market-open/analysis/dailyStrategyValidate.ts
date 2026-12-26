@@ -13,6 +13,7 @@ import {
   type PreviousCallState,
   type StrategyCallValidationContext
 } from './strategyCallShape'
+import { analysisPostCardOf, withoutEmptyAnalysisPostCard } from './analysisPostCard'
 
 /** 本次可选读数键（`capability:metric:subject`）：只允许注册表里且在本次快照里实际存在的读数。 */
 export function allowedReadingsOfSnapshot(snapshot: Pick<EvidenceSnapshot, 'facts'>): readonly string[] {
@@ -78,7 +79,11 @@ export function validateDailyStrategyOutput(input: AnalysisValidateContext): Ana
     snapshot: input.snapshot,
     now: input.now
   })
-  const parsed = parseStrategyCallOutput(input.output, context)
+  const output = withoutEmptyAnalysisPostCard(input.output)
+  const postCard = typeof output === 'object' && output !== null && !Array.isArray(output)
+    ? analysisPostCardOf((output as Record<string, unknown>).postCard)
+    : undefined
+  const parsed = parseStrategyCallOutput(output, context)
   if (!parsed.ok) {
     return {
       ok: false,
@@ -92,7 +97,10 @@ export function validateDailyStrategyOutput(input: AnalysisValidateContext): Ana
     if (input.settleContent === true) {
       return {
         ok: true,
-        output: { strategyCall: resolveStrategyCallReferences(parsed.value, context) },
+        output: {
+          strategyCall: resolveStrategyCallReferences(parsed.value, context),
+          ...(postCard === undefined ? {} : { postCard })
+        },
         contentNotes: [{ rule: 'fact:unknown-reading-ref', detail: unknownRefs.join(',') }]
       }
     }
@@ -106,6 +114,9 @@ export function validateDailyStrategyOutput(input: AnalysisValidateContext): Ana
   }
   return {
     ok: true,
-    output: { strategyCall: resolveStrategyCallReferences(parsed.value, context) }
+    output: {
+      strategyCall: resolveStrategyCallReferences(parsed.value, context),
+      ...(postCard === undefined ? {} : { postCard })
+    }
   }
 }

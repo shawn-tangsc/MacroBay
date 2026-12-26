@@ -217,4 +217,90 @@ describe('validateIntradayReviewOutput', () => {
     if (verdict.ok) return
     expect(verdict.errorCode).toBe('analysis-invalid-output-schema')
   })
+
+  it('accepts absent or valid postCard and keeps it in the validated output', () => {
+    const without = validateIntradayReviewOutput(ctx(intradayOutput(), { facts: intradayFacts }))
+    expect(without.ok).toBe(true)
+    if (without.ok) expect((without.output as Record<string, unknown>).postCard).toBeUndefined()
+
+    const output = { ...intradayOutput(), postCard: { text: '盘中异动没有推翻今天的判断。' } }
+    const verdict = validateIntradayReviewOutput(ctx(output, { facts: intradayFacts }))
+    expect(verdict.ok).toBe(true)
+    if (verdict.ok) {
+      expect((verdict.output as Record<string, unknown>).postCard).toEqual({ text: '盘中异动没有推翻今天的判断。' })
+    }
+  })
+
+  it('ignores empty postCard and rejects malformed postCard by shape', () => {
+    for (const empty of [{ text: '' }, { text: '   ' }, {}, null]) {
+      const verdict = validateIntradayReviewOutput(ctx({ ...intradayOutput(), postCard: empty }, { facts: intradayFacts }))
+      expect(verdict.ok).toBe(true)
+      if (verdict.ok) expect((verdict.output as Record<string, unknown>).postCard).toBeUndefined()
+    }
+    for (const bad of ['一段文字', 42, { text: 123 }, { text: 'x', extra: true }, { body: 'x' }]) {
+      const verdict = validateIntradayReviewOutput(ctx({ ...intradayOutput(), postCard: bad }, { facts: intradayFacts }))
+      expect(verdict).toMatchObject({
+        ok: false,
+        errorCode: 'analysis-invalid-output-schema',
+        detailCode: 'shape:postCard'
+      })
+    }
+  })
+
+  it('keeps postCard when unknown reading refs settle with a content note', () => {
+    const output = intradayOutput()
+    ;(output.intradayReview as { happened: { readingRefs: string[] } }).happened.readingRefs = ['f9']
+    const settled = validateIntradayReviewOutput(ctx(
+      { ...output, postCard: { text: '引用回问后仍保留这张观点卡。' } },
+      { facts: intradayFacts, settleContent: true }
+    ))
+    expect(settled.ok).toBe(true)
+    if (settled.ok) {
+      expect((settled.output as Record<string, unknown>).postCard).toEqual({ text: '引用回问后仍保留这张观点卡。' })
+    }
+  })
+})
+
+describe('postCard（观点卡）在酉鸡两档输出里的可选形状', () => {
+  it('daily-strategy：缺省不报错，合法 postCard 通过并保留', () => {
+    const without = validateDailyStrategyOutput(ctx(strategyOutput()))
+    expect(without.ok).toBe(true)
+    if (without.ok) expect((without.output as Record<string, unknown>).postCard).toBeUndefined()
+
+    const output = { ...strategyOutput(), postCard: { text: '今天 BTC 偏多，管到明天开盘。' } }
+    const verdict = validateDailyStrategyOutput(ctx(output))
+    expect(verdict.ok).toBe(true)
+    if (verdict.ok) {
+      expect((verdict.output as Record<string, unknown>).postCard).toEqual({ text: '今天 BTC 偏多，管到明天开盘。' })
+    }
+  })
+
+  it('daily-strategy：空 postCard 按不送忽略，非字符串 / 非对象 / 多余键按形状拒', () => {
+    for (const empty of [{ text: '' }, { text: '   ' }, {}, null]) {
+      const verdict = validateDailyStrategyOutput(ctx({ ...strategyOutput(), postCard: empty }))
+      expect(verdict.ok).toBe(true)
+      if (verdict.ok) expect((verdict.output as Record<string, unknown>).postCard).toBeUndefined()
+    }
+    for (const bad of ['一段文字', 42, { text: 123 }, { text: 'x', extra: true }, { body: 'x' }]) {
+      const verdict = validateDailyStrategyOutput(ctx({ ...strategyOutput(), postCard: bad }))
+      expect(verdict).toMatchObject({
+        ok: false,
+        errorCode: 'analysis-invalid-output-schema',
+        detailCode: 'shape:postCard'
+      })
+    }
+  })
+
+  it('daily-strategy：未知读数 settle 后 postCard 仍随已校验输出返回', () => {
+    const output: Record<string, unknown> = {
+      ...strategyOutput(),
+      postCard: { text: '读数回问后仍保留这张观点卡。' }
+    }
+    ;(output.strategyCall as { calls: Record<string, unknown>[] }).calls[0]!.why = { text: 'x', readingRefs: ['f9'] }
+    const settled = validateDailyStrategyOutput(ctx(output, { settleContent: true }))
+    expect(settled.ok).toBe(true)
+    if (settled.ok) {
+      expect((settled.output as Record<string, unknown>).postCard).toEqual({ text: '读数回问后仍保留这张观点卡。' })
+    }
+  })
 })
