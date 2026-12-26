@@ -11,6 +11,7 @@
  */
 import type { ChartSeriesBlock } from '../contracts/verdictRecord'
 import { marketOpenRuntimePorts } from '../analysis/sessionOpenSnapshot'
+import type { CryptoSpotPriceBasis } from '@capabilities/shared-contracts'
 import {
   canonicalTimeOf, DAY_MS, FIFTEEN_MINUTES, FIVE_MINUTES, fnOf, ONE_HOUR, resolutionOfPoints, timeSeriesPoints,
   type AnyReadPort, type AnyRecord, type CapitalConditionsLike, type DvolSeriesLike, type DxyHistoryLike,
@@ -41,20 +42,36 @@ export async function buildFrozenChartSeries(input: Readonly<{
     for (const range of ['24h', '7d'] as const) {
       const key = `${instrument}-${range}`
       const basis = input.priceBases?.[instrument]
+      const revisionBasis = basis === undefined
+        ? undefined
+        : { sourceId: basis.sourceId, symbol: basis.symbol, kind: basis.kind }
       const priceBasisOf = (sourceId: string | undefined, symbol: string | undefined, kind: 'spot' | 'perp' | undefined) => {
-        const resolvedSource = sourceId ?? basis?.sourceId
-        const resolvedSymbol = symbol ?? basis?.symbol
-        const resolvedKind = kind ?? basis?.kind
+        const resolvedSource = sourceId ?? revisionBasis?.sourceId
+        const resolvedSymbol = symbol ?? revisionBasis?.symbol
+        const resolvedKind = kind ?? revisionBasis?.kind
         return resolvedSource === undefined || resolvedSymbol === undefined || resolvedKind === undefined
           ? {}
           : { priceBasis: { sourceId: resolvedSource, symbol: resolvedSymbol, kind: resolvedKind } }
+      }
+      // 读口契约（market-watch.readPriceSeries）只认 CryptoSpotPriceBasis：现货要带 market/venue/instrument；
+      // 永续基或形状对不上时显式标缺，不把会被 spotBasisOf 拒掉的形状传进去，也不拿现货冒充永续。
+      const readBasis = spotReadBasisOf(instrument, basis)
+      if (basis !== undefined && readBasis === undefined) {
+        series.push({
+          key, owner: 'market-watch', state: 'missing', reasonCode: 'price-basis-unsupported',
+          ...priceBasisOf(undefined, undefined, undefined), points: []
+        })
+        continue
       }
       if (readPriceSeries === undefined) {
         series.push({ key, owner: 'market-watch', state: 'missing', reasonCode: 'not-wired', ...priceBasisOf(undefined, undefined, undefined), points: [] })
         continue
       }
       try {
-        const reading = await readPriceSeries({ instrument, range, asOf, ...(basis === undefined ? {} : { priceBasis: basis }) })
+        const reading = await readPriceSeries({
+          instrument, range, asOf,
+          ...(readBasis === undefined ? {} : { priceBasis: readBasis })
+        })
         if (reading.ok && Array.isArray(reading.points) && reading.points.length > 0) {
           series.push({
             key,
@@ -62,7 +79,11 @@ export async function buildFrozenChartSeries(input: Readonly<{
             state: 'available',
             points: reading.points.map((point) => ({ at: point.at, value: point.close })),
             ...(reading.priceBasis?.sourceId === undefined ? {} : { sourceId: reading.priceBasis.sourceId }),
-            ...priceBasisOf(reading.priceBasis?.sourceId, reading.priceBasis?.symbol, reading.priceBasis?.kind),
+            ...priceBasisOf(
+              reading.priceBasis?.sourceId,
+              reading.priceBasis?.symbol ?? (basis === undefined ? undefined : basis.symbol),
+              reading.priceBasis?.kind ?? (basis === undefined ? undefined : basis.kind)
+            ),
             observedAt: asOf,
             resolution: range === '24h' ? '5m' : '1h'
           })
@@ -422,6 +443,21 @@ export async function buildFrozenChartSeries(input: Readonly<{
     asOf,
     series: series.map((entry) => ({ ...entry, owner: entry.owner ?? ownerOfSeriesKey(entry.key) }))
   }
+}
+
+/** 把 RecordRevision 的价基转成 market-watch 读口要的 CryptoSpotPriceBasis；永续/形状不符返回 undefined。 */
+function spotReadBasisOf(
+  instrument: 'btc' | 'eth',
+  basis: Readonly<{ sourceId: string; symbol: string; kind: 'spot' | 'perp'; quoteCurrency: string }> | undefined
+): CryptoSpotPriceBasis | undefined {
+  if (basis === undefined) return undefined
+  if (basis.kind !== 'spot' || basis.sourceId !== 'binance-spot-market' || basis.quoteCurrency !== 'USDT') return undefined
+  const symbol = instrument === 'btc' ? 'BTCUSDT' : 'ETHUSDT'
+  if (basis.symbol !== symbol) return undefined
+  return Object.freeze({
+    market: 'crypto-spot', instrument, sourceId: 'binance-spot-market',
+    venue: 'binance-spot', symbol, quoteCurrency: 'USDT'
+  })
 }
 
 /** 每条冻结序列的原主能力（面页/通知据此显示真实来源名，不用通用兜底）。 */

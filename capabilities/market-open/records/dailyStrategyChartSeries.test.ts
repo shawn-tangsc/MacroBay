@@ -1,8 +1,47 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
+import {
+  configureCryptoSpotSeriesReads,
+  readPriceSeries,
+  utcDayCloseSigmaWindow,
+  type CryptoSpotSeriesBar,
+  type CryptoSpotSeriesInput
+} from '@capabilities/market-watch'
+import type { CryptoSpotPriceBasis } from '@capabilities/shared-contracts'
 import { buildFrozenChartSeries } from './dailyStrategyChartSeries'
 
 const AS_OF = '2026-12-26T00:00:00.000Z'
+const AS_OF_MS = Date.parse(AS_OF)
+const HOUR = 3_600_000
+const FIVE_MIN = 5 * 60_000
+
+function hourlyBar(openMs: number, close: number): CryptoSpotSeriesBar {
+  return { openMs, closeMs: openMs + HOUR, open: close, high: close + 1, low: close - 1, close, volume: 2, sourceId: 'binance-spot-market' }
+}
+
+function fiveMinuteBar(openMs: number, close: number): CryptoSpotSeriesBar {
+  return { openMs, closeMs: openMs + FIVE_MIN, open: close, high: close + 1, low: close - 1, close, volume: 3, sourceId: 'binance-spot-market' }
+}
+
+function threeWeeksOfHourlyBars(): CryptoSpotSeriesBar[] {
+  const window = utcDayCloseSigmaWindow(AS_OF_MS)
+  const bars: CryptoSpotSeriesBar[] = []
+  let lastClose = 100
+  for (let dayIndex = 0; dayIndex < 21; dayIndex += 1) {
+    const dayStart = window.fromDayStartMs + dayIndex * 86_400_000
+    const dayClose = dayIndex % 2 === 0 ? lastClose * 1.02 : lastClose * 0.98
+    for (let hour = 0; hour < 24; hour += 1) bars.push(hourlyBar(dayStart + hour * HOUR, hour === 23 ? dayClose : lastClose))
+    lastClose = dayClose
+  }
+  return bars
+}
+
+function dayOfFiveMinuteBars(): CryptoSpotSeriesBar[] {
+  const windowStartMs = AS_OF_MS - 288 * FIVE_MIN
+  return Array.from({ length: 289 }, (_, index) => fiveMinuteBar(windowStartMs - FIVE_MIN + index * FIVE_MIN, 100 + index))
+}
+
+afterEach(() => { configureCryptoSpotSeriesReads(undefined) })
 
 function lookupOf(ports: Record<string, unknown>) {
   return { get: <T = unknown>(capabilityId: string): T | undefined => ports[capabilityId] as T | undefined }
@@ -198,11 +237,12 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
     expect(block.series.find((entry) => entry.key === 'dvol-eth-7d')?.points.map((point) => point.value)).toEqual([60, 62])
   })
 
-  it('每条序列带原主 owner / sourceId / observedAt；价格序列按这一版同源价基取数并冻结 priceBasis', async () => {
+  it('每条序列带原主 owner / sourceId / observedAt；价格序列把 revision 价基转成读口 CryptoSpotPriceBasis 后取数', async () => {
     const seen: unknown[] = []
+    const spotBasis = { sourceId: 'binance-spot-market', symbol: 'BTCUSDT', kind: 'spot' as const, quoteCurrency: 'USDT' as const }
     const block = await buildFrozenChartSeries({
       asOf: AS_OF, instruments: ['btc'],
-      priceBases: { btc: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp', quoteCurrency: 'USDT' } },
+      priceBases: { btc: spotBasis },
       readPorts: lookupOf({
         'market-watch': {
           readPriceSeries: (request: { priceBasis?: unknown; instrument?: string; range?: string }) => {
@@ -213,7 +253,7 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
                 { at: '2026-12-25T23:00:00.000Z', close: 90000 },
                 { at: '2026-12-26T00:00:00.000Z', close: 91000 }
               ],
-              priceBasis: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp' },
+              priceBasis: { sourceId: 'binance-spot-market', symbol: 'BTCUSDT', kind: 'spot' },
               range: request.range
             }
           },
@@ -230,11 +270,14 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
     })
     expect(seen[0]).toMatchObject({
       instrument: 'btc', range: '24h',
-      priceBasis: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp' }
+      priceBasis: {
+        market: 'crypto-spot', instrument: 'btc', sourceId: 'binance-spot-market',
+        venue: 'binance-spot', symbol: 'BTCUSDT', quoteCurrency: 'USDT'
+      }
     })
     expect(block.series.find((entry) => entry.key === 'btc-24h')).toMatchObject({
-      state: 'available', owner: 'market-watch', sourceId: 'binance-futures-positioning', observedAt: AS_OF,
-      priceBasis: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp' }
+      state: 'available', owner: 'market-watch', sourceId: 'binance-spot-market', observedAt: AS_OF,
+      priceBasis: { sourceId: 'binance-spot-market', symbol: 'BTCUSDT', kind: 'spot' }
     })
     expect(block.series.find((entry) => entry.key === 'ndx-7d')).toMatchObject({
       owner: 'market-watch', sourceId: 'realmarketapi-market', observedAt: AS_OF
@@ -244,5 +287,58 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
     })
     expect(block.series.find((entry) => entry.key === 'feargreed-30d')).toMatchObject({ owner: 'sentiment' })
     expect(block.series.find((entry) => entry.key === 'etf-btc-20d')).toMatchObject({ owner: 'funds-ledger' })
+  })
+
+  it('永续价基不冒充现货：价格序列显式标 price-basis-unsupported，不把被拒形状传给读口', async () => {
+    const seen: unknown[] = []
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: ['btc', 'eth'],
+      priceBases: {
+        btc: { sourceId: 'binance-futures-positioning', symbol: 'BTCUSDT', kind: 'perp', quoteCurrency: 'USDT' },
+        eth: { sourceId: 'binance-futures-positioning', symbol: 'ETHUSDT', kind: 'perp', quoteCurrency: 'USDT' }
+      },
+      readPorts: lookupOf({ 'market-watch': { readPriceSeries: async (request: unknown) => { seen.push(request); return { ok: false, reason: 'not-wired' } } } })
+    })
+    expect(seen).toEqual([])
+    for (const key of ['btc-24h', 'btc-7d', 'eth-24h', 'eth-7d']) {
+      expect(block.series.find((entry) => entry.key === key)).toMatchObject({
+        state: 'missing', reasonCode: 'price-basis-unsupported', owner: 'market-watch', points: [],
+        priceBasis: { sourceId: 'binance-futures-positioning', kind: 'perp' }
+      })
+    }
+  })
+
+  it('走真实 readPriceSeries：BTC/ETH 24h·7d 四条价格序列 available 且价格点有值', async () => {
+    configureCryptoSpotSeriesReads({
+      readSeries: async (request: CryptoSpotSeriesInput) => ({
+        ok: true as const,
+        bars: request.interval === '5m' ? dayOfFiveMinuteBars() : threeWeeksOfHourlyBars()
+      })
+    })
+    const spotBasis = (instrument: 'btc' | 'eth'): CryptoSpotPriceBasis => ({
+      market: 'crypto-spot', instrument, sourceId: 'binance-spot-market', venue: 'binance-spot',
+      symbol: instrument === 'btc' ? 'BTCUSDT' : 'ETHUSDT', quoteCurrency: 'USDT'
+    })
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: ['btc', 'eth'],
+      priceBases: {
+        btc: { sourceId: 'binance-spot-market', symbol: 'BTCUSDT', kind: 'spot', quoteCurrency: 'USDT' },
+        eth: { sourceId: 'binance-spot-market', symbol: 'ETHUSDT', kind: 'spot', quoteCurrency: 'USDT' }
+      },
+      readPorts: lookupOf({
+        'market-watch': {
+          readPriceSeries: (request: Readonly<{ instrument: 'btc' | 'eth'; range: '24h' | '7d'; asOf: string; priceBasis?: CryptoSpotPriceBasis }>) =>
+            readPriceSeries({ instrument: request.instrument, range: request.range, asOf: request.asOf, priceBasis: request.priceBasis ?? spotBasis(request.instrument) })
+        }
+      })
+    })
+    for (const key of ['btc-24h', 'btc-7d', 'eth-24h', 'eth-7d']) {
+      const entry = block.series.find((series) => series.key === key)
+      expect(entry, key).toMatchObject({
+        state: 'available', owner: 'market-watch', sourceId: 'binance-spot-market', resolution: key.endsWith('24h') ? '5m' : '1h'
+      })
+      expect(entry?.points.length, key).toBeGreaterThan(0)
+      expect(entry?.points.every((point) => Number.isFinite(point.value)), key).toBe(true)
+    }
   })
 })
