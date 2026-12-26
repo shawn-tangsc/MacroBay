@@ -209,7 +209,7 @@ export const POSITIONING_OUTPUT_CONTRACT = [
   '- 风平浪静时一句话就够；缺数据只在影响判断时一句带过；改口条件可核对（读数键 + 阈值 + 方向），不写「建议：…」「避免：…」两行模板。',
   '- 不判资金面 / 宏观 / 情绪；不读账户、不算个人强平价。',
   '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。',
-  '- 可选 postCard：{ text: "<观点卡>" }；存在=你决定把这次分析送进观点池，缺席或空=不送。只查形状（一个非空 text），不设字数/措辞门禁；何时送与写什么见技能。'
+  '- 可选 postCard：{ text: "<观点卡>" }；存在=你决定把这次分析送进观点池，缺席或空=不送。只查形状（一个非空 text），不设字数/措辞门禁；宁缺毋滥，六条同时满足才送（明确判断+期限/催化/关键位、2–4 个可核读数带截至时刻与出处、失效条件/什么算看错、影响面至少 BTC/ETH 或美股/宏观级或正在发生具体大风险/大机会、与上次比有变化/新催化/反常识、读者今天可能因此动钱/防亏/改判断），例行/无方向/无失效/只复述读数/单币小币/同判断无变化不送；写什么见技能。'
 ].join('\n')
 
 export async function buildPositioningPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
