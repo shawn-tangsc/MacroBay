@@ -195,7 +195,7 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
         marketOpenReadPorts.queryMarketOpenSlotStatus({ from, to })
       // 08:30 本地：还没有任何运行 → 还没出（not-due/retrying 都不是 failed）
       const before = await slotAt()
-      expect(before).toMatchObject({ state: 'available', slots: [expect.objectContaining({ state: 'retrying' })] })
+      expect(before).toMatchObject({ state: 'available', slots: [expect.objectContaining({ state: 'running' })] })
 
       runs = [{ triggerKey: 'schedule.daily.open', status: 'running', queuedAt: '2026-12-26T00:00:10.000Z' }]
       expect(await slotAt()).toMatchObject({ state: 'available', slots: [expect.objectContaining({ state: 'running' })] })

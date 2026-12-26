@@ -12,6 +12,8 @@ export type WatchableReadingConfirmation = 'period-close'
 
 export type WatchableReadingPeriod = '8h' | '1h' | '1d'
 
+export type WatchableReadingLabel = Readonly<{ 'zh-CN': string; 'en-US': string }>
+
 export type WatchableReadingEntry = Readonly<{
   capability: WatchableReadingsCapability
   metric: string
@@ -20,6 +22,8 @@ export type WatchableReadingEntry = Readonly<{
   reader: string
   confirmation: WatchableReadingConfirmation
   period: WatchableReadingPeriod
+  /** 读者面读数名（含主体/口径；不带内部 capability/metric/subject 键）。 */
+  label: WatchableReadingLabel
 }>
 
 const entry = (
@@ -27,26 +31,29 @@ const entry = (
   metric: string,
   subject: string,
   reader: string,
-  period: WatchableReadingPeriod
+  period: WatchableReadingPeriod,
+  labelZh: string,
+  labelEn: string
 ): WatchableReadingEntry => Object.freeze({
-  capability, metric, subject, reader, confirmation: 'period-close' as const, period
+  capability, metric, subject, reader, confirmation: 'period-close' as const, period,
+  label: Object.freeze({ 'zh-CN': labelZh, 'en-US': labelEn })
 })
 
 export const watchableReadings: readonly WatchableReadingEntry[] = Object.freeze([
-  entry('derivatives', 'funding-rate-percent', 'BTC', 'derivatives.funding-rate-percent', '8h'),
-  entry('derivatives', 'funding-rate-percent', 'ETH', 'derivatives.funding-rate-percent', '8h'),
-  entry('derivatives', 'open-interest-notional-usd', 'BTC', 'derivatives.open-interest-notional-usd', '1h'),
-  entry('derivatives', 'open-interest-notional-usd', 'ETH', 'derivatives.open-interest-notional-usd', '1h'),
-  entry('funds-ledger', 'etf-net-flow-usd', 'BTC', 'funds-ledger.etf-net-flow-usd', '1d'),
-  entry('funds-ledger', 'etf-net-flow-usd', 'ETH', 'funds-ledger.etf-net-flow-usd', '1d'),
-  entry('funds-ledger', 'current-usd', 'stablecoins', 'funds-ledger.current-usd', '1d'),
-  entry('sentiment', 'fear-greed-index', 'market', 'sentiment.fear-greed-index', '1d'),
-  entry('sentiment', 'option-skew-risk-reversal-points', 'market', 'sentiment.option-skew-risk-reversal-points', '1d'),
-  entry('macro-research', 'us-10y-yield', 'us-treasury', 'macro-research.rates', '1d'),
-  entry('macro-research', 'us-10y-real-yield', 'us-treasury', 'macro-research.rates', '1d'),
-  entry('macro-research', 'us-2y-yield', 'us-treasury', 'macro-research.rates', '1d'),
-  entry('macro-research', 'us-10y-breakeven-inflation', 'us-treasury', 'macro-research.rates', '1d'),
-  entry('macro-research', 'us-10y-2y-term-spread', 'us-treasury', 'macro-research.rates', '1d')
+  entry('derivatives', 'funding-rate-percent', 'BTC', 'derivatives.funding-rate-percent', '8h', 'BTC 资金费率', 'BTC funding rate'),
+  entry('derivatives', 'funding-rate-percent', 'ETH', 'derivatives.funding-rate-percent', '8h', 'ETH 资金费率', 'ETH funding rate'),
+  entry('derivatives', 'open-interest-notional-usd', 'BTC', 'derivatives.open-interest-notional-usd', '1h', 'BTC 永续持仓名义额', 'BTC perpetual open interest'),
+  entry('derivatives', 'open-interest-notional-usd', 'ETH', 'derivatives.open-interest-notional-usd', '1h', 'ETH 永续持仓名义额', 'ETH perpetual open interest'),
+  entry('funds-ledger', 'etf-net-flow-usd', 'BTC', 'funds-ledger.etf-net-flow-usd', '1d', 'BTC ETF 净流入', 'BTC ETF net flow'),
+  entry('funds-ledger', 'etf-net-flow-usd', 'ETH', 'funds-ledger.etf-net-flow-usd', '1d', 'ETH ETF 净流入', 'ETH ETF net flow'),
+  entry('funds-ledger', 'current-usd', 'stablecoins', 'funds-ledger.current-usd', '1d', '稳定币总供给', 'Stablecoin total supply'),
+  entry('sentiment', 'fear-greed-index', 'market', 'sentiment.fear-greed-index', '1d', '恐惧与贪婪指数', 'Fear & Greed index'),
+  entry('sentiment', 'option-skew-risk-reversal-points', 'market', 'sentiment.option-skew-risk-reversal-points', '1d', 'BTC 期权偏斜（25Δ／30 天）', 'BTC option skew (25Δ / 30-day)'),
+  entry('macro-research', 'us-10y-yield', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期收益率', 'US 10-year Treasury yield'),
+  entry('macro-research', 'us-10y-real-yield', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期实际收益率', 'US 10-year real yield'),
+  entry('macro-research', 'us-2y-yield', 'us-treasury', 'macro-research.rates', '1d', '美债 2 年期收益率', 'US 2-year Treasury yield'),
+  entry('macro-research', 'us-10y-breakeven-inflation', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期盈亏平衡通胀', 'US 10-year breakeven inflation'),
+  entry('macro-research', 'us-10y-2y-term-spread', 'us-treasury', 'macro-research.rates', '1d', '美债 10 年期与 2 年期利差', 'US 10-year minus 2-year spread')
 ])
 
 export function watchableReadingKeyOf(entry: Pick<WatchableReadingEntry, 'capability' | 'metric' | 'subject'>): string {

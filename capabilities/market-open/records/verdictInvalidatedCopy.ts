@@ -10,7 +10,7 @@ import type {
   RecordRevision,
   VerdictDirection
 } from '../contracts/verdictRecord'
-import { conditionTriggerPhraseOf } from '../contracts/conditionSentence'
+import { conditionTriggerPhraseOf, observedValueLabelOf } from '../contracts/conditionSentence'
 
 type Lang = 'zh-CN' | 'en-US'
 
@@ -22,15 +22,6 @@ export type VerdictInvalidatedPushCopy = Readonly<{
 const DIRECTION_LABEL: Readonly<Record<Lang, Readonly<Record<VerdictDirection, string>>>> = {
   'zh-CN': { bullish: '看涨', bearish: '看跌', range: '震荡', 'no-call': '今天不判断' },
   'en-US': { bullish: 'Bullish', bearish: 'Bearish', range: 'Range-bound', 'no-call': 'No call today' }
-}
-
-function formatPrice(value: number, language: Lang): string {
-  const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
-  try {
-    return new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value)
-  } catch {
-    return String(value)
-  }
 }
 
 /** 读者时区的 `MM-DD HH:mm`。 */
@@ -64,15 +55,15 @@ export function verdictInvalidatedPushCopyOf(input: Readonly<{
     below: instrument.keyLevels.below === null ? null : { price: instrument.keyLevels.below.price },
     startPrice: instrument.startPrice
   }
-  const closeConfirmed = event.confirmation === '1h-close' || event.confirmation === 'utc-day-close'
-  const value = (language: Lang): string => formatPrice(event.observedValue, language)
   const observed = (language: Lang): string =>
-    closeConfirmed
-      ? (language === 'zh-CN' ? `收 ${value(language)}` : `closed at ${value(language)}`)
-      : (language === 'zh-CN' ? `当时 ${value(language)}` : `at ${value(language)}`)
-  const phrase = (language: Lang): string => resolved === undefined
-    ? (language === 'zh-CN' ? '触发失效条件' : 'invalidation condition met')
-    : conditionTriggerPhraseOf(resolved, levels, language)
+    event.readable !== undefined
+      ? event.readable[language].observed
+      : observedValueLabelOf(event.confirmation, event.observedValue, language)
+  const phrase = (language: Lang): string => event.readable !== undefined
+    ? event.readable[language].condition
+    : resolved === undefined
+      ? (language === 'zh-CN' ? '触发失效条件' : 'invalidation condition met')
+      : conditionTriggerPhraseOf(resolved, levels, language)
   const time = wallTime(event.triggeredAt, timeZone)
   const versionZh = revision.version > 1 ? `第 ${revision.version} 版 ` : ' '
   const versionEn = revision.version > 1 ? `Version ${revision.version} ` : ''

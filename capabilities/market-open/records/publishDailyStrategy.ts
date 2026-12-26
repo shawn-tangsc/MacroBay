@@ -63,7 +63,9 @@ export async function publishDailyStrategyVerdict(input: PublishDailyStrategyInp
         instruments: derived.revision.instruments.map((instrument) => instrument.instrument)
       }).catch(() => derived.charts)
       store.appendChartSeriesBlock(derived.recordId, version, charts)
-      const lateMinutes = lateMinutesOf(derived.revision.publishedAt, derived.revision.scheduledFor)
+      const lateMinutes = derived.revision.manualRefresh === true
+        ? 0
+        : lateMinutesOf(derived.revision.publishedAt, derived.revision.scheduledFor)
       await notifyMarketOpenVerdictReady({
         revision: derived.revision, snapshot: input.snapshot, timeZone: input.timeZone, lateMinutes
       }).catch(() => false)

@@ -31,6 +31,7 @@ import {
 } from '../jobs/verdictWatch'
 import { marketOpenVerdictWatchJobDefinition } from '../jobs/verdictWatchJobDefinition'
 import { readConfirmedWatchableReading } from '../jobs/watchableReadingReaders'
+import { withPercentilePeriods } from '../jobs/percentilePeriods'
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 import type { InstrumentVerdict, VerdictInstrument } from '../contracts/verdictRecord'
 
@@ -205,7 +206,8 @@ function watcherOf(ports: MarketOpenPlatformRuntimePorts, store: MarketOpenVerdi
       const read = funding?.queryAnalysisExtras
       if (read === undefined || funding === undefined) return undefined
       try {
-        return await read.call(funding, input)
+        const raw = await read.call(funding, input)
+        return await withPercentilePeriods(ports.readPorts, input.asOf, raw)
       } catch {
         return undefined
       }

@@ -5,6 +5,7 @@
  * utc-day-close），读数类按读数名 + 阈值。推送、抽屉「触发哪条」、复盘回放共用这一份。
  */
 import type { InvalidationCondition, PriceConfirmation } from './verdictRecord'
+import { watchableReadingEntryOfRef, type WatchableReadingPeriod } from './watchableReadings'
 
 export type ConditionSentenceLanguage = 'zh-CN' | 'en-US'
 
@@ -57,9 +58,53 @@ const CONFIRMATION_WORD_EN: Readonly<Record<PriceConfirmation, (above: boolean, 
     : `no longer counts if a UTC daily close is below ${value}`
 })
 
-function readingName(condition: Extract<InvalidationCondition, { kind: 'reading-level' | 'reading-change' }>): string {
-  const reading = condition.reading
-  return `${reading.capability} · ${reading.metric} · ${reading.subject}`
+const READING_PERIOD_WORD: Readonly<Record<'zh-CN' | 'en-US', Readonly<Record<WatchableReadingPeriod, string>>>> = Object.freeze({
+  'zh-CN': Object.freeze({ '1h': '每小时确认', '8h': '每 8 小时结算确认', '1d': '每日确认' }),
+  'en-US': Object.freeze({ '1h': 'confirmed hourly', '8h': 'confirmed at each 8-hour settlement', '1d': 'confirmed daily' })
+})
+
+/** 读数类条件的读者名（注册表可读名 + 确认周期；未注册不露内部键）。 */
+export function readingDisplayNameOf(
+  reading: Readonly<{ capability: string; metric: string; subject: string }>,
+  language: ConditionSentenceLanguage
+): string {
+  const entry = watchableReadingEntryOfRef(reading)
+  if (entry === undefined) {
+    return language === 'zh-CN' ? '该读数' : 'this reading'
+  }
+  const label = entry.label[language]
+  const period = READING_PERIOD_WORD[language][entry.period]
+  return language === 'zh-CN' ? `${label}（${period}）` : `${label} (${period})`
+}
+
+function readingName(
+  condition: Extract<InvalidationCondition, { kind: 'reading-level' | 'reading-change' }>,
+  language: ConditionSentenceLanguage
+): string {
+  return readingDisplayNameOf(condition.reading, language)
+}
+
+/** 触发时「当时价格 / 读数」的读者面标签（读数类写「读数 X」，价格类按确认方式写「收 / 当时」）。 */
+export function observedValueLabelOf(
+  confirmation: PriceConfirmation | 'reading',
+  value: number,
+  language: ConditionSentenceLanguage
+): string {
+  const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
+  let formatted: string
+  try {
+    formatted = new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value)
+  } catch {
+    formatted = String(value)
+  }
+  if (language === 'zh-CN') {
+    if (confirmation === 'reading') return `读数 ${formatted}`
+    if (confirmation === '1h-close' || confirmation === 'utc-day-close') return `收 ${formatted}`
+    return `当时 ${formatted}`
+  }
+  if (confirmation === 'reading') return `reading ${formatted}`
+  if (confirmation === '1h-close' || confirmation === 'utc-day-close') return `closed at ${formatted}`
+  return `at ${formatted}`
 }
 
 /**
@@ -86,15 +131,15 @@ export function conditionTriggerPhraseOf(
     if (confirmation === 'utc-day-close') return above ? `a UTC daily close above ${value}` : `a UTC daily close below ${value}`
     return above ? `price touches ${value}` : `price touches ${value} or below`
   }
-  const name = readingName(condition)
+  const name = readingName(condition, language)
   if (condition.kind === 'reading-level') {
     const level = typeof condition.level === 'number' ? String(condition.level) : '—'
     if (language === 'en-US') return above ? `${name} above ${level}` : `${name} below ${level}`
-    return above ? `${name} 高于 ${level}` : `${name} 低于 ${level}`
+    return above ? `${name}高于 ${level}` : `${name}低于 ${level}`
   }
   const delta = typeof condition.delta === 'number' ? String(condition.delta) : '—'
   if (language === 'en-US') return above ? `${name} moves up by ${delta} or more` : `${name} moves down by ${delta} or more`
-  return above ? `${name} 上行达到 ${delta}` : `${name} 下行达到 ${delta}`
+  return above ? `${name}上行达到 ${delta}` : `${name}下行达到 ${delta}`
 }
 
 export function conditionSentenceOf(
@@ -111,13 +156,13 @@ export function conditionSentenceOf(
     const words = language === 'zh-CN' ? CONFIRMATION_WORD_ZH : CONFIRMATION_WORD_EN
     return words[confirmation](above, value)
   }
-  const name = readingName(condition)
+  const name = readingName(condition, language)
   if (condition.kind === 'reading-level') {
     const level = typeof condition.level === 'number' ? String(condition.level) : '—'
     if (language === 'en-US') return above ? `${name} above ${level} means it no longer counts` : `${name} below ${level} means it no longer counts`
-    return above ? `${name} 高于 ${level} 就不算数` : `${name} 低于 ${level} 就不算数`
+    return above ? `${name}高于 ${level} 就不算数` : `${name}低于 ${level} 就不算数`
   }
   const delta = typeof condition.delta === 'number' ? String(condition.delta) : '—'
   if (language === 'en-US') return above ? `${name} moves up by ${delta} or more and it no longer counts` : `${name} moves down by ${delta} or more and it no longer counts`
-  return above ? `${name} 上行达到 ${delta} 就不算数` : `${name} 下行达到 ${delta} 就不算数`
+  return above ? `${name}上行达到 ${delta} 就不算数` : `${name}下行达到 ${delta} 就不算数`
 }

@@ -315,7 +315,8 @@ describe('失效监听（失效优先 / 1h-close / 含边界 / undetermined）',
     h.setNow('2026-12-26T08:30:00.000Z') // 当根 1h 还没收
     await h.watcher.runTick()
     let checks = h.store.listInvalidationChecks('zodiac-rooster:open08:2026-12-26', 1)
-    expect(checks.find((check) => check.instrument === 'btc')).toMatchObject({ state: 'undetermined', reasonCode: 'close-not-yet' })
+    // 未收线是正常等待：不落求值行，页面不把它当「暂时查不到」。
+    expect(checks.find((check) => check.instrument === 'btc')).toBeUndefined()
     expect(h.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
 
     h.setNow('2026-12-26T09:05:00.000Z')
@@ -593,8 +594,8 @@ describe('失效优先与异动规则', () => {
     const percentileExtras = {
       percentiles: {
         state: 'available',
-        btc: { state: 'available', observedAt: '2026-12-26T09:05:00.000Z', value: { fundingRatePercentile: 96, openInterestChange4hPercentile: 50 } },
-        eth: { state: 'available', observedAt: '2026-12-26T09:05:00.000Z', value: { ratioTopPositionsPercentile: 4 } }
+        btc: { state: 'available', observedAt: '2026-12-26T09:00:00.000Z', value: { fundingRatePercentile: 96, openInterestChange4hPercentile: 50 } },
+        eth: { state: 'available', observedAt: '2026-12-26T09:00:00.000Z', value: { ratioTopPositionsPercentile: 4 } }
       }
     }
     const h = harness({ now: '2026-12-26T09:05:00.000Z', percentiles: percentileExtras })
@@ -603,7 +604,8 @@ describe('失效优先与异动规则', () => {
     const anomalies = h.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)
     const r5btc = anomalies.find((anomaly) => anomaly.ruleId === 'R5' && anomaly.asset === 'btc')
     const r5eth = anomalies.find((anomaly) => anomaly.ruleId === 'R5' && anomaly.asset === 'eth')
-    expect(r5btc?.triggerKey).toBe('percentiles:2026-12-26T09:00:00.000Z')
+    expect(r5btc?.triggerKey).toBe('percentiles:btc:fundingRatePercentile@2026-12-26T09:00:00.000Z')
+    expect(r5btc?.observedAt).toBe('2026-12-26T09:00:00.000Z')
     expect(r5eth?.facts).toMatchObject({ ratioTopPositionsPercentile: 4 })
     expect(r5eth?.facts?.fundingRatePercentile).toBeUndefined()
     expect(h.store.listIntradayReviews('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(2)
@@ -612,6 +614,42 @@ describe('失效优先与异动规则', () => {
     await h.watcher.runTick()
     expect(h.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(2)
     expect(h.enqueue).toHaveBeenCalledTimes(2)
+
+    // 跨到下一小时但读数 observedAt 未变（同一期）：不再触发第二次复判
+    h.setNow('2026-12-26T10:05:00.000Z')
+    await h.watcher.runTick()
+    expect(h.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(2)
+    expect(h.enqueue).toHaveBeenCalledTimes(2)
+
+    // 新一期（observedAt 变了）才可再触发
+    percentileExtras.percentiles.btc.observedAt = '2026-12-26T10:00:00.000Z'
+    percentileExtras.percentiles.eth.observedAt = '2026-12-26T10:00:00.000Z'
+    await h.watcher.runTick()
+    expect(h.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(4) // btc 与 eth 各自新一期
+    expect(h.store.listIntradayReviews('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(4)
+    // 读数 stale → 不触发
+    const hStale = harness({
+      now: '2026-12-26T09:05:00.000Z',
+      percentiles: { percentiles: { state: 'available', btc: { state: 'stale', observedAt: '2026-12-26T09:00:00.000Z' }, eth: { state: 'stale', observedAt: '2026-12-26T09:00:00.000Z' } } }
+    })
+    hStale.revision(revisionOf({ btc: { above: 200000, below: 1000 }, eth: { above: 4000, below: 1000 } }))
+    await hStale.watcher.runTick()
+    expect(hStale.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
+
+    // 生产形状：observedAt 是查询时刻但 periodByMetric 带底层期次 → 同一期跨拍只一次
+    const hProd = harness({
+      now: '2026-12-26T09:05:00.000Z',
+      percentiles: { percentiles: {
+        state: 'available',
+        btc: { state: 'available', observedAt: '2026-12-26T09:05:00.000Z', periodByMetric: { fundingRatePercentile: '2026-12-26T09:00:00.000Z' }, value: { fundingRatePercentile: 96 } },
+        eth: { state: 'empty' }
+      } }
+    })
+    hProd.revision(revisionOf({ btc: { above: 200000, below: 1000 }, eth: { above: 4000, below: 1000 } }))
+    await hProd.watcher.runTick()
+    await hProd.watcher.runTick()
+    expect(hProd.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)).toHaveLength(1)
+    expect(hProd.store.listIntradayAnomalies('zodiac-rooster:open08:2026-12-26', 1)[0]?.observedAt).toBe('2026-12-26T09:00:00.000Z')
 
     // 读数读不到 → 不触发
     const h2 = harness({ now: '2026-12-26T09:05:00.000Z', percentiles: { percentiles: { state: 'unavailable' } } })
@@ -813,10 +851,9 @@ describe('复判结果与失败对账', () => {
     })
     await h2.watcher.runTick()
     expect(h2.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
+    // 还没有发布后的新一期读数：正常等待，不落求值行。
     expect(h2.store.listInvalidationChecks('zodiac-rooster:open08:2026-12-26', 1)
-      .find((check) => check.instrument === 'btc' && check.conditionIndex === 0)).toMatchObject({
-      state: 'undetermined', reasonCode: 'reading-not-yet'
-    })
+      .find((check) => check.instrument === 'btc' && check.conditionIndex === 0)).toBeUndefined()
 
     const h3 = harness()
     h3.revision(revisionOf({ btc: { invalidation: [resolved(condition, undefined, 50)] } }))
@@ -827,5 +864,49 @@ describe('复判结果与失败对账', () => {
       .find((check) => check.instrument === 'btc' && check.conditionIndex === 0)).toMatchObject({
       state: 'undetermined', reasonCode: 'reading-missing'
     })
+  })
+
+  it('日频读数（macro 利率 observedAt=交易日 00:00Z）：发布后新一期在窗内可确认并触发，发布当时的旧期不算新读数', async () => {
+    const h = harness()
+    const condition: InvalidationCondition = {
+      kind: 'reading-level',
+      reading: { capability: 'macro-research', metric: 'us-10y-yield', subject: 'us-treasury' },
+      comparator: 'above',
+      level: 4.5,
+      windowEnd: EXPIRES
+    }
+    // 发布时冻结基准是前一交易日（2026-12-25T00:00:00Z）
+    h.revision(revisionOf({
+      btc: { invalidation: [{ ...resolved(condition), baseline: { value: 4.2, observedAt: '2026-12-25T00:00:00.000Z', sourceId: 'fred-rates-liquidity' } }] }
+    }))
+    // 新一期是发布当日 2026-12-26 的读数（owner 给的 observedAt 仍是交易日 00:00Z，与 publishedAt 相同）
+    h.setConfirmed('macro-research', 'us-10y-yield', 'us-treasury', {
+      value: 4.6, observedAt: '2026-12-26T00:00:00.000Z', sourceId: 'fred-rates-liquidity'
+    })
+    h.setNow('2026-12-26T21:16:00.000Z') // 新一期发布后的监听拍，仍在 24h 窗内
+    await h.watcher.runTick()
+    const events = h.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      confirmation: 'reading', observedAt: '2026-12-26T21:16:00.000Z',
+      triggeredAt: '2026-12-26T21:16:00.000Z', observedValue: 4.6
+    })
+    expect(events[0]?.readable?.['zh-CN'].condition).toContain('美债 10 年期收益率')
+    expect(events[0]?.readable?.['zh-CN'].condition).toContain('每日确认')
+    expect(events[0]?.readable?.['zh-CN'].condition).not.toContain('macro-research')
+    expect(events[0]?.readable?.['zh-CN'].observed).toBe('读数 4.6')
+
+    // 发布时就已经在快照里的旧期读数（与基准同 observedAt）不算「发布后新读数」
+    const hOld = harness()
+    hOld.revision(revisionOf({
+      btc: { invalidation: [{ ...resolved(condition), baseline: { value: 4.2, observedAt: '2026-12-25T00:00:00.000Z', sourceId: 'fred-rates-liquidity' } }] }
+    }))
+    hOld.setConfirmed('macro-research', 'us-10y-yield', 'us-treasury', {
+      value: 4.6, observedAt: '2026-12-25T00:00:00.000Z', sourceId: 'fred-rates-liquidity'
+    })
+    hOld.setNow('2026-12-26T09:05:00.000Z')
+    await hOld.watcher.runTick()
+    expect(hOld.store.listInvalidationEvents('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
+    expect(hOld.store.listInvalidationChecks('zodiac-rooster:open08:2026-12-26', 1)).toEqual([])
   })
 })

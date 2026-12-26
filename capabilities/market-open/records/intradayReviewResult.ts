@@ -41,10 +41,11 @@ function findReviewContext(reviewId: string): Readonly<{
   const store = currentMarketOpenVerdictStore()
   if (store === undefined) return undefined
   const all = store.listRevisionsOutcome()
-  if (all.state !== 'available') return undefined
+  if (all.state !== 'available') throw new Error('market-open-intraday-store-read-failed')
   for (const revision of all.revisions) {
-    const review = store.listIntradayReviews(revision.recordId, revision.version)
-      .find((entry) => entry.reviewId === reviewId)
+    const reviewsOutcome = store.listIntradayReviewsOutcome(revision.recordId, revision.version)
+    if (reviewsOutcome.state === 'unreadable') throw new Error('market-open-intraday-store-read-failed')
+    const review = reviewsOutcome.rows.find((entry) => entry.reviewId === reviewId)
     if (review !== undefined) return { review, revision }
   }
   return undefined
@@ -70,8 +71,9 @@ export function recordIntradayReviewResult(input: Readonly<{
   const found = findReviewContext(reviewId)
   if (found === undefined) throw new Error('market-open-intraday-review-missing')
   const { review, revision } = found
-  const anomalies = store.listIntradayAnomalies(revision.recordId, revision.version)
-    .filter((anomaly) => anomaly.reviewId === reviewId)
+  const anomaliesOutcome = store.listIntradayAnomaliesOutcome(revision.recordId, revision.version)
+  if (anomaliesOutcome.state === 'unreadable') throw new Error('market-open-intraday-store-read-failed')
+  const anomalies = anomaliesOutcome.rows.filter((anomaly) => anomaly.reviewId === reviewId)
   if (review.status === 'succeeded') return { state: 'existing', review, anomalies, revision }
   if (review.status === 'failed') throw new Error(`market-open-intraday-review-already-failed:${review.failureCode ?? 'failed'}`)
   const nextOutput = input.output.intradayReview

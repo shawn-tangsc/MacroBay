@@ -6,6 +6,8 @@
 export {
   conditionSentenceOf,
   conditionTriggerPhraseOf,
+  observedValueLabelOf,
+  readingDisplayNameOf,
   type ConditionSentenceLanguage,
   type ResolvedConditionForSentence,
   type ConditionLevelsForSentence

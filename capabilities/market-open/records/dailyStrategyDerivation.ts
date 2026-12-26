@@ -438,13 +438,22 @@ export function deriveDailyStrategyRevision(input: Readonly<{
 function readingsBlockOf(snapshot: DerivationSnapshot): ReadingsBlock {
   const facts = snapshot.facts
   const missing = new Set(snapshot.missingDomains ?? [])
-  const domains = ['cross-asset', 'macro', 'funding', 'capital', 'sentiment']
+  const caveats = snapshot.caveats ?? []
+  const calendarUnavailable = caveats.some((code) => code.includes('calendar')
+    && (code.includes('unavailable') || code.includes('not-wired')))
+  const domains = ['cross-asset', 'macro', 'funding', 'capital', 'sentiment', 'calendar']
   return {
     schemaVersion: 1,
     asOf: snapshot.asOf,
     domains: domains.map((domain) => {
-      const items = facts.filter((fact) => fact.domain === domain)
-      const state = missing.has(domain) ? 'missing' as const : items.length > 0 ? 'available' as const : 'empty' as const
+      const items = domain === 'calendar'
+        ? facts.filter((fact) => fact.domain === 'macro' && CALENDAR_METRICS.has(fact.metric))
+        : domain === 'macro'
+          ? facts.filter((fact) => fact.domain === 'macro' && !CALENDAR_METRICS.has(fact.metric))
+          : facts.filter((fact) => fact.domain === domain)
+      const state = domain === 'calendar'
+        ? items.length > 0 ? 'available' as const : calendarUnavailable ? 'missing' as const : 'empty' as const
+        : missing.has(domain) ? 'missing' as const : items.length > 0 ? 'available' as const : 'empty' as const
       return {
         domain,
         state,

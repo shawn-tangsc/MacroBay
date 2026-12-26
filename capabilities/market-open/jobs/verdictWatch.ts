@@ -43,7 +43,8 @@ import {
   INTRADAY_R1_MIN_RETURN_FORMULA,
   INTRADAY_R5_THRESHOLD_PERCENT
 } from '../contracts/anomalyRules'
-import type { MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
+import type { MarketOpenVerdictStore, MarketOpenListOutcome } from '../store/marketOpenVerdictStore'
+import { conditionTriggerPhraseOf, observedValueLabelOf } from '../contracts/conditionSentence'
 import type { ConfirmedReading, WatchableReadingRef } from './watchableReadingReaders'
 
 const HOUR_MS = 60 * 60 * 1_000
@@ -135,6 +136,11 @@ export type VerdictWatchTickResult = Readonly<{
 }>
 
 type Capture = { value: number; observedAt: string; sourceId: string }
+
+function rowsOrThrow<T>(outcome: MarketOpenListOutcome<T>): readonly T[] {
+  if (outcome.state === 'unreadable') throw new Error('market-open-store-read-failed')
+  return outcome.rows
+}
 
 function sha1Hex(text: string): string {
   return createHash('sha1').update(text).digest('hex')
@@ -302,13 +308,13 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
     const key = `${recordId}|${version}`
     const cached = anomalyLists.get(key)
     if (cached !== undefined) return cached
-    const list = deps.store.listIntradayAnomalies(recordId, version)
+    const list = rowsOrThrow(deps.store.listIntradayAnomaliesOutcome(recordId, version))
     anomalyLists.set(key, list)
     return list
   }
 
   function refreshAnomalyList(recordId: string, version: number): readonly IntradayAnomaly[] {
-    const list = deps.store.listIntradayAnomalies(recordId, version)
+    const list = rowsOrThrow(deps.store.listIntradayAnomaliesOutcome(recordId, version))
     anomalyLists.set(`${recordId}|${version}`, list)
     return list
   }
@@ -317,13 +323,13 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
     const key = `${recordId}|${version}`
     const cached = reviewLists.get(key)
     if (cached !== undefined) return cached
-    const list = deps.store.listIntradayReviews(recordId, version)
+    const list = rowsOrThrow(deps.store.listIntradayReviewsOutcome(recordId, version))
     reviewLists.set(key, list)
     return list
   }
 
   function refreshReviewList(recordId: string, version: number): readonly IntradayReview[] {
-    const list = deps.store.listIntradayReviews(recordId, version)
+    const list = rowsOrThrow(deps.store.listIntradayReviewsOutcome(recordId, version))
     reviewLists.set(`${recordId}|${version}`, list)
     return list
   }
@@ -604,7 +610,7 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
           const main = main24hOf(instrument)
           if (main === undefined || main.direction === 'no-call' || main.invalidation.length === 0) continue
           const key = `${revision.recordId}|${revision.version}|${instrument.instrument}`
-          const existingEvents = deps.store.listInvalidationEvents(revision.recordId, revision.version)
+          const existingEvents = rowsOrThrow(deps.store.listInvalidationEventsOutcome(revision.recordId, revision.version))
           if (existingEvents.some((event) => event.instrument === instrument.instrument)) {
             invalidatedInstruments.add(key)
             for (let conditionIndex = 0; conditionIndex < main.invalidation.length; conditionIndex += 1) {
@@ -614,7 +620,7 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
             }
             continue
           }
-          const checks = deps.store.listInvalidationChecks(revision.recordId, revision.version)
+          const checks = rowsOrThrow(deps.store.listInvalidationChecksOutcome(revision.recordId, revision.version))
           const publishedMs = Date.parse(revision.publishedAt)
           let hit: Readonly<{
             resolved: ResolvedInvalidation
@@ -678,8 +684,19 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
                 }
                 const reading = await deps.readConfirmedReading(condition.reading, now)
                 if (reading === undefined) return { ok: false, reasonCode: 'reading-missing' }
-                capture = { value: reading.value, observedAt: reading.observedAt, sourceId: reading.sourceId }
-                return { ok: true, value: reading.value, observedAt: reading.observedAt }
+                // 日频读数的 owner observedAt 可能是「所属交易日 00:00Z」而不是抓取时刻（macro-research 等）：
+                // 当它在发布时刻之上没有更晚（observedAt <= publishedAt）但比发布时冻结的 baseline 更新一期时，
+                // 由监听在首次看到该新期读数的时刻确认；否则发布当时的旧期读数永远不会被误当新读数。
+                let effectiveObservedAt = reading.observedAt
+                const rawMs = Date.parse(reading.observedAt)
+                const activeMs = Date.parse(revision.publishedAt)
+                const baselineMs = resolved.baseline?.observedAt === undefined ? Number.NaN : Date.parse(resolved.baseline.observedAt)
+                if (Number.isFinite(rawMs) && Number.isFinite(activeMs) && rawMs <= activeMs
+                  && Number.isFinite(baselineMs) && rawMs > baselineMs) {
+                  effectiveObservedAt = now
+                }
+                capture = { value: reading.value, observedAt: effectiveObservedAt, sourceId: reading.sourceId }
+                return { ok: true, value: reading.value, observedAt: effectiveObservedAt }
               },
               readingBaseline: () => (condition.kind === 'price' ? undefined : resolved.baseline?.value)
             }
@@ -687,6 +704,13 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               evaluatedAt: now,
               activeFrom: revision.publishedAt
             })
+            if (outcome.state === 'undetermined' && (outcome.reasonCode === 'close-not-yet' || outcome.reasonCode === 'reading-not-yet')) {
+              // 未到确认时点（未收线 / 还没有新一期确认读数）是正常等待：不保存求值行，页面不显示「暂时查不到」。
+              deps.store.clearInvalidationChecks(revision.recordId, revision.version, {
+                instrument: instrument.instrument, horizon: '24h', conditionIndex
+              })
+              continue
+            }
             if (outcome.state === 'met' && capture !== undefined) {
               hit = {
                 resolved,
@@ -717,6 +741,7 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
           }
 
           if (hit !== undefined) {
+            const levels = levelsOf(instrument)
             const event = {
               recordId: revision.recordId,
               version: revision.version,
@@ -728,7 +753,17 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               ...(hit.closeAt === undefined ? {} : { closeAt: hit.closeAt }),
               observedAt: hit.capture.observedAt,
               observedValue: hit.capture.value,
-              sourceId: hit.capture.sourceId
+              sourceId: hit.capture.sourceId,
+              readable: {
+                'zh-CN': {
+                  condition: conditionTriggerPhraseOf(hit.resolved, levels, 'zh-CN'),
+                  observed: observedValueLabelOf(hit.confirmation, hit.capture.value, 'zh-CN')
+                },
+                'en-US': {
+                  condition: conditionTriggerPhraseOf(hit.resolved, levels, 'en-US'),
+                  observed: observedValueLabelOf(hit.confirmation, hit.capture.value, 'en-US')
+                }
+              }
             }
             const writeOutcome = deps.store.appendInvalidationEvent(event)
             const inserted = writeOutcome === 'inserted'
@@ -1005,18 +1040,23 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
           lastCloseAttempt.set(watchKey, { closeKey: currentCloseKey, complete })
         }
 
-        // R5 分位（当时新一期读数；按 UTC 小时桶作为期次，不按分钟重复触发）。
-        const hourBucketMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS
+        // R5 分位（只认当时新一期读数；以读数自身 observedAt / 源期次作触发键，同一期不重复触发；stale 不判）。
         const percentileExtras = await percentileExtrasPromise
         const percentileBlock = (percentileExtras as { percentiles?: Record<string, unknown> } | undefined)?.percentiles
         if (percentileBlock !== undefined && percentileBlock.state === 'available') {
           for (const instrument of relevantInstruments) {
-            if (hourBucketMs <= publishedMs) continue
             const assetReading = percentileBlock[instrument.instrument] as Record<string, unknown> | undefined
-            if (assetReading?.state !== 'available') continue
+            if (assetReading?.state !== 'available' || assetReading.stale === true) continue
             const value = assetReading.value as Record<string, unknown> | undefined
             if (value === undefined || value === null || typeof value !== 'object') continue
-            const hits: Array<{ metric: string; value: number; side: 'high' | 'low'; label: string }> = []
+            const observedAtRaw = typeof assetReading.observedAt === 'string' && Number.isFinite(Date.parse(assetReading.observedAt))
+              ? new Date(Date.parse(assetReading.observedAt)).toISOString()
+              : undefined
+            const periodByMetric = assetReading.periodByMetric !== undefined
+              && assetReading.periodByMetric !== null
+              && typeof assetReading.periodByMetric === 'object'
+              ? assetReading.periodByMetric as Record<string, unknown>
+              : undefined
             const metricLabels: Readonly<Record<string, string>> = {
               fundingRatePercentile: 'fundingRatePercentile',
               openInterestChange4hPercentile: 'openInterestChange4hPercentile',
@@ -1024,19 +1064,30 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               ratioTopPositionsPercentile: 'ratioTopPositionsPercentile'
             }
             const numbers: Record<string, number> = {}
-            for (const [metric, label] of Object.entries(metricLabels)) {
+            const hits: Array<{ metric: string; value: number; side: 'high' | 'low'; period: string }> = []
+            for (const metric of Object.keys(metricLabels)) {
               const reading = finiteNumber(value[metric])
               if (reading === undefined) continue
-              numbers[label] = reading
-              if (reading >= INTRADAY_R5_THRESHOLD_PERCENT.highPercentile) hits.push({ metric, value: reading, side: 'high', label })
-              else if (reading <= INTRADAY_R5_THRESHOLD_PERCENT.lowPercentile) hits.push({ metric, value: reading, side: 'low', label })
+              numbers[metric] = reading
+              const side = reading >= INTRADAY_R5_THRESHOLD_PERCENT.highPercentile
+                ? 'high' as const
+                : reading <= INTRADAY_R5_THRESHOLD_PERCENT.lowPercentile ? 'low' as const : undefined
+              if (side === undefined) continue
+              // 读数自身有逐指标期次（生产装配从原主序列补）；没有逐指标期次时用读数 observedAt 作期次。
+              const rawPeriod = periodByMetric !== undefined ? periodByMetric[metric] : observedAtRaw
+              if (typeof rawPeriod !== 'string' || !Number.isFinite(Date.parse(rawPeriod))) continue
+              const period = new Date(Date.parse(rawPeriod)).toISOString()
+              if (Date.parse(period) <= publishedMs) continue
+              hits.push({ metric, value: reading, side, period })
             }
             if (hits.length === 0) continue
-            const triggerKey = `percentiles:${canonicalUtc(hourBucketMs)}`
-            const highHits = hits.filter((hit) => hit.side === 'high')
+            const ordered = [...hits].sort((left, right) => left.metric.localeCompare(right.metric))
+            const triggerKey = `percentiles:${instrument.instrument}:${ordered.map((hit) => `${hit.metric}@${hit.period}`).join('|')}`
+            const observedAt = ordered.map((hit) => hit.period).sort()[ordered.length - 1]!
+            const highHits = ordered.filter((hit) => hit.side === 'high')
             const observedValue = highHits.length > 0
               ? Math.max(...highHits.map((hit) => hit.value))
-              : Math.min(...hits.map((hit) => hit.value))
+              : Math.min(...ordered.map((hit) => hit.value))
             const candidate: AnomalyCandidate = {
               recordId: revision.recordId,
               version: revision.version,
@@ -1044,12 +1095,12 @@ export function createVerdictWatcher(deps: VerdictWatchDeps) {
               ruleVersion: INTRADAY_RULE_VERSION,
               asset: instrument.instrument,
               triggerKey,
-              observedAt: now,
+              observedAt,
               observedValue,
-              threshold: hits.map((hit) => `${hit.metric}${hit.side === 'high' ? `>=${INTRADAY_R5_THRESHOLD_PERCENT.highPercentile}` : `<=${INTRADAY_R5_THRESHOLD_PERCENT.lowPercentile}`}`).join(';'),
+              threshold: ordered.map((hit) => `${hit.metric}${hit.side === 'high' ? `>=${INTRADAY_R5_THRESHOLD_PERCENT.highPercentile}` : `<=${INTRADAY_R5_THRESHOLD_PERCENT.lowPercentile}`}`).join(';'),
               facts: {
                 ...numbers,
-                hitMetrics: hits.map((hit) => hit.metric).join(',')
+                hitMetrics: ordered.map((hit) => hit.metric).join(',')
               },
               createdAt: now
             }

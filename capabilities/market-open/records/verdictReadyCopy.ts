@@ -68,11 +68,12 @@ function titleOf(revision: RecordRevision, language: Lang, timeZone: string, lat
   const time = wall === null ? revision.publishedAt : `${wall.month}-${wall.day} ${wall.hour}:${wall.minute}`
   if (language === 'zh-CN') {
     const manual = revision.manualRefresh === true && revision.version > 1 ? ` · 手动刷新 · 第 ${revision.version} 版` : ''
-    const late = lateMinutes >= 1 ? ` · 晚 ${lateMinutes} 分钟` : ''
+    // 手动刷新版没有迟到概念（scheduledFor 仍是 08:00）；迟到只在定时稿上标。
+    const late = revision.manualRefresh === true ? '' : lateMinutes >= 1 ? ` · 晚 ${lateMinutes} 分钟` : ''
     return `🐔 酉鸡 · 开盘定调 · ${time}${late}${manual}`
   }
   const manual = revision.manualRefresh === true && revision.version > 1 ? ` · Manual refresh · Version ${revision.version}` : ''
-  const late = lateMinutes >= 1 ? ` · ${lateMinutes} min late` : ''
+  const late = revision.manualRefresh === true ? '' : lateMinutes >= 1 ? ` · ${lateMinutes} min late` : ''
   return `🐔 Rooster · Opening Call · ${time}${late}${manual}`
 }
 
@@ -129,17 +130,39 @@ function todayFocusLine(snapshot: DerivationSnapshot, revision: RecordRevision, 
   }
   const asOfMs = Date.parse(asOf)
   const windowEnd = asOfMs + VERDICT_HORIZON_MS['24h']
-  const upcoming = events
-    .filter((event) => event.importance === 'high' && event.scheduledAt !== undefined)
-    .filter((event) => {
-      const ms = Date.parse(event.scheduledAt!)
-      return Number.isFinite(ms) && ms > asOfMs && ms <= windowEnd
-    })
-    .sort((left, right) => Date.parse(left.scheduledAt!) - Date.parse(right.scheduledAt!))
-  if (upcoming.length === 0) return `${header}${language === 'zh-CN' ? '今天没有重要日程' : 'No tier-1 events today'}`
   const asOfWall = wallOf(asOf, timeZone)
-  const labelOf = (event: FocusEvent): string => {
-    const wall = wallOf(event.scheduledAt!, timeZone)
+  const tomorrowWall = wallOf(new Date(asOfMs + 86_400_000).toISOString(), timeZone)
+  const todayKey = asOfWall?.dateKey
+  const tomorrowKey = tomorrowWall?.dateKey
+  const upcoming: Array<Readonly<{ event: FocusEvent; sortMs: number }>> = []
+  for (const event of events) {
+    if (event.importance !== 'high') continue
+    if (event.scheduledAt !== undefined) {
+      const ms = Date.parse(event.scheduledAt)
+      if (Number.isFinite(ms) && ms > asOfMs && ms <= windowEnd) upcoming.push({ event, sortMs: ms })
+      continue
+    }
+    // 只有日期的一级日程不能丢：只写日期时按读者时区的今天/明天判断「接下来 24 小时」内的日程，不补时刻。
+    if (event.scheduledDate !== undefined && /^\d{4}-\d{2}-\d{2}$/u.test(event.scheduledDate)
+      && (event.scheduledDate === todayKey || event.scheduledDate === tomorrowKey)) {
+      upcoming.push({ event, sortMs: Date.parse(`${event.scheduledDate}T23:59:59.000Z`) })
+    }
+  }
+  upcoming.sort((left, right) => left.sortMs - right.sortMs)
+  if (upcoming.length === 0) return `${header}${language === 'zh-CN' ? '今天没有重要日程' : 'No tier-1 events today'}`
+  const labelOf = (entry: Readonly<{ event: FocusEvent; sortMs: number }>): string => {
+    const event = entry.event
+    if (event.scheduledAt === undefined) {
+      const dayWord = event.scheduledDate === todayKey
+        ? (language === 'zh-CN' ? '今天' : 'today')
+        : event.scheduledDate === tomorrowKey
+          ? (language === 'zh-CN' ? '明天' : 'tomorrow')
+          : (event.scheduledDate ?? '')
+      return language === 'zh-CN'
+        ? `${dayWord} ${event.name}（一级）`
+        : `${dayWord} ${event.name} (Tier 1)`
+    }
+    const wall = wallOf(event.scheduledAt, timeZone)
     const sameDay = wall !== null && asOfWall !== null && wall.dateKey === asOfWall.dateKey
     const nextDay = wall !== null && asOfWall !== null && Date.parse(`${wall.dateKey}T00:00:00Z`) - Date.parse(`${asOfWall.dateKey}T00:00:00Z`) === 86_400_000
     if (language === 'zh-CN') {

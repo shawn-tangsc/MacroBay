@@ -31,6 +31,7 @@ export const marketOpenVerdictStorePolicy = Object.freeze({
 
 export type MarketOpenWriteOutcome = 'inserted' | 'existing' | 'unavailable'
 export type MarketOpenReviewUpdateOutcome = 'updated' | 'missing' | 'unavailable'
+export type MarketOpenListOutcome<T> = Readonly<{ state: 'available'; rows: readonly T[] }> | Readonly<{ state: 'unreadable' }>
 export type MarketOpenVerdictStore = ReturnType<typeof createMarketOpenVerdictStore>
 
 const CANONICAL_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -323,6 +324,54 @@ export function createMarketOpenVerdictStore(filePath: string) {
     }
   }
 
+  function listInvalidationEventsOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<InvalidationEvent> {
+    try {
+      const rows = database.prepare(
+        'select payload_json from market_open_invalidation_events where record_id = ? and version = ? order by instrument asc, horizon asc'
+      ).all(recordId, version)
+      const parsed = parseRows<InvalidationEvent>(rows, invalidationEventProblem)
+      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
+    } catch {
+      return { state: 'unreadable' }
+    }
+  }
+
+  function listInvalidationChecksOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<InvalidationCheck> {
+    try {
+      const rows = database.prepare(
+        'select payload_json from market_open_invalidation_checks where record_id = ? and version = ? order by instrument asc, horizon asc, condition_index asc'
+      ).all(recordId, version)
+      const parsed = parseRows<InvalidationCheck>(rows, checkProblem)
+      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
+    } catch {
+      return { state: 'unreadable' }
+    }
+  }
+
+  function listIntradayAnomaliesOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<IntradayAnomaly> {
+    try {
+      const rows = database.prepare(
+        'select payload_json from market_open_intraday_anomalies where record_id = ? and version = ? order by created_at asc, anomaly_id asc'
+      ).all(recordId, version)
+      const parsed = parseRows<IntradayAnomaly>(rows, anomalyProblem)
+      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
+    } catch {
+      return { state: 'unreadable' }
+    }
+  }
+
+  function listIntradayReviewsOutcomeImpl(recordId: string, version: number): MarketOpenListOutcome<IntradayReview> {
+    try {
+      const rows = database.prepare(
+        'select payload_json from market_open_intraday_reviews where record_id = ? and version = ? order by created_at asc, review_id asc'
+      ).all(recordId, version)
+      const parsed = parseRows<IntradayReview>(rows, reviewProblem)
+      return parsed === undefined ? { state: 'unreadable' } : { state: 'available', rows: parsed }
+    } catch {
+      return { state: 'unreadable' }
+    }
+  }
+
   return {
     close(): void {
       try { database.close() } catch { /* 已关 */ }
@@ -457,15 +506,15 @@ export function createMarketOpenVerdictStore(filePath: string) {
       }
     },
 
+    listInvalidationEventsOutcome(recordId: string, version: number): MarketOpenListOutcome<InvalidationEvent> {
+      return listInvalidationEventsOutcomeImpl(recordId, version)
+    },
+
+    /** 兼容便捷读：读不到时抛具名错，绝不回成空数组；生产读口用 `listInvalidationEventsOutcome` 三态。 */
     listInvalidationEvents(recordId: string, version: number): readonly InvalidationEvent[] {
-      try {
-        const rows = database.prepare(
-          'select payload_json from market_open_invalidation_events where record_id = ? and version = ? order by instrument asc, horizon asc'
-        ).all(recordId, version)
-        return parseRows<InvalidationEvent>(rows, invalidationEventProblem) ?? []
-      } catch {
-        return []
-      }
+      const outcome = listInvalidationEventsOutcomeImpl(recordId, version)
+      if (outcome.state === 'unreadable') throw new Error('market-open-store-read-failed')
+      return outcome.rows
     },
 
     recordInvalidationCheck(check: InvalidationCheck): 'recorded' | 'unavailable' {
@@ -485,15 +534,14 @@ export function createMarketOpenVerdictStore(filePath: string) {
       }
     },
 
+    listInvalidationChecksOutcome(recordId: string, version: number): MarketOpenListOutcome<InvalidationCheck> {
+      return listInvalidationChecksOutcomeImpl(recordId, version)
+    },
+
     listInvalidationChecks(recordId: string, version: number): readonly InvalidationCheck[] {
-      try {
-        const rows = database.prepare(
-          'select payload_json from market_open_invalidation_checks where record_id = ? and version = ? order by instrument asc, horizon asc, condition_index asc'
-        ).all(recordId, version)
-        return parseRows<InvalidationCheck>(rows, checkProblem) ?? []
-      } catch {
-        return []
-      }
+      const outcome = listInvalidationChecksOutcomeImpl(recordId, version)
+      if (outcome.state === 'unreadable') throw new Error('market-open-store-read-failed')
+      return outcome.rows
     },
 
     /** 监听作业自己清：条件命中后按单条清，窗口结束/到期后按版本清。 */
@@ -527,15 +575,14 @@ export function createMarketOpenVerdictStore(filePath: string) {
       }
     },
 
+    listIntradayAnomaliesOutcome(recordId: string, version: number): MarketOpenListOutcome<IntradayAnomaly> {
+      return listIntradayAnomaliesOutcomeImpl(recordId, version)
+    },
+
     listIntradayAnomalies(recordId: string, version: number): readonly IntradayAnomaly[] {
-      try {
-        const rows = database.prepare(
-          'select payload_json from market_open_intraday_anomalies where record_id = ? and version = ? order by created_at asc, anomaly_id asc'
-        ).all(recordId, version)
-        return parseRows<IntradayAnomaly>(rows, anomalyProblem) ?? []
-      } catch {
-        return []
-      }
+      const outcome = listIntradayAnomaliesOutcomeImpl(recordId, version)
+      if (outcome.state === 'unreadable') throw new Error('market-open-store-read-failed')
+      return outcome.rows
     },
 
     appendIntradayReview(review: IntradayReview): MarketOpenWriteOutcome {
@@ -572,15 +619,14 @@ export function createMarketOpenVerdictStore(filePath: string) {
       }
     },
 
+    listIntradayReviewsOutcome(recordId: string, version: number): MarketOpenListOutcome<IntradayReview> {
+      return listIntradayReviewsOutcomeImpl(recordId, version)
+    },
+
     listIntradayReviews(recordId: string, version: number): readonly IntradayReview[] {
-      try {
-        const rows = database.prepare(
-          'select payload_json from market_open_intraday_reviews where record_id = ? and version = ? order by created_at asc, review_id asc'
-        ).all(recordId, version)
-        return parseRows<IntradayReview>(rows, reviewProblem) ?? []
-      } catch {
-        return []
-      }
+      const outcome = listIntradayReviewsOutcomeImpl(recordId, version)
+      if (outcome.state === 'unreadable') throw new Error('market-open-store-read-failed')
+      return outcome.rows
     },
 
     /** 把异动事实挂到复判条目上（同拍多条异动合并进一次复判）。 */

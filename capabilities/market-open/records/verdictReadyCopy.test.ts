@@ -122,5 +122,28 @@ describe('开盘定调推送文案（产品 §17）', () => {
     expect(manual['zh-CN'].title).toBe('🐔 酉鸡 · 开盘定调 · 12-26 11:00 · 手动刷新 · 第 2 版')
     expect(manual['zh-CN'].body.split('\n')).toContain('今日关注：日程没读到')
     expect(manual['en-US'].title).toBe('🐔 Rooster · Opening Call · 12-26 11:00 · Manual refresh · Version 2')
+
+    // 手动刷新即使距 08:00 很远也不标「晚 X 分钟」
+    const manualLate = verdictReadyPushCopyOf({
+      revision: revisionOf({ version: 2, manualRefresh: true, publishedAt: '2026-12-26T03:00:00.000Z' }),
+      snapshot: snapshotOf([]), timeZone: 'Asia/Shanghai', lateMinutes: 241
+    })
+    expect(manualLate['zh-CN'].title).toBe('🐔 酉鸡 · 开盘定调 · 12-26 11:00 · 手动刷新 · 第 2 版')
+    expect(manualLate['zh-CN'].title).not.toContain('晚')
+    expect(manualLate['en-US'].title).not.toContain('late')
+  })
+
+  it('只有日期的一级日程不丢：按读者时区今天/明天写「今天/明天」不补时刻，不误报没有日程', () => {
+    const facts: AgentFact[] = [
+      fact('economic-indicator', 'event-name', 'us.pce', { subjectLabel: '美国 11 月 PCE', evidenceRefId: 'macro-calendar:x:date-only' }),
+      fact('economic-indicator', 'scheduled-date', '2026-12-27', { subjectLabel: '美国 11 月 PCE', evidenceRefId: 'macro-calendar:x:date-only' }),
+      fact('economic-indicator', 'importance', 'high', { subjectLabel: '美国 11 月 PCE', evidenceRefId: 'macro-calendar:x:date-only' })
+    ]
+    const copy = verdictReadyPushCopyOf({
+      revision: revisionOf(), snapshot: snapshotOf(facts), timeZone: 'Asia/Shanghai', lateMinutes: 0
+    })
+    expect(copy['zh-CN'].body.split('\n')).toContain('今日关注：明天 美国 11 月 PCE（一级）')
+    expect(copy['en-US'].body.split('\n')).toContain("Today's focus: tomorrow 美国 11 月 PCE (Tier 1)")
+    expect(copy['zh-CN'].body).not.toContain('今天没有重要日程')
   })
 })

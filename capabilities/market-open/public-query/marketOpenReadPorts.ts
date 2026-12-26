@@ -183,12 +183,18 @@ const marketOpenReadPortsObject = Object.freeze({
     const outcome = store.readRevisionOutcome(input.recordId, input.version)
     if (outcome.state === 'unreadable') return UNREADABLE_STORE_READ
     if (outcome.state === 'missing') return { state: 'missing' }
+    const events = store.listInvalidationEventsOutcome(input.recordId, input.version)
+    const checks = store.listInvalidationChecksOutcome(input.recordId, input.version)
+    const reviews = store.listIntradayReviewsOutcome(input.recordId, input.version)
+    if (events.state === 'unreadable' || checks.state === 'unreadable' || reviews.state === 'unreadable') {
+      return UNREADABLE_STORE_READ
+    }
     return {
       state: 'available',
       revision: outcome.revision,
-      invalidations: store.listInvalidationEvents(input.recordId, input.version),
-      invalidationChecks: store.listInvalidationChecks(input.recordId, input.version),
-      intradayReviews: store.listIntradayReviews(input.recordId, input.version)
+      invalidations: events.rows,
+      invalidationChecks: checks.rows,
+      intradayReviews: reviews.rows
     }
   },
 
@@ -256,8 +262,10 @@ const marketOpenReadPortsObject = Object.freeze({
       const scheduledMs = Date.parse(revision.scheduledFor)
       if (fromMs !== undefined && Number.isFinite(fromMs) && scheduledMs < fromMs) continue
       if (toMs !== undefined && Number.isFinite(toMs) && scheduledMs >= toMs) continue
+      const eventOutcome = store.listInvalidationEventsOutcome(revision.recordId, revision.version)
+      if (eventOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
       const invalidatedInstruments = new Set(
-        store.listInvalidationEvents(revision.recordId, revision.version)
+        eventOutcome.rows
           .filter((event) => event.horizon === '24h')
           .map((event) => event.instrument)
       )
@@ -311,9 +319,12 @@ const marketOpenReadPortsObject = Object.freeze({
     if (store === undefined) return UNREADABLE_MISSING_STORE
     const all = store.listRevisionsOutcome(input)
     if (all.state === 'unreadable') return UNREADABLE_STORE_READ
-    const invalidations = all.revisions.flatMap((revision) =>
-      store.listInvalidationEvents(revision.recordId, revision.version)
-    )
+    const invalidations: InvalidationEvent[] = []
+    for (const revision of all.revisions) {
+      const events = store.listInvalidationEventsOutcome(revision.recordId, revision.version)
+      if (events.state === 'unreadable') return UNREADABLE_STORE_READ
+      invalidations.push(...events.rows)
+    }
     return { state: 'available', revisions: all.revisions, invalidations }
   },
 
@@ -323,7 +334,8 @@ const marketOpenReadPortsObject = Object.freeze({
   > {
     const store = configuredStore
     if (store === undefined) return UNREADABLE_MISSING_STORE
-    return { state: 'available', checks: store.listInvalidationChecks(input.recordId, input.version) }
+    const outcome = store.listInvalidationChecksOutcome(input.recordId, input.version)
+    return outcome.state === 'unreadable' ? UNREADABLE_STORE_READ : { state: 'available', checks: outcome.rows }
   },
 
   async queryMarketOpenIntradayReviews(input: Readonly<{ recordId: string; version: number }>): Promise<
@@ -332,8 +344,11 @@ const marketOpenReadPortsObject = Object.freeze({
   > {
     const store = configuredStore
     if (store === undefined) return UNREADABLE_MISSING_STORE
-    const anomalies = store.listIntradayAnomalies(input.recordId, input.version)
-    const reviews = store.listIntradayReviews(input.recordId, input.version)
+    const anomaliesOutcome = store.listIntradayAnomaliesOutcome(input.recordId, input.version)
+    const reviewsOutcome = store.listIntradayReviewsOutcome(input.recordId, input.version)
+    if (anomaliesOutcome.state === 'unreadable' || reviewsOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
+    const anomalies = anomaliesOutcome.rows
+    const reviews = reviewsOutcome.rows
     const views: MarketOpenIntradayReviewView[] = reviews.map((review) => {
       const attached = anomalies.filter((anomaly) => anomaly.reviewId === review.reviewId)
       const triggeredAt = attached
@@ -437,7 +452,8 @@ const marketOpenReadPortsObject = Object.freeze({
         })
         continue
       }
-      slots.push({ scheduledFor: instant.at, state: nowMs < instant.atMs ? 'not-due' : 'retrying', ...(nowMs < instant.atMs ? {} : { retry: { attempt: 0 } }) })
+      // 尚未有第一次运行行：到点后是「进行中/等待首跑」，不显示「正在自动再试（第 0 次）」。
+      slots.push({ scheduledFor: instant.at, state: nowMs < instant.atMs ? 'not-due' : 'running' })
     }
     slots.sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor))
     return { state: 'available', slots }
@@ -496,11 +512,13 @@ const marketOpenReadPortsObject = Object.freeze({
     const all = store.listRevisionsOutcome()
     if (all.state === 'unreadable') return UNREADABLE_STORE_READ
     for (const revision of all.revisions) {
-      const reviews = store.listIntradayReviews(revision.recordId, revision.version)
-      const review = reviews.find((entry) => entry.reviewId === reviewId)
+      const reviewsOutcome = store.listIntradayReviewsOutcome(revision.recordId, revision.version)
+      if (reviewsOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
+      const review = reviewsOutcome.rows.find((entry) => entry.reviewId === reviewId)
       if (review === undefined) continue
-      const anomalies = store.listIntradayAnomalies(revision.recordId, revision.version)
-        .filter((anomaly) => anomaly.reviewId === reviewId)
+      const anomaliesOutcome = store.listIntradayAnomaliesOutcome(revision.recordId, revision.version)
+      if (anomaliesOutcome.state === 'unreadable') return UNREADABLE_STORE_READ
+      const anomalies = anomaliesOutcome.rows.filter((anomaly) => anomaly.reviewId === reviewId)
       return { state: 'available', review, anomalies, revision }
     }
     return { state: 'missing' }

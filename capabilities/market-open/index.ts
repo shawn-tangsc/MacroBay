@@ -66,7 +66,12 @@ export { MARKET_OPEN_NOTIFICATION_EVENT_IDS, marketOpenNotificationEvents } from
 export { configureMarketOpenNotifications, notifyMarketOpenVerdictReady, marketOpenNotificationsConfigured } from './notifications/verdictReadyNotifier'
 export { verdictReadyPushCopyOf } from './records/verdictReadyCopy'
 export { buildFrozenChartSeries } from './records/dailyStrategyChartSeries'
-export { conditionSentenceOf } from './contracts/conditionSentence'
+export {
+  conditionSentenceOf,
+  conditionTriggerPhraseOf,
+  observedValueLabelOf,
+  readingDisplayNameOf
+} from './contracts/conditionSentence'
 export {
   MARKET_OPEN_SLOT_ID,
   dailyOpenInstantFor,

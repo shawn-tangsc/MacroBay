@@ -11,6 +11,7 @@ import {
 import { marketOpenRecordIdOf, verdictExpiresAtOf, type RecordRevision } from '../contracts/verdictRecord'
 import { intradayEventGroupIdOf, intradayTriggerEventKeyOf } from '../contracts/triggerKeys'
 import { createMarketOpenVerdictStore, type MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 const dir = mkdtempSync(join(tmpdir(), 'mb-market-open-ports-'))
 let store: MarketOpenVerdictStore | undefined
@@ -271,5 +272,49 @@ describe('market-open 读口', () => {
     expect(byGroup.state).toBe('available')
     expect(await marketOpenReadPorts.queryMarketOpenIntradayReviewForRun({ triggerEventKey: 'other:key' }))
       .toEqual({ state: 'missing' })
+  })
+
+  it('表损坏 / 读抛错：失效事件、求值、盘中异动/复判都回 unreadable，不当成空数组', async () => {
+    const path = join(dir, `verdict-corrupt-${Math.random().toString(36).slice(2)}.sqlite`)
+    const s = createMarketOpenVerdictStore(path)
+    store = s
+    configureMarketOpenReadPorts({ store: s, now: () => '2026-12-26T12:00:00.000Z' })
+    const expiresAt = verdictExpiresAtOf('2026-12-26T00:03:00.000Z', '24h')
+    s.appendRevision(revision(DAY26, 1, {
+      scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt: '2026-12-26T00:03:00.000Z',
+      instruments: [instrument('btc', 'bullish', expiresAt)]
+    }))
+    s.appendInvalidationEvent({
+      recordId: DAY26, version: 1, instrument: 'btc', horizon: '24h', conditionIndex: 0,
+      triggeredAt: '2026-12-26T01:00:00.000Z', confirmation: '1h-close', closeAt: '2026-12-26T01:00:00.000Z',
+      observedAt: '2026-12-26T01:00:00.000Z', observedValue: 93000, sourceId: 'binance-futures-positioning'
+    })
+    s.recordInvalidationCheck({
+      recordId: DAY26, version: 1, instrument: 'btc', horizon: '24h', conditionIndex: 0,
+      state: 'not-met', observedAt: '2026-12-26T01:00:00.000Z', checkedAt: '2026-12-26T01:01:00.000Z'
+    })
+    s.appendIntradayAnomaly({
+      anomalyId: 'a1', recordId: DAY26, version: 1, ruleId: 'R2', ruleVersion: 'v1', asset: 'btc',
+      triggerKey: '1h:2026-12-26T01:00:00.000Z', dedupeKey: 'd1', createdAt: '2026-12-26T01:00:05.000Z'
+    })
+    s.appendIntradayReview({
+      reviewId: 'rv1', anomalyIds: ['a1'], recordId: DAY26, version: 1,
+      triggerKey: '1h:2026-12-26T01:00:00.000Z', assetScope: 'btc', analysisRunId: null,
+      status: 'running', createdAt: '2026-12-26T01:00:06.000Z'
+    })
+    // 把四张表各写坏一行（模拟表损坏 / 读抛错），读口必须报 unreadable 而不是空集。
+    const raw = openSqliteDatabase(path)
+    raw.exec("update market_open_invalidation_events set payload_json = '{bad'")
+    raw.exec("update market_open_invalidation_checks set payload_json = '{bad'")
+    raw.exec("update market_open_intraday_anomalies set payload_json = '{bad'")
+    raw.exec("update market_open_intraday_reviews set payload_json = '{bad'")
+    raw.close()
+
+    expect(await marketOpenReadPorts.queryMarketOpenRevision({ recordId: DAY26, version: 1 }))
+      .toEqual({ state: 'unreadable', reasonCode: 'store-read-failed' })
+    expect(await marketOpenReadPorts.queryMarketOpenInvalidationChecks({ recordId: DAY26, version: 1 }))
+      .toEqual({ state: 'unreadable', reasonCode: 'store-read-failed' })
+    expect(await marketOpenReadPorts.queryMarketOpenIntradayReviews({ recordId: DAY26, version: 1 }))
+      .toEqual({ state: 'unreadable', reasonCode: 'store-read-failed' })
   })
 })

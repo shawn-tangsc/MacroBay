@@ -237,6 +237,11 @@ export type InvalidationEvent = Readonly<{
   observedAt: string
   observedValue: number
   sourceId: string
+  /** 触发时冻结的读者面短句（条件短语 + 当时价格/读数；同一 `conditionSentence` 实现生成，页面/通知共用）。 */
+  readable?: Readonly<{
+    'zh-CN': Readonly<{ condition: string; observed: string }>
+    'en-US': Readonly<{ condition: string; observed: string }>
+  }>
 }>
 
 /** 待核对期间各条件的最新求值（临时行；监听作业自己清）。 */
