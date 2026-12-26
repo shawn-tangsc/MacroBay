@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
+import { analysisAuthorFor, configureAnalysisAuthors, registerAnalysisAuthorForRole, resetAnalysisAuthors } from './authors'
 import { createAnalysisRoleResolver } from './role'
 
 const roles = [
@@ -26,6 +27,14 @@ const projection = [
     triggerKeys: [{ prefix: 'signal.market-state.', category: 'market', moduleId: 'market-state' }]
   },
   {
+    capabilityId: 'market-open', analysisKind: 'market', analysisId: 'daily-strategy',
+    agentRole: { agentId: 'agent-rooster', roleKey: 'rooster' },
+    triggerKeys: [
+      { prefix: 'schedule.daily.open', category: 'open', moduleId: null },
+      { prefix: 'market-open.intraday-review', category: 'intradayReview', moduleId: null }
+    ]
+  },
+  {
     capabilityId: 'research', analysisKind: 'market', analysisId: 'ust-rates',
     agentRole: { agentId: 'agent-dragon', roleKey: 'dragon' },
     triggerKeys: [
@@ -45,12 +54,33 @@ const projection = [
 
 describe('platform dsh role resolver', () => {
   const resolver = createAnalysisRoleResolver({ roles, projection, moduleBeforeSignal: ['calendar'] })
+  afterEach(() => {
+    resetAnalysisAuthors()
+    configureAnalysisAuthors(undefined)
+  })
 
   it('routes session open and reader manual runs to the scheduled-open role', () => {
     for (const key of ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open', 'manual.refresh', 'manual.initial']) {
       expect(resolver.roleForTrigger(key), key).toMatchObject({ zodiacKey: 'rooster', agentId: 'agent-rooster' })
     }
     expect(resolver.roleForTrigger('manual.refresh', 'market-state')).toMatchObject({ zodiacKey: 'rat' })
+  })
+
+  it('routes module-neutral exact triggers to the declared role', () => {
+    expect(resolver.roleForTrigger('schedule.daily.open')).toMatchObject({ zodiacKey: 'rooster', agentId: 'agent-rooster' })
+    expect(resolver.roleForTrigger('market-open.intraday-review')).toMatchObject({ zodiacKey: 'rooster', agentId: 'agent-rooster' })
+  })
+
+  it('module-neutral exact triggers resolve to a registered analysis author', () => {
+    configureAnalysisAuthors({
+      roleForZodiacKey: (zodiacKey) => resolver.roleForZodiacKey(zodiacKey),
+      roleForTrigger: (triggerKey, moduleId) => resolver.roleForTrigger(triggerKey, moduleId),
+      allowedToolsFor: () => undefined,
+      buildTaskMessages: () => []
+    })
+    registerAnalysisAuthorForRole({ zodiacKey: 'rooster', timeoutMs: 1_000, resolveRuntime: async () => ({}) as never })
+    expect(analysisAuthorFor({ analysisKind: 'market', triggerKey: 'schedule.daily.open', moduleId: null })).toBeDefined()
+    expect(analysisAuthorFor({ analysisKind: 'market', triggerKey: 'market-open.intraday-review', moduleId: null })).toBeDefined()
   })
 
   it('keeps exact keys of a self-exact capability and resolves signal/module reruns', () => {

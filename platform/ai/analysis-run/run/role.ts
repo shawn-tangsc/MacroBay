@@ -57,6 +57,12 @@ export function createAnalysisRoleResolver(input: AnalysisRoleResolverInput): An
     const exactKeys = triggerKeys
       .filter(declaration => !declaration.prefix.endsWith('.'))
       .map(declaration => declaration.prefix)
+    // 不带模块身份的精确触发键（如 schedule.daily.open / market-open.intraday-review）
+    // 也必须在精确表里：否则按 moduleId 映射不进去，作者会在起跑时被判 author-not-registered。
+    const moduleNeutralExactKeys = triggerKeys
+      .filter(declaration => !declaration.prefix.endsWith('.')
+        && (declaration.moduleId === null || declaration.moduleId === undefined))
+      .map(declaration => declaration.prefix)
     const moduleIds = [...new Set(triggerKeys.flatMap(declaration =>
       typeof declaration.moduleId === 'string' ? [declaration.moduleId] : []))]
     const selfExact = exactKeys.some(key => moduleIds.some(moduleId => key.startsWith(`signal.${moduleId}.`)))
@@ -68,6 +74,7 @@ export function createAnalysisRoleResolver(input: AnalysisRoleResolverInput): An
     if (selfExact) {
       for (const key of exactKeys) exactTriggerRoleKeys.set(key, roleKey)
     }
+    for (const key of moduleNeutralExactKeys) exactTriggerRoleKeys.set(key, roleKey)
     for (const key of exactKeys) {
       if (key.startsWith('schedule.') && key.endsWith('.open')) scheduledOpenRoleKey = roleKey
     }
