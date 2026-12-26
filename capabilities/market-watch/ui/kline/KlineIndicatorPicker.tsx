@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import { Settings } from 'lucide-react'
 
@@ -77,6 +77,14 @@ export function KlineIndicatorPicker(props: KlineIndicatorPickerProps): ReactEle
   const [query, setQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<string>(FAVORITES)
   const [editing, setEditing] = useState<Editing | null>(null)
+
+  // 关掉弹窗再打开时回到外面的分类/列表，不把上次的设置页带回来。
+  useEffect(() => {
+    if (props.open) return
+    setEditing(null)
+    setQuery('')
+    setActiveCategory(FAVORITES)
+  }, [props.open])
 
   const normalizedQuery = query.trim().toLowerCase()
   const searching = normalizedQuery !== ''

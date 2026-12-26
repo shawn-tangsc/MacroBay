@@ -8,7 +8,10 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel'
 
-const chartCalls = vi.hoisted(() => ({ charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }> }))
+const chartCalls = vi.hoisted(() => ({
+  charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }>,
+  primitives: [] as unknown[]
+}))
 const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
 vi.mock('lightweight-charts', () => {
@@ -30,7 +33,9 @@ vi.mock('lightweight-charts', () => {
           return {
             setData: () => undefined,
             priceScale: () => ({ applyOptions: () => undefined }),
-            applyOptions: () => undefined
+            applyOptions: () => undefined,
+            attachPrimitive: (primitive: unknown) => { chartCalls.primitives.push(primitive) },
+            detachPrimitive: () => undefined
           }
         },
         removeSeries: () => undefined,
@@ -96,6 +101,7 @@ afterEach(async () => {
   }
   document.body.replaceChildren()
   chartCalls.charts.length = 0
+  chartCalls.primitives.length = 0
   libraryRenderCalls.items.length = 0
 })
 
@@ -139,6 +145,7 @@ describe('K 线图表组件接线', () => {
     expect(definitions.filter(item => kindOf(item) === 'candlestick')).toHaveLength(1)
     expect(definitions.filter(item => kindOf(item) === 'line')).toHaveLength(7) // MA5/10 + BOLL 3 + MACD 2
     expect(definitions.filter(item => kindOf(item) === 'histogram')).toHaveLength(2) // 成交量 + MACD 柱
+    expect(chartCalls.primitives).toHaveLength(1) // BOLL 上轨—下轨面积带
   })
 
   it('库指标：叠加型画在价格图上，副图型占一张独立卡', async () => {

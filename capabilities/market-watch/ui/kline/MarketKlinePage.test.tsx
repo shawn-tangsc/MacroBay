@@ -247,6 +247,17 @@ describe('行情 K 线页面', () => {
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-fast')).toBe('5')
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-lines')).toBe('2')
     expect(host.querySelector('[data-test="kline-chart-stub"]')?.getAttribute('data-ma-color')).toBe('')
+    const done = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent === '完成')
+    await act(async () => { done!.click() })
+    await flush()
+    await act(async () => { entry!.click() })
+    await flush()
+    expect(document.body.querySelector('[data-test="kline-indicator-picker"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-test="kline-indicator-settings"]')).toBeNull()
+    expect(
+      document.body.querySelector('[data-test="kline-indicator-category-favorites"]')?.getAttribute('aria-pressed')
+    ).toBe('true')
   })
 
   it('指标库指标也有自己的设置项：RSI 的 length 可改并传给图组件', async () => {

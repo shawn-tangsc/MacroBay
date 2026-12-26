@@ -29,7 +29,13 @@ import {
   type KlineUserDrawing
 } from './klineModel'
 import type { KlineIndicatorLine } from './klineIndicators'
+import { KlineBandFillPrimitive } from './klineBandFillPrimitive'
 import type { KlineLibraryComputation } from './klineLibraryIndicators'
+
+type AttachableLineSeries = ISeriesApi<'Line'> & {
+  attachPrimitive?: (primitive: KlineBandFillPrimitive) => void
+  detachPrimitive?: (primitive: KlineBandFillPrimitive) => void
+}
 
 type PricePaneProps = Readonly<{
   chartBars: readonly KlineChartBar[]
@@ -56,6 +62,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
   const chartRef = useRef<IChartApi | undefined>(undefined)
   const candleRef = useRef<ISeriesApi<'Candlestick'> | undefined>(undefined)
   const overlayRef = useRef(new Map<string, ISeriesApi<'Line'>>())
+  const bollFillRef = useRef<Readonly<{ primitive: KlineBandFillPrimitive; series: ISeriesApi<'Line'> }> | undefined>(undefined)
   const libraryRendererRef = useRef(new Map<string, IndicatorRenderer>())
   const suppressRef = useRef(false)
   const lastPluginJsonRef = useRef('[]')
@@ -116,6 +123,11 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       offSelection()
       offTool()
       props.unregisterChart('price')
+      if (bollFillRef.current !== undefined) {
+        const fill = bollFillRef.current
+        try { (fill.series as AttachableLineSeries).detachPrimitive?.(fill.primitive) } catch { /* chart may be gone */ }
+        bollFillRef.current = undefined
+      }
       manager.destroy()
       chart.remove()
       chartRef.current = undefined
@@ -202,6 +214,31 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
         series.applyOptions({ color: indicatorLineColor(line, palette) })
       }
       series.setData(lineDataOf(line.points, formingTime))
+    }
+
+    // 常用 BOLL：上轨到下轨之间画半透明面积带（颜色跟随上轨）。
+    const upperLine = props.mainLines.find(line => line.key === 'boll-up')
+    const lowerLine = props.mainLines.find(line => line.key === 'boll-low')
+    const upperSeries = overlayRef.current.get('boll-up') as AttachableLineSeries | undefined
+    const currentFill = bollFillRef.current
+    if (
+      upperSeries !== undefined && typeof upperSeries.attachPrimitive === 'function' &&
+      upperLine !== undefined && lowerLine !== undefined
+    ) {
+      if (currentFill === undefined || currentFill.series !== upperSeries) {
+        if (currentFill !== undefined) {
+          try { (currentFill.series as AttachableLineSeries).detachPrimitive?.(currentFill.primitive) } catch { /* chart may be gone */ }
+        }
+        const primitive = new KlineBandFillPrimitive()
+        upperSeries.attachPrimitive(primitive)
+        bollFillRef.current = { primitive, series: upperSeries }
+      }
+      bollFillRef.current?.primitive.setData(
+        upperLine.points, lowerLine.points, indicatorLineColor(upperLine, palette)
+      )
+    } else if (currentFill !== undefined) {
+      bollFillRef.current = undefined
+      try { (currentFill.series as AttachableLineSeries).detachPrimitive?.(currentFill.primitive) } catch { /* chart may be gone */ }
     }
   }, [props.mainLines, formingTime, props.symbol, props.interval, props.language, props.timeZone])
 

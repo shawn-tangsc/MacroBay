@@ -92,6 +92,13 @@ describe('K 线指标库目录', () => {
     expect(computed[0]?.plotOverrides.plot0).toEqual({ color: '#ff0000' })
     expect(computed[0]?.failure).toBeUndefined()
   })
+
+  it('带 fill 的库指标（BOLL）保留 fills 与 fillConfig，交给库渲染器画面积带', () => {
+    const computed = computeLibraryIndicators(bars, ['bb'], 'BTCUSDT', '5m')
+    expect(computed[0]?.failure).toBeUndefined()
+    expect(computed[0]?.entry.fillConfig?.length).toBeGreaterThan(0)
+    expect(computed[0]?.result.fills?.length).toBeGreaterThan(0)
+  })
 })
 
 describe('画线工具目录与后端许可', () => {

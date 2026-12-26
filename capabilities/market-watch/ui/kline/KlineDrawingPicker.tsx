@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   ArrowDownRight,
@@ -126,6 +126,10 @@ export function KlineDrawingPicker(props: KlineDrawingPickerProps): ReactElement
   const resolve = useMarketKlineTextKey()
   const [activeGroupKey, setActiveGroupKey] = useState<string>(KLINE_DRAWING_GROUPS[0].labelKey)
   const activeGroup = KLINE_DRAWING_GROUPS.find(group => group.labelKey === activeGroupKey) ?? KLINE_DRAWING_GROUPS[0]
+
+  useEffect(() => {
+    if (!props.open) setActiveGroupKey(KLINE_DRAWING_GROUPS[0].labelKey)
+  }, [props.open])
   const choose = (tool: string | null): void => {
     props.onTool(tool)
     props.onClose()
