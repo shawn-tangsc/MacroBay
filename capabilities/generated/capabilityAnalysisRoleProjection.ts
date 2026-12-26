@@ -143,24 +143,14 @@ export const capabilityAnalysisRoleProjection = [
     {
       "capabilityId": "market-open",
       "analysisKind": "market",
-      "analysisId": "session-open",
+      "analysisId": "daily-strategy",
       "agentRole": {
         "agentId": "zodiac-rooster",
         "roleKey": "scheduledOpen"
       },
       "triggerKeys": [
         {
-          "prefix": "schedule.asia.open",
-          "category": "scheduledOpen",
-          "moduleId": null
-        },
-        {
-          "prefix": "schedule.europe.open",
-          "category": "scheduledOpen",
-          "moduleId": null
-        },
-        {
-          "prefix": "schedule.us.open",
+          "prefix": "schedule.daily.open",
           "category": "scheduledOpen",
           "moduleId": null
         }

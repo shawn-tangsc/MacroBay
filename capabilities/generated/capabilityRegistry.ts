@@ -1128,7 +1128,7 @@ export const capabilityRegistry = [
           "color": "lime",
           "order": 1000,
           "persona": "./agents/persona.ts",
-          "skills": ["session-open", "plain-speech"],
+          "skills": ["session-open", "intraday-review", "plain-speech"],
           "tools": ["get_cross_asset_snapshot", "get_market_analysis_context", "get_macro_market_snapshot", "query_macro_calendar", "get_latest_conclusion", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
           "description": "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。"
         }
