@@ -69,6 +69,18 @@ export * from './contracts/positioningStorageStandard'
 export * from './contracts/cockpitDialScales'
 export * from './contracts/sentimentBucketPort'
 export * from './contracts/publicQueryMethods'
+/* B10/B11（酉鸡新档）：驾驶舱读数进快照的契约、读口类型与投影。 */
+export * from './contracts/cockpitFacts'
+export type {
+  DerivativesCockpitReadPorts,
+  DerivativesCockpitAssetInput
+} from './public-query/derivativesCockpitReadPorts'
+export {
+  projectDerivativesCockpitFacts,
+  type DerivativesCockpitReadService,
+  type DerivativesCockpitFactState,
+  type DerivativesCockpitFactSummary
+} from './analysis/derivativesCockpitProjection'
 /* A5：持仓分析档位（题面/白名单/narrative 配置）随包；渲染层经 `browser.ts` 取同一份。 */
 export { positioningNarrativeSectionLabels, positioningProfile } from './analysis/positioningProfile'
 export { derivativesAnalysisHookContributions } from './analysis/hooks'

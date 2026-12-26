@@ -15,6 +15,10 @@ import type { FundingRateHistoryStore } from '../store/fundingRateHistoryStore'
 import type { PerpetualPositioningStore } from '../store/perpetualPositioningStore'
 import type { PerpMarkPriceReader } from '../contracts/perpMarkPrice'
 import { notWiredPerpMarkPriceReader } from '../perp-mark-price/perpMarkPriceRead'
+import {
+  createDerivativesCockpitReadPorts,
+  type DerivativesCockpitReadPorts
+} from './derivativesCockpitReadPorts'
 
 /**
  * derivatives 的进程内公开读口对象（§4.1.19 ① / §4.1.20.2，manifest `readPorts` 指向这里）。
@@ -57,7 +61,7 @@ export type DerivativesSourceRefreshPort = Readonly<{
   }>
 }>
 
-export type DerivativesReadPorts = Readonly<{
+export type DerivativesReadPorts = DerivativesCockpitReadPorts & Readonly<{
   funding: FundingDomainQueryService
   readPerpMarkPriceAt: PerpMarkPriceReader['readPerpMarkPriceAt']
   readPerpMarkPrice: PerpMarkPriceReader['readPerpMarkPrice']
@@ -128,8 +132,10 @@ function createFundingReadPort(input: DerivativesReadPortInput): FundingDomainQu
 export function createDerivativesReadPorts(input: DerivativesReadPortInput = {}): DerivativesReadPorts {
   const funding = createFundingReadPort(input)
   const perpMarkPrice = input.perpMarkPriceReader ?? notWiredPerpMarkPriceReader
+  const cockpit = createDerivativesCockpitReadPorts(input)
   return Object.freeze({
     funding,
+    ...cockpit,
     readPerpMarkPriceAt: (query) => perpMarkPrice.readPerpMarkPriceAt(query),
     readPerpMarkPrice: (query) => perpMarkPrice.readPerpMarkPrice(query)
   })
@@ -163,6 +169,12 @@ export function configureDerivativesReadPorts(input: DerivativesReadPortInput | 
     ? undefined
     : Object.freeze({
         funding: services.funding,
+        ...createDerivativesCockpitReadPorts({
+          queryCockpitReadings: services.queryCockpitReadings,
+          queryCockpitExtras: services.queryCockpitExtras,
+          queryLongShortRatio: services.queryLongShortRatio,
+          queryFootprintDensity: services.queryFootprintDensity
+        }),
         readPerpMarkPriceAt: (query) => perpMarkPrice.readPerpMarkPriceAt(query),
         readPerpMarkPrice: (query) => perpMarkPrice.readPerpMarkPrice(query)
       })
@@ -179,6 +191,12 @@ export function derivativesQueryReadServices(): DerivativesQueryReadServices {
 
 function fundingReadPort(): FundingDomainQueryService {
   return configuredReadPort?.funding ?? UNAVAILABLE_FUNDING
+}
+
+const defaultCockpitReadPorts = createDerivativesCockpitReadPorts()
+
+function cockpitReadPorts(): DerivativesCockpitReadPorts {
+  return configuredReadPort ?? defaultCockpitReadPorts
 }
 
 /** manifest `readPorts` 指向的对象：其他能力经 `ports.readPorts.get('derivatives')` 取 `funding`。 */
@@ -203,6 +221,11 @@ export const derivativesReadPorts: DerivativesReadPorts = Object.freeze({
         : (input: Readonly<{ asOf: string }>) => port.queryAnalysisExtras!(input)
     }
   }),
+  readCockpitReadings: (input) => cockpitReadPorts().readCockpitReadings(input),
+  readCockpitExtras: (input) => cockpitReadPorts().readCockpitExtras(input),
+  readLiquidationBars: (input) => cockpitReadPorts().readLiquidationBars(input),
+  queryLongShortRatio: (input) => cockpitReadPorts().queryLongShortRatio(input),
+  queryFootprintDensity: (input) => cockpitReadPorts().queryFootprintDensity(input),
   readPerpMarkPriceAt: (input) => {
     const port = configuredReadPort?.readPerpMarkPriceAt ?? notWiredPerpMarkPriceReader.readPerpMarkPriceAt
     return port(input)
