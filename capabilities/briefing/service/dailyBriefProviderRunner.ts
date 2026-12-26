@@ -2,7 +2,7 @@ import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/to
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import { endFreshPartRun, startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
-import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
+import { runInBotLane } from '@platform/ai/agent/capabilities/runtime'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 

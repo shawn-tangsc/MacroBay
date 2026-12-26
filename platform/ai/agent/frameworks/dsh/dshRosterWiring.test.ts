@@ -56,7 +56,7 @@ describe('接线源码守卫：ready 维护只经由 startup 入口', () => {
  */
 /** 取一个 `export async function <name>(` 到下一个 `\n}` 的函数体文本（源码级守卫用）。 */
 function bodyOf(source: string, name: string): string {
-  const start = source.indexOf(`export async function ${name}(`)
+  const start = source.indexOf(`function ${name}(`)
   expect(start).toBeGreaterThan(-1)
   const end = source.indexOf('\n}', start)
   expect(end).toBeGreaterThan(start)
@@ -70,14 +70,18 @@ function bodyOf(source: string, name: string): string {
  */
 describe('接线源码守卫：启动只补缺，重置已整个删除（用户 2026-12-13）', () => {
   it('启动路径没有任何重建：不调退役、不删 bot、拿不到「要重置的角色」', () => {
-    const body = bodyOf(startupSource, 'runDsBotStartupOnce')
-    expect(body).not.toContain('resetProductBotSessions(')
-    expect(body).not.toContain('retireRemovedRoleBots(')
-    expect(body).not.toContain('delete-bot')
-    expect(body).not.toContain('resetRoleSessionsNow')
+    const entry = bodyOf(startupSource, 'runDsBotStartupOnce')
+    const inner = bodyOf(startupSource, 'runDsBotStartupOnceInner')
+    for (const body of [entry, inner]) {
+      expect(body).not.toContain('resetProductBotSessions(')
+      expect(body).not.toContain('retireRemovedRoleBots(')
+      expect(body).not.toContain('delete-bot')
+      expect(body).not.toContain('resetRoleSessionsNow')
+    }
+    expect(entry).toContain('runDsBotStartupOnceInner(deps)')
     // 补缺仍走 create-only：只建缺的那几只。
-    expect(body).toContain("mode: 'create-only'")
-    expect(body).toContain('diff.isClean')
+    expect(inner).toContain("mode: 'create-only'")
+    expect(inner).toContain('diff.isClean')
   })
 
   it('重置函数与它的入口都不在了：源码里搜不到删旧建新', () => {

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PostGenerationRequest, PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 import { setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
-import { setPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/postCandidatePickPort'
+import { setPostCandidatePickRequest } from '@platform/ai/agent/capabilities/postGeneration'
 import {
   registerPostCandidateSourceReadPort,
   type PostCandidateSourceReadPort

@@ -5,7 +5,7 @@ import {
   setPostPackReadGatePorts,
   wrapToolWithPostPackReadGate
 } from '@platform/desktop/main/mcp/postPackReadGate'
-import type { DshRoomMemberSession } from '@platform/ai/agent/frameworks/dsh/dshPostgenRoomMembers'
+import type { DshRoomMemberSession } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { createPostSourcePackReadGate, postSourcePackRefOf } from './postSourcePackReadGate'
 import { normalizeSourcePack } from '../contracts/postSourcePack'

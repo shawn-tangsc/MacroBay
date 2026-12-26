@@ -56,7 +56,7 @@ vi.mock('@platform/ai/agent/capabilities/invocation', async (importOriginal) => 
 
 import { askBotTaskKeyOf, createAskBotPlatformTool } from './askBotPlatformTool'
 import { registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '@platform/ai/agent/capabilities/askBot'
-import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
+import { runInBotLane } from '@platform/ai/agent/capabilities/runtime'
 import { beginChannelTurn, forgetInFlightChannelTurns } from '../../../../channels/currentChannelTurn'
 
 afterEach(() => {

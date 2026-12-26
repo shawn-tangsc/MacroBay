@@ -12,7 +12,7 @@ import {
   WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
 } from '@platform/ai/agent/frameworks/dsh/dshWorkResultFallback'
-import { startFreshPartViaPosterResult } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
+import { startFreshPartViaPosterResult } from '@platform/ai/agent/capabilities/runtime'
 import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'

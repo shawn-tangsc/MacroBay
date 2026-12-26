@@ -64,3 +64,18 @@ export {
 export type { FreshnessVerdict } from '../frameworks/dsh/postFreshness'
 export { FRESH_HOURS_POLICY_OR_EARNINGS, eventTimeOf, freshnessOf, isPolicyOrEarnings } from '../frameworks/dsh/postFreshness'
 export { resetPostDispatchDedupeForTest } from '../frameworks/dsh/dshPostDispatchDedupe'
+export type {
+  PostCandidateDirectStart,
+  PostCandidateDirectStartResult
+} from '../frameworks/dsh/registerDshIpc'
+export { setPostCandidateDirectStart } from '../frameworks/dsh/registerDshIpc'
+export type {
+  PostCandidatePickCode,
+  PostCandidatePickInput,
+  PostCandidatePickRequest,
+  PostCandidatePickResult
+} from '../frameworks/dsh/postCandidatePickPort'
+export { currentPostCandidatePickRequest, setPostCandidatePickRequest } from '../frameworks/dsh/postCandidatePickPort'
+export { readDshSessionPendingToolCalls } from '../frameworks/dsh/dshRunUsage'
+export { readDshRoomMemberSessions } from '../frameworks/dsh/dshPostgenRoomMembers'
+export type { DshRoomMemberSession } from '../frameworks/dsh/dshPostgenRoomMembers'

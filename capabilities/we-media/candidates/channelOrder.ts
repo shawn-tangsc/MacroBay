@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { postGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
-import { currentPostCandidatePickRequest } from '@platform/ai/agent/frameworks/dsh/postCandidatePickPort'
+import { currentPostCandidatePickRequest } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { startCandidateOrder } from './candidateOrderStart'
 import { currentCandidateToolPort } from './candidateToolPorts'

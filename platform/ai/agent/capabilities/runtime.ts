@@ -21,6 +21,13 @@ export { freshPartBeforeRunEnabled, newsFreshPartEnabled } from '../frameworks/d
 export {
   startFreshPartBeforeTask
 } from '../frameworks/dsh/dshFreshPartBeforeTask'
+export { startFreshPartViaPosterResult } from '../frameworks/dsh/dshFreshPartBeforeTask'
+export {
+  configureDshDailyUsageLog,
+  readDshDailyUsage
+} from '../frameworks/dsh/dshDailyUsage'
+export { runInBotLane } from '../frameworks/dsh/dshBotLane'
+export { TOOL_SCOPE_MCP_NAMES } from '../frameworks/dsh/dshToolScopeCatalog'
 export {
   beginAnalysisRun,
   beginFreshPartRun,

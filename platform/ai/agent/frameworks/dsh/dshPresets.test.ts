@@ -63,7 +63,8 @@ describe('预置声明的形状', () => {
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
       'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin',
       'publish-writer-yinlin', 'publish-material-canglin',
-      'ox-division-fetcher', 'ox-division-checker', 'zodiac-monkey-fetch', 'zodiac-monkey-digest'
+      'ox-division-fetcher', 'ox-division-checker', 'zodiac-monkey-fetch', 'zodiac-monkey-digest',
+      'zodiac-monkey-news-a', 'zodiac-monkey-news-b'
     ]))
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
       expect(DSH_PRESETS.some((preset) => preset.id === retired)).toBe(false)

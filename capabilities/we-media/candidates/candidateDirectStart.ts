@@ -1,5 +1,5 @@
 import { postGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
-import type { PostCandidateDirectStartResult } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
+import type { PostCandidateDirectStartResult } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { startCandidateOrder } from './candidateOrderStart'
 import { currentCandidateToolPort } from './candidateToolPorts'

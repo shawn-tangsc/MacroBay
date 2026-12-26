@@ -9,6 +9,7 @@ describe('agent turn registration by role table', () => {
     const resolveRuntime = vi.fn(async () => ({
       botId: 'zodiac-rat-bot',
       port: {
+        startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh-part-1' })),
         invoke: vi.fn(async () => ({
           runId: 'run-1',
           mode: 'terminal' as const,

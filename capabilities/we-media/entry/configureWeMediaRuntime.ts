@@ -7,7 +7,7 @@ import { setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/post
 import {
   setPostCandidateDirectStart,
   setPostCandidatePickRequest
-} from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
+} from '@platform/ai/agent/capabilities/postGeneration'
 
 import type { PostNewsReadPort } from '../contracts/newsPort'
 import {

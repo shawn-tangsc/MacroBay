@@ -33,7 +33,7 @@ import { ensureDshReady, dshProcessAccess, startFreshPartBeforeTask } from '@pla
 import { inFlightChannelTurnCount } from '../../../../channels/currentChannelTurn'
 import { createDshHttpTransport } from '@platform/ai/agent/capabilities/invocation'
 import { createDshInvocationPort } from '@platform/ai/agent/capabilities/invocation'
-import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
+import { runInBotLane } from '@platform/ai/agent/capabilities/runtime'
 import { getPlatformFetch } from '../../../../network/platformFetch'
 import { createGroupReader, type GroupReader } from '@platform/ai/agent/capabilities/groupTask'
 import { asAskBotDeliveryPart, askBotOriginFor, deliverAskBotResult, withAskOrigin } from '../../composition/askBotAsyncDelivery'

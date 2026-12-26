@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { InvocationPort, InvocationResult } from '@platform/ai/agent/capabilities/invocation'
-import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
+import { runInBotLane } from '@platform/ai/agent/capabilities/runtime'
 import {
   beginAnalysisRun, claimFreshPartForRun, resetNewsRunContextForTest
 } from '@platform/ai/agent/capabilities/runtime'

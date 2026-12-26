@@ -1,7 +1,7 @@
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
-import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
-import { startFreshPartBeforeTask } from '@platform/ai/agent/frameworks/dsh/dshFreshPartBeforeTask'
+import { runInBotLane } from '@platform/ai/agent/capabilities/runtime'
+import { startFreshPartBeforeTask } from '@platform/ai/agent/capabilities/runtime'
 import type { StructuredModelInvocationErrorCode } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { eventWatchActorDeclaration } from '../../contracts/workLogActorDeclaration'

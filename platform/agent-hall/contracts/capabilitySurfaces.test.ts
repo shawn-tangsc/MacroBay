@@ -92,11 +92,18 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
       title: { 'zh-CN': '申猴 · 情报黑市', 'en-US': 'Monkey · Intelligence Bazaar' },
       component: { module: './ui/bazaar/BazaarSurface', export: 'BazaarSurface' }
     })
+    expect(port.surfacesOf('event-watch').map((surface) => surface.id)).toEqual(['ox-workbench'])
+    expect(port.surfacesOf('event-watch')[0]).toMatchObject({
+      capabilityId: 'event-watch',
+      kind: 'drawer',
+      primary: true,
+      title: { 'zh-CN': '丑牛 · 事件工作台', 'en-US': 'Ox · Event Workbench' },
+      component: { module: './ui/workbench/OxWorkbenchSurface', export: 'OxWorkbenchSurface' }
+    })
     expect(Object.keys(capabilitySurfaceLoaders)).toEqual(expect.arrayContaining([
-      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer', 'we-media/newsroom', 'intelligence/bazaar'
+      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer', 'we-media/newsroom', 'intelligence/bazaar',
+      'event-watch/ox-workbench'
     ]))
-    for (const capabilityId of ['event-watch', 'sentiment']) {
-      expect(port.surfacesOf(capabilityId), capabilityId).toEqual([])
-    }
+    expect(port.surfacesOf('sentiment')).toEqual([])
   })
 })

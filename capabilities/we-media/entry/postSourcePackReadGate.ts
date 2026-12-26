@@ -8,8 +8,8 @@
  */
 import { createHash } from 'node:crypto'
 
-import { readDshSessionPendingToolCalls } from '@platform/ai/agent/frameworks/dsh/dshRunUsage'
-import { readDshRoomMemberSessions, type DshRoomMemberSession } from '@platform/ai/agent/frameworks/dsh/dshPostgenRoomMembers'
+import { readDshSessionPendingToolCalls } from '@platform/ai/agent/capabilities/postGeneration'
+import { readDshRoomMemberSessions, type DshRoomMemberSession } from '@platform/ai/agent/capabilities/postGeneration'
 import { runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 import {
   setPostPackReadGatePorts,

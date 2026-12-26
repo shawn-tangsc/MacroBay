@@ -1,5 +1,5 @@
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
-import { runInBotLane } from '@platform/ai/agent/frameworks/dsh/dshBotLane'
+import { runInBotLane } from '@platform/ai/agent/capabilities/runtime'
 
 type BotLaneResolve = (roleKey: string) => Promise<Readonly<{ botId: string }> | undefined>
 

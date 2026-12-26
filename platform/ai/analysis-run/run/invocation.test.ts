@@ -15,10 +15,10 @@ const runtimeOf = (outcome: InvocationOutcome) => ({
   port: {
     /**
      * 这一段只管「一次调用的形状」（提示词、JSON、失败码），不测分片：分片那三条在
-     * `dshInvocationFreshPart.test.ts`。所以这里给「开不了新分片」，把这一跑的调用
-     * 维持成前台会话——这个用例组的断言因此一条都不用改。
+     * `dshInvocationFreshPart.test.ts`。按现行口径（任务前默认换段），这里给一个成功的
+     * 新分片，证明这一跑带着新 sessionId 发出去；用例断言不依赖具体分片逻辑。
      */
-    startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+    startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh-part-1' })),
     invoke: vi.fn(async (_input: Readonly<{ idempotencyKey: string }>) => ({ outcome, runId: 'run-1', replayed: false, mode: 'queued' as const, fieldNames: [] }))
   },
   botId: 'session-rooster'
@@ -109,7 +109,7 @@ describe('用量埋点（用户 2026-12-10：先测再改）', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const runtime = {
       port: {
-        startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+        startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh-part-1' })),
         invoke: vi.fn(async () => ({
           outcome: { state: 'completed' as const, runId: 'run-9', text: 'ok' },
           runId: 'run-9', replayed: false, mode: 'queued' as const,
@@ -152,7 +152,7 @@ describe('工具预算对账（用户 2026-12-12：申猴是 agent，必须带�
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const runtime = {
       port: {
-        startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+        startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh-part-1' })),
         invoke: vi.fn(async () => runWithTools([{ name: 'ask_bot', callId: 'c1' }, { name: 'web_fetch', callId: 'c2' }])),
         readProgress: vi.fn(async () => ({ events: 1, usage: 10 }))
       },
@@ -174,7 +174,7 @@ describe('工具预算对账（用户 2026-12-12：申猴是 agent，必须带�
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const runtime = {
       port: {
-        startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+        startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh-part-1' })),
         invoke: vi.fn(async () => runWithTools([
           { name: 'ask_bot', callId: 'c1' }, { name: 'ask_bot', callId: 'c2' },
           { name: 'ask_bot', callId: 'c3' }, { name: 'web_fetch', callId: 'c4' }

@@ -1,5 +1,5 @@
 import { postGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
-import type { PostCandidatePickResult } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
+import type { PostCandidatePickResult } from '@platform/ai/agent/capabilities/postGeneration'
 
 import {
   currentPostCandidateSourceReadPort,

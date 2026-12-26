@@ -5,7 +5,7 @@ import { ProductAgentToolRegistry } from '../../../ai/product-tools/ProductAgent
 import { registerCapabilityAgentTools } from '../../../ai/product-tools/capabilityAgentTools'
 import { registerPlatformAgentTools } from '../../../ai/product-tools/platformAgentTools'
 import { setProductMcpToolSource } from '../mcp/productMcpTools'
-import { TOOL_SCOPE_MCP_NAMES } from '../../../ai/agent/frameworks/dsh/dshToolScopeCatalog.ts'
+import { TOOL_SCOPE_MCP_NAMES } from '../../../ai/agent/capabilities/runtime'
 import { createDshMcpToolsProvider } from './dshMcpToolsProvider'
 
 /**

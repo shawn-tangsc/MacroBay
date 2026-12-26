@@ -66,11 +66,11 @@ describe('统一名册接入通道目录（C3b-1）', () => {
   const capabilityAgentIds = capabilityRegistry.flatMap((entry) =>
     entry.declaration.agents.map((agent) => agent.id))
 
-  it('生成的注册表带 22 个能力包 agent', () => {
-    expect(capabilityAgentIds).toHaveLength(22)
+  it('生成的注册表带 24 个能力包 agent', () => {
+    expect(capabilityAgentIds).toHaveLength(24)
   })
 
-  it('按统一名册建兼容表并生成 desired 名单（含 22 个能力包 agent）', () => {
+  it('按统一名册建兼容表并生成 desired 名单（含 24 个能力包 agent）', () => {
     const database = createPlatformDatabase(':memory:')
     const product = {
       id: 'demo-product',

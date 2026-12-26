@@ -6,7 +6,7 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 
 import type { DshDailyUsageResponse } from '../../../ai/agent/contracts/dshDailyUsage'
-import { readDshDailyUsage } from '../../../ai/agent/frameworks/dsh/dshDailyUsage'
+import { readDshDailyUsage } from '../../../ai/agent/capabilities/runtime'
 import { buildAgentHallProjection } from '../../../agent-hall/contracts/projection'
 import { currentAgentHallReadPorts } from '../../../agent-hall/contracts/readPorts'
 import { currentHallRecordVerdictPort } from '../../../agent-hall/contracts/verdict'
