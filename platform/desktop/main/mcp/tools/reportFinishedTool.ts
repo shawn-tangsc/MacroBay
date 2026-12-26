@@ -37,6 +37,14 @@ export const REPORT_FINISHED_FALLBACK_NO_BODY = '已收口（正文未取到，�
 export const REPORT_FINISHED_BAD_STATUS = '上报状态只能是 succeeded／failed／refused 之一。'
 export const REPORT_FINISHED_REPORTER_REQUIRED = '上报 failed 必须说明是谁报的：在 reportedBy 里写你的角色名（平台拿不到调用者身份，不替你编）。'
 
+/** §9.42：角色短名（「巳蛇」「墨鳞」）与运行时全名（「巳蛇 · 新闻编辑部」）归一匹配。 */
+function actorNameMatchesOf(declared: string, actor: string): boolean {
+  const shortOf = (name: string): string => name.trim().split('·')[0]!.trim()
+  const a = declared.trim()
+  const b = actor.trim()
+  return a !== '' && b !== '' && (a === b || shortOf(a) === shortOf(b) || a === shortOf(b) || shortOf(a) === b)
+}
+
 /** §9.42：failed 上报按单记谁报过（负责人直报即收口；否则全员报齐才收口）。 */
 const failedReporters = new Map<string, readonly string[]>()
 function noteFailedReporter(workKey: string, reporter: string): readonly string[] {
@@ -228,7 +236,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         room: { type: 'string', description: '当前群名（原样）；按群名定位这一单最准' },
         roomId: { type: 'string', description: '宿主 roomId（知道就传，比群名更确定）' },
         order: { type: 'string', description: '可不传：不传就是当前在跑的那一单' },
-        reportedBy: { type: 'string', description: '谁报（你的角色名，如「巳蛇」「墨鳞」）；上报 failed 时必填——平台 MCP 拿不到调用者身份，请如实声明' }
+        reportedBy: { type: 'string', description: '谁报（你的角色名，可写规范全名如「巳蛇 · 新闻编辑部」或短名「巳蛇」；failed 时必填）。各角色只报自己，不替别人报；平台会把短名/全名归一匹配' }
       },
       required: ['status', 'detail']
     },
@@ -284,10 +292,12 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
           const target = allLive.find((order) => order.workKey === workKey) ?? live[0]!
           const actors = target.actors ?? []
           const lead = target.lead ?? ''
-          const reported = noteFailedReporter(workKey, reportedBy)
+          const canonical = actors.find((actor) => actorNameMatchesOf(reportedBy, actor)) ?? reportedBy
+          const reported = noteFailedReporter(workKey, canonical)
           const missing = actors.filter((actor) => !reported.includes(actor))
+          const leadMatch = lead !== '' && actorNameMatchesOf(reportedBy, lead)
           // §9.42：负责人（第 0 棒执行者/巳蛇）直接报即收口；其它角色要所有实际参与者都报 failed 才收口。
-          if (lead !== '' && reportedBy !== lead && actors.length > 0 && missing.length > 0) {
+          if (lead !== '' && !leadMatch && actors.length > 0 && missing.length > 0) {
             log?.('post-generation-reported-finished', { source: 'failed-report-pending', status, order: workKey, reportedBy, reported, missing })
             return {
               content: [{ type: 'text' as const, text: `已记录 ${reportedBy} 报告 failed（还缺：${missing.join('、')}）；所有应参与角色都报 failed 或负责人报 failed 才收口。单号：${workKey}` }],

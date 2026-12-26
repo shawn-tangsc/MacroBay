@@ -22,6 +22,7 @@
  */
 import type { McpServerTool } from '../../../../mcp/server'
 import {
+  noteGroupTaskTerminalBlock,
   noteSubmitRejected,
   ordersOfRoom,
   runningGroupTaskOrders,
@@ -169,6 +170,11 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       const semantics = deps.ports ?? ports
       if (semantics === null) {
         log?.('submit-delivery-not-wired', {})
+        // §9.42 A126 #4：平台通道未接线是不可重试的确定性阻塞；能唯一认到在跑单时自动记终态阻塞信号，由运行时 failed 具名。
+        const live = ordersOf()
+        if (live.length === 1) {
+          noteGroupTaskTerminalBlock({ workKey: live[0]!.workKey, code: 'platform-not-wired', reason: '平台提交通道未接线（不可重试）' })
+        }
         return fail('提交通道未接线（产品侧没注册步骤语义）。', 'not-wired')
       }
       const allLive = ordersOf()

@@ -340,6 +340,32 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(text).toContain(REPORT_FINISHED_FALLBACK_DONE)
   })
 
+  it('§9.42 报告人短名/全名归一：短名「苍鳞」「墨鳞」记为全名参与人；短名「巳蛇」命中负责人直报即收口', async () => {
+    const key = 'postgen:名字归一测试 16:10:00@2026-12-26T08:10:00.000Z'
+    const specs = [
+      { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '初判：能不能出帖', minChars: 2 },
+      { actor: { id: 'bot-canglin', name: '苍鳞 · 素材' }, deliverable: '素材单：七项', minChars: 2 },
+      { actor: { id: 'bot-molin', name: '墨鳞 · 观点评论' }, deliverable: '正文：整篇', minChars: 2 }
+    ]
+    beginGroupTaskDeliveries(key, specs, () => 0)
+    try {
+      const tool = createReportFinishedTool({})
+      const first = await call(tool, { status: 'failed', detail: '配额用尽', order: key, reportedBy: '苍鳞' })
+      expect(first.structured).toMatchObject({ ok: true, pending: true, order: key })
+      expect((first.structured.missing as string[])).toEqual(['巳蛇 · 新闻编辑部', '墨鳞 · 观点评论'])
+      const second = await call(tool, { status: 'failed', detail: '配额用尽', order: key, reportedBy: '墨鳞' })
+      expect(second.structured).toMatchObject({ ok: true, pending: true })
+      expect((second.structured.missing as string[])).toEqual(['巳蛇 · 新闻编辑部'])
+      const third = await call(tool, { status: 'failed', detail: '配额用尽', order: key, reportedBy: '巳蛇' })
+      expect(third.structured).toMatchObject({ ok: true, order: key, status: 'failed', reportedBy: '巳蛇' })
+      expect(reportedFinishOf(key)).toMatchObject({
+        status: 'failed', reportedBy: '巳蛇', detail: '配额用尽（报告人：巳蛇）'
+      })
+    } finally {
+      endGroupTaskDeliveries(key)
+    }
+  })
+
   it('§9.42 failed 报 failed 必须声明谁报：负责人（第 0 棒）直报即收口；非负责人要所有实际参与角色报齐', async () => {
     const key = 'postgen:失败上报测试 16:00:00@2026-12-26T08:00:00.000Z'
     const specs = [

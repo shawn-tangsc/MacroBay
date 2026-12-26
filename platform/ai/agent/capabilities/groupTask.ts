@@ -25,6 +25,8 @@ export {
   endGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
   groupTaskRejectionOf,
+  groupTaskTerminalBlockOf,
+  noteGroupTaskTerminalBlock,
   groupTaskDeliveriesOf,
   noteSubmitRejected,
   ordersOfRoom,
@@ -32,7 +34,7 @@ export {
   runningGroupTaskOrders,
   submitGroupTaskDelivery
 } from '../frameworks/dsh/dshGroupTaskSubmissions'
-export type { GroupTaskRejection, SubmitDeliveryResult, SubmitRejectReason } from '../frameworks/dsh/dshGroupTaskSubmissions'
+export type { GroupTaskRejection, GroupTaskTerminalBlock, GroupTaskTerminalBlockCode, SubmitDeliveryResult, SubmitRejectReason } from '../frameworks/dsh/dshGroupTaskSubmissions'
 export {
   forgetGroupTaskRoomsForTest,
   setGroupTaskRooms

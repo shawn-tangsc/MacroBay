@@ -9,7 +9,8 @@ import {
   endGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
   groupTaskDeliveriesOf,
-  groupTaskRejectionOf
+  groupTaskRejectionOf,
+  groupTaskTerminalBlockOf
 } from '@platform/ai/agent/capabilities/groupTask'
 import { createSubmitDeliveryTool, type SubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 
@@ -77,6 +78,15 @@ describe('§9.42 submit_delivery 结构拒绝信号', () => {
     expect(groupTaskRejectionOf(WORK_KEY)).toMatchObject({ count: 1 })
     expect((await call(tool, { order: WORK_KEY, step: '初判', content: '能' })).structured).toMatchObject({ ok: true, duplicate: true })
     expect(groupTaskRejectionOf(WORK_KEY)).toMatchObject({ count: 1 })
+  })
+
+  it('§9.42 A126 #4 提交通道未接线是平台确定性阻塞：唯一在跑单记 platform-not-wired 信号', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const rejected = await call(tool, { order: WORK_KEY, step: '初判', content: '能' })
+    expect(rejected.isError).toBe(true)
+    expect(rejected.structured.reason).toBe('not-wired')
+    expect(groupTaskTerminalBlockOf(WORK_KEY)).toMatchObject({ code: 'platform-not-wired' })
   })
 
   it('收口注销后不再记：没有可定位的在跑单就不计数', async () => {

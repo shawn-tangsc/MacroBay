@@ -59,6 +59,16 @@ export type GroupTaskRejection = Readonly<{
   at: number
 }>
 
+/** §9.42 A126 第 4 条：平台可识别的确定性终态阻塞（不是人工 giveUp；不可重试才记）。 */
+export type GroupTaskTerminalBlockCode = 'quota-exhausted' | 'tool-budget-refused' | 'validation-nonretryable' | 'platform-not-wired'
+
+export type GroupTaskTerminalBlock = Readonly<{
+  code: GroupTaskTerminalBlockCode
+  /** 人话原因；空时由自动失败查码表的固定文案。 */
+  reason: string
+  at: number
+}>
+
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 
 type Running = {
@@ -67,6 +77,7 @@ type Running = {
   cursorOf: () => number
   deliveries: Map<string, { fields?: Readonly<Record<string, unknown>>; history: GroupTaskStepSubmission[] }>
   rejection?: GroupTaskRejection
+  terminalBlock?: GroupTaskTerminalBlock
 }
 
 const running = new Map<string, Running>()
@@ -121,7 +132,26 @@ export function groupTaskRejectionOf(workKey: string): GroupTaskRejection | unde
 /** §9.42：成功交付/换棒/redo 清零。 */
 export function resetGroupTaskRejection(workKey: string): void {
   const order = running.get(workKey)
-  if (order !== undefined) order.rejection = undefined
+  if (order !== undefined) { order.rejection = undefined; order.terminalBlock = undefined }
+}
+
+/** §9.42 A126 #4：记一次平台确定性终态阻塞（只能由平台/校验终态错误调用；瞬时/可重试不记）。 */
+export function noteGroupTaskTerminalBlock(input: Readonly<{ workKey: string; code: GroupTaskTerminalBlockCode; reason?: string; at?: number }>): GroupTaskTerminalBlock | undefined {
+  const order = running.get(input.workKey)
+  if (order === undefined) return undefined
+  const block: GroupTaskTerminalBlock = Object.freeze({
+    code: input.code,
+    reason: (input.reason ?? '').trim(),
+    at: input.at ?? Date.now()
+  })
+  order.terminalBlock = block
+  return block
+}
+
+/** §9.42 A126 #4：当前单是否已有平台确定性终态阻塞信号。 */
+export function groupTaskTerminalBlockOf(workKey: string): GroupTaskTerminalBlock | undefined {
+  const block = running.get(workKey)?.terminalBlock
+  return block === undefined ? undefined : Object.freeze({ ...block })
 }
 
 /** 当前该交的那一步（光标越界时取最后一步：收口前那一棒仍能改稿重交）。 */
@@ -216,6 +246,7 @@ export function submitGroupTaskDelivery(input: Readonly<{
     history
   })
   order.rejection = undefined
+  order.terminalBlock = undefined
   return { ok: true, duplicate: false, step: input.step, who, at, attempt: history.length }
 }
 
@@ -268,6 +299,7 @@ export function forgetGroupTaskDeliveries(workKey: string, stepNames: readonly s
   if (order === undefined) return
   for (const name of stepNames) order.deliveries.delete(name)
   order.rejection = undefined
+  order.terminalBlock = undefined
 }
 
 /**

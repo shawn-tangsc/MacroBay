@@ -14,6 +14,7 @@ import type { GroupTaskFinish } from './dshGroupTaskRuntime.ts'
 import {
   forgetGroupTaskSubmissionsForTest,
   groupTaskRejectionOf,
+  noteGroupTaskTerminalBlock,
   runningGroupTaskOrders,
   submitGroupTaskDelivery
 } from './dshGroupTaskSubmissions.ts'
@@ -1915,6 +1916,32 @@ describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
     expect(result.ok).toBe(false)
     expect(result.detail).toBe('卡在初判：20 分钟无新交付，没人在写')
     expect(result.seconds).toBe(30 * 60)
+  })
+
+  it.each([
+    ['quota-exhausted', '名额/配额已用尽'],
+    ['tool-budget-refused', '工具预算被拒且重试仍拒']
+  ] as const)('平台确定性终态阻塞自动 failed 具名（%s）：不等 20 分钟、不靠人工 giveUp', async (code, reason) => {
+    const base = makeRooms({ replies: () => 0, rows: () => [], speaking: () => [lead.name] })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async () => {
+        polls += 1
+        if (polls === 1) noteGroupTaskTerminalBlock({ workKey, code })
+        return await base.client.progress('room-1')
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: twoStepWorkflow({ deadlineMs: 200, hardLimitMs: 10 * 60_000, stallMs: 30 * 60_000 }),
+      ledger: neverSettled,
+      deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe(`卡在初判：${reason}`)
+    expect(result.seconds).toBeLessThan(20 * 60)
   })
 
   it('确定性终态阻塞走既有 giveUp 出口：立即 failed 具名原因，不等 20 分钟也不被自动失败覆盖', async () => {

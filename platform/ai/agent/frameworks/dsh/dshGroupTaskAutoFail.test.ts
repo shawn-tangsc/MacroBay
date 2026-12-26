@@ -8,6 +8,7 @@ import { GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS, groupTaskAutoFailOf } from './dshG
 import {
   beginGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
+  noteGroupTaskTerminalBlock,
   noteSubmitRejected
 } from './dshGroupTaskSubmissions.ts'
 
@@ -105,6 +106,19 @@ describe('§9.42 自动判失败判据', () => {
       workKey: WORK_KEY, lastActivityAt: 0, now: GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS, speaking: false,
       waiting: undefined, ledger: ledgerOf(), snapshot
     })).toBeUndefined()
+  })
+
+  it('§9.42 A126 #4 平台确定性终态阻塞信号：配额用尽 / 工具预算被拒且重试仍拒自动 failed 具名', () => {
+    const input = { workKey: WORK_KEY, lastActivityAt: 0, now: 0, speaking: true, waiting: specs[0], ledger: ledgerOf(), snapshot }
+    begin()
+    noteGroupTaskTerminalBlock({ workKey: WORK_KEY, code: 'quota-exhausted' })
+    expect(groupTaskAutoFailOf(input)).toEqual({
+      kind: 'failed', detail: '卡在初判：名额/配额已用尽', stuckAt: { who: specs[0]!.actor.name, step: '初判' }
+    })
+    noteGroupTaskTerminalBlock({ workKey: WORK_KEY, code: 'tool-budget-refused', reason: '工具预算被拒且重试仍拒（tool-budget-total）' })
+    expect(groupTaskAutoFailOf(input)).toEqual({
+      kind: 'failed', detail: '卡在初判：工具预算被拒且重试仍拒（tool-budget-total）', stuckAt: { who: specs[0]!.actor.name, step: '初判' }
+    })
   })
 
   it('业务优先：已发布/成稿 finish 返回业务成功；已结算/giveUp/待定 redo/提前结束不改成 failed', () => {

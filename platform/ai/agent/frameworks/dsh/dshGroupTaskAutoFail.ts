@@ -8,7 +8,7 @@
  * 业务已有终态/成稿/已发布优先：先问业务 finish；业务已 settled/giveUp/待定 redo 或提前结束时不判失败。
  */
 import type { GroupTaskFinish, GroupTaskLedger, GroupTaskRun, GroupTaskStepSpec } from './dshGroupTaskRuntime.ts'
-import { groupTaskRejectionOf, type SubmitRejectReason } from './dshGroupTaskSubmissions.ts'
+import { groupTaskRejectionOf, groupTaskTerminalBlockOf, type GroupTaskTerminalBlockCode, type SubmitRejectReason } from './dshGroupTaskSubmissions.ts'
 import { stepNameOf } from './dshGroupTaskSteps.ts'
 
 /** 无新交付/步骤推进/真实活动的自动失败阈值（PRD v67：20 分钟，短于 25 分钟 stall 与 60 分钟硬上限）。 */
@@ -20,6 +20,14 @@ const REJECT_REASON_TEXT: Readonly<Record<SubmitRejectReason, string>> = Object.
   'step-not-expected': '提交步骤名不被认可',
   'content-empty': '交付原文是空的',
   'invalid-shape': '交付格式不被认可'
+})
+
+/** §9.42 A126 #4：平台确定性终态阻塞的固定文案（不在模型侧临场编）。 */
+export const GROUP_TASK_TERMINAL_BLOCK_TEXT: Readonly<Record<GroupTaskTerminalBlockCode, string>> = Object.freeze({
+  'quota-exhausted': '名额/配额已用尽',
+  'tool-budget-refused': '工具预算被拒且重试仍拒',
+  'validation-nonretryable': '校验失败且不可重试',
+  'platform-not-wired': '平台通道未接线'
 })
 
 export type GroupTaskAutoFailDecision =
@@ -47,8 +55,11 @@ export function groupTaskAutoFailOf(input: Readonly<{
   const stuckAt = Object.freeze({ who, step })
 
   const rejection = groupTaskRejectionOf(input.workKey)
+  const block = groupTaskTerminalBlockOf(input.workKey)
   let failed: string | undefined
-  if (rejection !== undefined && rejection.count >= GROUP_TASK_REJECT_AUTO_FAIL_COUNT && rejection.step === step) {
+  if (block !== undefined) {
+    failed = `卡在${step}：${block.reason === '' ? GROUP_TASK_TERMINAL_BLOCK_TEXT[block.code] : block.reason}`
+  } else if (rejection !== undefined && rejection.count >= GROUP_TASK_REJECT_AUTO_FAIL_COUNT && rejection.step === step) {
     failed = `卡在${step}：${REJECT_REASON_TEXT[rejection.reason]}（连续 ${String(rejection.count)} 次被拒）`
   } else if (!input.speaking && input.now - input.lastActivityAt >= GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS) {
     failed = `卡在${step}：${String(GROUP_TASK_NO_PROGRESS_AUTO_FAIL_MS / 60_000)} 分钟无新交付，没人在写`
