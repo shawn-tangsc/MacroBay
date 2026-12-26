@@ -291,8 +291,8 @@ export const workLogText = {
         collab: { group: '群', members: '成员', handover: '交接' },
         deliver: { channel: '频道', at: '时刻', idem: '幂等键', retry: '重发次数', messageId: '外部消息 id', phoneChannel: '手机（测试链路）', channelPhone: '手机', elapsed: '用时' },
         unit: { seconds: '{count} 秒' },
-        /** 投递那条轴的四值（用户 2026-12-14：稿成不成与推没推到手机是两件事）。 */
-        deliverState: { sent: '已发出', failed: '未发出', unconfirmed: '发出但没回执', nochannel: '无可用频道', awaitingSend: '待发送', none: '未发送' },
+        /** 手机推送词表（用户 2026-12-14：稿成不成与推没推到手机是两件事）。 */
+        deliverState: { sent: '已推送手机', failed: '没推到手机', unconfirmed: '推了手机但没回执', nochannel: '无可用频道', none: '未推送手机', confirmed: '已发' },
         fail: { code: '原因码', group: '群', step: '最后一步', last: '最后一句', stepUnknown: '未知步骤' }
       },
       stepQueued: '排队中',
@@ -593,7 +593,7 @@ export const workLogText = {
         collab: { group: 'Group', members: 'Members', handover: 'Handover' },
         deliver: { channel: 'Channel', at: 'At', idem: 'Idempotency key', retry: 'Retries', messageId: 'External message id', phoneChannel: 'Phone (test line)', channelPhone: 'Phone', elapsed: 'Duration' },
         unit: { seconds: '{count}s' },
-        deliverState: { sent: 'Sent', failed: 'Not sent', unconfirmed: 'Sent, no receipt', nochannel: 'No channel', awaitingSend: 'Awaiting send', none: 'Not sent' },
+        deliverState: { sent: 'Pushed to phone', failed: 'Phone push failed', unconfirmed: 'Pushed to phone, no receipt', nochannel: 'No channel', none: 'Not pushed to phone', confirmed: 'Published' },
         fail: { code: 'Reason code', group: 'Group', step: 'Last step', last: 'Last line', stepUnknown: 'Unknown step' }
       },
       stepQueued: 'Queued',

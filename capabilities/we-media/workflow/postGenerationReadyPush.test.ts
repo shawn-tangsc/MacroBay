@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import {
   forgetPostDeliveryOnceForTest, markPostPublished, setPersistedPostPublishedLookup
 } from '@platform/channels/channelPostDeliveryOnce'
@@ -27,6 +28,7 @@ registerPostAgentDirectory([
 afterEach(() => {
   forgetPostDeliveryOnceForTest()
   setPersistedPostPublishedLookup(undefined)
+  resetHallStreamForTests()
 })
 
 describe('§9.40 成稿即推手机：pushReadyPhoneOf', () => {
@@ -94,5 +96,38 @@ describe('§9.40 成稿即推手机：pushReadyPhoneOf', () => {
     expect(rendered['zh-CN']!.title).toContain('巳蛇')
     expect(rendered['zh-CN']!.body).toContain('兜底成品标题')
     expect(rendered['zh-CN']!.body).toContain('兜底正文一整篇')
+  })
+
+  it('推送结果写一次流水（失败/无通道标红）；已有 readyPush/已发布跳过不写', async () => {
+    resetHallStreamForTests()
+    await pushReadyPhoneOf({
+      workKey: run.workKey, notification: { kind: 'run', run, material },
+      push: async () => undefined, now: () => '2026-12-26T00:01:00.000Z'
+    })
+    expect(readHallLines().map((line) => line.text)).toContain('巳蛇 · 新闻编辑部 · 推送手机：某成品标题 已推送手机')
+    expect(readHallLines().find((line) => line.text.includes('已推送手机'))?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+
+    resetHallStreamForTests()
+    await pushReadyPhoneOf({
+      workKey: `${run.workKey}-failed`, notification: { kind: 'run', run, material },
+      push: async () => { throw new Error('channel-down') }, now: () => '2026-12-26T00:01:00.000Z'
+    })
+    expect(readHallLines().map((line) => line.text)).toContain('巳蛇 · 新闻编辑部 · 推送手机：某成品标题 没推到手机：channel-down')
+    expect(readHallLines()[0]?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+
+    resetHallStreamForTests()
+    await pushReadyPhoneOf({
+      workKey: `${run.workKey}-no-channel`, notification: { kind: 'run', run, material },
+      now: () => '2026-12-26T00:01:00.000Z'
+    })
+    expect(readHallLines().map((line) => line.text)).toContain('巳蛇 · 新闻编辑部 · 推送手机：某成品标题 没推到手机：没有启用的通道')
+    expect(readHallLines()[0]?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+
+    resetHallStreamForTests()
+    await pushReadyPhoneOf({
+      workKey: `${run.workKey}-skipped`, notification: { kind: 'run', run, material },
+      latestPayload: { readyPush: { state: 'sent', channel: 'phone', at: '2026-12-26T00:00:00.000Z' } }
+    })
+    expect(readHallLines()).toHaveLength(0)
   })
 })

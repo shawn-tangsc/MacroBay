@@ -16,6 +16,7 @@ import { setCandidateJobPort } from './candidateJobPorts'
 import { startCandidateOrder } from './candidateOrderStart'
 import { registerPostAgentDirectory, registerPostRecordReader, weMediaRoleRows } from '@capabilities/we-media'
 import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from '../workflow/postGenerationStepStream'
+import { appendReadyPushStreamLineOf, appendSendStreamLineOf } from './streamLines'
 import { wirePostBoard } from '../entry/wirePostBoard'
 import { runCandidateExpiryJob } from './candidateExpiryJob'
 
@@ -81,6 +82,25 @@ afterEach(() => {
 })
 
 describe('§9.18 we-media 动作入流水', () => {
+  it('§9.40 成稿推手机与发送确认各写真实动作流水：失败/无通道标红，不复用发布·已发出', () => {
+    resetHallStreamForTests()
+    appendReadyPushStreamLineOf({ title: '成稿标题', state: 'sent' })
+    appendReadyPushStreamLineOf({ title: '成稿标题二', state: 'failed', reason: 'channel-down' })
+    appendReadyPushStreamLineOf({ title: '成稿标题三', state: 'no-channel' })
+    appendSendStreamLineOf({ title: '成稿标题' })
+    const lines = readHallLines()
+    const texts = lines.map((line) => line.text)
+    expect(texts).toContain('巳蛇 · 新闻编辑部 · 推送手机：成稿标题 已推送手机')
+    expect(texts).toContain('巳蛇 · 新闻编辑部 · 推送手机：成稿标题二 没推到手机：channel-down')
+    expect(texts).toContain('巳蛇 · 新闻编辑部 · 推送手机：成稿标题三 没推到手机：没有启用的通道')
+    expect(texts).toContain('巳蛇 · 新闻编辑部 · 发送：成稿标题 已发')
+    expect(lines.find((line) => line.text.includes('channel-down'))?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+    expect(lines.find((line) => line.text.includes('没有启用的通道'))?.parts?.some((part) => part.kind === 'failure')).toBe(true)
+    expect(lines.find((line) => line.text.includes('已推送手机'))?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+    expect(lines.find((line) => line.text.includes('发送：'))?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+    expect(texts.some((text) => text.includes('发布：') || text.includes('已发出'))).toBe(false)
+  })
+
   it('初评/补评分/重评/时效复评：每动作一行、真实执行者 zodiac-snake、角色色与分段', () => {
     const { database, store } = seeded()
     const port = createCandidateToolPort(store)

@@ -41,7 +41,7 @@ import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import { groupNameOfPostId } from '../contracts/postGroupName'
 import {
-  SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf
+  SNAKE_STREAM_ACTOR, appendSendStreamLineOf, appendWeMediaStreamLine
 } from '../candidates/streamLines'
 
 /**
@@ -122,10 +122,7 @@ export function wirePostBoard(input: Readonly<{
         input.log?.('warn', 'post-send-record-failed', { postId })
       }
       try {
-        appendWeMediaStreamLine({
-          actorKey: SNAKE_STREAM_ACTOR, actionKey: 'publish', resultKey: 'published',
-          resultParams: { title: shortTitleOf(title) }
-        })
+        appendSendStreamLineOf({ title })
       } catch (error) {
         input.log?.('warn', 'post-send-stream-failed', {
           postId, message: error instanceof Error ? error.message : String(error)

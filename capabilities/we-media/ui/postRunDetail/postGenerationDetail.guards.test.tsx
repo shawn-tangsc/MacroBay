@@ -89,12 +89,12 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.deliver.channelPhone]: '手机',
   [POST_RUN_TEXT.deliver.elapsed]: '用时',
   [POST_RUN_TEXT.unit.seconds]: '{count} 秒',
-  [POST_RUN_TEXT.deliverState.sent]: '已发出',
-  [POST_RUN_TEXT.deliverState.failed]: '未发出',
-  [POST_RUN_TEXT.deliverState.unconfirmed]: '发出但没回执',
+  [POST_RUN_TEXT.deliverState.sent]: '已推送手机',
+  [POST_RUN_TEXT.deliverState.failed]: '没推到手机',
+  [POST_RUN_TEXT.deliverState.unconfirmed]: '推了手机但没回执',
   [POST_RUN_TEXT.deliverState.nochannel]: '无可用频道',
-  [POST_RUN_TEXT.deliverState.awaitingSend]: '待发送',
-  [POST_RUN_TEXT.deliverState.none]: '未发送',
+  [POST_RUN_TEXT.deliverState.none]: '未推送手机',
+  [POST_RUN_TEXT.deliverState.confirmed]: '已发',
   // 2026-12-14 十一棒定稿规格新增的键（③④⑥⑦＋提示词）。
   [POST_RUN_TEXT.group.judgement]: '判断',
   [POST_RUN_TEXT.group.material]: '素材',
@@ -281,14 +281,14 @@ describe('界面设计 6 条意见的守卫（2026-12-13）', () => {
     expect(status?.getAttribute('data-tone')).toBe('bad')
   })
 
-  it('② 投递四值各写各的：没记录不画那段、failed 未发出、no-channel 无可用频道', () => {
+  it('② 投递各值各写各的：没记录不画那段、failed 没推到手机、no-channel 无可用频道', () => {
     registerSnakeHallDetailContent()
     const withPost = { kind: 'post-generation', schema: 2, post: { title: '某帖标题', body: '正文第一段。' }, steps, ok: true, seconds: 20 }
     const a = mount(item(withPost))
-    expect(document.body.querySelector('.post-run__status')?.textContent).not.toContain('未发出')
+    expect(document.body.querySelector('.post-run__status')?.textContent).not.toContain('没推到手机')
 
     const b = mount(item({ ...withPost, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down' } }))
-    expect(b).toContain('未发出')
+    expect(b).toContain('没推到手机')
 
     const c = mount(item({ ...withPost, delivery: { state: 'no-channel', channel: 'phone' } }))
     expect(c).toContain('无可用频道')
@@ -327,21 +327,21 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
   const bar = (): HTMLElement => [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!.querySelector('.post-run__status') as HTMLElement
   const contentSpans = (): Element[] => [...bar().children].filter((el) => el.tagName === 'SPAN' && !el.classList.contains('post-run__dot'))
 
-  it('① 成稿成功 + 已发出时刻：两段都是 span，首词上色规则在共用 CSS 里', () => {
+  it('① 成稿成功 + 已推送手机时刻：两段都是 span，首词上色规则在共用 CSS 里', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...withPost, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
     for (const child of [...bar().childNodes]) expect(child.nodeType === 1, '状态条里出现了裸文本节点').toBe(true)
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', expect.stringMatching(/^已发出 (\d{2}-\d{2} )?18:43$/)])
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', expect.stringMatching(/^已推送手机 (\d{2}-\d{2} )?18:43$/)])
     expect(bar().querySelectorAll('.post-run__dot').length).toBe(1)
     const css = readFileSync(join(__dirname, '..', 'postRunDetail', 'postRunDetail.css'), 'utf8')
     expect(css).toMatch(/\.post-run__status > span:first-child\s*\{[^}]*var\(--accent\)/u)
     expect(css).toMatch(/\.post-run__status\[data-tone='bad'\] > span:first-child\s*\{[^}]*var\(--danger\)/u)
   })
 
-  it('② 投递失败不改结论：有稿 → 「成稿成功 · 未发出」，屏上不许出现「成稿未成」', () => {
+  it('② 投递失败不改结论：有稿 → 「成稿成功 · 没推到手机」，屏上不许出现「成稿未成」', () => {
     registerSnakeHallDetailContent()
     const text = mount(item({ ...withPost, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down' } }, 'failed'))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未发出'])
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '没推到手机'])
     expect(text).not.toContain('成稿未成')
     expect(text).not.toContain('没发出去')
   })
@@ -362,32 +362,68 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
     expect(contentSpans()[0]!.textContent).toBe('成稿未成 卡在审标题没等到巳蛇，稿没走完')
   })
 
-  it('⑤ 投递没做成也各有说法：发出但没回执／无可用频道；没有投递记录就不画那一段', () => {
+  it('⑤ 投递没做成也各有说法：推了手机但没回执／无可用频道；没有投递记录就不画那一段', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...withPost, delivery: { state: 'unconfirmed', channel: 'phone' } }))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '发出但没回执'])
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '推了手机但没回执'])
     mount(item({ ...withPost, delivery: { state: 'no-channel', channel: 'phone' } }))
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '无可用频道'])
     mount(item(withPost))
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功'])
   })
 
-  it('⑥ 成稿待发送：状态条显示「成稿成功 · 待发送」，不出现无可用频道', () => {
+  it('⑥ 成稿 readyPush.sent 优先于 delivery：显示「成稿成功 · 已推送手机 时刻」，不显示未推送/无可用频道', () => {
     registerSnakeHallDetailContent()
-    mount(item({ ...withPost, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' } }))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '待发送'])
+    mount(item({
+      ...withPost,
+      delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' },
+      readyPush: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' }
+    }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', expect.stringMatching(/^已推送手机 (\d{2}-\d{2} )?18:43$/)])
     expect(bar().textContent).not.toContain('无可用频道')
-    expect(bar().textContent).not.toContain('未发出')
+    expect(bar().textContent).not.toContain('未推送手机')
   })
 
-  it('⑦ none 按 reason 区分：no-channel 仍无可用频道，no-draft/缺 reason 显示未发送', () => {
+  it('⑦ 旧成稿 none+awaiting-send/no-draft/缺 reason 显示未推送手机；none+no-channel 仍无可用频道', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...withPost, delivery: { state: 'none', reason: 'no-channel', channel: 'phone' } }))
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '无可用频道'])
+    mount(item({ ...withPost, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未推送手机'])
     mount(item({ ...withPost, delivery: { state: 'none', reason: 'no-draft', channel: 'phone' } }))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未发送'])
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未推送手机'])
     mount(item({ ...withPost, delivery: { state: 'none', channel: 'phone' } }))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未发送'])
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未推送手机'])
+  })
+
+  it('⑧ readyPush 优先 + confirm 只追加已发段，不把 confirm 当手机推送', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...withPost,
+      delivery: { state: 'sent', channel: 'confirm', at: '2026-12-13T10:44:05.000Z', reason: 'user-confirmed-send' },
+      readyPush: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' }
+    }))
+    const spans = contentSpans().map((el) => el.textContent)
+    expect(spans[0]).toBe('成稿成功')
+    expect(spans[1]).toMatch(/^已推送手机 (\d{2}-\d{2} )?18:43$/)
+    expect(spans[2]).toBe('已发')
+    // confirm + readyPush 缺席：不产生手机推送词，只出已发段。
+    mount(item({
+      ...withPost,
+      delivery: { state: 'sent', channel: 'confirm', at: '2026-12-13T10:44:05.000Z', reason: 'user-confirmed-send' }
+    }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '已发'])
+  })
+
+  it('⑨ readyPush.failed/no-channel/unconfirmed 如实显示（failed 状态条不带原因）', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...withPost, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' }, readyPush: { state: 'failed', channel: 'phone', at: '2026-12-13T10:43:55.000Z', reason: 'channel-down' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '没推到手机'])
+    expect(bar().textContent).not.toContain('channel-down')
+    mount(item({ ...withPost, readyPush: { state: 'no-channel', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '无可用频道'])
+    mount(item({ ...withPost, readyPush: { state: 'unconfirmed', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '推了手机但没回执'])
   })
 
   it('⑥ 秒数不进状态条，进发布组「用时」', () => {
@@ -924,7 +960,7 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
     registerSnakeHallDetailContent()
     mount(item({ ...base, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T10:44:00.000Z' } }))
     expect(rowValue('渠道')).toBe('手机')
-    expect(rowValue('手机')).toBe('已发出')
+    expect(rowValue('手机')).toBe('已推送手机')
     expect(document.body.textContent ?? '').not.toContain('手机（测试链路）')
   })
 
@@ -940,22 +976,26 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
   it('失败单：状态与原因分开读（state=failed、reason 原样）', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...base, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down', at: null } }, 'failed'))
-    expect(rowValue('手机')).toBe('未发出（channel-down）')
+    expect(rowValue('手机')).toBe('没推到手机（channel-down）')
     expect(rowValue('时刻')).toBe('未记录')
   })
 
-  it('手机行与状态条同表：awaiting-send→待发送，none 无 reason/no-draft→未发送，none+no-channel→无可用频道', () => {
+  it('手机行与状态条同表：readyPush 优先，旧成稿未推送/无通道按词表，confirm 不当手机推送', () => {
     registerSnakeHallDetailContent()
-    mount(item({ ...base, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' } }))
-    expect(rowValue('手机')).toBe('待发送')
+    mount(item({ ...base, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' }, readyPush: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
+    expect(rowValue('手机')).toBe('已推送手机')
     expect(document.body.textContent ?? '').not.toContain('无可用频道')
-    expect(document.body.textContent ?? '').not.toContain('未发出')
+    expect(document.body.textContent ?? '').not.toContain('未推送手机')
+    mount(item({ ...base, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' }, readyPush: { state: 'failed', channel: 'phone', at: '2026-12-13T10:43:55.000Z', reason: 'channel-down' } }))
+    expect(rowValue('手机')).toBe('没推到手机（channel-down）')
     mount(item({ ...base, delivery: { state: 'none', reason: 'no-channel', channel: 'phone' } }))
     expect(rowValue('手机')).toBe('无可用频道')
-    mount(item({ ...base, delivery: { state: 'none', reason: 'no-draft', channel: 'phone' } }))
-    expect(rowValue('手机')).toBe('未发送')
+    mount(item({ ...base, delivery: { state: 'none', reason: 'awaiting-send', channel: 'phone' } }))
+    expect(rowValue('手机')).toBe('未推送手机')
     mount(item({ ...base, delivery: { state: 'none', channel: 'phone' } }))
-    expect(rowValue('手机')).toBe('未发送')
+    expect(rowValue('手机')).toBe('未推送手机')
+    mount(item({ ...base, delivery: { state: 'sent', channel: 'confirm', at: '2026-12-13T10:44:05.000Z', reason: 'user-confirmed-send' }, readyPush: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
+    expect(rowValue('手机')).toBe('已推送手机')
   })
 })
 

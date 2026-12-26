@@ -57,7 +57,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.outcome.fail]: '失败',
   [POST_RUN_TEXT.outcome.run]: '进行中',
   [POST_RUN_TEXT.outcome.partial]: '已结论',
-  [POST_RUN_TEXT.deliverState.sent]: '已发出',
+  [POST_RUN_TEXT.deliverState.sent]: '已推送手机',
   [POST_RUN_TEXT.phone.unconfirmed]: '手机未送达',
   [POST_RUN_TEXT.phone.none]: '手机未发送',
   [POST_RUN_TEXT.products.review]: '审稿意见',
@@ -161,7 +161,7 @@ describe('发稿线详情注册：真渲染', () => {
     expect(text).toContain('某帖标题')
     expect(text).toContain('正文第一段')
     expect(text).toContain('成稿成功')
-    expect(text).toContain('已发出')
+    expect(text).toContain('已推送手机')
     // 八块（2026-12-14 定稿）：过程 → 判断 → 素材 → 开工前 → 大纲 → 审稿 → 发布。
     for (const label of ['过程', '判断', '素材', '开工前', '大纲', '审稿', '发布']) {
       expect(text, `缺组：${label}`).toContain(label)

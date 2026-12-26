@@ -56,7 +56,7 @@ export const newsroomText = {
       action: {
         gate: '初评', score: '补评分', recheck: '重评', start: '起单', publish: '发布',
         timeliness: '时效复评', expiry: '到期移出', sync: '候选同步', sweep: '空稿对账',
-        revise: '改稿', outcome: '生成结果'
+        revise: '改稿', outcome: '生成结果', readyPush: '推送手机', send: '发送'
       },
       step: {
         initial: '初判', material: '素材单', topic: '三候选', viewpoint: '选观点', kickoff: '开工卡',
@@ -76,6 +76,8 @@ export const newsroomText = {
         reviseNew: '{title} 新版已出', revisePublished: '{title} 已发出',
         reviseFailed: '{title} 没发出去：{reason}',
         draftReady: '{title} 成稿',
+        readyPushSent: '{title} 已推送手机', readyPushFailed: '{title} 没推到手机：{reason}',
+        readyPushNoChannel: '{title} 没推到手机：没有启用的通道', sendPublished: '{title} 已发',
         outcomeSucceeded: '{title} 成功', outcomeFailed: '{title} 失败', outcomeRefused: '{title} 驳回'
       }
     },
@@ -263,13 +265,12 @@ export const newsroomText = {
     },
     published: {
       title: '成稿与已发',
-      sub: '成稿待发送 → 已发 · 新 → 旧',
+      sub: '成稿 → 已发 · 新 → 旧',
       meta: '成稿 {ready} · 已发 {published} · 最新 {time}',
       badge: '已发',
       badgeReady: '成稿',
       send: '发送',
-      sendFailed: '没发出去：通道没发出去',
-      sendNoChannel: '没发出去：没有启用的通道',
+      sendFailed: '没标成已发，再试一次',
       words: '{n} 字',
       untitled: '（无标题）',
       daysep: '{year} 年 {month} 月 {day} 日',
@@ -362,7 +363,8 @@ export const newsroomText = {
       action: {
         gate: 'Initial review', score: 'Backfill score', recheck: 'Re-review', start: 'Start order',
         publish: 'Publish', timeliness: 'Timeliness review', expiry: 'Expiry sweep',
-        sync: 'Candidate sync', sweep: 'Empty draft sweep', revise: 'Revision', outcome: 'Generation result'
+        sync: 'Candidate sync', sweep: 'Empty draft sweep', revise: 'Revision', outcome: 'Generation result',
+        readyPush: 'Phone push', send: 'Send'
       },
       step: {
         initial: 'Initial judgement', material: 'Material sheet', topic: 'Three candidates',
@@ -383,6 +385,8 @@ export const newsroomText = {
         reviseNew: '{title} new version ready', revisePublished: '{title} published',
         reviseFailed: '{title} not sent: {reason}',
         draftReady: '{title} ready',
+        readyPushSent: '{title} pushed to phone', readyPushFailed: '{title} phone push failed: {reason}',
+        readyPushNoChannel: '{title} not pushed: no enabled channel', sendPublished: '{title} published',
         outcomeSucceeded: '{title} succeeded', outcomeFailed: '{title} failed', outcomeRefused: '{title} refused'
       }
     },
@@ -570,13 +574,12 @@ export const newsroomText = {
     },
     published: {
       title: 'Ready & published',
-      sub: 'Ready to send → Published · new to old',
+      sub: 'Ready → Published · new to old',
       meta: 'Ready {ready} · Published {published} · Latest {time}',
       badge: 'Published',
       badgeReady: 'Ready',
       send: 'Send',
-      sendFailed: 'Not sent: channel did not send',
-      sendNoChannel: 'Not sent: no enabled channel',
+      sendFailed: "Couldn't mark it published — try again",
       words: '{n} chars',
       untitled: '(Untitled)',
       daysep: '{month}/{day}/{year}',

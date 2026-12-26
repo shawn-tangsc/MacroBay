@@ -61,14 +61,14 @@ export const POST_RUN_TEXT = Object.freeze({
   phoneNotDelivered: `${BASE}.phone.notDelivered`,
   /** 状态条以外的用量单位（「141 秒」），可见文案零字面量（质规 2026-11-13）。 */
   unit: Object.freeze({ seconds: `${BASE}.unit.seconds` }),
-  /** 投递四值（已发出／未发出／发出但没回执／无可用频道）：与「稿成不成」是两条轴。 */
+  /** 手机推送词表（已推送／没推到／没回执／无通道／未推送／已发）：与「稿成不成」是两条轴。 */
   deliverState: Object.freeze({
     sent: `${BASE}.deliverState.sent`,
     failed: `${BASE}.deliverState.failed`,
     unconfirmed: `${BASE}.deliverState.unconfirmed`,
     nochannel: `${BASE}.deliverState.nochannel`,
-    awaitingSend: `${BASE}.deliverState.awaitingSend`,
-    none: `${BASE}.deliverState.none`
+    none: `${BASE}.deliverState.none`,
+    confirmed: `${BASE}.deliverState.confirmed`
   }),
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */

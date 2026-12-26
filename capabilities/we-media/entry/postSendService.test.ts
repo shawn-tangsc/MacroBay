@@ -12,6 +12,7 @@ import { forgetGroupTaskRoomsForTest } from '@platform/ai/agent/capabilities/gro
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 
 import { currentPostSendHandler, setPostSendHandler } from '../contracts/postSend'
 import { writeConfirmedPublishedPost } from '../records/postPublishWriteBack'
@@ -179,6 +180,7 @@ describe('§9.40 发送动作 sendPostToChannels：只确认已发 + 删群', ()
   })
 
   it('装配接线：确认成功写回记录、触发一次删群；不写 attempt、不再调发布核心', async () => {
+    resetHallStreamForTests()
     const dataDir = mkdtempSync(join(tmpdir(), 'we-media-send-wire-'))
     const db = new DatabaseSync(':memory:')
     const workLog = createWorkLogStoreCore(db)
@@ -206,6 +208,10 @@ describe('§9.40 发送动作 sendPostToChannels：只确认已发 + 删群', ()
     const handler = currentPostSendHandler()
     expect(handler).toBeDefined()
     expect(await handler!({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true })
+    expect(readHallLines().filter((line) => line.text.includes('发送：'))).toHaveLength(1)
+    expect(readHallLines().some((line) => line.text.includes('发送：') && line.text.includes('已发'))).toBe(true)
+    expect(await handler!({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true, code: 'already-published' })
+    expect(readHallLines().filter((line) => line.text.includes('发送：'))).toHaveLength(1)
     expect(board.getPost(id)?.state).toBe('published')
     expect(board.attemptsOf(id)).toHaveLength(0)
     for (let i = 0; i < 6; i += 1) await Promise.resolve()

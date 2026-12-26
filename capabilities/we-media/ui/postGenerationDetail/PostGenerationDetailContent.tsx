@@ -23,7 +23,7 @@ import {
   type MissingMode,
   type Resolve
 } from './postGenerationDetailParts'
-import { deliveryStateKeyOf, deliveryStateTextOf, postGenerationStatusSegmentsOf } from './postGenerationStatus'
+import { phonePushDisplayOf, postGenerationStatusSegmentsOf } from './postGenerationStatus'
 import { latestWorkLogItemOf } from '../../contracts/postRunOutcome'
 import '../postRunDetail/postRunDetail.css'
 
@@ -66,6 +66,8 @@ export type PostGenerationPayload = Readonly<{
   seconds?: number
   /** 契约（2026-12-14，`bfdfa5647`）：`{state, channel, at}`，渠道是稳定 key（现在只有 `phone`），reason 另存。 */
   delivery?: Readonly<{ state?: string; channel?: string; reason?: string; at?: string | null }>
+  /** §9.40 成稿推手机结局（优先于 delivery；旧记录没有这个键）。 */
+  readyPush?: Readonly<{ state?: string; channel?: string; at?: string | null; reason?: string }> | null
   prep?: Readonly<Record<string, string | null>> | null
   outline?: Readonly<Record<string, string | null>> | null
   reviews?: Readonly<{ card?: PostGenerationReview; draft?: PostGenerationReview; title?: PostGenerationReview; final?: PostGenerationReview }> | null
@@ -428,11 +430,12 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
             labelKey={POST_RUN_TEXT.statusPhone}
             resolveText={resolveText}
             value={(() => {
-              const key = deliveryStateKeyOf(delivery)
-              const text = deliveryStateTextOf(delivery, resolveText)
-              if (text === '' || key === undefined) return ''
-              const reason = textOf(delivery?.reason)
-              return key === 'failed' && reason !== '' ? `${text}（${reason}）` : text
+              const display = phonePushDisplayOf({ delivery, readyPush: payload.readyPush })
+              const text = display.key === undefined ? '' : resolveText(POST_RUN_TEXT.deliverState[display.key])
+              if (text === '' || display.key === undefined) return ''
+              return display.key === 'failed' && display.reason !== ''
+                ? `${text}（${display.reason}）`
+                : text
             })()}
           />
         </div>

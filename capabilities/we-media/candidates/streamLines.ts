@@ -32,6 +32,8 @@ export type WeMediaStreamActionKey =
   | 'sweep'
   | 'revise'
   | 'outcome'
+  | 'readyPush'
+  | 'send'
   | `step.${string}`
 
 export type WeMediaStreamResultKey =
@@ -62,6 +64,10 @@ export type WeMediaStreamResultKey =
   | 'reviseFailed'
   | 'outcomeSucceeded'
   | 'draftReady'
+  | 'readyPushSent'
+  | 'readyPushFailed'
+  | 'readyPushNoChannel'
+  | 'sendPublished'
   | 'outcomeFailed'
   | 'outcomeRefused'
 
@@ -190,6 +196,50 @@ export function appendWeMediaReviseLine(input: Readonly<{
       ? { title: shortTitleOf(input.title), reason: shortReasonOf(input.reason) }
       : { title: shortTitleOf(input.title) },
     ...(input.resultKey === 'reviseFailed' ? { failure: true } : {})
+  })
+}
+
+/** §9.40 成稿推手机结果流水：pushReadyPhoneOf 真出结果时写一次（失败/无通道标红）。 */
+export function appendReadyPushStreamLineOf(input: Readonly<{
+  title: string
+  state: 'sent' | 'failed' | 'no-channel'
+  reason?: string
+}>): void {
+  if (input.state === 'sent') {
+    appendWeMediaStreamLine({
+      actorKey: SNAKE_STREAM_ACTOR,
+      actionKey: 'readyPush',
+      resultKey: 'readyPushSent',
+      resultParams: { title: shortTitleOf(input.title) }
+    })
+    return
+  }
+  if (input.state === 'failed') {
+    appendWeMediaStreamLine({
+      actorKey: SNAKE_STREAM_ACTOR,
+      actionKey: 'readyPush',
+      resultKey: 'readyPushFailed',
+      resultParams: { title: shortTitleOf(input.title), reason: shortReasonOf(input.reason) },
+      failure: true
+    })
+    return
+  }
+  appendWeMediaStreamLine({
+    actorKey: SNAKE_STREAM_ACTOR,
+    actionKey: 'readyPush',
+    resultKey: 'readyPushNoChannel',
+    resultParams: { title: shortTitleOf(input.title) },
+    failure: true
+  })
+}
+
+/** §9.40 发送确认成功流水：首次确认成功才写（不复用发布·已发出）。 */
+export function appendSendStreamLineOf(input: Readonly<{ title: string }>): void {
+  appendWeMediaStreamLine({
+    actorKey: SNAKE_STREAM_ACTOR,
+    actionKey: 'send',
+    resultKey: 'sendPublished',
+    resultParams: { title: shortTitleOf(input.title) }
   })
 }
 

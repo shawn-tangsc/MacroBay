@@ -8,10 +8,12 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { appendReadyPushStreamLineOf } from '../candidates/streamLines'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import {
   postGenerationNotificationOf,
   postGenerationNotificationOfPost,
+  postGenerationTitleOf,
   type PostNotificationDraft
 } from './postGenerationNotifier'
 
@@ -74,8 +76,26 @@ export async function pushReadyPhoneOf(input: Readonly<{
 }>): Promise<ReadyPush | undefined> {
   if (hasReadyPushOf(input.latestPayload) || publishedOf(input.workKey, input.latestPayload)) return undefined
   const at = input.now?.() ?? new Date().toISOString()
+  const title = input.notification.kind === 'run'
+    ? postGenerationTitleOf(input.notification.run)
+    : input.notification.title
+  const writeStream = (state: ReadyPush['state'], reason?: string): void => {
+    try {
+      appendReadyPushStreamLineOf({
+        title,
+        state,
+        ...(reason === undefined || reason === '' ? {} : { reason })
+      })
+    } catch (error) {
+      input.log?.('warn', 'post-ready-push-stream-failed', {
+        order: input.workKey,
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
   if (input.push === undefined) {
     input.log?.('warn', 'post-ready-push-no-channel', { order: input.workKey, reason: 'no-push-configured' })
+    writeStream('no-channel')
     return Object.freeze({ state: 'no-channel', channel: 'phone', at, reason: 'no-push-configured' })
   }
   try {
@@ -93,10 +113,12 @@ export async function pushReadyPhoneOf(input: Readonly<{
         })
     await input.push(draft)
     input.log?.('info', 'post-ready-push-sent', { order: input.workKey })
+    writeStream('sent')
     return Object.freeze({ state: 'sent', channel: 'phone', at })
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     input.log?.('warn', 'post-ready-push-failed', { order: input.workKey, reason })
+    writeStream('failed', reason)
     return Object.freeze({ state: 'failed', channel: 'phone', at, reason })
   }
 }

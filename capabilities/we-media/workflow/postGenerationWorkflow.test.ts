@@ -29,10 +29,14 @@ import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
-import { createPostGenerationRunner, reviewVerdictOf } from '@capabilities/we-media'
+import { createPostGenerationRunner as createPostGenerationRunnerRaw, reviewVerdictOf } from '@capabilities/we-media'
 import { appendRunVersion } from './postGenerationRecordWrite'
+import { postgenRuleEmbedTextOf } from './postgenStepRules'
 import { registerPostRecordReader } from '@capabilities/we-media'
 import { planFormOf, prepOfCardAndOutline, setPostReadyWriter } from '@capabilities/we-media'
+
+const createPostGenerationRunner: typeof createPostGenerationRunnerRaw = (input) =>
+  createPostGenerationRunnerRaw({ ...input, pollMs: input.pollMs ?? 20 })
 
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：
@@ -90,10 +94,17 @@ const DEFAULT_STEP_TEXTS = [
   '【终审】\n结论：过\n理由：事实、数字、来源、逻辑、身份、合规、六段齐；标题成品且与正文一致'
 ] as const
 
+/** 开场/公告业务正文（§9.39 起规则/核心全文随开场给出，旧断言只查业务段，不查随附规则正文）。 */
+const businessOpeningOf = (text: string | undefined): string => (text ?? '').split(postgenRuleEmbedTextOf(0)).join('')
+
 const fakeRooms = (
   repliesAtPoll: number,
   texts?: readonly string[],
-  extra?: Readonly<{ createReason?: string }>,
+  extra?: Readonly<{
+    createReason?: string
+    /** 用例用它模拟显式重交（如正文成品覆盖）；在标题棒那轮提交过去步的覆盖。 */
+    resubmit?: readonly Readonly<{ step: string; content: string }>[]
+  }>,
   laterTexts?: readonly string[],
   /** 换谁来说那五步写手话（默认固定写手墨鳞；旁听用例另传）。 */
   speakers: readonly Readonly<{ botId: string; name: string }>[] = STEP_SPEAKERS,
@@ -143,6 +154,19 @@ const fakeRooms = (
           })),
         { ...speakers[index]!, text, time: new Date(base + index * 1_000).toISOString() }
       ])
+      // §9.39.3：R2 postgen 只认显式 submit；群里的发言只作 chatting/监看，不再推进步骤。
+      if (polls >= repliesAtPoll) {
+        const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
+        const stepIndex = order === undefined ? -1 : order.stepNames.indexOf(order.currentStep)
+        if (order !== undefined && stepIndex >= 0 && stepIndex < active.length) {
+          submitGroupTaskDelivery({ workKey: order.workKey, step: order.currentStep, content: active[stepIndex]! })
+        }
+        if (order !== undefined && order.currentStep === '标题' && extra?.resubmit !== undefined) {
+          for (const entry of extra.resubmit) {
+            submitGroupTaskDelivery({ workKey: order.workKey, step: entry.step, content: entry.content })
+          }
+        }
+      }
       return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
     }
   }
@@ -252,12 +276,13 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
-    // 一条主记录逐版演进：进行中 → 群已建好已点名 → 终态（complete 的终态版在发布兜底后写唯一一版，含送达状态）。
-    expect(rows).toHaveLength(3)
+    // 一条主记录逐版演进：进行中 → 群已建好已点名 → 第 1 棒交付后的进行中版本 → 终态。
+    expect(rows.length).toBeGreaterThanOrEqual(3)
     expect(rows.every((row) => row.actor_key === 'zodiac-snake')).toBe(true)
-    expect(rows.map((row) => row.status)).toEqual(['running', 'running', 'succeeded'])
+    expect(rows.slice(0, -1).every((row) => row.status === 'running')).toBe(true)
+    expect(rows.at(-1)!.status).toBe('succeeded')
 
-    const final = rows[2]!
+    const final = rows.at(-1)!
     const payload = JSON.parse(String(final.payload_json)) as Record<string, unknown>
     expect(payload.kind).toBe('post-generation')
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
@@ -298,7 +323,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       final: { verdict: '过' }
     })
     // 留痕（用户 2026-12-14）：单级键 + 每棒原文与结构化字段 + 这一棒交过几次（回落也算一条）。
-    expect(parsed.requestKey).toBe(String(rows[2]!.work_key))
+    expect(parsed.requestKey).toBe(String(final.work_key))
     expect(parsed.roomId).toBe('room-1')
     expect(typeof parsed.seconds).toBe('number')
     const steps = parsed.steps as Array<Record<string, unknown>>
@@ -307,7 +332,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((fieldsAt(4)['prep'] as Record<string, string>)['素材']).toBe('BTC 算力创新高')
     expect((fieldsAt(5)['outline'] as Record<string, string>)['判断']).toContain('还不到卖的时候')
     expect(fieldsAt(8)['verdict']).toBe('过')
-    expect(steps[8]!.submissions).toMatchObject([{ via: 'group' }])
+    expect(steps[8]!.submissions).toMatchObject([{ via: 'submit' }])
     // 群里用的名字与角色表同一份（名册同步后与 agent_entities.name 一致，不许出现两套显示）。
     const roleTitles = new Set(['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论'])
     expect((parsed.members as string[]).every((name) => roleTitles.has(name))).toBe(true)
@@ -371,7 +396,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       publishedAt: '2026-12-24T01:00:00.000Z', seedCandidates
     })
     expect(result.ok, result.detail).toBe(true)
-    const opening = rooms.posts[0]!
+    const opening = businessOpeningOf(rooms.posts[0])
     expect(opening).toContain('把这条观点/争议素材写成一篇帖子（流量稿）。')
     expect(opening).toContain('素材（来自候选观点池，观点/争议素材；只当观点、不当事实与读数）：【@Cobie 的博主帖（观点）】')
     expect(opening).toContain('原帖发布时间：2026-12-24T01:00:00.000Z（原样）')
@@ -383,7 +408,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(opening).not.toContain('素材 id')
     expect(opening).not.toContain('来自新闻库')
     expect(opening).not.toContain('申猴判读（已落库')
-    const notice = rooms.notices[0]!
+    const notice = businessOpeningOf(rooms.notices[0])
     expect(notice).toContain('依据本单观点/争议素材与读者要求')
     expect(notice).not.toContain('依据申猴判读')
     expect(notice).toContain('基于本单观点/争议素材出 3 个观点')
@@ -425,7 +450,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     }]
     const result = await runner({ title: material.title, body: material.body, source: 'quoted', seedCandidates })
     expect(result.ok, result.detail).toBe(true)
-    const opening = rooms.posts[0]!
+    const opening = businessOpeningOf(rooms.posts[0])
     expect(opening).toContain('巳蛇初读结论（已落库，原样，不再重判）')
     expect(opening).toContain('- 能不能写：可写')
     expect(opening).toContain('- 有效期：24 小时')
@@ -450,7 +475,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     }]
     const result = await runner({ title: '频道素材标题', body: '频道素材正文', source: 'quoted', seedCandidates })
     expect(result.ok, result.detail).toBe(true)
-    const opening = rooms.posts[0]!
+    const opening = businessOpeningOf(rooms.posts[0])
     expect(opening).toContain('本单素材（频道读者提供，原样照用）：')
     expect(opening).toContain('【主素材】标题：频道素材标题')
     expect(opening).not.toContain('候选 id：channel:')
@@ -643,9 +668,11 @@ describe('一只写手（用户 2026-12-14：观点评论专门给一个人写�
     setGroupTaskRooms(rooms.client)
     await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
     const words = ['快讯', '深度', '盘口']
+    const opening = businessOpeningOf(rooms.posts[0])
+    const notice = businessOpeningOf(rooms.notices[0])
     for (const word of words) {
-      expect(rooms.notices[0]).not.toContain(word)
-      expect(rooms.posts[0]).not.toContain(word)
+      expect(notice).not.toContain(word)
+      expect(opening).not.toContain(word)
     }
   })
 
@@ -1103,14 +1130,17 @@ describe('§9.23 开工卡论证多行不缩进不误判缺项 + 已发布终态
     texts[4] = texts[4]!.replace('论证：成本抬升压制抛压', '论证：\n① 成本抬升压制抛压\n② 矿工成本线抬高\n③ 价格还没反映')
     const rooms = fakeRooms(1, texts)
     setGroupTaskRooms(rooms.client)
-    const logs: Array<{ event: string }> = []
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const runner = createPostGenerationRunner({
       workLog: store, dataDir: '/tmp/never-read', material,
-      log: (level, event) => { void level; logs.push({ event }) }
+      log: (level, event, fields) => { void level; logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
     })
     const result = await runner()
     expect(result.ok).toBe(true)
-    expect(logs.some((entry) => entry.event === 'prep-incomplete')).toBe(false)
+    // 显式提交一棒一棒推进时，第 5 棒「逻辑大纲」到达前会有一瞬只在等它；不算开工卡缺项。
+    const realIncomplete = logs.filter((entry) => entry.event === 'prep-incomplete'
+      && !(Array.isArray(entry.fields?.missing) && entry.fields.missing.length === 1 && entry.fields.missing[0] === '逻辑大纲'))
+    expect(realIncomplete).toHaveLength(0)
     expect(result.detail).not.toContain('上报成功但没有成稿')
   })
 
@@ -1291,7 +1321,7 @@ describe('读者要求进任务说明（原样逐字，不截断；没带就不�
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
     const reader = `${'写给刚亏钱的人看，不超过 300 字；别提 ETF 资金流。'.repeat(26)}`
     await runner({ title: material.title, body: material.body, itemId: 'news-1', readerMessage: reader })
-    const opener = rooms.posts[0] ?? ''
+    const opener = businessOpeningOf(rooms.posts[0])
     expect(opener).toContain('读者自己说的话（逐字')
     expect(opener).toContain(reader)
     expect(opener).not.toContain('素材已截断')
@@ -1303,7 +1333,7 @@ describe('读者要求进任务说明（原样逐字，不截断；没带就不�
     setGroupTaskRooms(rooms.client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
     await runner({ title: material.title, body: material.body, itemId: 'news-1' })
-    const opener = rooms.posts[0] ?? ''
+    const opener = businessOpeningOf(rooms.posts[0])
     expect(opener).not.toContain('读者要求')
     expect(opener).not.toContain('无要求')
     expect(opener).not.toContain('暂无要求')
@@ -1534,10 +1564,9 @@ describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话
     const rooms = fakeRooms(
       1,
       DEFAULT_STEP_TEXTS,
+      { resubmit: [{ step: '正文', content: `【正文】\n${'新'.repeat(220)}` }] },
       undefined,
-      undefined,
-      STEP_SPEAKERS,
-      [{ at: 8, speaker: MOLIN_SPEAKER, text: `【正文】\n${'新'.repeat(220)}` }]
+      STEP_SPEAKERS
     )
     setGroupTaskRooms(rooms.client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
@@ -1553,7 +1582,6 @@ describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话
 
 
 describe('§9.34 成稿写口', () => {
-  const explicitStepNames = ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审'] as const
   const explicitSubmitRooms = () => {
     const submitted = new Set<string>()
     let roomName = ''
@@ -1569,7 +1597,7 @@ describe('§9.34 成稿写口', () => {
       progress: async () => {
         const order = runningGroupTaskOrders().find((entry) => entry.workKey.startsWith('postgen:') && entry.workKey.includes(roomName))
         if (order !== undefined) {
-          const index = explicitStepNames.indexOf(order.currentStep as (typeof explicitStepNames)[number])
+          const index = order.stepNames.indexOf(order.currentStep)
           const token = `${order.workKey}:${order.currentStep}`
           if (index >= 0 && !submitted.has(token)) {
             submitted.add(token)
@@ -1752,13 +1780,7 @@ describe('§9.36.2 原文/素材包写入 payload.sourcePack', () => {
   it('素材单经 submit_delivery 交 sourcePack：记录带完整原文包；其它棒没有；旧单没有该键（回退旧路径）', async () => {
     const { db, store } = seededStore()
     const base = Date.parse('2026-12-13T02:00:00.000Z')
-    let polls = 0
     let submitted = false
-    const reply = (index: number, text: string) => ({
-      ...STEP_SPEAKERS[index]!,
-      text,
-      time: new Date(base + index * 1_000).toISOString()
-    })
     const client: HostRoomClient = {
       createRoom: async (input) => ({ ok: true, value: { roomId: 'room-pack', name: input.name } }),
       updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
@@ -1766,17 +1788,15 @@ describe('§9.36.2 原文/素材包写入 payload.sourcePack', () => {
       roomIdByName: async () => ({ ok: true, value: null }),
       readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
       progress: async () => {
-        polls += 1
-        if (polls === 1) {
-          return { ok: true as const, value: [{ callId: 'c1', replies: [reply(0, DEFAULT_STEP_TEXTS[0])], speaking: [] }] }
-        }
-        if (!submitted) {
+        const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
+        if (order === undefined) return { ok: true as const, value: [] }
+        const stepIndex = order.stepNames.indexOf(order.currentStep)
+        if (stepIndex === 1) {
+          if (submitted) return { ok: true as const, value: [] }
           submitted = true
-          const order = runningGroupTaskOrders().find((entry) => entry.workKey.startsWith('postgen:'))
-          expect(order).toBeDefined()
           const full = '原文全文'.repeat(5_000)
           const result = submitGroupTaskDelivery({
-            workKey: order!.workKey,
+            workKey: order.workKey,
             step: '素材单',
             content: DEFAULT_STEP_TEXTS[1],
             at: base + 1_500,
@@ -1796,10 +1816,13 @@ describe('§9.36.2 原文/素材包写入 payload.sourcePack', () => {
             }
           })
           expect(result.ok).toBe(true)
-          return {
-            ok: true as const,
-            value: [{ callId: 'c1', replies: [2, 3, 4, 5, 6, 7, 8].map((i) => reply(i, DEFAULT_STEP_TEXTS[i]!)), speaking: [] }]
-          }
+          return { ok: true as const, value: [] }
+        }
+        if (stepIndex >= 0 && stepIndex < DEFAULT_STEP_TEXTS.length) {
+          submitGroupTaskDelivery({
+            workKey: order.workKey, step: order.currentStep,
+            content: DEFAULT_STEP_TEXTS[stepIndex]!, at: base + stepIndex * 1_000
+          })
         }
         return { ok: true as const, value: [] }
       }

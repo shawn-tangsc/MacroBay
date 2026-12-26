@@ -2070,7 +2070,7 @@ describe('§9.34 成稿与已发：列表/详情/发送按钮', () => {
     expect(calls).toEqual(['post-send-fail-ui'])
     expect(el.querySelector('#pubList .badge-pol.ready')?.textContent).toBe('成稿')
     expect(el.querySelector('#pubList .news-send-error')?.getAttribute('role')).toBe('status')
-    expect(el.querySelector('#pubList .news-send-error')?.textContent).toBe('没发出去：通道没发出去')
+    expect(el.querySelector('#pubList .news-send-error')?.textContent).toBe('没标成已发，再试一次')
     expect((el.querySelector('#pubList .news-send') as HTMLButtonElement).disabled).toBe(false)
     fail = false
     act(() => { (el.querySelector('#pubList .news-send') as HTMLButtonElement).click() })
