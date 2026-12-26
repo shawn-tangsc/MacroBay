@@ -29,6 +29,11 @@ export type PostGenerationSeedCandidate = Readonly<{
   origin?: 'channel'
   /** §9.14 已过 gate 的候选：当前 gate accept 结论（起单时由 store 原样读出，不重算）。 */
   gateConclusion?: PostGenerationGateConclusion
+  /** §9.45：候选来源（内部分析等；旧 seed 不带，additive）。 */
+  sourceKind?: string
+  sourceRef?: string
+  sourceLabel?: string
+  providerLabel?: string
 }>
 
 export type PostGenerationGateConclusion = Readonly<{

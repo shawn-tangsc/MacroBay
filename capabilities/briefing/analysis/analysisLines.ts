@@ -49,6 +49,8 @@ type AnalysisLineParagraphs = Readonly<{ summary: string; change: string; causal
 type AnalysisLinePersistExtras = Readonly<{
   /** 辰龙那档：结论落库之后往殿里写一条指针（别的线不传）。 */
   recordDragonHall?: (input: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>) => void
+  /** §9.45：分析成功落库后，summary 带 postCard 时调用（送观点池由装配注入；失败只日志不改分析结果）。 */
+  recordAnalysisPostCard?: (input: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>) => void | Promise<void>
   /**
    * 新闻线：判读落库之后，申猴判了「转深评」就把选题打成包交给巳蛇线（Chief 2026-12-12）。
    * 判否/缺席由回调自己判；**抛错不许影响发布**（调用点自己接住）。

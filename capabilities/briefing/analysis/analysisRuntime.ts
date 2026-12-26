@@ -462,6 +462,7 @@ export function createAnalysisRuntime(
         ...(context.proseLanguage === undefined ? {} : { proseLanguage: context.proseLanguage }),
         ...(validated.ok && validated.identityLine !== undefined ? { identityLine: validated.identityLine } : {}),
         ...(deps.recordDragonHall === undefined ? {} : { recordDragonHall: deps.recordDragonHall }),
+        ...(deps.recordAnalysisPostCard === undefined ? {} : { recordAnalysisPostCard: deps.recordAnalysisPostCard }),
         ...(deps.recordNewsDeepReview === undefined ? {} : { recordNewsDeepReview: deps.recordNewsDeepReview }),
         ...(deps.recordNewsMaterials === undefined ? {} : { recordNewsMaterials: deps.recordNewsMaterials }),
         ...(deps.notifyNewsArrivalFromMaterials === undefined ? {} : { notifyNewsArrivalFromMaterials: deps.notifyNewsArrivalFromMaterials }),

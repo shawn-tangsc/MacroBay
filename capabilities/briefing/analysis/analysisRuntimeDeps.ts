@@ -110,6 +110,8 @@ export type AnalysisRuntimeDeps = Readonly<{
   notifyAnalysisNotice?: (input: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) => Promise<void>
   /** 辰龙那档：结论落库之后往殿里写一条指针（`recordDragonHallEntry` 已兜住写失败）。 */
   recordDragonHall?: (input: Readonly<{ run: Readonly<{ id: string; eventGroupId: string; triggerKey: string; triggerEventKey?: string | null; retryOfRunId?: string | null; attempt?: number; queuedAt: string }>; summary: Readonly<{ id: string }> }>) => void
+  /** §9.45：分析成功落库后，摘要带 postCard 时调用的可选写口（无 postCard 不调用；失败只日志）。 */
+  recordAnalysisPostCard?: AnalysisLinePersistDeps['recordAnalysisPostCard']
   /** 新闻线：判读落库之后的深评选题包转出（舆情·清理 那一侧）；缺省＝不转。 */
   recordNewsDeepReview?: AnalysisLinePersistDeps['recordNewsDeepReview']
   /** 判读素材行写入口（素材表归评分侧建）；缺省＝不写，写失败只记诊断。 */

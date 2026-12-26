@@ -35,7 +35,7 @@ export function sourceAgentIdOfRun(
     ...(resolveRoleKey === undefined ? {} : { resolveRoleKey })
   })
 }
-import type { AnalysisLine } from './analysisLines'
+import type { AnalysisLine, AnalysisLinePersistDeps } from './analysisLines'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import {
   MARKET_OPEN_INTRADAY_REVIEW_TRIGGER_KEY,
@@ -101,6 +101,42 @@ function buildPublishedTimeline(
   return platformBuildPublishedTimeline(run, summary, idFactory, marketRecordPolicy, safeTitle)
 }
 
+/** §9.45：摘要带非空 postCard 才算「分析师决定送」；空对象/空文本/缺席都不送。 */
+function postCardOfValue(value: unknown): Readonly<{ text: string }> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).some((key) => key !== 'text')) return undefined
+  const text = record.text
+  return typeof text === 'string' && text.trim() !== '' ? Object.freeze({ text }) : undefined
+}
+
+function withPostCardFrom(output: unknown, summary: AnalysisSummary): AnalysisSummary {
+  const postCard = postCardOfValue(typeof output === 'object' && output !== null ? (output as Record<string, unknown>).postCard : undefined)
+  return postCard === undefined ? summary : Object.freeze({ ...summary, postCard })
+}
+
+/** §9.45：成功落库后调可选观点卡写口；没有 postCard 不调，抛错/拒绝只日志，不改分析结果。 */
+function recordAnalysisPostCardHook(deps: AnalysisLinePersistDeps, run: AnalysisRun, summary: AnalysisSummary): void {
+  const hook = deps.recordAnalysisPostCard
+  if (hook === undefined || postCardOfValue(summary.postCard) === undefined) return
+  const reportFailure = (error: unknown): void => {
+    try {
+      deps.logPushDiagnostic?.({
+        marker: 'MI_ANALYSIS_POST_CARD_FAILED', runId: run.id, stage: 'post-card',
+        error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+      })
+    } catch {
+      // 留痕失败不能反把一次成功分析变成失败。
+    }
+  }
+  try {
+    const outcome = hook({ run, summary })
+    if (outcome !== undefined) void Promise.resolve(outcome).catch(reportFailure)
+  } catch (error) {
+    reportFailure(error)
+  }
+}
+
 export const marketRuntimeLine: AnalysisLine = Object.freeze({
   analysisKind: 'market',
   promptVersion: 'market-analysis-v3',
@@ -137,7 +173,9 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
         deps.now, deps.idFactory, marketRecordPolicy, deps.proseLanguage
       )
       const timeline = platformBuildPublishedTimeline(run, summary, deps.idFactory, marketRecordPolicy)
-      deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
+      const carried = withPostCardFrom(output, summary)
+      deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary: carried, timeline })
+      recordAnalysisPostCardHook(deps, run, carried)
       return
     }
     // 酉鸡盘中复判（intraday-review）：只把 { intradayReview } 写回原记录版本的复判条目，
@@ -160,7 +198,9 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
         deps.now, deps.idFactory, marketRecordPolicy, deps.proseLanguage
       )
       const timeline = platformBuildPublishedTimeline(run, summary, deps.idFactory, marketRecordPolicy)
-      deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
+      const carried = withPostCardFrom(output, summary)
+      deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary: carried, timeline })
+      recordAnalysisPostCardHook(deps, run, carried)
       if (stored.state === 'updated') {
         await notifyMarketOpenIntradayAlert({
           revision: stored.revision,
@@ -191,6 +231,7 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
     // 预测行随预测表退役（S5 §9.2）：不再构造、不再落库；失效条件已随结论 payload 保存。
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, timeline })
+    recordAnalysisPostCardHook(deps, run, summary)
     // 殿里那条指针在结论落库之后写：写失败只记日志，不影响这条结论。
     deps.recordDragonHall?.({ run, summary })
     

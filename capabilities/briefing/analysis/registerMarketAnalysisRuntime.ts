@@ -145,6 +145,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   crossAssetQuery?: (input: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown
   /** 殿写入：装配层传进来的写入口（写失败只记日志，不影响结论）。 */
   recordDragonHall?: AnalysisRuntimeDeps['recordDragonHall']
+  /** §9.45：分析成功且带 postCard 时的观点卡写口（可选，失败只日志）。 */
+  recordAnalysisPostCard?: AnalysisRuntimeDeps['recordAnalysisPostCard']
   /** 一批信号入队之后的回调（2026-12-10）：待升级表靠它把行标成已处理；缺省＝没人要，扫描照常。 */
   onSignalsQueued?: (notice: SignalsQueuedNotice) => void
 }>): MarketAnalysisRuntime {
@@ -208,6 +210,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     vocabulary: input.vocabulary,
     // 殿写点的 writer 已由 macro-research configure 安装；不再需要产品 bootstrap 注入钩子。
     recordDragonHall: input.recordDragonHall ?? recordDragonHallWithConfiguredWriter,
+    ...(input.recordAnalysisPostCard === undefined ? {} : { recordAnalysisPostCard: input.recordAnalysisPostCard }),
     recordNewsDeepReview,
     ...(newsMaterials === undefined ? {} : { recordNewsMaterials: createNewsMaterialWriter(newsMaterials) }),
     /**

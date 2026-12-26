@@ -186,6 +186,9 @@ export type ConclusionInvalidation = Readonly<{
 
 export type AnalysisOutputRedaction = Readonly<{ path: string; pattern: string }>
 
+/** §9.45 分析输出可选观点卡（存在=分析师决定送进观点池；只查形状，不设内容门禁）。 */
+export type AnalysisPostCard = Readonly<{ text: string }>
+
 /**
  * 摘要的通用信封与公共段落。
  *
@@ -222,6 +225,8 @@ export type AnalysisSummary<
   /** 失效条件（每标的 × 期限一条，与早先预测行的 `invalidation` 同义同值）；旧记录没有它照读。 */
   invalidation?: readonly ConclusionInvalidation[]
   judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
+  /** §9.45：分析产出附带的观点卡；旧记录没有照读，缺席/空=不送。 */
+  postCard?: AnalysisPostCard
   createdAt: string
 }> & TExtra
 

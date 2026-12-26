@@ -299,6 +299,8 @@ type MarketAnalysisSummaryExtras = Readonly<{
   fearGreedWork?: FearGreedWork
   /** 辰龙（宏观发布解读）一次工作的结构化记录。 */
   dragonWork?: import('./marketAnalysisDragonWork').DragonWork
+  /** §9.45：内部分析观点卡（存在=决定送观点池）；旧记录没有照读。 */
+  postCard?: Readonly<{ text: string }>
 }>
 
 export type AnalysisSummary = PlatformAnalysisSummary<

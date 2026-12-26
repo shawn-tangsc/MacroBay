@@ -40,7 +40,7 @@ export const SUMMARY_REQUIRED_FIELDS = [
  *
  * `newsInterpretation`：R39 新闻线的结构化记录，随新闻摘要整块存；市场摘要没有它。
  */
-export const SUMMARY_OPTIONAL_FIELDS = ['directions', 'eventAssessment', 'conclusion', 'divergences', 'proseLanguage', 'analysisKind', 'newsInterpretation', 'sessionPlan', 'sessionNarrative', 'fundsStory', 'fearGreedWork', 'dragonWork', 'sessionTrace', 'judged', 'invalidation', 'eventTradePlan', 'eventTradeCall', 'eventTradeReview'] as const
+export const SUMMARY_OPTIONAL_FIELDS = ['directions', 'eventAssessment', 'conclusion', 'divergences', 'proseLanguage', 'analysisKind', 'newsInterpretation', 'sessionPlan', 'sessionNarrative', 'fundsStory', 'fearGreedWork', 'dragonWork', 'sessionTrace', 'judged', 'invalidation', 'eventTradePlan', 'eventTradeCall', 'eventTradeReview', 'postCard'] as const
 
 /** 白名单覆盖的键全集（读取端允许出现的全部顶层键）。 */
 export const SUMMARY_ACCEPTED_FIELDS: ReadonlySet<string> = new Set<string>([
