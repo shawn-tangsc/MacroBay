@@ -38,6 +38,7 @@ export function EventTradeConclusionCard(): ReactElement {
         <h3>辰龙 · 事件驱动策略师</h3>
         <span className="et-home-card__badge">启用</span>
       </header>
+      {/* state-ternary: reviewed — 四态互斥且各自独立呈现：loading 只转圈，读失败走 unavailable 错误态+再试一次，不会藏掉已有内容 */}
       {view.state === 'loading' ? <LoadingState label="读取中" minHeight={48} /> : null}
       {view.state === 'unavailable' ? (
         <div className="et-home-card__more">
@@ -45,6 +46,7 @@ export function EventTradeConclusionCard(): ReactElement {
           <button className="et-home-card__retry" type="button" onClick={() => setReloadTick((value) => value + 1)}>再试一次</button>
         </div>
       ) : null}
+      {/* state-ternary: reviewed — empty 是「确实没有未过期建议」，与读失败分开；列表只在 available 渲染，由数据长度决定有无行 */}
       {view.state === 'empty' ? <div className="et-home-card__more">现在没有未过期的交易建议</div> : null}
       {view.state === 'available' ? (
         <>
