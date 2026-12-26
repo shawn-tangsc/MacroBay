@@ -74,4 +74,31 @@ describe('辰龙宏观解读 skill（短判断）', () => {
     expect(SKILL).toContain('不写研报套话、不堆表格')
     expect(SKILL).toContain('不新增角色 / 模型 / job / 定时器 / 服务 / 库表 / 通知通道')
   })
+
+  it('postCard 高门槛（PRD v73 §2.51 / 架构 §9.46.1）：六条同时满足才送，列明不送清单，宁缺毋滥', () => {
+    expect(SKILL).toContain('六条**同时满足**才送')
+    expect(SKILL).toContain('宁缺毋滥')
+    for (const piece of [
+      '有明确判断（方向 / 风险 / 动作）并说清管到什么时候',
+      '2–4 个可核读数带截至时刻与出处',
+      '写明失效条件 / 什么算看错',
+      '影响面至少到 BTC / ETH 或美股 / 宏观级',
+      '或正在发生具体大风险 / 大机会',
+      '与上次比有变化 / 新催化 / 反常识',
+      '读者今天可能因此动钱 / 防亏 / 改判断'
+    ]) {
+      expect(SKILL, piece).toContain(piece)
+    }
+    expect(SKILL).toContain('缺一条就不送')
+    for (const piece of [
+      '不送',
+      '例行「震荡 / 轻仓等确认」',
+      '没有方向或没有失效条件',
+      '只复述读数 / 刚公布数据 / 日报式更新',
+      '单币种小币 / 小众事件',
+      '与上次同判断且无变化'
+    ]) {
+      expect(SKILL, piece).toContain(piece)
+    }
+  })
 })
