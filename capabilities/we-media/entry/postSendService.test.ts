@@ -223,4 +223,74 @@ describe('§9.40 发送动作 sendPostToChannels：只确认已发 + 删群', ()
     expect(askGoals).toHaveLength(1)
     rmSync(dataDir, { recursive: true, force: true })
   })
+
+  it('发送删群：工作记录真实群名优先于发帖行合成群名；全合成不探群不请主 Bot', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'we-media-send-real-group-'))
+    const db = new DatabaseSync(':memory:')
+    const workLog = createWorkLogStoreCore(db)
+    const synthetic = '小道童兜底 · 2026-12-26T05:35:38.211Z'
+    const real = '巳蛇 · 生成帖子 · China Stocks Head for Wo… 13:27:21'
+    const id = `postgen:${synthetic}@2026-12-26T05:35:38.214Z`
+    workLog.appendWorkLog({
+      workKey: id, revision: 1, actorKey: 'zodiac-snake', eventKind: 'work', status: 'succeeded',
+      occurredAt: new Date(NOW - 1_000).toISOString(), recordedAt: new Date(NOW - 1_000).toISOString(),
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: {}, detailRef: { groupName: real, roomId: 'session-real' },
+      payload: {
+        kind: 'post-generation', post: { title, body },
+        delivery: { state: 'none', channel: 'phone', at: null, reason: 'awaiting-send' }
+      }
+    })
+    const askGoals: string[] = []
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    wirePostBoard({
+      workLog, dataDir,
+      askOtherBot: async ({ goal }) => { askGoals.push(goal); return { ok: true, status: 'ok', text: `DISSOLVE:${real}` } },
+      log: (_level, event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    const board = createPublishBoardStore(openSqliteDatabase(join(dataDir, 'publish-board.sqlite')), () => NOW)
+    board.openPost({ id, at: NOW - 1_000 })
+    board.setGroupName(id, synthetic, NOW - 1_000)
+    expect(board.markPostReadyOf({ postId: id, title, body, at: NOW - 500 })).toBe('ready')
+    expect(await currentPostSendHandler()!({ postId: id })).toEqual({ ok: true, state: 'published', confirmed: true })
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(askGoals).toHaveLength(1)
+    expect(askGoals[0]).toContain(real)
+    expect(askGoals[0]).not.toContain(synthetic)
+    expect(board.getPost(id)?.groupName).toBe(real)
+    rmSync(dataDir, { recursive: true, force: true })
+
+    // 工作记录与发帖行都只有合成名：不探群、不请主 Bot，只记 skipped 日志。
+    const syntheticDir = mkdtempSync(join(tmpdir(), 'we-media-send-fake-group-'))
+    const fakeLog = createWorkLogStoreCore(new DatabaseSync(':memory:'))
+    const fakeId = `postgen:${synthetic}@2026-12-26T05:35:38.215Z`
+    fakeLog.appendWorkLog({
+      workKey: fakeId, revision: 1, actorKey: 'zodiac-snake', eventKind: 'work', status: 'succeeded',
+      occurredAt: new Date(NOW - 1_000).toISOString(), recordedAt: new Date(NOW - 1_000).toISOString(),
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: {}, detailRef: { groupName: synthetic },
+      payload: {
+        kind: 'post-generation', post: { title, body },
+        delivery: { state: 'none', channel: 'phone', at: null, reason: 'awaiting-send' }
+      }
+    })
+    const fakeGoals: string[] = []
+    const fakeLogs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    wirePostBoard({
+      workLog: fakeLog, dataDir: syntheticDir,
+      askOtherBot: async ({ goal }) => { fakeGoals.push(goal); return { ok: true, status: 'ok', text: 'DISSOLVE:ok' } },
+      log: (_level, event, fields) => { fakeLogs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    const fakeBoard = createPublishBoardStore(openSqliteDatabase(join(syntheticDir, 'publish-board.sqlite')), () => NOW)
+    fakeBoard.openPost({ id: fakeId, at: NOW - 1_000 })
+    fakeBoard.setGroupName(fakeId, synthetic, NOW - 1_000)
+    expect(fakeBoard.markPostReadyOf({ postId: fakeId, title, body, at: NOW - 500 })).toBe('ready')
+    expect(await currentPostSendHandler()!({ postId: fakeId })).toEqual({ ok: true, state: 'published', confirmed: true })
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(fakeGoals).toHaveLength(0)
+    expect(fakeLogs.some((entry) => entry.event === 'post-group-dissolve-skipped'
+      && entry.fields?.reason === 'placeholder-group-name')).toBe(true)
+    rmSync(syntheticDir, { recursive: true, force: true })
+    void logs
+  })
 })

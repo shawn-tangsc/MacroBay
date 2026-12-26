@@ -6,6 +6,58 @@ export type PostGroupDissolveResult = Readonly<{
   reason?: string
 }>
 
+/** 兜底补记没绑定到真实群时写的占位群名（不是真群，绝不拿它探群/删群）。 */
+export const PLACEHOLDER_POST_GROUP_PREFIX = '小道童兜底'
+
+export function isPlaceholderPostGroupName(groupName: string | null | undefined): boolean {
+  const name = (groupName ?? '').trim()
+  return name === '' || name.startsWith(PLACEHOLDER_POST_GROUP_PREFIX)
+}
+
+export type PostDissolveGroupTarget = Readonly<{
+  groupName: string
+  roomId?: string
+  /** 只有占位名、没有真实群名时为 true。 */
+  placeholder: boolean
+}>
+
+/**
+ * 发送后删群的目标解析：记录（工作记录 detail_ref）里的真实群名优先，其次发帖行 group_name；
+ * 占位名 / 空名不参与；只有 roomId 时可经 roomNameOf 解析真实群名。
+ */
+export function dissolveGroupTargetOf(input: Readonly<{
+  boardGroupName?: string | null
+  boardRoomId?: string | null
+  workLogGroupName?: string | null
+  workLogRoomId?: string | null
+  roomNameOf?: (roomId: string) => string | undefined
+}>): PostDissolveGroupTarget {
+  const candidates = [
+    { name: input.workLogGroupName, roomId: input.workLogRoomId },
+    { name: input.boardGroupName, roomId: input.boardRoomId }
+  ]
+  for (const candidate of candidates) {
+    const name = (candidate.name ?? '').trim()
+    if (name !== '' && !isPlaceholderPostGroupName(name)) {
+      const roomId = (candidate.roomId ?? '').trim()
+      return { groupName: name, ...(roomId === '' ? {} : { roomId }), placeholder: false }
+    }
+  }
+  for (const candidate of candidates) {
+    const roomId = (candidate.roomId ?? '').trim()
+    if (roomId === '' || input.roomNameOf === undefined) continue
+    const name = (input.roomNameOf(roomId) ?? '').trim()
+    if (name !== '' && !isPlaceholderPostGroupName(name)) {
+      return { groupName: name, roomId, placeholder: false }
+    }
+  }
+  const placeholder = candidates.some((candidate) => {
+    const name = (candidate.name ?? '').trim()
+    return name !== '' && isPlaceholderPostGroupName(name)
+  })
+  return { groupName: '', placeholder }
+}
+
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
 /**
@@ -24,6 +76,10 @@ export async function runPostGroupDissolve(input: Readonly<{
   if (!input.workKey.startsWith('postgen:') || groupName === '') {
     input.log?.('info', 'post-group-dissolve-skipped', { workKey: input.workKey, reason: 'no-group-name' })
     return { result: 'skipped', reason: 'no-group-name' }
+  }
+  if (isPlaceholderPostGroupName(groupName)) {
+    input.log?.('info', 'post-group-dissolve-skipped', { workKey: input.workKey, reason: 'placeholder-group-name' })
+    return { result: 'skipped', reason: 'placeholder-group-name' }
   }
   if (input.probeRoom !== undefined) {
     try {

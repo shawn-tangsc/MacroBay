@@ -36,7 +36,9 @@ import { setPostReadyWriter } from '../workflow/postGenerationReadyPort'
 import { setPostSendHandler } from '../contracts/postSend'
 import { createPostSendHandler } from './postSendService'
 import { createPublishChannelPostRecordHook } from './publishChannelPostRecordHook'
-import { runPostGroupDissolve } from '../groups/postGroupDissolve'
+import {
+  dissolveGroupTargetOf, isPlaceholderPostGroupName, runPostGroupDissolve
+} from '../groups/postGroupDissolve'
 import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import { groupNameOfPostId } from '../contracts/postGroupName'
@@ -129,21 +131,83 @@ export function wirePostBoard(input: Readonly<{
         })
       }
       const post = board.getPost(postId)
-      const groupName = post?.groupName ?? groupNameOfPostId(postId) ?? ''
-      void runPostGroupDissolve({
-        workKey: postId, groupName: groupName ?? '',
-        ...(input.askOtherBot === undefined ? {} : { askOther: input.askOtherBot }),
-        probeRoom: async (name) => {
-          const rooms = groupTaskRooms()
-          if (rooms === undefined) return undefined
+      const workLogTarget = (() => {
+        let groupName = ''
+        let roomId = ''
+        try {
+          const items = input.workLog.detail(postId).items
+          for (const item of [...items].reverse()) {
+            const ref = item.detailRef as Record<string, unknown> | undefined
+            if (groupName === '' && typeof ref?.groupName === 'string' && !isPlaceholderPostGroupName(ref.groupName)) {
+              groupName = ref.groupName.trim()
+            }
+            if (roomId === '' && typeof ref?.roomId === 'string' && ref.roomId.trim() !== '') {
+              roomId = ref.roomId.trim()
+            }
+            if (groupName !== '' && roomId !== '') break
+          }
+        } catch { /* 记录读不到时仍走发帖行群名 */ }
+        return { groupName, roomId }
+      })()
+      const readRoomNames = async (): Promise<Record<string, string>> => {
+        const rooms = groupTaskRooms()
+        if (rooms === undefined) return {}
+        try {
+          const state = await rooms.readState()
+          if (!state.ok) return {}
+          const raw = state.value as Record<string, unknown> | undefined
+          const list = Array.isArray(raw?.rooms) ? raw.rooms : []
+          const out: Record<string, string> = {}
+          for (const entry of list) {
+            if (typeof entry !== 'object' || entry === null) continue
+            const record = entry as Record<string, unknown>
+            if (typeof record.id === 'string' && typeof record.name === 'string' && record.name.trim() !== '') {
+              out[record.id] = record.name
+            }
+          }
+          return out
+        } catch { return {} }
+      }
+      void (async () => {
+        const roomNames = await readRoomNames()
+        const target = dissolveGroupTargetOf({
+          boardGroupName: post?.groupName ?? groupNameOfPostId(postId),
+          boardRoomId: post?.groupRoomId,
+          workLogGroupName: workLogTarget.groupName,
+          workLogRoomId: workLogTarget.roomId,
+          roomNameOf: (roomId) => roomNames[roomId]
+        })
+        if (target.groupName === '') {
+          input.log?.('info', 'post-group-dissolve-skipped', {
+            workKey: postId,
+            reason: target.placeholder ? 'placeholder-group-name' : 'no-group-name'
+          })
+          return
+        }
+        if (board !== undefined && post !== null && post !== undefined && post.groupName !== target.groupName) {
           try {
-            const result = await rooms.roomIdByName(name)
-            if (!result.ok) return undefined
-            return result.value !== null
-          } catch { return undefined }
-        },
-        ...(input.log === undefined ? {} : { log: input.log })
-      })
+            board.setGroupName(postId, target.groupName)
+          } catch (error) {
+            input.log?.('warn', 'post-group-name-update-failed', {
+              postId, message: error instanceof Error ? error.message : String(error)
+            })
+          }
+        }
+        await runPostGroupDissolve({
+          workKey: postId, groupName: target.groupName,
+          ...(input.askOtherBot === undefined ? {} : { askOther: input.askOtherBot }),
+          probeRoom: async (name) => {
+            const rooms = groupTaskRooms()
+            if (rooms === undefined) return undefined
+            try {
+              const result = await rooms.roomIdByName(name)
+              if (!result.ok) return undefined
+              return result.value !== null
+            } catch { return undefined }
+          },
+          ...(input.log === undefined ? {} : { log: input.log })
+        })
+      })()
     },
     ...(input.log === undefined ? {} : { log: input.log })
   }))
