@@ -35,6 +35,21 @@ export const readableFailureOf = (detail: string): string => detail
   .replace(/^\s*·\s*/u, '')
   .trim()
 
+/**
+ * 业务缺稿阶梯之前就能确定的失败：建群/点名没成（0 步），或平台给了具名自动失败卡点
+ * （`ok=false` 且带 `stuckAt`；`snapshotOf('进行中')` 的 `ok=false`/`detail='进行中'` 不算）。
+ */
+export function preBusinessFailureOf(run: GroupTaskRun): Readonly<{ status: 'failed'; summary: string }> | undefined {
+  const reason = readableFailureOf(run.detail)
+  if (run.steps.length === 0) {
+    return { status: 'failed', summary: reason === '' ? '未开跑就失败（原因未记录）' : reason }
+  }
+  if (run.ok === false && run.stuckAt !== null && reason !== '' && reason !== '进行中') {
+    return { status: 'failed', summary: reason }
+  }
+  return undefined
+}
+
 /** 按步骤序号取那一步（只在需要「第几棒」时用；认步与字段取值一律按步名）。 */
 export const stepAtOf = (run: GroupTaskRun, index: number): GroupTaskStep | undefined =>
   run.steps.find((step) => step.index === index)

@@ -1954,3 +1954,58 @@ describe('§102 显式成品绑定在跑单', () => {
     }
   })
 })
+
+describe('§9.42.4 自动失败具名原因贯通与失败四件', () => {
+  it('平台自动 failed 具名原因：不走缺稿阶梯，push/群说明/返回 detail 与 payload.fail 四处一致', async () => {
+    const { db, store } = seededStore()
+    const posted: string[] = []
+    let rejected = false
+    const client: HostRoomClient = {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-fail-named', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async ({ text }) => { posted.push(text); return { ok: true, value: null } },
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
+      progress: async () => {
+        const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
+        if (order !== undefined) {
+          const index = order.stepNames.indexOf(order.currentStep)
+          if (index >= 0 && index < 3) {
+            submitGroupTaskDelivery({ workKey: order.workKey, step: order.currentStep, content: DEFAULT_STEP_TEXTS[index]! })
+          } else if (order.currentStep === '选观点' && !rejected) {
+            rejected = true
+            for (let i = 0; i < 3; i += 1) {
+              submitGroupTaskDelivery({ workKey: order.workKey, step: '选观点', content: '' })
+            }
+          }
+        }
+        return { ok: true as const, value: [] }
+      }
+    }
+    setGroupTaskRooms(client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material, pollMs: 20,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    const expected = '卡在选观点：交付原文是空的（连续 3 次被拒）'
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe(expected)
+    expect(result.detail).not.toContain('逻辑大纲还没交')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
+    const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(last.detail).toBe(expected)
+    expect(last.fail).toMatchObject({
+      code: 'rejected',
+      group: expect.stringContaining('巳蛇 · 生成帖子 · '),
+      step: '选观点',
+      last: expected
+    })
+    expect(sent).toHaveLength(1)
+    const body = String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)
+    expect(body).toBe(expected)
+    expect(posted).toContain(`本单失败：${expected}`)
+  })
+})

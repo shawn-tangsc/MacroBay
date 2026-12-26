@@ -25,6 +25,9 @@ const STEP_LABELS: readonly (readonly [number, string])[] = [
   [5, '逻辑大纲'], [6, '正文'], [7, '标题'], [8, '终审']
 ]
 
+/** 标准 9 棒名（失败四件 step 与卡点共用一处）。 */
+export const POSTGEN_STEP_NAMES: readonly string[] = STEP_LABELS.map(([, label]) => label)
+
 /** 写手那五步的序号（9 棒）：停在这些步上时，写「等的是本单写手」。 */
 const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 6, 7])
 

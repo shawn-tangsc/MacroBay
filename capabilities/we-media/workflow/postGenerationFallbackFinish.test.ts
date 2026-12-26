@@ -107,6 +107,7 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     expect(pushed).toHaveLength(0)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    expect(payload.fail).toEqual({ code: 'fallback-failed', group: room, step: '终审', last: '没成' })
     expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
     expect((payload.fallback as Record<string, unknown>).bodySource).toBe('none')
   })

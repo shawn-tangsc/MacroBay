@@ -32,6 +32,7 @@ import { pushReadyPhoneOf } from './postGenerationReadyPush'
 import { writePostReadyOf } from './postGenerationReadyPort'
 import { roomIdOfRecord, tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
 import { settleFailedPostOrderEffects } from '../candidates/candidateToolPorts'
+import { fallbackFailureFieldsOf } from './postGenerationFailFields'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
@@ -218,6 +219,9 @@ export function postGenerationFallbackFinishPortOf(
         }
       } as never, (latest: Readonly<Record<string, unknown>> | undefined) => {
         const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined, tokenStepsOf(latest) ?? tokenStepsOf(basePayload))
+        const failFields = status === 'failed'
+          ? fallbackFailureFieldsOf({ roomName: request.roomName, detail: request.detail, payload: (latest ?? basePayload) as Readonly<Record<string, unknown>> })
+          : undefined
         const merged = {
           // 先继承这一单最新一版（schema／steps／plan／materialSheet／outline／reviews／judgement 全在），
           // 只覆盖终态与投递相关字段；绝不新建空壳（真机 1970 那一版就是这么丢的）。
@@ -240,7 +244,8 @@ export function postGenerationFallbackFinishPortOf(
             : pushConfigured
               ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
               : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
-          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`
+          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`,
+          ...(failFields === undefined ? {} : { fail: failFields })
         }
         writtenPayload = merged
         return merged

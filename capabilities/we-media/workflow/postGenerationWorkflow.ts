@@ -68,7 +68,7 @@ import {
 } from '../contracts/postGenerationItems'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { deliveredTitleOf, draftBodyOfStep, postBodyMeetsMinOf, postTitleOf } from '../contracts/postGenerationPost'
-import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
+import { clockLabelOf, memberNameOf, objectOfMaterial, preBusinessFailureOf, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion, refreshTerminalTokensOf } from './postGenerationRecordWrite'
 import { readyAtFinishOf } from './postGenerationReadyAtFinish'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
@@ -238,11 +238,9 @@ export function createPostGenerationRunner(input: Readonly<{
           const at = new Date(receipt.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
           return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒 · 稿在 ${at} 发出（回执：${receipt.line}）` }
         }
-        // 建群/点名就没成：不许按「某步没交」判，只说真实原因（宿主原话去掉内部码）。
-        if (run.steps.length === 0) {
-          const reason = readableFailureOf(run.detail)
-          return { status: 'failed' as const, summary: reason === '' ? '未开跑就失败（原因未记录）' : reason }
-        }
+        // 建群/点名没成或运行时具名自动失败：只说真实原因（不按某步没交判，宿主内部码去掉）。
+        const earlyFailure = preBusinessFailureOf(run)
+        if (earlyFailure !== undefined) return earlyFailure
         // ① 判「不能出」是合法结论：不写、不推稿，记录照实写原因（不算失败）。
         const initial = textAt(run, 0)
         if (!gatedOrigin && initialVerdictOf(initial) === 'refused') {
