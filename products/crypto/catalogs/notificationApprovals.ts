@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-25' as const
+export const SIGNED_AT = '2026-12-26' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:daa467d0039336f5bca71250f93b34548cff87b8c807566972f1857dfd16f8da' as const
+export const SIGNATURE = 'sha256:231b37fbf9aca24baedff9a42e42ecb8fd8d99853528ebfc6922fbf242e6d13a' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -30,6 +30,12 @@ export const SIGNATURE = 'sha256:daa467d0039336f5bca71250f93b34548cff87b8c807566
  * **签署记录（2026-12-13，新增一条）**：`market-state.regime-changed`（环境档变了）——申请侧只要
  * `channel`，批 `center` + `channel`（手机），不批桌面、不穿透免打扰、不写 `dailyLimit`；依据是
  * 用户 2026-12-12 在群里明确同意「轻通知与重分析都推手机」。值由签署人落，不是别人代加后再补签。
+ *
+ * **签署记录（2026-12-26，新增一条）**：`market-open.verdict.ready`（酉鸡 08:00 开盘定调）——
+ * 产品口径 §17.4（2026-12-26）定它为该档的独立通知事件、默认开、可单独关、失败不推。
+ * 申请侧只要 `channel`；签署人批 **`center` + `channel`（手机）**，不批桌面 / toast、
+ * 不穿免打扰。`category='completed'` 不是可省 `center` 的提醒类，`center` 必在（平台装配期会拒
+ * 省掉它的表）；一条 `(recordId, version)` 至多一条。值由签署人落，不是别人代加后再补签。
  */
 
 /**
@@ -249,6 +255,21 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 阈值/窗口由情报能力按发布年龄分档判定，不进通知层；「推巳蛇」是内部唤醒，不新增通知事件。
    */
   'market-intelligence.x-bloggers.high-growth': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 酉鸡 08:00 开盘定调（2026-12-26，Agent 框架申请，签署人签）：产品口径 §17.4 的独立事件，
+   * 默认开、可单独关；读者在手机上要一眼看完整条定调，不打字等载入。
+   *
+   * **批 `center` + `channel`（手机）**：中心留痕 + 手机推送；不批桌面 / toast、不穿免打扰。
+   * 申请侧 `requestedDisruptionLevels=['channel']`、`category='completed'`、
+   * `requiresUserAction=false`、`dedupeUnit='occurrence'`、
+   * `dedupeKeyTemplate='market-open:verdict:{recordId}:{version}'`、
+   * `requestedBypassQuietHours=false`；`center` 为恒在落点（completed 类不可省）。
+   * 发布成功才推；失败不推；一条版本至多一条。
+   */
+  'market-intelligence.market-open.verdict.ready': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }
