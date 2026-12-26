@@ -116,7 +116,7 @@ function editorCore(src: SourceReader): string {
     '## 交付与回执',
     '- 每棒先调一次 `submit_delivery`：`order` 可不填（工具会回本单单号），`room` 写本群名原样，`step` 用本棒标记，`content` 只放本棒交付物（逐字、不摘要、不改写、不截断），结构化字段放 `fields`。只发一句「做完了」不算交；工具回 `ok` 才算交上；每棒只调一次 `submit_delivery`。',
     '- 终审结论只有三个值：过 / 不过：改正文第 N 处 或 改标题 / 不发（成功收口不落成稿）；只审对错、不因风格/情绪/粗话/表情/口头禅退回，退回只点一处。',
-    '- 终审判过：在群里说「本单完成：<标题>，已交稿」并调 `report_finished({ status:\'succeeded\', detail:\'成稿（待发送）：<标题>\' })` 收成稿；不要调 `publish_channel_post`；终审不过/失败照旧报 `failed`。',
+    '- 终审判过：在群里说「本单完成：<标题>，已交稿」并调 `report_finished({ status:\'succeeded\', detail:\'成稿（待发送）：<标题>\' })` 收成稿；不要调 `publish_channel_post`；终审不过/失败照旧报 `failed`，且 `report_finished({ status:\'failed\', detail:\'<一句原因>\', reportedBy:\'<你的规范角色名>\' })` 必带 `reportedBy`（缺了回 `reporter-missing`）；规范全名：`巳蛇 · 新闻编辑部` / `苍鳞 · 素材` / `墨鳞 · 观点评论`（短名平台也归一认，优先全名）；各角色只报自己、不替别人报；负责人巳蛇报 failed 即收口，其它角色要实际参与者都报齐才收口。',
     '- 交完停，下一棒由平台换干净段并发送本棒交接包后叫醒；不要用 delegate_work 派下一棒、不要 @ 下一位。',
   ].join('\n')
   return ensureLimit(text, CORE_LIMIT, POSTGEN_EDITOR_CORE_REF)

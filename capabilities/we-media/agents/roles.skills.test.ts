@@ -425,3 +425,26 @@ describe('§9.45 内部分析进观点池与冻结证据（2026-12-26）', () =>
     expect(generatedReview).toContain('内部分析观点/播报素材核对')
   })
 })
+
+
+describe('§9.42/§9.45 report_finished(failed) 上报说明（2026-12-26）', () => {
+  it('审稿/终审/编辑核心与生成物写明 failed 必带 reportedBy 与规范角色名，只报自己', () => {
+    const files = [
+      '../skills/publish-review/SKILL.md',
+      '../skills/postgen/8-final-review/SKILL.md',
+      '../skills/postgen/postgen-editor-core.md'
+    ]
+    for (const rel of files) {
+      const text = readFileSync(resolve(here, rel), 'utf8')
+      expect(text, rel).toContain('reportedBy')
+      expect(text, rel).toContain('巳蛇 · 新闻编辑部')
+      expect(text, rel).toContain('墨鳞 · 观点评论')
+      expect(text, rel).toContain('苍鳞 · 素材')
+      expect(text, rel).toContain('只报自己')
+      expect(text, rel).toContain('reporter-missing')
+    }
+    const origin = readFileSync(resolve(here, '../workflow/postGenerationOriginSteps.ts'), 'utf8')
+    expect(origin).toContain('reportedBy')
+    expect(origin).toContain('巳蛇 · 新闻编辑部')
+  })
+})
