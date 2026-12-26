@@ -50,8 +50,8 @@ export function formatRoosterNumber(value: number, locale: string, digits = 2): 
   }
 }
 
-export function formatRoosterPrice(value: number, locale: string): string {
-  if (!Number.isFinite(value)) return '—'
+export function formatRoosterPrice(value: number | null | undefined, locale: string): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
   const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
   return formatRoosterNumber(value, locale, digits)
 }

@@ -55,7 +55,7 @@ export type RoosterCallView = Readonly<{
   instrument: RoosterInstrument
   symbol: string
   priceBasis: Readonly<{ kind: 'spot' | 'perp'; quoteCurrency: string }>
-  startPrice: number
+  startPrice: number | null
   direction24h: RoosterDirection
   allocation24h: RoosterAllocation | null
   noCallReason24h: string | null
@@ -150,7 +150,7 @@ export type RoosterPriceChartView = Readonly<{
   symbol: string
   upper: RoosterLevelView | null
   lower: RoosterLevelView | null
-  startPrice: number
+  startPrice: number | null
   ranges: Readonly<Record<'24h' | '7d', RoosterPriceSeriesView>>
 }>
 

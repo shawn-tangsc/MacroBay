@@ -47,6 +47,7 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
   const statusLabel = resolveText(`${BASE}.status.${call.status}`)
   const allocation = call.allocation24h === null ? null : resolveText(`${BASE}.alloc.${call.allocation24h}`)
   const undetermined = call.invalidation.find((entry) => entry.checkState === 'undetermined')
+  const hasLevels = call.startPrice !== null || call.keyLevels.above !== null || call.keyLevels.below !== null
   const lastLine = call.changeSinceLast.kind === 'flip' || call.changeSinceLast.kind === 'hold'
     ? call.changeSinceLast.text
     : resolveText(`${BASE}.more.compare.${call.changeSinceLast.kind}`)
@@ -62,15 +63,19 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
           <span className="rooster-call__size">{resolveText(`${BASE}.alloc.label`, { value: allocation })}</span>
         )}
       </div>
-      <div className="rooster-call__levels">
-        <span><em>{resolveText(`${BASE}.call.price`)}</em><b>{formatRoosterPrice(call.startPrice, locale)}</b></span>
-        {call.keyLevels.above === null ? null : (
-          <span><em>{resolveText(`${BASE}.call.upper`)}</em><b>{formatRoosterPrice(call.keyLevels.above.price, locale)}</b></span>
-        )}
-        {call.keyLevels.below === null ? null : (
-          <span><em>{resolveText(`${BASE}.call.lower`)}</em><b>{formatRoosterPrice(call.keyLevels.below.price, locale)}</b></span>
-        )}
-      </div>
+      {hasLevels ? (
+        <div className="rooster-call__levels">
+          {call.startPrice === null ? null : (
+            <span><em>{resolveText(`${BASE}.call.price`)}</em><b>{formatRoosterPrice(call.startPrice, locale)}</b></span>
+          )}
+          {call.keyLevels.above === null ? null : (
+            <span><em>{resolveText(`${BASE}.call.upper`)}</em><b>{formatRoosterPrice(call.keyLevels.above.price, locale)}</b></span>
+          )}
+          {call.keyLevels.below === null ? null : (
+            <span><em>{resolveText(`${BASE}.call.lower`)}</em><b>{formatRoosterPrice(call.keyLevels.below.price, locale)}</b></span>
+          )}
+        </div>
+      ) : null}
       {noCall ? (
         <div className="rooster-call__line rooster-call__nocall">
           <b>{resolveText(`${BASE}.call.noCallTitle`)}</b>

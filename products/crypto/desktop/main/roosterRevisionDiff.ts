@@ -33,8 +33,8 @@ function horizonOf(instrument: Instrument, horizon: '24h' | '7d' | '30d'): Horiz
   return instrument.horizons.find((entry) => entry.horizon === horizon)
 }
 
-function formatPrice(value: number, language: RoosterReadLanguage): string {
-  if (!Number.isFinite(value)) return '—'
+function formatPrice(value: number | null | undefined, language: RoosterReadLanguage): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
   const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
   try {
     return new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value)

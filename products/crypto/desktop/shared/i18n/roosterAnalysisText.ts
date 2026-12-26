@@ -93,6 +93,33 @@ export const roosterAnalysisText = {
     },
     tape: { title: '行情带', sub: '{count} 块 · 数据到 {time}', source: '出处：{source}', missing: '读不到', empty: '没有这一块的读数' },
     labels: { btc: 'BTC', eth: 'ETH', sol: 'SOL', dxy: '美元指数', ust10: '10 年期美债', gold: '黄金', ndx: '纳指', total: '加密总市值', dom: 'BTC 市占率' },
+    chartLabels: {
+      domains: {
+        funding: '资金费率', oi: '未平仓合约', liquidation: '爆仓', etf: 'ETF 净流', stablecoin: '稳定币总供给',
+        feargreed: '恐惧与贪婪', skew: '期权偏斜', dvol: 'DVOL', dxy: '美元指数', ust10: '10 年期美债', gold: '黄金', ndx: '纳指'
+      },
+      series: {
+        'ust10-30d': '10 年期美债',
+        'dxy-7d': '美元指数',
+        'gold-7d': '黄金',
+        'ndx-7d': '纳指',
+        'funding-btc-7d': 'BTC 资金费率',
+        'funding-eth-7d': 'ETH 资金费率',
+        'oi-btc-7d': 'BTC 未平仓合约',
+        'oi-eth-7d': 'ETH 未平仓合约',
+        'liquidation-btc-24h': 'BTC 爆仓',
+        'liquidation-eth-24h': 'ETH 爆仓',
+        'etf-btc-20d': 'BTC 现货 ETF 净流',
+        'etf-eth-20d': 'ETH 现货 ETF 净流',
+        'stablecoin-30d': '稳定币总供给',
+        'feargreed-30d': '恐惧与贪婪',
+        'skew-7d': '期权偏斜',
+        'dvol-btc-7d': 'BTC DVOL',
+        'dvol-eth-7d': 'ETH DVOL'
+      },
+      windows: { '24h': '24 小时', '7d': '7 天', '20d': '20 个交易日', '30d': '30 天' },
+      other: '其他序列'
+    },
     chart: {
       title: '价格与关键位', sub: '只画已经发生的价格和高低 · 数据到 {time}', '24h': '24 小时', '7d': '7 天',
       start: '起点 {time}', end: '截至 {time}', upper: '上方价位 {value}', lower: '下方价位 {value}',
@@ -298,6 +325,33 @@ export const roosterAnalysisText = {
     },
     tape: { title: 'Market strip', sub: '{count} tiles · data as of {time}', source: 'Source: {source}', missing: 'Could not read', empty: 'No reading for this tile' },
     labels: { btc: 'BTC', eth: 'ETH', sol: 'SOL', dxy: 'US dollar index', ust10: '10-year UST', gold: 'Gold', ndx: 'Nasdaq', total: 'Crypto total cap', dom: 'BTC dominance' },
+    chartLabels: {
+      domains: {
+        funding: 'Funding rate', oi: 'Open interest', liquidation: 'Liquidations', etf: 'ETF flows', stablecoin: 'Stablecoin supply',
+        feargreed: 'Fear & greed', skew: 'Options skew', dvol: 'DVOL', dxy: 'US dollar index', ust10: '10-year UST', gold: 'Gold', ndx: 'Nasdaq'
+      },
+      series: {
+        'ust10-30d': '10-year UST',
+        'dxy-7d': 'US dollar index',
+        'gold-7d': 'Gold',
+        'ndx-7d': 'Nasdaq',
+        'funding-btc-7d': 'BTC funding rate',
+        'funding-eth-7d': 'ETH funding rate',
+        'oi-btc-7d': 'BTC open interest',
+        'oi-eth-7d': 'ETH open interest',
+        'liquidation-btc-24h': 'BTC liquidations',
+        'liquidation-eth-24h': 'ETH liquidations',
+        'etf-btc-20d': 'BTC spot ETF flows',
+        'etf-eth-20d': 'ETH spot ETF flows',
+        'stablecoin-30d': 'Stablecoin supply',
+        'feargreed-30d': 'Fear & greed',
+        'skew-7d': 'Options skew',
+        'dvol-btc-7d': 'BTC DVOL',
+        'dvol-eth-7d': 'ETH DVOL'
+      },
+      windows: { '24h': '24h', '7d': '7 days', '20d': '20 sessions', '30d': '30 days' },
+      other: 'Other series'
+    },
     chart: {
       title: 'Price and levels', sub: 'Only prices and highs/lows already seen · data as of {time}', '24h': '24h', '7d': '7d',
       start: 'From {time}', end: 'As of {time}', upper: 'Upper level {value}', lower: 'Lower level {value}',

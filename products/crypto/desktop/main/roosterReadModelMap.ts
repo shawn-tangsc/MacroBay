@@ -16,6 +16,7 @@ import type {
   RoosterTapeView
 } from '../shared/rooster/roosterAnalysis'
 import { invalidationSentenceOf, type RoosterReadLanguage } from './roosterSentences'
+import { resolveProductTextKey } from '../shared/i18n/productTextTable'
 import {
   formatNumber,
   levelsOf,
@@ -32,6 +33,40 @@ import {
   type IntradayReviewViewShape,
   type ReadingsBlockShape
 } from './roosterReadModelShapes'
+
+export const TAPE_TILE_KEYS = new Set(['btc', 'eth', 'sol', 'dxy', 'ust10', 'gold', 'ndx', 'total', 'dom'])
+
+function textOf(language: RoosterReadLanguage, key: string, fallback: string): string {
+  const text = resolveProductTextKey(language, key)
+  return text === '' ? fallback : text
+}
+
+function chartDomainLabel(domain: string, language: RoosterReadLanguage): string {
+  return textOf(language, `pages.roosterAnalysis.chartLabels.domains.${domain}`, textOf(language, 'pages.roosterAnalysis.chartLabels.other', domain))
+}
+
+function chartWindowLabel(window: string, language: RoosterReadLanguage): string {
+  return textOf(language, `pages.roosterAnalysis.chartLabels.windows.${window}`, window)
+}
+
+function chartSeriesLabel(key: string, domain: string, language: RoosterReadLanguage): string {
+  const direct = resolveProductTextKey(language, `pages.roosterAnalysis.chartLabels.series.${key}`)
+  if (direct !== '') return direct
+  const window = key.split('-').at(-1) ?? ''
+  return `${chartDomainLabel(domain, language)} · ${chartWindowLabel(window, language)}`
+}
+
+function readingsDomainLabel(domain: string, language: RoosterReadLanguage): string {
+  return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.domain.${domain}`, domain)
+}
+
+function readingsMetricLabel(metric: string, language: RoosterReadLanguage): string {
+  return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.metric.${metric}`, metric)
+}
+
+function readingsSubjectLabel(subject: string, language: RoosterReadLanguage): string {
+  return textOf(language, `pages.intelligence.portal.analysisWorkspace.readableNames.subject.${subject}`, subject)
+}
 
 export function mapCalls(
   revision: RecordRevision,
@@ -104,7 +139,7 @@ export function mapCalls(
       instrument: instrument.instrument,
       symbol: instrument.priceBasis.symbol,
       priceBasis: { kind: instrument.priceBasis.kind, quoteCurrency: instrument.priceBasis.quoteCurrency },
-      startPrice: instrument.startPrice,
+      startPrice: instrument.startPrice ?? null,
       direction24h: main.direction,
       allocation24h: main.allocation,
       noCallReason24h: modelNoCallText(main.noCallReason),
@@ -153,12 +188,14 @@ export function mapReadings(readings: ReadingsBlockShape | null, reasonCode: str
     asOf: readings.asOf,
     domains: readings.domains.map((domain) => ({
       domain: domain.domain,
-      label: domain.domain,
+      label: readingsDomainLabel(domain.domain, language),
       state: mapState(domain.state),
       ...(domain.state === 'unavailable' || domain.state === 'missing' ? { reasonCode: domain.state } : {}),
       items: domain.items.map((item) => ({
         key: `${item.metric}:${item.subject}`,
-        label: item.labelKey ?? `${item.metric} · ${item.subject}`,
+        label: item.labelKey !== undefined && resolveProductTextKey(language, item.labelKey) !== ''
+          ? resolveProductTextKey(language, item.labelKey)
+          : `${readingsMetricLabel(item.metric, language)} · ${readingsSubjectLabel(item.subject, language)}`,
         value: item.value === null ? '—' : typeof item.value === 'number' ? `${formatNumber(item.value, language)}${item.unit ?? ''}` : `${item.value}${item.unit ?? ''}`,
         observedAt: item.observedAt ?? null,
         sourceLabel: item.sourceLabel ?? item.sourceId ?? null,
@@ -193,7 +230,7 @@ export function mapCharts(
       symbol: instrument.priceBasis.symbol,
       upper: instrument.keyLevels.above === null ? null : { price: instrument.keyLevels.above.price, basis: instrument.keyLevels.above.basis, observedAt: instrument.keyLevels.above.observedAt },
       lower: instrument.keyLevels.below === null ? null : { price: instrument.keyLevels.below.price, basis: instrument.keyLevels.below.basis, observedAt: instrument.keyLevels.below.observedAt },
-      startPrice: instrument.startPrice,
+      startPrice: instrument.startPrice ?? null,
       ranges: { '24h': mapRange(find('24h')), '7d': mapRange(find('7d')) }
     }
   })
@@ -206,11 +243,11 @@ export function mapCharts(
     const last = series.points[series.points.length - 1]
     list.push({
       key: series.key,
-      label: series.key,
+      label: chartSeriesLabel(series.key, domain, language),
       state: mapState(series.state),
       points: toPoints(series.points),
       valueText: last === undefined ? null : formatNumber(last.value, language),
-      windowLabel: series.key.slice(domain.length + 1) || null,
+      windowLabel: chartWindowLabel(series.key.split('-').at(-1) ?? '', language),
       ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
     })
     domainMap.set(domain, list)
@@ -218,7 +255,7 @@ export function mapCharts(
   }
   const domains: readonly RoosterDomainChartView[] = [...domainMap.entries()].map(([domain, series]) => ({
     domain,
-    label: TAPE_LABEL[domain]?.[language] ?? domain,
+    label: chartDomainLabel(domain, language),
     state: series.every((entry) => entry.state === 'available') ? 'available' : 'missing',
     series,
     sourceLabel: null,
@@ -242,9 +279,13 @@ export function mapCharts(
       ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
     })
   }
+  const seenTapeDomains = new Set<string>()
   for (const series of charts.series) {
     if (/^(btc|eth)-(24h|7d)$/u.test(series.key)) continue
-    pushTile(series.key.split('-')[0] ?? series.key, series)
+    const domain = series.key.split('-')[0] ?? series.key
+    if (!TAPE_TILE_KEYS.has(domain) || seenTapeDomains.has(domain)) continue
+    seenTapeDomains.add(domain)
+    pushTile(domain, series)
   }
   for (const instrument of revision.instruments) {
     pushTile(instrument.instrument, charts.series.find((series) => series.key === `${instrument.instrument}-24h`))

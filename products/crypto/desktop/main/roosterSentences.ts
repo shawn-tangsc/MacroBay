@@ -29,7 +29,7 @@ export type ResolvedConditionShape = Readonly<{
 
 export type KeyLevelShape = Readonly<{ price: number; basis: string; observedAt: string }>
 
-export type LevelLookup = Readonly<{ above: KeyLevelShape | null; below: KeyLevelShape | null; startPrice: number }>
+export type LevelLookup = Readonly<{ above: KeyLevelShape | null; below: KeyLevelShape | null; startPrice?: number }>
 
 function formatPrice(value: number, language: RoosterReadLanguage): string {
   const digits = Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 100 ? 1 : 2
@@ -43,7 +43,7 @@ function formatPrice(value: number, language: RoosterReadLanguage): string {
 function priceOf(resolved: ResolvedConditionShape, levels: LevelLookup): number | null {
   if (typeof resolved.resolvedLevel === 'number' && Number.isFinite(resolved.resolvedLevel)) return resolved.resolvedLevel
   const ref = resolved.condition.levelRef
-  if (ref === 'start-price') return levels.startPrice
+  if (ref === 'start-price') return levels.startPrice ?? null
   if (ref === '24h-high' || ref === '7d-high' || ref === 'prior-high') return levels.above?.price ?? null
   if (ref === '24h-low' || ref === '7d-low' || ref === 'prior-low') return levels.below?.price ?? null
   return null

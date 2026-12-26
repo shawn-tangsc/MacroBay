@@ -159,6 +159,22 @@ describe('酉鸡 · 完整分析页', () => {
     expect(runningDom.textContent).not.toContain('button')
   })
 
+  it('缺价 no-call：不显示价位行，不崩、不补 0', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        calls: [call({
+          direction24h: 'no-call', allocation24h: null, noCallReason24hCode: 'price-unavailable',
+          startPrice: null, keyLevels: { above: null, below: null }, invalidation: []
+        })]
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client }))
+    await flush()
+    expect(dom.querySelector('.rooster-call__levels')).toBeNull()
+    expect(dom.textContent).toContain('priceUnavailable')
+  })
+
   it('已发布：渲染行情带/主线/盘中异动/价格与跨资产区；可刷新时显示重新判断', async () => {
     const client = fakeClient({
       today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },

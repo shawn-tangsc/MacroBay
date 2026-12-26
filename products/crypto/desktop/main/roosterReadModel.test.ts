@@ -293,6 +293,63 @@ describe('酉鸡产品读模型', () => {
     expect(first?.diff).toBeNull()
   })
 
+  it('冻结图表域名与序列名用读者标签，不露内部 key；缺的仍按缺', async () => {
+    const points = [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at: '2026-12-26T00:00:00.000Z', value: 2 }]
+    const series = [
+      { key: 'funding-btc-7d', state: 'available' as const, points },
+      { key: 'oi-btc-7d', state: 'missing' as const, reasonCode: 'derivatives-oi-not-wired', points: [] },
+      { key: 'liquidation-btc-24h', state: 'available' as const, points },
+      { key: 'etf-btc-20d', state: 'available' as const, points },
+      { key: 'stablecoin-30d', state: 'available' as const, points },
+      { key: 'feargreed-30d', state: 'available' as const, points },
+      { key: 'skew-7d', state: 'missing' as const, reasonCode: 'sentiment-options-not-wired', points: [] },
+      { key: 'dvol-btc-7d', state: 'available' as const, points }
+    ]
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, domains: [{ domain: 'funding', state: 'available', items: [{ metric: 'funding-rate-percent', subject: 'BTC', value: 0.01, unit: '%' }] }] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.charts.state).toBe('available')
+    if (view?.charts.state === 'available') {
+      const domains = view.charts.domains
+      expect(domains.map((domain) => domain.label)).toEqual(['资金费率', '未平仓合约', '爆仓', 'ETF 净流', '稳定币总供给', '恐惧与贪婪', '期权偏斜', 'DVOL'])
+      expect(domains[0]?.series[0]?.label).toBe('BTC 资金费率')
+      expect(domains[0]?.series[0]?.windowLabel).toBe('7 天')
+      expect(domains[2]?.series[0]?.windowLabel).toBe('24 小时')
+      expect(domains[3]?.series[0]?.windowLabel).toBe('20 个交易日')
+      expect(domains[4]?.series[0]?.windowLabel).toBe('30 天')
+      for (const domain of domains) {
+        expect(domain.label).not.toMatch(/funding|oi-|liquidation|etf-|stablecoin-|feargreed|skew-|dvol-/u)
+        for (const entry of domain.series) expect(entry.label).not.toMatch(/-7d|-24h|-20d|-30d/u)
+      }
+      expect(domains[1]?.state).toBe('missing')
+    }
+    expect(view?.readings.state).toBe('available')
+    if (view?.readings.state === 'available') {
+      expect(view.readings.domains[0]?.label).toBe('资金费率')
+      expect(view.readings.domains[0]?.items[0]?.label).toBe('资金费率 · BTC')
+    }
+  })
+
+  it('缺价 no-call：startPrice 缺失时读模型给 null，不补 0', async () => {
+    const missing = JSON.parse(JSON.stringify(revision())) as RecordRevision
+    const instrument = missing.instruments[0] as unknown as { startPrice?: number }
+    delete instrument.startPrice
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: missing, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.calls[0]?.startPrice).toBeNull()
+  })
+
   it('版本差异读不到：上一版读取失败时标 unavailable，不编差异', async () => {
     const current = revision({ version: 2 })
     const view = await readRoosterRevision(depsOf({

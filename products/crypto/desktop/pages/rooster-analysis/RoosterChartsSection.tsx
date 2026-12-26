@@ -56,9 +56,11 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
               <div className="rooster-price-card" key={chart.instrument}>
                 <div className="rooster-price-card__head">
                   <b>{chart.symbol}</b>
-                  <span className="rooster-panel__meta">
-                    {resolveText(`${BASE}.call.price`)} {formatRoosterPrice(chart.startPrice, locale)}
-                  </span>
+                  {chart.startPrice === null ? null : (
+                    <span className="rooster-panel__meta">
+                      {resolveText(`${BASE}.call.price`)} {formatRoosterPrice(chart.startPrice, locale)}
+                    </span>
+                  )}
                 </div>
                 {missing ? (
                   <div className="rooster-panel__missing">{resolveText(`${BASE}.chart.noSeries`)}</div>
