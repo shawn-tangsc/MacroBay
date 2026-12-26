@@ -17,6 +17,7 @@ import type {
   VerdictStatus
 } from '../contracts/verdictRecord'
 import { verdictStatusOf } from '../contracts/verdictRecord'
+import { reviewIdOfIntradayRun } from '../contracts/triggerKeys'
 import type { MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
 
 let configuredStore: MarketOpenVerdictStore | undefined
@@ -95,6 +96,15 @@ function compareRecords(left: Pick<MarketOpenRecordRow, 'scheduledFor' | 'record
   if (leftMs !== rightMs) return rightMs - leftMs
   if (left.recordId !== right.recordId) return left.recordId < right.recordId ? 1 : -1
   return INSTRUMENT_ORDER[left.instrument] - INSTRUMENT_ORDER[right.instrument]
+}
+
+/** 从记录 id（`zodiac-rooster:open08:<UTC 日>`）推出该档计划时刻 UTC 00:00 的毫秒；认不出返回 undefined。 */
+function recordScheduledMsOf(recordId: string): number | undefined {
+  const match = /^zodiac-rooster:open08:(\d{4}-\d{2}-\d{2})$/u.exec(recordId)
+  if (match === null) return undefined
+  // 08:00 是读者时区墙上时刻，跨时区换算不进记录 id；只用它的 UTC 日界比较先后（同日不同时区不互相顶）。
+  const utcDayMs = Date.UTC(Number(match[1]!.slice(0, 4)), Number(match[1]!.slice(5, 7)) - 1, Number(match[1]!.slice(8, 10)))
+  return Number.isFinite(utcDayMs) ? utcDayMs : undefined
 }
 
 const horizon24hOf = (revision: RecordRevision, instrument: 'btc' | 'eth') =>
@@ -311,6 +321,69 @@ const marketOpenReadPortsObject = Object.freeze({
       }
     })
     return { state: 'available', count: anomalies.length, anomalies, reviews: views }
+  },
+
+  /** 发布路径用：即将发布的下一个版本号（空记录从 1 起）。 */
+  async queryMarketOpenNextVersion(input: Readonly<{ recordId: string }>): Promise<
+    | { state: 'available'; version: number }
+    | { state: 'unreadable'; reasonCode: string }
+  > {
+    const store = configuredStore
+    if (store === undefined) return UNREADABLE_MISSING_STORE
+    return { state: 'available', version: store.nextVersionOf(input.recordId) }
+  },
+
+  /**
+   * 快照/发布路径用「上一次判断」：即将发布的这一版该和谁比——
+   * 同一条记录已有已发布版本 → 它的最新版（手动刷新第 N+1 版比第 N 版）；
+   * 否则 → 上一日最新记录的最新版（次日 08:00 比昨天）；没有就是 none。
+   * 参数 `recordId` 是即将发布的记录 id（`marketOpenRecordIdOf(UTC 日)`）。
+   */
+  async queryMarketOpenPreviousForNewRevision(input: Readonly<{ recordId: string }>): Promise<
+    | { state: 'available'; revision: RecordRevision }
+    | { state: 'none' }
+    | { state: 'unreadable'; reasonCode: string }
+  > {
+    const store = configuredStore
+    if (store === undefined) return UNREADABLE_MISSING_STORE
+    const latest = store.latestRevisionOf(input.recordId)
+    if (latest !== undefined) return { state: 'available', revision: latest }
+    const all = store.listRevisionsOutcome()
+    if (all.state === 'unreadable') return UNREADABLE_STORE_READ
+    // 当前记录还没有版本：本次是 v1，比上一日（scheduledFor 早于今天这一档）的最新记录最新版。
+    const todayMs = recordScheduledMsOf(input.recordId)
+    if (todayMs === undefined) return { state: 'none' }
+    const earlier = all.revisions.filter((entry) => Date.parse(entry.scheduledFor) < todayMs)
+    if (earlier.length === 0) return { state: 'none' }
+    const latestMs = Math.max(...earlier.map((entry) => Date.parse(entry.scheduledFor)))
+    const day = earlier.filter((entry) => Date.parse(entry.scheduledFor) === latestMs)
+    return { state: 'available', revision: day[day.length - 1]! }
+  },
+
+  /**
+   * 盘中复判快照/落库用：从运行行的 triggerEventKey（优先）或 eventGroupId 解出 reviewId，
+   * 读回复判条目、关联异动事实与它所挂的原始版本（recordId/version）。认不出就是 missing。
+   */
+  async queryMarketOpenIntradayReviewForRun(input: Readonly<{ triggerEventKey?: string | null; eventGroupId?: string | null }>): Promise<
+    | { state: 'available'; review: IntradayReview; anomalies: readonly IntradayAnomaly[]; revision: RecordRevision }
+    | { state: 'missing' }
+    | { state: 'unreadable'; reasonCode: string }
+  > {
+    const store = configuredStore
+    if (store === undefined) return UNREADABLE_MISSING_STORE
+    const reviewId = reviewIdOfIntradayRun(input)
+    if (reviewId === undefined) return { state: 'missing' }
+    const all = store.listRevisionsOutcome()
+    if (all.state === 'unreadable') return UNREADABLE_STORE_READ
+    for (const revision of all.revisions) {
+      const reviews = store.listIntradayReviews(revision.recordId, revision.version)
+      const review = reviews.find((entry) => entry.reviewId === reviewId)
+      if (review === undefined) continue
+      const anomalies = store.listIntradayAnomalies(revision.recordId, revision.version)
+        .filter((anomaly) => anomaly.reviewId === reviewId)
+      return { state: 'available', review, anomalies, revision }
+    }
+    return { state: 'missing' }
   },
 
   async queryMarketOpenReadings(input: Readonly<{ recordId: string; version: number }>): Promise<

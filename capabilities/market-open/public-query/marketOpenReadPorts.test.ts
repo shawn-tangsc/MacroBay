@@ -9,6 +9,7 @@ import {
   marketOpenReadPorts
 } from './marketOpenReadPorts'
 import { marketOpenRecordIdOf, verdictExpiresAtOf, type RecordRevision } from '../contracts/verdictRecord'
+import { intradayEventGroupIdOf, intradayTriggerEventKeyOf } from '../contracts/triggerKeys'
 import { createMarketOpenVerdictStore, type MarketOpenVerdictStore } from '../store/marketOpenVerdictStore'
 
 const dir = mkdtempSync(join(tmpdir(), 'mb-market-open-ports-'))
@@ -235,5 +236,40 @@ describe('market-open 读口', () => {
     }
     expect(await marketOpenReadPorts.queryMarketOpenInvalidationChecks({ recordId: DAY26, version: 1 }))
       .toEqual({ state: 'available', checks: [] })
+  })
+
+  it('新版本读口：nextVersion 与「和谁比」；盘中复判按 run 的 triggerEventKey/eventGroupId 关联原版本', async () => {
+    const s = configure()
+    s.appendRevision(revision(DAY26, 1, { scheduledFor: '2026-12-26T00:00:00.000Z', publishedAt: '2026-12-26T00:01:00.000Z', instruments: [instrument('btc', 'bullish', '2026-12-27T00:01:00.000Z')] }))
+    expect(await marketOpenReadPorts.queryMarketOpenNextVersion({ recordId: DAY26 })).toEqual({ state: 'available', version: 2 })
+    expect(await marketOpenReadPorts.queryMarketOpenNextVersion({ recordId: DAY27 })).toEqual({ state: 'available', version: 1 })
+    // 新记录（v1）和上一日最新版比；同记录再出新版和本记录最新版比。
+    expect(await marketOpenReadPorts.queryMarketOpenPreviousForNewRevision({ recordId: DAY27 }))
+      .toMatchObject({ state: 'available', revision: { recordId: DAY26, version: 1 } })
+    expect(await marketOpenReadPorts.queryMarketOpenPreviousForNewRevision({ recordId: DAY26 }))
+      .toMatchObject({ state: 'available', revision: { recordId: DAY26, version: 1 } })
+
+    s.appendIntradayAnomaly({
+      anomalyId: 'a9', recordId: DAY26, version: 1, ruleId: 'R2', ruleVersion: 'v1', asset: 'btc',
+      triggerKey: '1h:2026-12-26T13:00:00.000Z', dedupeKey: 'd9', createdAt: '2026-12-26T13:00:05.000Z', reviewId: 'rv9'
+    })
+    s.appendIntradayReview({
+      reviewId: 'rv9', anomalyIds: ['a9'], recordId: DAY26, version: 1,
+      triggerKey: '1h:2026-12-26T13:00:00.000Z', assetScope: 'btc', analysisRunId: null,
+      status: 'running', createdAt: '2026-12-26T13:00:06.000Z'
+    })
+    const byEventKey = await marketOpenReadPorts.queryMarketOpenIntradayReviewForRun({
+      triggerEventKey: intradayTriggerEventKeyOf('rv9'), eventGroupId: intradayEventGroupIdOf('rv9')
+    })
+    expect(byEventKey).toMatchObject({
+      state: 'available',
+      review: { reviewId: 'rv9', recordId: DAY26, version: 1, status: 'running' },
+      revision: { recordId: DAY26, version: 1 }
+    })
+    if (byEventKey.state === 'available') expect(byEventKey.anomalies.map((entry) => entry.anomalyId)).toEqual(['a9'])
+    const byGroup = await marketOpenReadPorts.queryMarketOpenIntradayReviewForRun({ eventGroupId: intradayEventGroupIdOf('rv9') })
+    expect(byGroup.state).toBe('available')
+    expect(await marketOpenReadPorts.queryMarketOpenIntradayReviewForRun({ triggerEventKey: 'other:key' }))
+      .toEqual({ state: 'missing' })
   })
 })
