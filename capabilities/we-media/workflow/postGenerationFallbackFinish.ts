@@ -24,6 +24,7 @@ import {
 import { postBodyOfStep } from '@capabilities/we-media'
 
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
+import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
@@ -33,6 +34,7 @@ import { writePostReadyOf } from './postGenerationReadyPort'
 import { roomIdOfRecord, tokenPatchOf, tokenStepsOf } from '../contracts/postTokenFields'
 import { settleFailedPostOrderEffects } from '../candidates/candidateToolPorts'
 import { fallbackFailureFieldsOf } from './postGenerationFailFields'
+import { notifyFailedGroupOnce } from './postGenerationFailNotice'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
@@ -60,15 +62,39 @@ function existingChainOf(workLog: FallbackWorkLog, roomName: string): string | u
   }
 }
 
-/** 这一单最新一版（payload 与独立的 detailRef 列都要；读不到返回 undefined）。 */
-function latestItemOf(workLog: FallbackWorkLog, workKey: string): Readonly<{ payload?: Readonly<Record<string, unknown>>; detailRef?: Readonly<Record<string, unknown>> }> | undefined {
+type FallbackItem = Readonly<{
+  status?: string
+  payload?: Readonly<Record<string, unknown>>
+  detailRef?: Readonly<Record<string, unknown>>
+}>
+
+function itemsOf(workLog: FallbackWorkLog, workKey: string): readonly FallbackItem[] {
   const detail = workLog.detail
-  if (detail === undefined) return undefined
+  if (detail === undefined) return []
   try {
-    return detail(workKey).items.at(-1) as never
+    const page = detail(workKey)
+    return Array.isArray(page.items) ? page.items as readonly FallbackItem[] : []
   } catch {
-    return undefined
+    return []
   }
+}
+
+/** §9.44：仅当最新版是停止对账 stub（status=stopped 且 payload 恰为 {reason:'startup-reconciled-unknown'}）。 */
+function isStartupStubItem(item: FallbackItem | undefined): boolean {
+  if (item?.status !== 'stopped') return false
+  const payload = item.payload
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return false
+  const keys = Object.keys(payload)
+  return keys.length === 1 && keys[0] === 'reason' && payload.reason === 'startup-reconciled-unknown'
+}
+
+/** 上一完整版（只读旧版、不修改旧版本）：最近一条 payload.kind==='post-generation' 的版本。 */
+function completeBaseItemOf(items: readonly FallbackItem[]): FallbackItem | undefined {
+  for (let index = items.length - 2; index >= 0; index -= 1) {
+    const payload = items[index]?.payload
+    if (payload !== null && typeof payload === 'object' && payload.kind === 'post-generation') return items[index]
+  }
+  return undefined
 }
 
 /** 正文没取到时的标注（缺就如实标缺，不编）。 */
@@ -153,8 +179,11 @@ export function postGenerationFallbackFinishPortOf(
     const existingKey = existingChainOf(workLog, request.roomName)
     // 已有记录链就沿用它写下一版；只有真的没有链才按群名 + 时刻新建一条。
     const workKey = existingKey ?? `postgen:${request.roomName}@${at}`
-    const latestItem = existingKey === undefined ? undefined : latestItemOf(workLog, existingKey)
-    const basePayload = (latestItem?.payload ?? {}) as Record<string, unknown>
+    const items = existingKey === undefined ? [] : itemsOf(workLog, existingKey)
+    const latestItem = items.at(-1)
+    const oldStubBase = isStartupStubItem(latestItem) ? completeBaseItemOf(items) : undefined
+    const baseItem = oldStubBase ?? latestItem
+    const basePayload = (baseItem?.payload ?? {}) as Record<string, unknown>
     /**
      * 正文（2026-12-14 真机）：显式给的优先；没给就**按交付标记从群消息里取【正文】那一棒**，
      * 不许拿群里最后一条消息（那可能是【标题】那一棒的候选列表）。
@@ -197,7 +226,7 @@ export function postGenerationFallbackFinishPortOf(
       // 从 `workLog.detail(existingKey)` 最新一版的 detailRef 取 roomId，不能用 basePayload.detailRef。
       const roomId = typeof request.roomId === 'string' && request.roomId.trim() !== ''
         ? request.roomId
-        : roomIdOfRecord(latestItem?.detailRef)
+        : roomIdOfRecord(latestItem?.detailRef) ?? roomIdOfRecord(baseItem?.detailRef)
       const written = appendMergedVersion(workLog, {
         workKey,
         revision: 1,
@@ -220,7 +249,12 @@ export function postGenerationFallbackFinishPortOf(
       } as never, (latest: Readonly<Record<string, unknown>> | undefined) => {
         const tokenPatch = tokenPatchOf(latest, typeof roomId === 'string' ? roomId : undefined, tokenStepsOf(latest) ?? tokenStepsOf(basePayload))
         const failFields = status === 'failed'
-          ? fallbackFailureFieldsOf({ roomName: request.roomName, detail: request.detail, payload: (latest ?? basePayload) as Readonly<Record<string, unknown>> })
+          ? fallbackFailureFieldsOf({
+              roomName: request.roomName,
+              detail: request.detail,
+              payload: basePayload,
+              ...(oldStubBase === undefined ? {} : { code: 'runtime-failed' as const })
+            })
           : undefined
         const merged = {
           // 先继承这一单最新一版（schema／steps／plan／materialSheet／outline／reviews／judgement 全在），
@@ -233,7 +267,10 @@ export function postGenerationFallbackFinishPortOf(
           // 谁代报的、正文从哪来（显式传入 / 产品记录 / 群消息 / 未取到）：回查只认这几项。
           fallback: { by: 'chief', reason: FALLBACK_RECORD_NOTE, bodySource, ...((request as { bodyAt?: number }).bodyAt === undefined ? {} : { bodyAt: (request as { bodyAt?: number }).bodyAt }) },
           // 正文逐字（零处理，不清洗、不截断）；没取到就留空串并在 fallback 里标 none，不塞假正文。
-          news: { itemId: '', title: object, body: bodyText, publishedAt: '' },
+          // §9.44：旧 stub 回退取上一完整版作底时保留原 news，不拿空稿覆盖事实。
+          news: oldStubBase !== undefined && basePayload.news !== undefined
+            ? basePayload.news
+            : { itemId: '', title: object, body: bodyText, publishedAt: '' },
           // 推送与详情读这一份：切稿只走既有那一处（去掉【正文】/【回执】标记，不读就不改）。
           post: (basePayload.post as Record<string, unknown> | undefined)?.body !== undefined && bodyText.trim() === ''
             ? basePayload.post
@@ -244,14 +281,26 @@ export function postGenerationFallbackFinishPortOf(
             : pushConfigured
               ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
               : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
-          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`,
+          detail: oldStubBase !== undefined
+            ? request.detail
+            : `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`,
           ...(failFields === undefined ? {} : { fail: failFields })
         }
         writtenPayload = merged
         return merged
       }, { fallbackRevision: 1, throwOnFailure: true })
       if (written === undefined) throw new Error('work-log-append-failed')
-      if (status === 'failed') settleFailedPostOrderEffects(workKey)
+      if (status === 'failed') {
+        settleFailedPostOrderEffects(workKey)
+        const rooms = groupTaskRooms()
+        if (rooms !== undefined && typeof roomId === 'string' && roomId !== '') {
+          void notifyFailedGroupOnce({
+            workKey, roomId, summary: request.detail,
+            postMessage: async (message) => await rooms.postMessage(message),
+            ...(log === undefined ? {} : { log: (_level, event, fields) => log(event, fields) })
+          })
+        }
+      }
       // §9.34：兜底收口成功且有稿 → 同样落成稿（ready），不自动发布；写口未接线/标题不成品如实记日志。
       if (status === 'succeeded' && hasBody) {
         const ready = writePostReadyOf({ workKey, title: object, body: postBodyOfStep(bodyText), at: Date.parse(at) })

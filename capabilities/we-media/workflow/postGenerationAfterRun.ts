@@ -17,46 +17,17 @@ import { postFailureFieldsOf } from './postGenerationFailFields'
 import { postGenerationNotificationOf } from './postGenerationNotifier'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { reportedFinishPostOf } from './postGenerationPostOf'
+import { notifyFailedGroupOnce } from './postGenerationFailNotice'
+import { forgetFailedGroupNoticesForTest as forgetFailedGroupNotices } from './postGenerationFailNotice'
 import { deliveryPayloadOf, type DeliveryShape } from './postGenerationRunFields'
 import type { ReadyPush } from './postGenerationReadyPush'
 import { lastPostPublishOutcomeOf, persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 type Final = Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
 
-const failedGroupNotified = new Set<string>()
-const FAILED_GROUP_NOTICE_CACHE = 1000
-
 /** 用例用：清空同一进程内的 failed 群说明幂等表。 */
 export function forgetFailedGroupNoticesForTest(): void {
-  failedGroupNotified.clear()
-}
-
-async function notifyFailedGroupOnce(input: Readonly<{
-  run: GroupTaskRun
-  final: Final
-  postMessage?: (input: Readonly<{ sessionId: string; text: string }>) => Promise<unknown>
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-}>): Promise<void> {
-  const { run, final } = input
-  if (run.roomId === '' || run.workKey === '' || input.postMessage === undefined) return
-  if (failedGroupNotified.has(run.workKey)) return
-  failedGroupNotified.add(run.workKey)
-  if (failedGroupNotified.size > FAILED_GROUP_NOTICE_CACHE) {
-    const oldest = failedGroupNotified.values().next().value
-    if (oldest !== undefined) failedGroupNotified.delete(oldest)
-  }
-  const reason = final.summary.trim()
-  try {
-    await input.postMessage({
-      sessionId: run.roomId,
-      text: reason === '' ? '本单失败（原因未记录）' : `本单失败：${reason}`
-    })
-  } catch (error) {
-    input.log?.('warn', 'post-generation-fail-group-message-failed', {
-      order: run.workKey,
-      message: error instanceof Error ? error.message : String(error)
-    })
-  }
+  forgetFailedGroupNotices()
 }
 
 export async function recordAfterRunOf(input: Readonly<{
@@ -102,7 +73,7 @@ export async function recordAfterRunOf(input: Readonly<{
   const afterWrite = async (): Promise<Final> => {
     if (final.status === 'failed') {
       await notifyFailedGroupOnce({
-        run, final,
+        workKey: run.workKey, roomId: run.roomId, summary: final.summary,
         ...(input.postMessage === undefined ? {} : { postMessage: input.postMessage }),
         ...(input.log === undefined ? {} : { log: input.log })
       })

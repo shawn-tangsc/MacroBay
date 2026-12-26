@@ -96,12 +96,21 @@ export function fallbackFailureFieldsOf(input: Readonly<{
   roomName: string
   detail: string
   payload?: Readonly<Record<string, unknown>>
+  code?: PostFailureCode
 }>): PostFailFields {
   const names = stepNamesOfPayload(input.payload)
+  const current = input.payload?.currentStep
+  const currentIndex = current !== null && typeof current === 'object'
+    ? (current as Record<string, unknown>).index
+    : undefined
+  const currentStep = typeof currentIndex === 'number' && Number.isInteger(currentIndex)
+    && currentIndex >= 0 && currentIndex < POSTGEN_STEP_NAMES.length
+    ? POSTGEN_STEP_NAMES[currentIndex]
+    : undefined
   const missing = POSTGEN_STEP_NAMES.find((name) => !names.includes(name))
-  const step = names.length === 0 ? '终审' : (missing ?? names.at(-1) ?? '终审')
+  const step = currentStep ?? (names.length === 0 ? '终审' : (missing ?? names.at(-1) ?? '终审'))
   return {
-    code: 'fallback-failed',
+    code: input.code ?? 'fallback-failed',
     group: input.roomName.trim(),
     step,
     last: lastText(input.detail)

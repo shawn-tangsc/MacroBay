@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
+import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import {
   BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf,
@@ -23,6 +24,7 @@ import { postNewsReadPort } from '@capabilities/intelligence'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { appendRunVersion } from './postGenerationRecordWrite'
+import { forgetFailedGroupNoticesForTest } from './postGenerationFailNotice'
 
 configureHallStreamTextResolvers({
   productOrSentiment: (_language, key) => key,
@@ -403,5 +405,109 @@ describe('§102 syntheticGroup：无真实群可绑时不新建假记录/成稿'
     } finally {
       setPostReadyWriter(undefined)
     }
+  })
+})
+
+describe('§9.42.4 兜底 failed 群说明与 13:27 旧 stub 回退', () => {
+  it('兜底 failed 用既有 postMessage 往生成群发一次说明；发群失败只日志；同单不重复', async () => {
+    const { store } = storeOf()
+    const sent: Array<{ sessionId: string; text: string }> = []
+    setGroupTaskRooms({
+      postMessage: async (message: { sessionId: string; text: string }) => {
+        sent.push(message)
+        return { ok: true as const, value: null }
+      }
+    } as never)
+    try {
+      const port = postGenerationFallbackFinishPortOf(store)
+      const first = port({
+        roomName: room, roomId: 'room-fail-1', status: 'failed', detail: '没成', body: '', bodySource: 'none',
+        at: Date.parse('2026-12-26T07:00:00.000Z')
+      })
+      expect(first.ok).toBe(true)
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+      expect(sent).toEqual([{ sessionId: 'room-fail-1', text: '本单失败：没成' }])
+
+      // 同一单同群名再兜底一版：不重复发群说明。
+      port({
+        roomName: room, status: 'failed', detail: '没成', body: '', bodySource: 'none',
+        at: Date.parse('2026-12-26T07:01:00.000Z')
+      })
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+      expect(sent).toHaveLength(1)
+
+      // 发群失败只日志，不改变兜底写入结果/终态。
+      const logs: Array<Record<string, unknown>> = []
+      setGroupTaskRooms({
+        postMessage: async () => { throw new Error('group-send-down') }
+      } as never)
+      const failing = postGenerationFallbackFinishPortOf(store, undefined, (event, fields) => {
+        logs.push({ event, ...(fields ?? {}) })
+      })
+      const result = failing({
+        roomName: `${room} 2`, roomId: 'room-fail-2', status: 'failed', detail: '还是没成', body: '', bodySource: 'none',
+        at: Date.parse('2026-12-26T07:02:00.000Z')
+      })
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+      expect(logs.some((entry) => entry.event === 'post-generation-fail-group-message-failed')).toBe(true)
+      const row = store.list({ limit: 100 }).items.find((item) => item.workKey === result.order)
+      expect(row?.status).toBe('failed')
+    } finally {
+      forgetGroupTaskRoomsForTest()
+      forgetFailedGroupNoticesForTest()
+    }
+  })
+
+  it('最新版 stopped 且 payload 恰为 startup stub：回退上一完整版作底，保留 news/steps/roomId，fail=runtime-failed/初判', () => {
+    const { db, store } = storeOf()
+    const workKey = `postgen:${room}@2026-12-26T05:27:21.023Z`
+    const detailRef = { groupName: room, roomId: 'session-real', newsItemId: 'news-1' }
+    const news = {
+      itemId: 'news-1', title: 'China Stocks Head for Worst Week in Two Months', body: '原文正文',
+      publishedAt: '2026-12-25T05:25:39.000Z'
+    }
+    const basePayload = {
+      kind: 'post-generation', currentStep: { index: 0, name: '接初判' }, news, steps: [],
+      requestKey: workKey, roomId: 'session-real', roomName: room,
+      post: { title: '', body: '', source: 'structured' }
+    }
+    const baseEntry = {
+      workKey, actorKey: 'zodiac-snake', eventKind: 'work',
+      status: 'running', occurredAt: '2026-12-26T05:35:51.185Z', recordedAt: '2026-12-26T05:35:51.185Z',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: { object: '关于〈China Stocks Head for Wo…〉的帖子' },
+      detailRef, payload: basePayload
+    }
+    store.appendWorkLog({ ...baseEntry, revision: 31 } as never)
+    store.appendWorkLog({
+      ...baseEntry, revision: 32, status: 'stopped',
+      occurredAt: '2026-12-26T05:55:43.872Z', recordedAt: '2026-12-26T05:55:43.872Z',
+      payload: { reason: 'startup-reconciled-unknown' }
+    } as never)
+    const before = db.prepare(`select seq, payload_json, detail_ref_json from ${workLogPolicy.table} order by seq`).all() as Array<Record<string, unknown>>
+    expect(before).toHaveLength(2)
+    const approved = '卡在初判：旧版步骤名与交付标记不一致，交付没落步（应用重启后记为 stopped）'
+    const port = postGenerationFallbackFinishPortOf(store)
+    const result = port({
+      roomName: room, roomId: 'session-real', status: 'failed', detail: approved, body: '', bodySource: 'none',
+      at: Date.parse('2026-12-26T06:00:00.000Z')
+    })
+    expect(result.ok).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Array<Record<string, unknown>>
+    expect(rows).toHaveLength(3)
+    expect(rows[0]!.payload_json).toBe(before[0]!.payload_json)
+    expect(rows[1]!.payload_json).toBe(before[1]!.payload_json)
+    expect(rows[2]!.status).toBe('failed')
+    const payload = JSON.parse(String(rows[2]!.payload_json)) as Record<string, unknown>
+    expect(payload.news).toEqual(news)
+    expect(payload.steps).toEqual([])
+    expect(payload.requestKey).toBe(workKey)
+    expect(payload.detail).toBe(approved)
+    expect(payload.fail).toEqual({ code: 'runtime-failed', group: room, step: '初判', last: approved })
+    const ref = JSON.parse(String(rows[2]!.detail_ref_json)) as Record<string, unknown>
+    expect(ref.groupName).toBe(room)
+    expect(ref.roomId).toBe('session-real')
   })
 })
