@@ -29,11 +29,11 @@ describe('生产数据源端口装配（§0）', () => {
     ]) {
       expect(registeredMetricSourceParserOf(sourceId), sourceId).toBeTypeOf('function')
     }
-    expect(metricWindowSinkKeys()).toContain('macro-market')
+    expect(metricWindowSinkKeys()).toEqual(['coingecko-global', 'macro-market'])
     // 再调一次幂等：不抛、关键注册仍在（按 key/覆盖式注册，不叠出重复项）。
     installDataSourcePortBindings()
     expect(registeredMetricSourceParserOf('coingecko-market')).toBeTypeOf('function')
-    expect(metricWindowSinkKeys()).toContain('macro-market')
+    expect(metricWindowSinkKeys()).toEqual(['coingecko-global', 'macro-market'])
   })
 
   it('生产入口（productRuntimeEntries 在 bootstrap 前加载的模块）真的调用安装函数', () => {

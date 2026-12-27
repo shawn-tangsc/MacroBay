@@ -12,7 +12,11 @@ import { installLegacyCalendarPorts } from '@capabilities/event-watch'
 import { installFundsLedgerDataSourcePorts } from '@capabilities/funds-ledger'
 import { createMacroMarketMetricWindowSink } from '@capabilities/macro-research'
 import { installMacroResearchDataSourcePorts } from '@capabilities/macro-research'
-import { installMarketWatchDataSourcePorts, marketWatchMacroMarket } from '@capabilities/market-watch'
+import {
+  installMarketWatchDataSourcePorts,
+  marketWatchMacroMarket,
+  marketWatchMetricWindowSink
+} from '@capabilities/market-watch'
 import { installSentimentDataSourcePorts } from '@capabilities/sentiment'
 
 let installed = false
@@ -48,6 +52,9 @@ export function installDataSourcePortBindings(): void {
   installMarketWatchDataSourcePorts()
   installSentimentDataSourcePorts()
   registerMacroMarketWindowSink()
+  // CoinGecko 总市值 / BTC 市占率的 10 分钟序列 sink（市场状态 d13e92651 导出）：
+  // 每轮 coingecko-market 采集经 onMetricWindow 唯一分发口写进能力自有序列库。
+  registerMetricWindowSink('coingecko-global', marketWatchMetricWindowSink)
 }
 
 /** 只给用例/热重载：允许显式重装一次（生产只调用一次）。 */
