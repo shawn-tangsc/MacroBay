@@ -3,6 +3,17 @@
  */
 import type { ConditionSentenceLanguage } from '@capabilities/market-open'
 import { formatProductText, resolveProductTextKey } from '../shared/i18n/productTextTable'
+import {
+  formatBp,
+  formatFundingRate,
+  formatIndexValue,
+  formatPercent,
+  formatPoints,
+  formatUsdCompact,
+  formatUsdFlow,
+  formatUsdSigned,
+  formatVolPoints
+} from './roosterReadModelFormat'
 import { formatNumber } from './roosterReadModelShapes'
 
 export function textOf(language: ConditionSentenceLanguage, key: string, fallback: string): string {
@@ -169,17 +180,32 @@ function unitKeyOf(unit: string | undefined): string | null {
   return null
 }
 
-/** 依据读数的数字按 unit 与读者语言格式化（同一张 units 表）；认不出的 unit 只写数字，不打印原始 unit 串。 */
-function readingNumberText(value: number, unit: string | undefined, language: ConditionSentenceLanguage): string {
+/** 依据读数的数字按 unit 与读者语言格式化；金额/百分比/bp/波动点与页面共用 formats.*，认不出的 unit 只写数字。 */
+function readingNumberText(value: number, unit: string | undefined, language: ConditionSentenceLanguage, metric: string): string {
   const key = unitKeyOf(unit)
   if (key === null) return formatNumber(value, language, 2)
   if (key === 'eth') return `${formatNumber(value, language, 2)} ETH`
-  if (key === 'usd' && language === 'en-US') {
-    return `${value < 0 ? '-' : ''}$${formatNumber(Math.abs(value), language, 2)}`
+  if (key === 'usd') {
+    if (metric.startsWith('etf-net-flow')) return formatUsdFlow(value, language)
+    const signed = metric.startsWith('change-') || metric.includes('-change-')
+    return signed ? formatUsdSigned(value, language) : formatUsdCompact(value, language)
   }
+  if (key === 'percent') {
+    if (metric === 'funding-rate-percent') return formatFundingRate(value, language)
+    const signed = metric.includes('return') || metric.includes('change')
+    return formatPercent(value, language, { digits: 2, signed })
+  }
+  if (key === 'bp') {
+    return formatBp(value, language, metric.includes('change') || metric.includes('return'))
+  }
+  if (key === 'points') {
+    return metric.includes('skew') ? formatVolPoints(value, language) : formatPoints(value, language)
+  }
+  if (key === 'volPoints') return formatVolPoints(value, language)
+  if (key === 'index') return formatIndexValue(value, language, 1)
+  if (key === 'indexPoint') return formatIndexValue(value, language, 2)
   const template = textOf(language, `pages.roosterAnalysis.more.evidence.units.${key}`, '{value}')
-  const digits = key === 'percent' ? 6 : key === 'index' || key === 'indexPoint' ? 2 : 2
-  return formatProductText(template, { value: formatNumber(value, language, digits) })
+  return formatProductText(template, { value: formatNumber(value, language, 2) })
 }
 
 /** 依据读数的一项：单位按读者语言渲染，枚举翻成读者词，内部单位 / 枚举码不上屏。 */
@@ -208,7 +234,7 @@ export function readingValueTextOf(
         return value
     }
   }
-  return readingNumberText(value, item.unit, language)
+  return readingNumberText(value, item.unit, language, item.metric)
 }
 
 

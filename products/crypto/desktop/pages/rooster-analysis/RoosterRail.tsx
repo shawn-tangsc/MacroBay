@@ -177,8 +177,7 @@ function Meeting({ meeting, resolveText }: Readonly<{ meeting: RoosterMeetingVie
       <div className="panel-h">
         <h2>
           {resolveText(`${BASE}.meeting.title`)}
-          <span className="sub">{resolveText(`${BASE}.meeting.subTitle`)}</span>
-          {helpTrigger({ text: resolveText(`${BASE}.meeting.sub`) })}
+          {helpTrigger({ text: resolveText(`${BASE}.meeting.tip`) })}
         </h2>
       </div>
       <div className="panel-b">

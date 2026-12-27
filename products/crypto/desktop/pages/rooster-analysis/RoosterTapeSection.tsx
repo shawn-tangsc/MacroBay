@@ -39,7 +39,12 @@ export function RoosterTapeSection({ tape, resolveText }: Readonly<{
           <div className="tape">
             {tape.tiles.map((tile) => (
               <div className="tape-card" key={tile.key}>
-                <div className="th">{tile.label}</div>
+                <div className="th">
+                  <span className="th-name" title={tile.label}>{tile.label}</span>
+                  {tile.tag === undefined || tile.tag === null || tile.tag === '' ? null : (
+                    <span className="dom-tag" title={tile.tagTitle ?? undefined}>{tile.tag}</span>
+                  )}
+                </div>
                 <div className="tv">
                   <b>{tile.state === 'available' ? tile.valueText : resolveText(`${BASE}.common.dash`)}</b>
                   {tile.state === 'available' && tile.changeText !== null ? (

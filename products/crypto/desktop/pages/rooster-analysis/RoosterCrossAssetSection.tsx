@@ -50,15 +50,13 @@ function DomainSpark({ points, bars }: Readonly<{ points: readonly RoosterChartP
     const gap = w / values.length
     const bw = gap * 0.62
     return (
-      <div className="mi-crypto-dashboard rooster-chart-tokens">
-        <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-          <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={mid} x2={w} y2={mid} />
-          {values.map((value, index) => {
-            const bh = (Math.abs(value) / max) * (mid - 3)
-            return <rect key={index} className={value >= 0 ? 'dom-bar-up' : 'dom-bar-down'} x={index * gap + (gap - bw) / 2} width={bw} y={value >= 0 ? mid - bh : mid} height={bh} opacity="0.85" />
-          })}
-        </svg>
-      </div>
+      <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={mid} x2={w} y2={mid} />
+        {values.map((value, index) => {
+          const bh = (Math.abs(value) / max) * (mid - 3)
+          return <rect key={index} className={value >= 0 ? 'dom-bar-up' : 'dom-bar-down'} x={index * gap + (gap - bw) / 2} width={bw} y={value >= 0 ? mid - bh : mid} height={bh} opacity="0.85" />
+        })}
+      </svg>
     )
   }
   const step = w / (points.length - 1)
@@ -69,12 +67,10 @@ function DomainSpark({ points, bars }: Readonly<{ points: readonly RoosterChartP
   const last = values[values.length - 1] ?? 0
   const tone = last > first ? 'up' : last < first ? 'down' : 'flat'
   return (
-    <div className="mi-crypto-dashboard rooster-chart-tokens">
-      <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-        {zero === null ? null : <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={zero.toFixed(1)} x2={w} y2={zero.toFixed(1)} />}
-        <polyline className={`dom-line-path ${tone}`} fill="none" strokeWidth="1.6" vectorEffect="non-scaling-stroke" points={scaled} />
-      </svg>
-    </div>
+    <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      {zero === null ? null : <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={zero.toFixed(1)} x2={w} y2={zero.toFixed(1)} />}
+      <polyline className={`dom-line-path ${tone}`} fill="none" strokeWidth="1.6" vectorEffect="non-scaling-stroke" points={scaled} />
+    </svg>
   )
 }
 
@@ -190,11 +186,20 @@ function DomCard({ title, items, source, resolveText }: Readonly<{
         {items.map((item) => (
           <div className="dom-item" key={item.key}>
             <div className="dom-h">
-              <b>{item.name}</b>
+              <b title={item.name}>{item.name}</b>
               <span className="dom-v">{item.value}</span>
             </div>
-            {item.window === null ? null : <div className="dom-meta"><span>{item.window}</span></div>}
-            {item.missing ? <div className="miss">{item.reason}</div> : <DomainSpark points={item.points} bars={item.bars} />}
+            {item.window === null && item.tag === null ? null : (
+              <div className="dom-meta">
+                {item.window === null ? null : <span className="dom-window" title={item.window}>{item.window}</span>}
+                {item.tag === null ? null : <span className="dom-tag" title={item.tagTitle ?? undefined}>{item.tag}</span>}
+              </div>
+            )}
+            {item.missing
+              ? item.noteOnly
+                ? <div className="dom-note">{item.reason}</div>
+                : <div className="miss">{item.reason}</div>
+              : <DomainSpark points={item.points} bars={item.bars} />}
           </div>
         ))}
       </div>
@@ -273,6 +278,14 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
   const calendar = readings?.state === 'available'
     ? readings.domains.find((domain) => /calendar|日程/iu.test(`${domain.domain} ${domain.label}`))
     : undefined
+  const readingValueOf = (metric: string, subject: string): string | null => {
+    if (readings?.state !== 'available') return null
+    for (const domain of readings.domains) {
+      const item = domain.items.find((entry) => entry.key === `${metric}:${subject}`)
+      if (item !== undefined) return item.value
+    }
+    return null
+  }
   const cardTitle = (key: string): string => resolveText(`${BASE}.more.evidence.cards.${key}`)
   const itemTitle = (key: string): string => resolveText(`${BASE}.domains.items.${key}`)
   const rates = (
@@ -281,9 +294,9 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
       source={sourceOf(domains, ['ust10'], resolveText)}
       resolveText={resolveText}
       items={[
-        missingItemOf('real', itemTitle('real'), designWindow(resolveText, '30d', null), resolveText),
+        readingOnlyItemOf('real', itemTitle('real'), designWindow(resolveText, '30d', null), readingValueOf('us-10y-real-yield', 'us-treasury'), resolveText),
         ...domainItems(domains, 'ust10', 'ust10', '30d', resolveText),
-        missingItemOf('spread', itemTitle('spread'), designWindow(resolveText, '30d', null), resolveText)
+        readingOnlyItemOf('spread', itemTitle('spread'), designWindow(resolveText, '30d', null), readingValueOf('us-10y-2y-term-spread', 'us-treasury'), resolveText)
       ]}
     />
   )

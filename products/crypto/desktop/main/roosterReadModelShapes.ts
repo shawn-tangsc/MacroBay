@@ -117,6 +117,7 @@ export type ChartSeriesShape = Readonly<{
   observedAt?: string
   resolution?: string
   priceBasis?: Readonly<{ sourceId: string; symbol: string; kind: 'spot' | 'perp' }>
+  flags?: Readonly<{ synthetic?: boolean; proxy?: boolean; estimated?: boolean }>
   points: readonly Readonly<{ at: string; value: number }>[]
 }>
 

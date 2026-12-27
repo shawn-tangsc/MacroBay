@@ -37,7 +37,7 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
       <div className="panel-h">
         <h2>
           {resolveText(`${BASE}.chart.title`)}
-          {helpTrigger({ lines: [sub, resolveText(`${BASE}.chart.note`), resolveText(`${BASE}.chart.note7`)] })}
+          {helpTrigger({ lines: [sub, resolveText(`${BASE}.chart.levelsNote`), resolveText(`${BASE}.chart.note`), resolveText(`${BASE}.chart.note7`)] })}
         </h2>
         <Segmented
           ariaLabelKey={`${BASE}.chart.title`}
@@ -61,6 +61,18 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
               const missing = series.state !== 'available' || series.points.length < 2
               const first = series.points[0]
               const last = series.points[series.points.length - 1]
+              const notes = range === '24h'
+                ? [
+                    levels.upper === null ? resolveText(`${BASE}.chart.upperMissing`) : null,
+                    levels.lower === null ? resolveText(`${BASE}.chart.lowerMissing`) : null
+                  ]
+                : levels.upper === null && levels.lower === null
+                  ? [resolveText(`${BASE}.chart.missing`, { asset: chart.instrument.toUpperCase() })]
+                  : [
+                      levels.upper === null ? resolveText(`${BASE}.chart.high7Missing`) : null,
+                      levels.lower === null ? resolveText(`${BASE}.chart.low7Missing`) : null
+                    ]
+              const missingNotes = notes.filter((note): note is string => note !== null)
               return (
                 <div className="chart-card" key={chart.instrument}>
                   <div className="ch-head">
@@ -72,11 +84,13 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
                   {missing ? (
                     <div className="miss">{resolveText(`${BASE}.chart.noSeries`)}</div>
                   ) : (
-                    <div className="mi-crypto-dashboard rooster-chart-tokens">
+                    <>
                       <RoosterPriceLine
                         points={series.points}
                         upper={levels.upper?.price ?? null}
                         lower={levels.lower?.price ?? null}
+                        upperLabel={levels.upper === null ? null : formatRoosterPrice(levels.upper.price, locale)}
+                        lowerLabel={levels.lower === null ? null : formatRoosterPrice(levels.lower.price, locale)}
                         instrument={chart.instrument}
                         ariaLabel={resolveText(`${BASE}.chart.aria`, {
                           asset: chart.symbol,
@@ -87,30 +101,12 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
                         <span>{first === undefined ? '' : resolveText(`${BASE}.chart.start`, { time: time.compact(first.at) })}</span>
                         <span>{last === undefined ? '' : resolveText(`${BASE}.chart.end`, { time: time.compact(last.at) })}</span>
                       </div>
-                      <div className="legend">
-                        {range === '24h' ? (
-                          <>
-                            {levels.upper === null
-                              ? <span>{resolveText(`${BASE}.chart.upperMissing`)}</span>
-                              : <span className="u"><span className="sw" />{resolveText(`${BASE}.chart.upper`, { value: formatRoosterPrice(levels.upper.price, locale) })}</span>}
-                            {levels.lower === null
-                              ? <span>{resolveText(`${BASE}.chart.lowerMissing`)}</span>
-                              : <span className="d"><span className="sw" />{resolveText(`${BASE}.chart.lower`, { value: formatRoosterPrice(levels.lower.price, locale) })}</span>}
-                          </>
-                        ) : (
-                          <>
-                            {levels.upper !== null
-                              ? <span className="u"><span className="sw" />{resolveText(`${BASE}.chart.high7`, { value: formatRoosterPrice(levels.upper.price, locale) })}</span>
-                              : levels.lower === null
-                                ? <span>{resolveText(`${BASE}.chart.missing`, { asset: chart.instrument.toUpperCase() })}</span>
-                                : <span>{resolveText(`${BASE}.chart.high7Missing`)}</span>}
-                            {levels.lower !== null
-                              ? <span className="d"><span className="sw" />{resolveText(`${BASE}.chart.low7`, { value: formatRoosterPrice(levels.lower.price, locale) })}</span>
-                              : levels.upper === null ? null : <span>{resolveText(`${BASE}.chart.low7Missing`)}</span>}
-                          </>
-                        )}
-                      </div>
-                    </div>
+                      {missingNotes.length === 0 ? null : (
+                        <div className="chart-missing">
+                          {missingNotes.map((note, index) => <span key={index}>{note}</span>)}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )

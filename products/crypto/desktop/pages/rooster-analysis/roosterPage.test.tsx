@@ -241,6 +241,9 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.querySelectorAll('.rooster-analysis .rail .per-item')).toHaveLength(2)
     expect(dom.querySelector('.rooster-analysis .rail .per-cap')?.textContent).toBe('怎么看（BTC / ETH）')
     expect(dom.querySelector('.rooster-analysis .rail .wlog')?.textContent).toContain('这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。')
+    const workPanel = [...dom.querySelectorAll('.rooster-analysis .panel')]
+      .find((panel) => panel.querySelector('.panel-h h2')?.textContent?.startsWith('工作记录'))
+    expect(workPanel?.querySelector('.panel-h h2 .sub')).toBeNull()
     expect(dom.querySelectorAll('.rooster-analysis .domains .dom-trio')).toHaveLength(1)
     expect(dom.querySelectorAll('.rooster-analysis .domains .dom-pair')).toHaveLength(1)
     // 单图三卡（美元指数 / 黄金 / 纳指）：图名已经写在 .dom-h，不再重复画组标题；多图卡保留分组标题。
@@ -532,7 +535,7 @@ describe('酉鸡 · 完整分析页', () => {
     expect(cards[1]?.querySelector('svg')).toBeNull()
   })
 
-  it('价格与关键位：两张价格卡结构、关键位图例与起止时刻', async () => {
+  it('价格与关键位：两张价格卡结构、价位签贴线端、无重复说明行与起止时刻', async () => {
     const chart = (instrument: 'btc' | 'eth', symbol: string) => ({
       instrument, symbol,
       levels: {
@@ -560,19 +563,88 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.querySelectorAll('.rooster-analysis .charts .chart-card')).toHaveLength(2)
     expect(dom.querySelectorAll('.rooster-analysis .charts svg.chart')).toHaveLength(2)
     expect(dom.querySelector('.rooster-analysis .chart-axis')?.textContent).toContain('起点')
-    expect(dom.querySelector('.rooster-analysis .legend .u')?.textContent).toContain('上方价位 92,400（24 小时最高）')
-    expect(dom.querySelector('.rooster-analysis .legend .d')?.textContent).toContain('下方价位 88,900（24 小时最低）')
-    const upper24 = dom.querySelector('.rooster-analysis .charts .chart-card line.lv-upper')?.getAttribute('y1')
-    expect(upper24).toBeTruthy()
+    expect(dom.querySelector('.rooster-analysis .legend')).toBeNull()
+    const upperTag24 = dom.querySelector('.rooster-analysis .charts .chart-card .chart-tag--upper')
+    const lowerTag24 = dom.querySelector('.rooster-analysis .charts .chart-card .chart-tag--lower')
+    expect(upperTag24?.textContent).toBe('92,400')
+    expect(lowerTag24?.textContent).toBe('88,900')
+    expect(lowerTag24?.classList.contains('chart-tag--left')).toBe(false)
+    expect((upperTag24 as HTMLElement | null)?.style.top).toMatch(/^\d+(\.\d+)?%$/u)
+    expect(dom.querySelector('.rooster-analysis .chart-missing')).toBeNull()
     const seven = [...dom.querySelectorAll<HTMLButtonElement>('.rooster-analysis .segmented button')].find((button) => button.textContent === '7 天')
     act(() => { seven?.click() })
     await flush()
-    expect(dom.querySelector('.rooster-analysis .legend')?.textContent).toContain('7 日高 94,100')
-    expect(dom.querySelector('.rooster-analysis .legend')?.textContent).toContain('7 日低：缺')
-    const upper7 = dom.querySelector('.rooster-analysis .charts .chart-card line.lv-upper')?.getAttribute('y1')
-    expect(upper7).toBeTruthy()
+    expect(dom.querySelector('.rooster-analysis .charts .chart-card .chart-tag--upper')?.textContent).toBe('94,100')
     expect(dom.querySelector('.rooster-analysis .charts .chart-card line.lv-lower')).toBeNull()
-    expect(dom.querySelector('.rooster-analysis .charts .chart-card line.lv-lower')).toBeNull()
+    expect(dom.querySelector('.rooster-analysis .charts .chart-card .chart-tag--lower')).toBeNull()
+    expect(dom.querySelector('.rooster-analysis .chart-missing')?.textContent).toContain('7 日低：缺')
+    expect(dom.querySelector('.rooster-analysis .legend')).toBeNull()
     expect(dom.querySelector('.rooster-analysis .chart-stack .panel-h h2')?.textContent).toContain('价格与关键位')
+  })
+
+  it('跨资产与行情带：有读数无序列显示值+走势缺；合成/代理标记可见；单图卡不重复组标题', async () => {
+    const seriesOf = (key: string, label: string, valueText: string, extra: Record<string, unknown> = {}) => ({
+      key, label, state: 'available' as const,
+      points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at, value: 2 }],
+      valueText, windowLabel: '近 7 天', ...extra
+    })
+    const revisionWithCharts = revision({
+      charts: {
+        state: 'available', asOf: at, price: [],
+        domains: [
+          { domain: 'ust10', label: '10 年期美债', state: 'available', sourceLabel: '子鼠 · 行情 · 截至 08:00', series: [seriesOf('ust10-30d', '10 年期美债', '4.99%', { windowLabel: '近 30 天' })] },
+          { domain: 'dxy', label: '美元指数', state: 'available', sourceLabel: '子鼠 · 行情 · 截至 08:00', series: [seriesOf('dxy-7d', '美元指数', '106.01', { tag: '合成', tagTitle: '合成指数，不是官方 ICE DXY', flags: { synthetic: true } })] },
+          { domain: 'gold', label: '黄金', state: 'available', sourceLabel: '子鼠 · 行情 · 截至 08:00', series: [seriesOf('gold-7d', '黄金', '3,646.8')] },
+          { domain: 'ndx', label: '纳指', state: 'available', sourceLabel: '子鼠 · 行情 · 截至 08:00', series: [seriesOf('ndx-7d', '纳指', '679.07', { tag: '代理', tagTitle: 'QQQUSDT 代理，不是纳指点位', flags: { proxy: true } })] }
+        ]
+      },
+      readings: {
+        state: 'available', asOf: at, cards: [],
+        domains: [{
+          domain: 'rates', label: '利率', state: 'available',
+          items: [
+            { key: 'us-10y-real-yield:us-treasury', label: '实际利率', value: '2.86%', observedAt: at, sourceLabel: '辰龙 · 利率 · 截至 08:00', state: 'available' },
+            { key: 'us-10y-2y-term-spread:us-treasury', label: '期限利差', value: '18bp', observedAt: at, sourceLabel: '辰龙 · 利率 · 截至 08:00', state: 'available' }
+          ]
+        }]
+      },
+      tape: {
+        state: 'available', asOf: at, sourceLabel: '子鼠 · 行情 · 截至 08:00',
+        tiles: [
+          { key: 'dxy', label: '美元指数', valueText: '106.01', changeText: '−0.11%', tone: 'down', state: 'available', points: [], flags: { synthetic: true }, tag: '合成', tagTitle: '合成指数，不是官方 ICE DXY' },
+          { key: 'ndx', label: '纳指', valueText: '679.07', changeText: '−0.08%', tone: 'down', state: 'available', points: [], flags: { proxy: true }, tag: '代理', tagTitle: 'QQQUSDT 代理，不是纳指点位' }
+        ]
+      }
+    })
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revisionWithCharts
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const ratesCard = [...dom.querySelectorAll('.rooster-analysis .dom-card')]
+      .find((card) => card.querySelector('.dom-title')?.textContent === '利率')
+    expect(ratesCard?.textContent).toContain('2.86%')
+    expect(ratesCard?.textContent).toContain('4.99%')
+    expect(ratesCard?.textContent).toContain('18bp')
+    expect([...ratesCard?.querySelectorAll('.dom-note') ?? []].map((node) => node.textContent)).toEqual(['走势：缺', '走势：缺'])
+    expect(ratesCard?.querySelector('.miss')).toBeNull()
+    const trio = dom.querySelector('.rooster-analysis .dom-trio')
+    expect(trio?.querySelectorAll('.dom-title')).toHaveLength(0)
+    expect([...trio?.querySelectorAll('.dom-h b') ?? []].map((node) => node.textContent)).toEqual(['美元指数', '黄金', '纳指'])
+    expect(trio?.querySelector('.dom-h b')?.getAttribute('title')).toBe('美元指数')
+    expect([...trio?.querySelectorAll('.dom-tag') ?? []].map((node) => node.textContent)).toEqual(['合成', '代理'])
+    expect(trio?.querySelector('.dom-tag')?.getAttribute('title')).toBe('合成指数，不是官方 ICE DXY')
+    expect(trio?.textContent).toContain('106.01')
+    expect(trio?.textContent).toContain('3,646.8')
+    expect(trio?.textContent).toContain('679.07')
+    const tapeCards = [...dom.querySelectorAll('.rooster-analysis .tape-card')]
+    const dxyTape = tapeCards.find((card) => card.querySelector('.th-name')?.textContent === '美元指数')
+    const ndxTape = tapeCards.find((card) => card.querySelector('.th-name')?.textContent === '纳指')
+    expect(dxyTape?.querySelector('.th .dom-tag')?.textContent).toBe('合成')
+    expect(ndxTape?.querySelector('.th .dom-tag')?.textContent).toBe('代理')
+    expect(dxyTape?.textContent).toContain('−0.11%')
+    expect(ndxTape?.textContent).toContain('−0.08%')
+    expect(dom.textContent).not.toMatch(/[亿万]/u)
   })
 })

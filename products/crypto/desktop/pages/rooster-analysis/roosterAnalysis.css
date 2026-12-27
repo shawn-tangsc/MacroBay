@@ -61,6 +61,8 @@
   --rooster-pill-muted-bg: rgba(120, 130, 255, .05);
   --rooster-pill-vio-border: rgba(180, 140, 255, .4);
   --rooster-pill-vio-bg: rgba(180, 140, 255, .08);
+  --rooster-tag-bg: rgba(8, 6, 20, .86);
+  --rooster-dom-tag-border: rgba(255, 211, 107, .45);
 }
 
 html[data-theme="light"] .rooster-page {
@@ -81,6 +83,7 @@ html[data-theme="light"] .rooster-page {
   --rooster-shadow: 0 8px 24px rgba(40, 24, 80, .08);
   --rooster-sheet-bg: #fbfaff;
   --rooster-pill-text: #3d3a58;
+  --rooster-tag-bg: rgba(255, 255, 255, .92);
 }
 
 .rooster-page {

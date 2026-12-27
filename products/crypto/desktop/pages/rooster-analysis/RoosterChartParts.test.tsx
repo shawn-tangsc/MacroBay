@@ -48,7 +48,27 @@ describe('酉鸡图表部件', () => {
   it('序列色读图表色板 token，不借 --pnl-* 或 --accent', () => {
     const dom = mount(createElement(RoosterSparkline, { points, tone: 'up' }))
     const line = dom.querySelector('polyline')
-    expect(line?.getAttribute('stroke')).toBe('var(--mi-dashboard-chart-qqq)')
-    expect(dom.querySelector('.mi-crypto-dashboard.rooster-chart-tokens')).not.toBeNull()
+    expect(line?.getAttribute('stroke')).toBe('var(--mi-dashboard-chart-bull)')
+    expect(dom.querySelector('svg.rooster-spark')).not.toBeNull()
+    expect(dom.querySelector('.mi-crypto-dashboard')).toBeNull()
+  })
+
+  it('价位签贴虚线端部：相近时下签避让到左端，HTML 签不被 SVG 拉伸', () => {
+    const closePoints = [
+      { at: '2026-12-25T00:00:00.000Z', value: 1 },
+      { at: '2026-12-26T00:00:00.000Z', value: 1.5 }
+    ]
+    const dom = mount(createElement(RoosterPriceLine, {
+      points: closePoints, upper: 1.4, lower: 1.3, instrument: 'btc', ariaLabel: 'BTC',
+      upperLabel: '1.40', lowerLabel: '1.30'
+    }))
+    const upper = dom.querySelector('.chart-tag--upper')
+    const lower = dom.querySelector('.chart-tag--lower')
+    expect(dom.querySelector('.chart-plot svg.chart')).not.toBeNull()
+    expect(upper?.textContent).toBe('1.40')
+    expect(lower?.textContent).toBe('1.30')
+    expect(lower?.classList.contains('chart-tag--left')).toBe(true)
+    expect(upper?.classList.contains('chart-tag--left')).toBe(false)
+    expect((upper as HTMLElement | null)?.style.top).toMatch(/^\d+(\.\d+)?%$/u)
   })
 })

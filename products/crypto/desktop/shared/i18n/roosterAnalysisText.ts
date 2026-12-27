@@ -14,6 +14,14 @@ export const roosterAnalysisText = {
       sourceOwner: { 'market-watch': '行情', 'macro-research': '利率', derivatives: '衍生品', 'funds-ledger': '资金面', sentiment: '情绪', 'event-watch': '日程', 'market-open': '盘口' },
       sourceGroup: { rates: '利率', usd: '美元', gold: '黄金', ndx: '纳指', derivatives: '衍生品', funds: '资金面', sentiment: '情绪', calendar: '日程', 'cross-asset': '跨资产', other: '其他读数' }
     },
+    formats: {
+      usdLarge: '${value}B', usdTrillion: '${value}T', usdMid: '${value}M', usdThousand: '${value}K', usdPlain: '${value}',
+      netInflow: '净流入 {value}', netOutflow: '净流出 {value}', netFlat: '净流持平',
+      change24h: '24 小时 {value}', withBand: '{value}（{band}）',
+      bp: '{value}bp', percent: '{value}%', fundingRate: '{value}%', fundingTiny: '<0.0001%', fundingTinyNegative: '> −0.0001%',
+      volPoints: '{value} 波动点', points: '{value} 点',
+      signPlus: '+{value}', signMinus: '−{value}', tagSeparator: ' · '
+    },
     reason: {
       notWired: '这一版没接这个数据', readFailed: '这一次没读到', noSeries: '这版快照没有这条序列',
       empty: '确实没有', closed: '休市', disabled: '未启用', unknown: '没读到（原因没记录）'
@@ -143,6 +151,7 @@ export const roosterAnalysisText = {
       missing: '{asset} 7 日高 / 7 日低：缺',
       aria: '{asset} {range} 价格与关键位',
       note: '图上的价位只取快照里已经发生的，不画未来，也不写目标价。',
+      levelsNote: '红虚线是上方价位（24 小时最高），绿虚线是下方价位（24 小时最低）；7 天卡看 7 日高低。',
       note7: '7 天是已经发生的历史价，不是未来走势。',
       noSeries: '这一段的真实序列缺', source: '出处：{source}'
     },
@@ -154,7 +163,8 @@ export const roosterAnalysisText = {
         real: '实际利率', ust10: '10 年期美债', spread: '期限利差', dxy: '美元指数', gold: '黄金', ndx: '纳指',
         etf: 'BTC 现货 ETF 日净流', stable: '稳定币总供给', fund: '资金费率', oi: '未平仓', liq: '24 小时爆仓',
         fg: '恐惧贪婪', skew: '25Δ 偏斜', vol: 'DVOL', calendar: '日程'
-      }
+      },
+      tags: { synthetic: '合成', syntheticTitle: '合成指数，不是官方 ICE DXY', proxy: '代理', proxyTitle: 'QQQUSDT 代理，不是纳指点位', estimated: '估算' }
     },
     mainline: {
       title: '今天的主线', sub: '从宏观到 BTC / ETH 是怎么传过来的 · 完整链带出处',
@@ -180,7 +190,7 @@ export const roosterAnalysisText = {
       groupRule: '每组样本不足 20 条，只显示条数。', unavailable: '复盘统计没读到'
     },
     meeting: {
-      title: '工作记录', subTitle: '晨会五步', sub: '07:40 起，08:00 发布', head: 'zsh · live', empty: '这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。',
+      title: '工作记录', tip: '晨会五步（隔夜盘面、今日日程、各腿证据、定调、发布留档）常规节奏是 07:40 起、08:00 发布；本版还没有可核的真实五步记录。', head: 'zsh · live', empty: '这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。',
       step1: '隔夜盘面', step2: '今日日程', step3: '各腿证据', step4: '定调', step5: '发布留档', done: '完成'
     },
     more: {
@@ -194,7 +204,7 @@ export const roosterAnalysisText = {
         unavailable: '这一版的冻结读数没读到', noReason: '没读到（原因没记录）',
         units: {
           percent: '{value}%', score: '{value} 分', index: '{value}', indexPoint: '{value}', usd: '{value} 美元',
-          pp: '{value} 个百分点', bp: '{value} 个基点', points: '{value} 点', volPoints: '{value} 波动点',
+          pp: '{value} 个百分点', bp: '{value}bp', points: '{value} 点', volPoints: '{value} 波动点',
           btc: '{value} BTC', count: '{value} 个'
         },
         readingNames: {
@@ -292,6 +302,14 @@ export const roosterAnalysisText = {
       close: 'Close', missingData: 'Missing data', notAvailable: 'Could not read', retry: 'Reload', loading: 'Loading…', none: 'None', dash: '—', separator: '; ', colon: ': ', listSeparator: ', ', frozenSource: 'frozen readings in this version', sourceAt: '{owner} · as of {time}', sourceNoTime: '{owner}', sourceMissing: 'source not read',
       sourceOwner: { 'market-watch': 'Market data', 'macro-research': 'Rates', derivatives: 'Derivatives', 'funds-ledger': 'Flows', sentiment: 'Sentiment', 'event-watch': 'Calendar', 'market-open': 'Session' },
       sourceGroup: { rates: 'Rates', usd: 'US dollar', gold: 'Gold', ndx: 'Nasdaq', derivatives: 'Derivatives', funds: 'Flows', sentiment: 'Sentiment', calendar: 'Calendar', 'cross-asset': 'Cross-asset', other: 'Other readings' }
+    },
+    formats: {
+      usdLarge: '${value}B', usdTrillion: '${value}T', usdMid: '${value}M', usdThousand: '${value}K', usdPlain: '${value}',
+      netInflow: 'Net inflow {value}', netOutflow: 'Net outflow {value}', netFlat: 'Net flow flat',
+      change24h: '24h {value}', withBand: '{value} ({band})',
+      bp: '{value}bp', percent: '{value}%', fundingRate: '{value}%', fundingTiny: '<0.0001%', fundingTinyNegative: '> −0.0001%',
+      volPoints: '{value} vol points', points: '{value} pts',
+      signPlus: '+{value}', signMinus: '−{value}', tagSeparator: ' · '
     },
     reason: {
       notWired: 'not connected in this version', readFailed: 'could not be read this time', noSeries: 'this version’s snapshot has no such series',
@@ -422,6 +440,7 @@ export const roosterAnalysisText = {
       missing: '{asset} 7-day high / low: missing',
       aria: '{asset} {range} price and levels',
       note: 'Levels only use prices already in the snapshot; nothing ahead is drawn and no target is given.',
+      levelsNote: 'The red dashed line is the upper level (24h high); the green dashed line is the lower level (24h low). The 7-day card uses the 7-day high and low.',
       note7: 'The 7-day view is past price, not a future path.',
       noSeries: 'No real series for this range', source: 'Source: {source}'
     },
@@ -433,7 +452,8 @@ export const roosterAnalysisText = {
         real: 'Real yield', ust10: '10-year Treasury', spread: 'Term spread', dxy: 'Dollar index', gold: 'Gold', ndx: 'Nasdaq',
         etf: 'BTC spot ETF daily net flow', stable: 'Stablecoin supply', fund: 'Funding', oi: 'Open interest', liq: '24h liquidations',
         fg: 'Fear & greed', skew: '25Δ skew', vol: 'DVOL', calendar: 'Calendar'
-      }
+      },
+      tags: { synthetic: 'Synthetic', syntheticTitle: 'Synthetic index, not official ICE DXY', proxy: 'Proxy', proxyTitle: 'QQQUSDT proxy, not the Nasdaq index level', estimated: 'Estimated' }
     },
     mainline: {
       title: 'Today’s main line', sub: 'How it transmits from macro to BTC / ETH · full chain with sources',
@@ -459,7 +479,7 @@ export const roosterAnalysisText = {
       groupRule: 'Each group is below 20 samples, so only counts are shown.', unavailable: 'Review statistics could not be read'
     },
     meeting: {
-      title: 'Work log', subTitle: 'Morning meeting · five steps', sub: 'From 07:40, published at 08:00', head: 'zsh · live', empty: 'No verifiable five-step record for this version; real run times will be listed here once the timeline is connected.',
+      title: 'Work log', tip: 'The morning five steps (overnight markets, today’s calendar, evidence by leg, the call, archive on publish) normally run from 07:40 to 08:00; this version has no verifiable five-step record yet.', head: 'zsh · live', empty: 'No verifiable five-step record for this version; real run times will be listed here once the timeline is connected.',
       step1: 'Overnight tape', step2: 'Today’s calendar', step3: 'Evidence by leg', step4: 'The call', step5: 'Publish & record', done: 'DONE'
     },
     more: {
@@ -473,7 +493,7 @@ export const roosterAnalysisText = {
         unavailable: 'The frozen readings for this version could not be read', noReason: 'not read (no reason recorded)',
         units: {
           percent: '{value}%', score: '{value} pts', index: '{value}', indexPoint: '{value}', usd: '${value}',
-          pp: '{value} pp', bp: '{value} bp', points: '{value} pts', volPoints: '{value} vol points',
+          pp: '{value} pp', bp: '{value}bp', points: '{value} pts', volPoints: '{value} vol points',
           btc: '{value} BTC', count: '{value}'
         },
         readingNames: {

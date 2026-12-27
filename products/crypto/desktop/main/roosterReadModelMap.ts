@@ -43,6 +43,26 @@ import {
   textOf,
   type EvidenceCardKey
 } from './roosterReadModelLabels'
+import {
+  differenceLastTwo,
+  fearGreedBandLabelOf,
+  flagTagOf,
+  flagTagTitleOf,
+  formatBp,
+  formatChange24h,
+  formatFearGreed,
+  formatFundingRate,
+  formatIndexValue,
+  formatPercent,
+  formatUsdCompact,
+  formatUsdFlow,
+  formatUsdSigned,
+  formatVolPoints,
+  latestReadingNumber,
+  latestReadingString,
+  percentChange24h,
+  type ReadingItemLike
+} from './roosterReadModelFormat'
 
 export function mapReadings(
   readings: ReadingsBlockShape | null,
@@ -130,7 +150,8 @@ export function mapCharts(
   charts: ChartBlockShape | null,
   reasonCode: string,
   language: ConditionSentenceLanguage,
-  timeZone: string
+  timeZone: string,
+  readingItems: readonly ReadingItemLike[] = []
 ): { charts: RoosterChartsView; tape: RoosterTapeView } {
   if (charts === null) {
     return {
@@ -183,6 +204,71 @@ export function mapCharts(
       ranges: { '24h': mapRange(series24), '7d': mapRange(series7) }
     }
   })
+  const rawNumber = (metric: string, subject?: string): number | null => latestReadingNumber(readingItems, metric, subject)
+  const rawString = (metric: string, subject?: string): string | null => latestReadingString(readingItems, metric, subject)
+  const semanticValueOf = (key: string, state: RoosterDomainChartView['series'][number]['state'], points: readonly { at: string; value: number }[]): string | null => {
+    const active = state === 'available' ? points : []
+    const last = active[active.length - 1]
+    switch (true) {
+      case key === 'ust10-30d': {
+        const value = rawNumber('us-10y-yield') ?? last?.value ?? null
+        return value === null ? null : formatPercent(value, language, { digits: 2 })
+      }
+      case key === 'dxy-7d': {
+        const value = rawNumber('dollar-index-level') ?? last?.value ?? null
+        return value === null ? null : formatIndexValue(value, language, 2)
+      }
+      case key === 'gold-7d': {
+        const value = rawNumber('gold-price-usd-oz') ?? last?.value ?? null
+        return value === null ? null : formatIndexValue(value, language, 2)
+      }
+      case key === 'ndx-7d':
+        return last === undefined ? null : formatIndexValue(last.value, language, 2)
+      case key.startsWith('funding-'): {
+        const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
+        const value = last?.value ?? rawNumber('funding-rate-percent', subject)
+        return value === null || value === undefined ? null : formatFundingRate(value, language)
+      }
+      case key.startsWith('oi-'): {
+        const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
+        const value = rawNumber('open-interest-change-24h-pct', subject) ?? percentChange24h(active)
+        return value === null ? null : formatChange24h(formatPercent(value, language, { digits: 2, signed: true, fixed: true }), language)
+      }
+      case key.startsWith('liquidation-'): {
+        if (active.length > 0) return formatUsdCompact(active.reduce((sum, point) => sum + point.value, 0), language)
+        const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
+        const long = rawNumber('liquidation-long-usd-24h', subject)
+        const short = rawNumber('liquidation-short-usd-24h', subject)
+        if (long === null && short === null) return null
+        return formatUsdCompact((long ?? 0) + (short ?? 0), language)
+      }
+      case key.startsWith('etf-'): {
+        const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
+        const value = last?.value ?? rawNumber('etf-net-flow-usd', subject)
+        return value === null || value === undefined ? null : formatUsdFlow(value, language)
+      }
+      case key.startsWith('stablecoin-'): {
+        const value = differenceLastTwo(active) ?? rawNumber('change-1d-usd', 'stablecoins')
+        return value === null ? null : formatChange24h(formatUsdSigned(value, language), language)
+      }
+      case key.startsWith('feargreed-'): {
+        const value = last?.value ?? rawNumber('fear-greed-index', 'market')
+        if (value === null || value === undefined) return null
+        return formatFearGreed(value, fearGreedBandLabelOf(rawString('fear-greed-band', 'market'), language), language)
+      }
+      case key.startsWith('skew-'): {
+        const value = last?.value ?? rawNumber('option-skew-risk-reversal-points', 'market')
+        return value === null || value === undefined ? null : formatVolPoints(value, language)
+      }
+      case key.startsWith('dvol-'): {
+        const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
+        const value = last?.value ?? rawNumber('dvol-index', subject)
+        return value === null || value === undefined ? null : formatIndexValue(value, language, 1)
+      }
+      default:
+        return null
+    }
+  }
   const domainMap = new Map<string, RoosterDomainChartView['series'][number][]>()
   const domainReason = new Map<string, string | undefined>()
   const domainSources = new Map<string, (string | null)[]>()
@@ -191,16 +277,22 @@ export function mapCharts(
     const domain = series.key.split('-')[0] ?? series.key
     const list = domainMap.get(domain) ?? []
     const sourceList = domainSources.get(domain) ?? []
-    const last = series.points[series.points.length - 1]
+    const state = mapState(series.state)
+    const points = toPoints(series.points)
+    const tag = flagTagOf(series.flags, language)
+    const tagTitle = flagTagTitleOf(series.flags, language)
     list.push({
       key: series.key,
       label: chartSeriesLabel(series.key, domain, language),
-      state: mapState(series.state),
-      points: toPoints(series.points),
-      valueText: last === undefined ? null : formatNumber(last.value, language),
+      state,
+      points,
+      valueText: semanticValueOf(series.key, state, points),
       windowLabel: chartWindowLabel(series.key.split('-').at(-1) ?? '', language),
+      ...(series.flags === undefined ? {} : { flags: series.flags }),
+      ...(tag === null ? {} : { tag }),
+      ...(tagTitle === null ? {} : { tagTitle }),
       ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }),
-      ...(mapState(series.state) === 'available' ? {} : { reasonText: reasonTextOf(series.reasonCode, language) })
+      ...(state === 'available' ? {} : { reasonText: reasonTextOf(series.reasonCode, language) })
     })
     domainMap.set(domain, list)
     sourceList.push(chartSourceLabelOf(series, language, timeZone))
@@ -220,20 +312,74 @@ export function mapCharts(
   const tapeSources: (string | null)[] = []
   const pushTile = (key: string, series: ChartSeriesShape | undefined): void => {
     const points = series === undefined ? [] : toPoints(series.points)
+    const state = series === undefined ? 'missing' : mapState(series.state)
     const last = points[points.length - 1]
     const first = points[0]
-    const change = last === undefined || first === undefined || first.value === 0 ? null : (last.value / first.value - 1) * 100
+    const numericChange = (): number | null => {
+      if (state !== 'available') return null
+      switch (key) {
+        case 'btc':
+        case 'eth': {
+          if (last === undefined || first === undefined || first.value === 0) return null
+          return (last.value / first.value - 1) * 100
+        }
+        case 'ust10':
+          return rawNumber('us-10y-yield-change-1d')
+        case 'dxy':
+          return rawNumber('dollar-index-return-24h')
+        case 'gold':
+          return rawNumber('gold-return-24h')
+        case 'ndx':
+          return rawNumber('price-return-24h', 'QQQUSDT')
+        default:
+          return null
+      }
+    }
+    const change = numericChange()
+    const valueText = ((): string => {
+      if (state !== 'available') return '—'
+      const level = (metric: string, fallback?: number): number | null => rawNumber(metric) ?? fallback ?? null
+      switch (key) {
+        case 'ust10': {
+          const value = level('us-10y-yield', last?.value)
+          return value === null ? '—' : formatPercent(value, language, { digits: 2 })
+        }
+        case 'dxy': {
+          const value = level('dollar-index-level', last?.value)
+          return value === null ? '—' : formatIndexValue(value, language, 2)
+        }
+        case 'gold': {
+          const value = level('gold-price-usd-oz', last?.value)
+          return value === null ? '—' : formatIndexValue(value, language, 2)
+        }
+        case 'ndx':
+          return last === undefined ? '—' : formatIndexValue(last.value, language, 2)
+        default:
+          return last === undefined ? '—' : formatNumber(last.value, language, 2)
+      }
+    })()
+    const tag = flagTagOf(series?.flags, language)
+    const tagTitle = flagTagTitleOf(series?.flags, language)
     if (series !== undefined) tapeSources.push(chartSourceLabelOf(series, language, timeZone))
     tiles.push({
       key,
       label: TAPE_LABEL[key]?.[language] ?? textOf(language, 'pages.roosterAnalysis.chartLabels.other', key),
-      valueText: last === undefined ? '—' : formatNumber(last.value, language),
-      changeText: change === null ? null : `${change > 0 ? '+' : change < 0 ? '−' : ''}${formatNumber(Math.abs(change), language)}%`,
+      valueText,
+      changeText: state !== 'available'
+        ? null
+        : change === null
+          ? textOf(language, 'pages.roosterAnalysis.common.dash', '—')
+          : key === 'ust10'
+            ? formatBp(change, language, true)
+            : formatPercent(change, language, { digits: 2, signed: true, fixed: true }),
       tone: change === null ? 'neutral' : change > 0 ? 'up' : change < 0 ? 'down' : 'neutral',
-      state: series === undefined ? 'missing' : mapState(series.state),
+      state,
       points,
+      ...(series?.flags === undefined ? {} : { flags: series.flags }),
+      ...(tag === null ? {} : { tag }),
+      ...(tagTitle === null ? {} : { tagTitle }),
       ...(series?.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }),
-      ...(series === undefined || mapState(series.state) !== 'available'
+      ...(series === undefined || state !== 'available'
         ? { reasonText: reasonTextOf(series?.reasonCode ?? 'not-wired', language) }
         : {})
     })

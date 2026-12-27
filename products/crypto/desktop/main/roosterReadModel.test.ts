@@ -545,18 +545,18 @@ describe('酉鸡产品读模型', () => {
     expect(items.get('unmapped-metric:unmapped-subject')).toMatchObject({ label: '该读数', value: '3%', sourceLabel: '来源没读到' })
     expect(items.get('dollar-index-level:usd-index')?.value).toBe('103.4')
     expect(items.get('gold-price-usd-oz:gold')?.value).toBe('2,650')
-    expect(items.get('price-return-24h:USTEC')).toMatchObject({ label: '24 小时价格收益', value: '1.2%' })
-    expect(items.get('funding-rate-percent:BTC')?.value).toBe('0.007514%')
+    expect(items.get('price-return-24h:USTEC')).toMatchObject({ label: '24 小时价格收益', value: '+1.2%' })
+    expect(items.get('funding-rate-percent:BTC')?.value).toBe('0.0075%')
     expect(items.get('positioning-state:BTC')).toMatchObject({ label: '持仓与费率组合态 · BTC', value: '多头拥挤' })
-    expect(items.get('liquidation-long-usd-24h:BTC')).toMatchObject({ label: '24 小时多头爆仓额 · BTC', value: '240,000,000 美元' })
-    expect(items.get('liquidation-short-usd-24h:BTC')).toMatchObject({ label: '24 小时空头爆仓额 · BTC', value: '120,000,000 美元' })
+    expect(items.get('liquidation-long-usd-24h:BTC')).toMatchObject({ label: '24 小时多头爆仓额 · BTC', value: '$240M' })
+    expect(items.get('liquidation-short-usd-24h:BTC')).toMatchObject({ label: '24 小时空头爆仓额 · BTC', value: '$120M' })
     expect(items.get('liquidation-coverage-hours:BTC')).toMatchObject({ label: '爆仓数据覆盖小时数 · BTC', value: '23' })
     expect(items.get('net-position-long-base:BTC')).toMatchObject({ label: '最新一小时多头净头寸 · BTC', value: '1,234.5 BTC' })
     expect(items.get('net-position-short-base:BTC')).toMatchObject({ label: '最新一小时空头净头寸 · BTC', value: '456.7 BTC' })
     expect(items.get('funding-rate-spread-pp:BTC')).toMatchObject({ label: '跨所资金费率差 · BTC', value: '0.05 个百分点' })
     expect(items.get('funding-arbitrage-venues:BTC')).toMatchObject({ label: '费率差覆盖交易所数 · BTC', value: '3' })
-    expect(items.get('etf-net-flow-usd:BTC')?.value).toBe('240,000,000 美元')
-    expect(items.get('current-usd:stablecoins')?.value).toBe('300,000,000,000 美元')
+    expect(items.get('etf-net-flow-usd:BTC')?.value).toBe('净流入 $240M')
+    expect(items.get('current-usd:stablecoins')?.value).toBe('$300B')
     expect(items.get('fear-greed-index:market')?.value).toBe('42 分')
     expect(items.get('fear-greed-band:market')?.value).toBe('贪婪')
     expect(items.get('fear-greed-change-points:market')?.value).toBe('7 点')
@@ -575,9 +575,10 @@ describe('酉鸡产品读模型', () => {
       expect(enItems.get('fear-greed-band:market')?.value).toBe('Greed')
       expect(enItems.get('fear-greed-index:market')?.value).toBe('42 pts')
       expect(enItems.get('liquidation-long-usd-24h:BTC')?.label).toBe('Long liquidations, 24h · BTC')
-      expect(enItems.get('liquidation-long-usd-24h:BTC')?.value).toBe('$240,000,000')
+      expect(enItems.get('liquidation-long-usd-24h:BTC')?.value).toBe('$240M')
+      expect(enItems.get('etf-net-flow-usd:BTC')?.value).toBe('Net inflow $240M')
       expect(enItems.get('gold-price-usd-oz:gold')?.value).toBe('2,650')
-      expect(enItems.get('current-usd:stablecoins')?.value).toBe('$300,000,000,000')
+      expect(enItems.get('current-usd:stablecoins')?.value).toBe('$300B')
       expect(enItems.get('funding-rate-spread-pp:BTC')?.value).toBe('0.05 pp')
     }
   })
@@ -786,5 +787,140 @@ describe('酉鸡产品读模型', () => {
     })), { limit: 30 })
     expect(rows).toMatchObject({ state: 'available', nextCursor: 'c1' })
     if (rows.state === 'available') expect(rows.rows[0]).toMatchObject({ instrument: 'eth', direction24h: 'range' })
+  })
+
+  it('数字语义与来源标记：亿/万压缩、ETF 方向、稳定币/未平仓 24h、爆仓合计、资金费率不为 0、合成/代理、行情带日口径', async () => {
+    const base = revision()
+    const btc = base.instruments[0]!
+    const eth = { ...btc, instrument: 'eth' as const }
+    const pt = (at: string, value: number) => ({ at, value })
+    const pts = [pt('2026-12-25T00:00:00.000Z', 1), pt('2026-12-26T00:00:00.000Z', 2)]
+    const readings = {
+      asOf: at,
+      domains: [
+        { domain: 'rates', state: 'available' as const, items: [
+          { metric: 'us-10y-yield', subject: 'us-treasury', value: 4.99, unit: 'percent' },
+          { metric: 'us-10y-yield-change-1d', subject: 'us-treasury', value: 9, unit: 'bp' },
+          { metric: 'us-10y-real-yield', subject: 'us-treasury', value: 2.86, unit: 'percent' },
+          { metric: 'us-10y-2y-term-spread', subject: 'us-treasury', value: 18, unit: 'bp' }
+        ] },
+        { domain: 'usd', state: 'available' as const, items: [
+          { metric: 'dollar-index-level', subject: 'usd-index', value: 106.0088, unit: 'index-point' },
+          { metric: 'dollar-index-return-24h', subject: 'usd-index', value: -0.10619, unit: 'percent' }
+        ] },
+        { domain: 'gold', state: 'available' as const, items: [
+          { metric: 'gold-price-usd-oz', subject: 'gold', value: 3646.8, unit: 'USD/oz' },
+          { metric: 'gold-return-24h', subject: 'gold', value: 0.04938, unit: 'percent' }
+        ] },
+        { domain: 'nasdaq', state: 'available' as const, items: [
+          { metric: 'price-return-24h', subject: 'QQQUSDT', value: -0.076516, unit: 'percent' }
+        ] },
+        { domain: 'funding', state: 'available' as const, items: [
+          { metric: 'funding-rate-percent', subject: 'BTC', value: 0.0019, unit: 'percent', observedAt: '2026-12-26T16:00:00.000Z' },
+          { metric: 'open-interest-change-24h-pct', subject: 'BTC', value: 0.4, unit: 'percent' },
+          { metric: 'open-interest-notional-usd', subject: 'BTC', value: 5762385867.8204, unit: 'USD' },
+          { metric: 'funding-rate-percent', subject: 'ETH', value: 0.001894, unit: 'percent', observedAt: '2026-12-26T16:00:00.000Z' },
+          { metric: 'open-interest-change-24h-pct', subject: 'ETH', value: -1, unit: 'percent' }
+        ] },
+        { domain: 'capital', state: 'available' as const, items: [
+          { metric: 'etf-net-flow-usd', subject: 'BTC', value: 281700000, unit: 'USD' },
+          { metric: 'etf-net-flow-usd', subject: 'ETH', value: 36400000, unit: 'USD' },
+          { metric: 'change-1d-usd', subject: 'stablecoins', value: 561850309, unit: 'USD' },
+          { metric: 'current-usd', subject: 'stablecoins', value: 278813189288, unit: 'USD' }
+        ] },
+        { domain: 'sentiment', state: 'available' as const, items: [
+          { metric: 'fear-greed-index', subject: 'market', value: 14, unit: 'score' },
+          { metric: 'fear-greed-band', subject: 'market', value: 'extreme-fear' },
+          { metric: 'option-skew-risk-reversal-points', subject: 'market', value: 8.5, unit: 'points' },
+          { metric: 'dvol-index', subject: 'BTC', value: 61.19, unit: 'index' }
+        ] }
+      ],
+      facts: []
+    }
+    const charts = { asOf: at, series: [
+      { key: 'btc-24h', state: 'available' as const, points: [pt('2026-12-26T00:00:00.000Z', 49907.12), pt(at, 49345.75)] },
+      { key: 'btc-7d', state: 'available' as const, points: pts },
+      { key: 'eth-24h', state: 'available' as const, points: [pt('2026-12-26T00:00:00.000Z', 1589.23), pt(at, 1579.52)] },
+      { key: 'eth-7d', state: 'available' as const, points: pts },
+      { key: 'ust10-30d', state: 'available' as const, points: [pt('2026-11-04T00:00:00.000Z', 4.9), pt('2026-12-17T00:00:00.000Z', 4.99)] },
+      { key: 'dxy-7d', state: 'available' as const, flags: { synthetic: true }, points: [pt('2026-12-20T00:15:00.000Z', 106.42), pt('2026-12-26T23:45:00.000Z', 106.0088)] },
+      { key: 'gold-7d', state: 'available' as const, points: [pt('2026-12-20T00:05:00.000Z', 3663.53), pt('2026-12-26T23:55:00.000Z', 3646.8)] },
+      { key: 'ndx-7d', state: 'available' as const, flags: { proxy: true }, points: [pt('2026-12-20T00:00:00.000Z', 680.3), pt(at, 679.07)] },
+      { key: 'funding-btc-7d', state: 'available' as const, points: [pt('2026-12-26T08:00:00.000Z', 0.0089), pt('2026-12-26T16:00:00.000Z', 0.0019)] },
+      { key: 'funding-eth-7d', state: 'available' as const, points: [pt('2026-12-26T08:00:00.000Z', -0.00065), pt('2026-12-26T16:00:00.000Z', 0.001894)] },
+      { key: 'oi-btc-7d', state: 'available' as const, points: pts },
+      { key: 'oi-eth-7d', state: 'available' as const, points: pts },
+      { key: 'liquidation-btc-24h', state: 'available' as const, points: [pt('2026-12-26T01:00:00.000Z', 229546.23), pt('2026-12-26T21:00:00.000Z', 48308264.81)] },
+      { key: 'liquidation-eth-24h', state: 'available' as const, points: [pt('2026-12-26T01:00:00.000Z', 23499.43), pt('2026-12-26T21:00:00.000Z', 17340731.49)] },
+      { key: 'etf-btc-20d', state: 'available' as const, points: [pt('2026-12-23T00:00:00.000Z', 19800000), pt('2026-12-24T00:00:00.000Z', 281700000)] },
+      { key: 'etf-eth-20d', state: 'available' as const, points: [pt('2026-12-23T00:00:00.000Z', -13700000), pt('2026-12-24T00:00:00.000Z', 36400000)] },
+      { key: 'stablecoin-30d', state: 'available' as const, points: [pt('2026-12-24T00:00:00.000Z', 278251338979), pt('2026-12-25T00:00:00.000Z', 278813189288)] },
+      { key: 'feargreed-30d', state: 'available' as const, points: [pt('2026-12-20T00:00:00.000Z', 13), pt('2026-12-21T00:00:00.000Z', 14)] },
+      { key: 'skew-7d', state: 'available' as const, points: [pt('2026-12-25T20:00:00.000Z', 8.6), pt('2026-12-26T23:33:00.000Z', 8.5)] },
+      { key: 'dvol-btc-7d', state: 'available' as const, points: [pt('2026-12-25T20:00:00.000Z', 60.2), pt('2026-12-26T23:33:00.000Z', 61.19)] }
+    ] }
+    const port: MarketOpenReadPortShape = {
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision({ instruments: [btc, eth] }), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }
+    const view = await readRoosterRevision(depsOf(port), { recordId: 'rec-1', version: 1 })
+    if (view === null) throw new Error('expected view')
+    const chartView = view.charts
+    const tape = view.tape
+    const readingsView = view.readings
+    if (chartView.state !== 'available' || tape.state !== 'available' || readingsView.state !== 'available') throw new Error('expected available')
+    const series = (key: string) => chartView.domains.flatMap((domain) => domain.series).find((entry) => entry.key === key)
+    expect(series('etf-btc-20d')).toMatchObject({ valueText: '净流入 $281.7M' })
+    expect(series('etf-eth-20d')).toMatchObject({ valueText: '净流入 $36.4M' })
+    expect(series('stablecoin-30d')).toMatchObject({ valueText: '24 小时 +$561.85M' })
+    expect(series('oi-btc-7d')).toMatchObject({ valueText: '24 小时 +0.40%' })
+    expect(series('oi-eth-7d')).toMatchObject({ valueText: '24 小时 −1.00%' })
+    expect(series('liquidation-btc-24h')).toMatchObject({ valueText: '$48.54M' })
+    expect(series('liquidation-eth-24h')).toMatchObject({ valueText: '$17.36M' })
+    expect(series('funding-btc-7d')).toMatchObject({ valueText: '0.0019%' })
+    expect(series('funding-eth-7d')).toMatchObject({ valueText: '0.0019%' })
+    expect(series('feargreed-30d')).toMatchObject({ valueText: '14（极端恐惧）' })
+    expect(series('skew-7d')).toMatchObject({ valueText: '8.5 波动点' })
+    expect(series('dvol-btc-7d')).toMatchObject({ valueText: '61.2' })
+    expect(series('ust10-30d')).toMatchObject({ valueText: '4.99%' })
+    expect(series('gold-7d')).toMatchObject({ valueText: '3,646.8' })
+    expect(series('dxy-7d')).toMatchObject({ valueText: '106.01', tag: '合成', flags: { synthetic: true } })
+    expect(series('ndx-7d')).toMatchObject({ valueText: '679.07', tag: '代理', flags: { proxy: true } })
+    const tile = (key: string) => tape.tiles.find((entry) => entry.key === key)
+    expect(tile('ust10')).toMatchObject({ valueText: '4.99%', changeText: '+9bp', tone: 'up' })
+    expect(tile('dxy')).toMatchObject({ valueText: '106.01', changeText: '−0.11%', tone: 'down', tag: '合成' })
+    expect(tile('gold')).toMatchObject({ valueText: '3,646.8', changeText: '+0.05%', tone: 'up' })
+    expect(tile('ndx')).toMatchObject({ valueText: '679.07', changeText: '−0.08%', tone: 'down', tag: '代理' })
+    expect(tile('sol')).toMatchObject({ state: 'missing', valueText: '—' })
+    expect(tile('total')).toMatchObject({ state: 'missing', valueText: '—' })
+    expect(tile('dom')).toMatchObject({ state: 'missing', valueText: '—' })
+    const items = new Map(readingsView.cards.flatMap((card) => card.items.map((item) => [item.key, item] as const)))
+    expect(items.get('us-10y-real-yield:us-treasury')?.value).toBe('2.86%')
+    expect(items.get('us-10y-2y-term-spread:us-treasury')?.value).toBe('18bp')
+    expect(items.get('etf-net-flow-usd:BTC')?.value).toBe('净流入 $281.7M')
+    expect(items.get('current-usd:stablecoins')?.value).toBe('$278.81B')
+    expect(items.get('open-interest-notional-usd:BTC')?.value).toBe('$5.76B')
+    expect(items.get('funding-rate-percent:BTC')?.value).toBe('0.0019%')
+    const en = await readRoosterRevision({ ...depsOf(port), getLanguage: async () => 'en-US' }, { recordId: 'rec-1', version: 1 })
+    if (en === null) throw new Error('expected en view')
+    const enCharts = en.charts
+    const enTape = en.tape
+    const enReadings = en.readings
+    if (enCharts.state !== 'available' || enTape.state !== 'available' || enReadings.state !== 'available') throw new Error('expected en available')
+    const enSeries = (key: string) => enCharts.domains.flatMap((domain) => domain.series).find((entry) => entry.key === key)
+    expect(enSeries('etf-btc-20d')).toMatchObject({ valueText: 'Net inflow $281.7M' })
+    expect(enSeries('stablecoin-30d')).toMatchObject({ valueText: '24h +$561.85M' })
+    expect(enSeries('dxy-7d')).toMatchObject({ tag: 'Synthetic' })
+    expect(enSeries('ndx-7d')).toMatchObject({ tag: 'Proxy' })
+    expect(enSeries('liquidation-btc-24h')).toMatchObject({ valueText: '$48.54M' })
+    expect(enSeries('feargreed-30d')).toMatchObject({ valueText: '14 (Extreme fear)' })
+    expect(enSeries('skew-7d')).toMatchObject({ valueText: '8.5 vol points' })
+    const enItems = new Map(enReadings.cards.flatMap((card) => card.items.map((item) => [item.key, item] as const)))
+    expect(enItems.get('current-usd:stablecoins')?.value).toBe('$278.81B')
+    expect(enItems.get('open-interest-notional-usd:BTC')?.value).toBe('$5.76B')
   })
 })

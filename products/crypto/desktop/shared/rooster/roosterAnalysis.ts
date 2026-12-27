@@ -131,6 +131,7 @@ export type RoosterReadingsView =
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
 
 export type RoosterChartPoint = Readonly<{ at: string; value: number }>
+export type RoosterSeriesFlagsView = Readonly<{ synthetic?: boolean; proxy?: boolean; estimated?: boolean }>
 
 export type RoosterTapeTileView = Readonly<{
   key: string
@@ -140,6 +141,9 @@ export type RoosterTapeTileView = Readonly<{
   tone: 'up' | 'down' | 'neutral'
   state: RoosterDataState
   points: readonly RoosterChartPoint[]
+  flags?: RoosterSeriesFlagsView
+  tag?: string | null
+  tagTitle?: string | null
   reasonCode?: string
   reasonText?: string
 }>
@@ -185,6 +189,9 @@ export type RoosterDomainSeriesView = Readonly<{
   points: readonly RoosterChartPoint[]
   valueText: string | null
   windowLabel: string | null
+  flags?: RoosterSeriesFlagsView
+  tag?: string | null
+  tagTitle?: string | null
   reasonCode?: string
   reasonText?: string
 }>

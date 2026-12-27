@@ -147,6 +147,7 @@ export async function readRoosterRevision(
   const previous = previousOutcome.state === 'available' ? previousOutcome.revision : null
   const now = deps.now()
   const readingFacts = readingsOutcome.state === 'available' ? (readingsOutcome.readings.facts ?? []) : []
+  const readingItems = readingsOutcome.state === 'available' ? readingsOutcome.readings.domains.flatMap((domain) => domain.items) : []
   const sourceByRef = new Map(readingFacts.map((fact) => [fact.factRef, readingSourceLabelOf(fact, language, deps.timeZone)]))
   const factGroupByRef = new Map(readingFacts.map((fact) => [fact.factRef, fact.group]))
   const calls = mapCalls(revision, previous, previousOutcome.state === 'unreadable', revisionOutcome.invalidations, revisionOutcome.invalidationChecks, language, now, sourceByRef)
@@ -161,7 +162,8 @@ export async function readRoosterRevision(
     chartsOutcome.state === 'available' ? chartsOutcome.charts : null,
     chartsOutcome.state === 'unreadable' ? chartsOutcome.reasonCode : 'missing-block',
     language,
-    deps.timeZone
+    deps.timeZone,
+    readingItems
   )
   const intradayOptions = intradayOutcome.state === 'available'
     ? {
