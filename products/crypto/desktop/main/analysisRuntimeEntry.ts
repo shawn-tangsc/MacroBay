@@ -22,6 +22,10 @@ import { marketAnalysisInitialRequestIdentity } from '../../catalogs/analysisRun
 import { marketAnalysisSignalWiring } from '../../catalogs/analysisSignalPolicy'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './analysisRunIpc'
 import { registerRoosterAnalysisIpc } from './roosterIpc'
+import { installDataSourcePortBindings } from './dataSourcePortBindings'
+
+// §0（2026-12-27）：生产主进程在能力 configure 之前装好采集解析器与 metric 窗口 sink 分发。
+installDataSourcePortBindings()
 
 /**
  * 平台 AR 运行时装配入口（产品 catalog 侧）：平台 `capabilityAssembly` 在能力全部 configure 后

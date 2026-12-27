@@ -62,6 +62,15 @@ export {
   type MetricSourceParser,
   type MetricSourceParserPayloadMeta
 } from './adapters/metricSourceParserRegistry'
+export {
+  registerMetricWindowSink,
+  unregisterMetricWindowSink,
+  metricWindowSinkKeys,
+  dispatchMetricWindowSink,
+  resetMetricWindowSinksForTests,
+  type MetricWindowSink,
+  type MetricWindowSinkInput
+} from './application/metricWindowSinkRegistry'
 export { restApiPollerAdapter } from './adapters/restApiPoller'
 export { rssPollerAdapter } from './adapters/rssPoller'
 export { statuspagePollerAdapter } from './adapters/statuspagePoller'

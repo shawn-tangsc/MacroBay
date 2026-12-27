@@ -52,6 +52,7 @@ import {
   preserveNormalizeStreak
 } from './sourceStaleness'
 import { normalizeRawRecordsBatch } from './intelligencePipelineNormalize'
+import { dispatchMetricWindowSink } from './metricWindowSinkRegistry'
 import type { IntelligencePipelineHealth } from './pipelineHealth'
 
 export type { IntelligencePipelineHealth } from './pipelineHealth'
@@ -416,7 +417,7 @@ export function createIntelligencePipeline(deps: IntelligencePipelineDeps): Inte
           rawRecordStore,
           profileStore,
           runtimeStateStore,
-          ...(deps.onMetricWindow ? { onMetricWindow: deps.onMetricWindow } : {}),
+          onMetricWindow: deps.onMetricWindow ?? dispatchMetricWindowSink,
           persistState,
           publishNewItems: (newItemIds) => publishEventsAfterPersist({ newItemIds })
         },
