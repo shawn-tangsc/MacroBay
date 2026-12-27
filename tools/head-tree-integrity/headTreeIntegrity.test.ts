@@ -100,7 +100,8 @@ function ignoredPaths(paths: readonly string[]): Set<string> {
 }
 
 describe('HEAD 树完整性', () => {
-  it('HEAD 里被引用的文件也都在 HEAD 里', () => {
+  // 整树 git grep + 逐条解析，并发高负载下 5s 会超时（2026-12-27 13:50 一次干净克隆运行被负载打到 >5s 红）；断言不变，只放宽时限。
+  it('HEAD 里被引用的文件也都在 HEAD 里', { timeout: 30_000 }, () => {
     const paths = JSON.parse(readFileSync(resolve(ROOT, 'tsconfig.json'), 'utf8')) as {
       compilerOptions: { paths: Record<string, string[]> }
     }
