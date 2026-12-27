@@ -1,0 +1,46 @@
+/**
+ * 图表序列色板（唯一 owner）：`--mi-dashboard-chart-*`。
+ *
+ * 定义在 `:root` / `:root[data-theme='light']`，**不挂在 `.mi-crypto-dashboard` 下**：任何路由只要
+ * 加载这份样式表就能在页面任意作用域取色（看板、辰龙工作台、酉鸡完整分析），不依赖祖先带某个页壳
+ * class。其他文件只命名这些 token（`var(--mi-dashboard-chart-*)`），不就地写颜色、不另起一套序列色。
+ *
+ * 同起点收益率那张图的五条线必须两两分得清（`crossAssetChartPalette.test.ts` 按色相/明度/饱和度
+ * 断言）：BTC 是饱和琥珀、黄金因此淡得多（明度差 20pp），否则 1.6px 线宽上它们就是同一条线
+ * （读者 2026-10-16 指出的正是这一对）；美元是石板蓝、黄金是淡金，两条宏观参照都不落在三条加密线
+ * 已占的绿/琥珀/紫上。
+ *
+ * 酉鸡完整分析（2026-12-27 用户设计稿）的价格/跨资产序列色照设计值收进这里（不改色值）：
+ * - cyan：价格线、走平线（设计 `--cyan`）
+ * - bull：下沿、上涨线、涨柱、上涨 spark（设计 `--bull`）
+ * - bear：上沿、下跌线、跌柱、下跌 spark（设计 `--bear`）
+ */
+:root {
+  --mi-dashboard-chart-qqq: #55d69b;
+  --mi-dashboard-chart-btc: #e5ae43;
+  --mi-dashboard-chart-eth: #b994ff;
+  --mi-dashboard-chart-dxy: #7f9ec9;
+  --mi-dashboard-chart-gold: #f2e3a0;
+  --mi-dashboard-chart-cyan: #3dfff0;
+  --mi-dashboard-chart-bull: #5dff9a;
+  --mi-dashboard-chart-bear: #ff6b7a;
+}
+
+/*
+ * 浅色主题重映射：同一套深色值在白底上只有 1.29–2.75:1（非文字要 3:1），cream 那条几乎看不见——
+ * 这是对比度缺陷，不是设计取舍。改的是这份 owner，所以**所有用这套色板的图一起修**
+ * （同起点收益率、资金流、国债曲线、酉鸡完整分析），不是给某一张开小灶。
+ * 3M 与 30Y 在浅色下靠明度分开：3M 亮一档（4.90:1）、30Y 压暗（8.93:1）。
+ * 酉鸡三值为设计稿浅色板原值（cyan 约 3.53:1、bull 约 3.92:1、bear 约 4.76:1）：作图表线（非文字
+ * ≥3:1）通过；若拿 cyan/bull 当正文小字则低于 4.5:1，属设计浅色板口径，已报界面设计/架构。
+ */
+:root[data-theme='light'] {
+  --mi-dashboard-chart-gold: #8a6d1f;
+  --mi-dashboard-chart-dxy: #3f6491;
+  --mi-dashboard-chart-qqq: #17835a;
+  --mi-dashboard-chart-eth: #6b45c4;
+  --mi-dashboard-chart-btc: #6f3d10;
+  --mi-dashboard-chart-cyan: #0b8f86;
+  --mi-dashboard-chart-bull: #178a45;
+  --mi-dashboard-chart-bear: #c4334a;
+}
