@@ -1145,7 +1145,7 @@ export const capabilityRegistry = [
         },
         {
           "id": "we-media.candidate-pool-trim",
-          "title": { "zh-CN": "候选池 30 条整理", "en-US": "Candidate pool trim" },
+          "title": { "zh-CN": "候选池 10 条整理", "en-US": "Candidate pool trim" },
           "audience": "internal",
           "trigger": { "kind": "interval", "intervalMs": 30000, "anchor": "lastComplete" },
           "handler": { "module": "./candidates/candidatePoolTrimJob.ts", "export": "handleCandidatePoolTrimJob" },

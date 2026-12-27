@@ -291,7 +291,7 @@ export const capabilityJobs = [
   {
     "id": "we-media.candidate-pool-trim",
     "title": {
-      "zh-CN": "候选池 30 条整理",
+      "zh-CN": "候选池 10 条整理",
       "en-US": "Candidate pool trim"
     },
     "audience": "internal",
