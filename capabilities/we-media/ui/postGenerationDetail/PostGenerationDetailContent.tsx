@@ -86,7 +86,7 @@ export type PostGenerationPayload = Readonly<{
  * 这里不再自己列一遍中文项名——i18n 键名已改成 ASCII（读屏/aria 键要能用），两处各写一份就会漂。
  */
 
-/** 审稿行：新单 9 棒只有一行终审；旧记录保留旧三行读取兼容。 */
+/** 审稿行：新单 8 棒只有一行终审；旧记录保留旧三行读取兼容。 */
 const REVIEW_ROWS_FINAL = Object.freeze([
   { key: 'final', labelKey: POST_RUN_TEXT.reviewStage.final }
 ] as const)

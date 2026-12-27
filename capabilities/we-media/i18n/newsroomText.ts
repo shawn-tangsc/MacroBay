@@ -9,7 +9,7 @@ export const newsroomText = {
     brand: {
       title: '巳蛇 · 新闻编辑部',
       badge: 'NEWSROOM',
-      sub: '观潮 / MacroBay · 一单 9 棒发帖线'
+      sub: '观潮 / MacroBay · 一单 8 棒发帖线'
     },
     loading: '加载中…',
     dash: '—',
@@ -60,7 +60,7 @@ export const newsroomText = {
       },
       step: {
         initial: '初判', material: '素材单', topic: '三候选', viewpoint: '选观点', kickoff: '开工卡',
-        outline: '逻辑大纲', draft: '正文', title: '标题', finalReview: '终审'
+        outline: '逻辑大纲', draft: '正文', finalReview: '终审'
       },
       result: {
         gateAccept: '{title} 可写 {score} 分', gateReject: '{title} 不写', gateFailed: '{title} 判定未成',
@@ -127,7 +127,7 @@ export const newsroomText = {
       liveBusy: '{n} 个工位在忙',
       liveIdle: '待命中',
       liveUnavailable: '状态读不到',
-      chainSuffix: ' · 本单 9 棒',
+      chainSuffix: ' · 本单 8 棒',
       statusBusy: '忙',
       statusIdle: '待命',
       post: { bai: '选题', cang: '素材', qing: '快讯', mo: '观点评论', jin: '盘口', yin: '深评' }
@@ -140,7 +140,6 @@ export const newsroomText = {
       kickoff: { name: '开工卡', action: '填开工卡 14 项' },
       outline: { name: '逻辑大纲', action: '单独交逻辑大纲' },
       body: { name: '正文', action: '按母本写正文' },
-      title: { name: '标题', action: '定标题' },
       finalReview: { name: '终审', action: '审正文与标题：只审对错' }
     },
     pool: {
@@ -314,7 +313,7 @@ export const newsroomText = {
     brand: {
       title: 'Snake · Newsroom',
       badge: 'NEWSROOM',
-      sub: 'MacroBay · 9-step post pipeline'
+      sub: 'MacroBay · 8-step post pipeline'
     },
     loading: 'Loading…',
     dash: '—',
@@ -369,7 +368,7 @@ export const newsroomText = {
       step: {
         initial: 'Initial judgement', material: 'Material sheet', topic: 'Three candidates',
         viewpoint: 'Pick angle', kickoff: 'Kickoff card', outline: 'Outline',
-        draft: 'Draft', title: 'Title', finalReview: 'Final review'
+        draft: 'Draft', finalReview: 'Final review'
       },
       result: {
         gateAccept: '{title} writable {score} pts', gateReject: '{title} not writing', gateFailed: '{title} judgement failed',
@@ -436,7 +435,7 @@ export const newsroomText = {
       liveBusy: '{n} stations active',
       liveIdle: 'Standing by',
       liveUnavailable: 'Status unavailable',
-      chainSuffix: ' · this order · 9 steps',
+      chainSuffix: ' · this order · 8 steps',
       statusBusy: 'Busy',
       statusIdle: 'Standing by',
       post: { bai: 'Topics', cang: 'Material', qing: 'Flash', mo: 'Commentary', jin: 'Order book', yin: 'Deep review' }
@@ -449,7 +448,6 @@ export const newsroomText = {
       kickoff: { name: 'Kickoff card', action: 'Fill the 14 kickoff-card fields' },
       outline: { name: 'Logic outline', action: 'Hand in the logic outline separately' },
       body: { name: 'Body', action: 'Write the body from the master draft' },
-      title: { name: 'Title', action: 'Set the title' },
       finalReview: { name: 'Final review', action: 'Review body and title: correctness only' }
     },
     pool: {

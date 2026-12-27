@@ -131,16 +131,20 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(crewKeys).not.toContain('chain')
   })
 
-  it('派生规则：群名只隐藏申猴自己的群（按前缀）、短 id 规则固定、9 棒固定', () => {
-    expect(NEWSROOM_STEPS).toHaveLength(9)
+  it('派生规则：群名只隐藏申猴自己的群（按前缀）、短 id 规则固定、8 棒固定', () => {
+    expect(NEWSROOM_STEPS).toHaveLength(8)
     expect(NEWSROOM_STEPS.map((step) => step.key)).toEqual([
-      'initial', 'material', 'candidates', 'pickView', 'kickoff', 'outline', 'body', 'title', 'finalReview'
+      'initial', 'material', 'candidates', 'pickView', 'kickoff', 'outline', 'body', 'finalReview'
     ])
     expect(NEWSROOM_STEPS.map((step) => step.key)).not.toContain('reviewCard')
     expect(NEWSROOM_STEPS.map((step) => step.key)).not.toContain('reviewBody')
     expect(NEWSROOM_STEPS.map((step) => step.key)).not.toContain('reviewTitle')
     expect(JSON.stringify(newsroomText['zh-CN'])).not.toContain('11 棒')
     expect(JSON.stringify(newsroomText['en-US'])).not.toContain('11 steps')
+    expect(JSON.stringify(newsroomText['zh-CN'])).toContain('8 棒')
+    expect(JSON.stringify(newsroomText['en-US'])).toContain('8 steps')
+    expect(JSON.stringify(newsroomText['zh-CN'])).not.toContain('9 棒')
+    expect(JSON.stringify(newsroomText['en-US'])).not.toContain('9 steps')
     expect(showGroupName('发稿·申猴重点舆情 13:57')).toBe(false)
     expect(showGroupName('发稿·13:44')).toBe(true)
     expect(showGroupName(null)).toBe(false)

@@ -194,14 +194,14 @@ describe('新闻编辑部读口', () => {
       item({
         seq: 4, workKey: 'postgen:running-review-card', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '终审中',
         payload: {
-          kind: 'post-generation', currentStep: { index: 8, name: '终审' },
+          kind: 'post-generation', currentStep: { index: 7, name: '终审' },
           steps: [{ index: 5, actor: '墨鳞 · 观点评论' }, { index: 6, actor: '墨鳞 · 观点评论' }]
         }
       }),
       item({
         seq: 3, workKey: 'postgen:running-body', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '写正文',
         payload: {
-          kind: 'post-generation', currentStep: { index: 7, name: '标题' },
+          kind: 'post-generation', currentStep: { index: 6, name: '正文' },
           steps: [{ index: 6, actor: '巳蛇 · 新闻编辑部' }]
         }
       }),
@@ -222,8 +222,8 @@ describe('新闻编辑部读口', () => {
       item({
         seq: 2, workKey: 'postgen:done', status: 'succeeded', actorKey: 'zodiac-snake', titleKey: 'k', summary: '已完成',
         payload: {
-          kind: 'post-generation', currentStep: { index: 8, name: '终审' },
-          steps: [{ index: 7, actor: '墨鳞 · 观点评论' }]
+          kind: 'post-generation', currentStep: { index: 7, name: '终审' },
+          steps: [{ index: 6, actor: '墨鳞 · 观点评论' }]
         }
       }),
       item({
