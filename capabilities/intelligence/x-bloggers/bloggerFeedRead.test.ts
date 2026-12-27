@@ -357,4 +357,32 @@ describe('bloggerFeedRead', () => {
     })
     await expect(errored({})).resolves.toMatchObject({ state: 'unavailable', reason: 'x-blogger-whitelist-unreadable' })
   })
+
+  it('attaches whitelist label by handle ignoring case; accounts without label omit it while description stays', async () => {
+    const posts = [
+      post({ id: '1', handle: 'cz_binance', displayName: 'CZ' }),
+      post({ id: '2', handle: 'sama', displayName: 'Sam Altman' }),
+      post({ id: '3', handle: 'no_label', displayName: 'No Label' })
+    ]
+    const read = readerWith({
+      posts,
+      readWhitelist: () => ({
+        state: 'ok',
+        updatedAt: NOW,
+        accounts: [
+          { restId: '902926941413453824', handle: 'CZ_Binance', label: 'CZ', description: '币安创始人', tier: 'kol' },
+          { restId: '1605', handle: 'sama', label: 'Sam Altman', tier: 'kol' },
+          { restId: '1', handle: 'no_label', description: '只有备注没有名字', tier: 'kol' }
+        ]
+      })
+    })
+    const view = await read({})
+    if (view.state !== 'available') throw new Error('expected available')
+    expect(view.items.find((item) => item.id === '1')).toMatchObject({ label: 'CZ', description: '币安创始人' })
+    expect(view.items.find((item) => item.id === '2')).toMatchObject({ label: 'Sam Altman' })
+    expect(view.items.find((item) => item.id === '2')).not.toHaveProperty('description')
+    const noLabel = view.items.find((item) => item.id === '3')
+    expect(noLabel).not.toHaveProperty('label')
+    expect(noLabel?.description).toBe('只有备注没有名字')
+  })
 })
