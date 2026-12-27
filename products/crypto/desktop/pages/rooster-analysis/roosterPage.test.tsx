@@ -631,7 +631,14 @@ describe('酉鸡 · 完整分析页', () => {
     expect(ratesCard?.querySelector('.miss')).toBeNull()
     const trio = dom.querySelector('.rooster-analysis .dom-trio')
     expect(trio?.querySelectorAll('.dom-title')).toHaveLength(0)
-    expect([...trio?.querySelectorAll('.dom-h b') ?? []].map((node) => node.textContent)).toEqual(['美元指数', '黄金', '纳指'])
+    const trioCards = [...trio?.querySelectorAll('.dom-card') ?? []]
+    expect(trioCards).toHaveLength(3)
+    expect(trioCards.map((card) => card.querySelector('.dom-h b')?.textContent)).toEqual(['美元指数', '黄金', '纳指'])
+    for (const card of trioCards) {
+      expect(card.querySelector('.dom-v')?.textContent).toBeTruthy()
+      expect(card.querySelector('.dom-svg')).not.toBeNull()
+      expect(card.querySelector('.src')?.textContent).toContain('出处')
+    }
     expect(trio?.querySelector('.dom-h b')?.getAttribute('title')).toBe('美元指数')
     expect([...trio?.querySelectorAll('.dom-tag') ?? []].map((node) => node.textContent)).toEqual(['合成', '代理'])
     expect(trio?.querySelector('.dom-tag')?.getAttribute('title')).toBe('合成指数，不是官方 ICE DXY')
