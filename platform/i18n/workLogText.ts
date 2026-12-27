@@ -256,7 +256,10 @@ export const workLogText = {
         unrecordedWhy: { field: '库里没有这个字段', run: '这一单没记', fieldShort: '字段未落' },
         group: {
           prep: '开工前', products: '产物', collab: '群与协作', deliver: '发布与投递', fail: '失败四件',
-          judgement: '判断', material: '素材', outline: '大纲', review: '审稿', receipt: '回执'
+          judgement: '判断', material: '素材', outline: '大纲', review: '审稿', receipt: '回执', brief: '初判 brief'
+        },
+        brief: {
+          thesis: '观点一句', evidence: '依据', reader: '读者（怕什么、想做什么）', allow: '数字白名单', forbid: '数字禁区'
         },
         prep: {
           material: '素材', question: '问题', audience: '受众与标的', conduction: '传导', readings: '关键读数',
@@ -564,7 +567,10 @@ export const workLogText = {
         unrecordedWhy: { field: 'The database has no such field', run: 'This run did not record it', fieldShort: 'field not landed' },
         group: {
           prep: 'Before work', products: 'Products', collab: 'Group', deliver: 'Delivery', fail: 'Failures',
-          judgement: 'Judgement', material: 'Material', outline: 'Outline', review: 'Reviews', receipt: 'Receipt'
+          judgement: 'Judgement', material: 'Material', outline: 'Outline', review: 'Reviews', receipt: 'Receipt', brief: 'Initial brief'
+        },
+        brief: {
+          thesis: 'One-line view', evidence: 'Evidence', reader: 'Reader (fears and goals)', allow: 'Allowed numbers', forbid: 'Numbers not to use'
         },
         prep: {
           material: 'Material', question: 'Question', audience: 'Audience', conduction: 'Transmission', readings: 'Readings',

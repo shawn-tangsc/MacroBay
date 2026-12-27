@@ -105,7 +105,17 @@ export const POST_RUN_TEXT = Object.freeze({
     outline: `${BASE}.group.outline`,
     review: `${BASE}.group.review`,
     /** ⑧ 回执：放在 ⑦ 审稿之后、发布之前（架构师 §2「⑧ 回执」）。 */
-    receipt: `${BASE}.group.receipt`
+    receipt: `${BASE}.group.receipt`,
+    /** 三棒 schema 5 的初判 brief 组。 */
+    brief: `${BASE}.group.brief`
+  }),
+  /** §9.60 初判 brief 五行（四组）。 */
+  brief: Object.freeze({
+    thesis: `${BASE}.brief.thesis`,
+    evidence: `${BASE}.brief.evidence`,
+    reader: `${BASE}.brief.reader`,
+    allow: `${BASE}.brief.allow`,
+    forbid: `${BASE}.brief.forbid`
   }),
   /**
    * 回执六项标签。**键名是 ASCII**（`hook`/`call`/…）：i18n 键最终要能当 aria 键用，

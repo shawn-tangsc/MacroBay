@@ -4,6 +4,7 @@ import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 
 import { isPostAgentName } from '../../agents/agentDirectory'
 import { PREP_ITEM_NAMES, type PrepItemName } from '../../contracts/postGenerationItems'
+import type { PostGenerationBrief } from '../../contracts/postGenerationBrief'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 
 /**
@@ -128,6 +129,52 @@ export function GroupEmpty({ resolveText }: Readonly<{ resolveText: Resolve }>):
 export function GroupAbsent({ mode, resolveText }: Readonly<{ mode: MissingMode; resolveText: Resolve }>): ReactElement {
   if (mode === 'run') return <GroupEmpty resolveText={resolveText} />
   return <p className="post-run__empty"><Missing mode="field" resolveText={resolveText} /></p>
+}
+
+const BRIEF_GROUP_COUNT = 4
+
+function briefLinesOf(items: readonly string[] | null | undefined): string {
+  if (!Array.isArray(items)) return ''
+  return items
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter((item) => item !== '')
+    .join('\n')
+}
+
+/** 初判 brief 是否写过任何一项（整页「数据未上报」判据计入它）。 */
+export function briefHasContentOf(brief: PostGenerationBrief | null | undefined): boolean {
+  if (brief === null || brief === undefined) return false
+  return textOf(brief.thesis) !== ''
+    || briefLinesOf(brief.evidence) !== ''
+    || textOf(brief.reader) !== ''
+    || briefLinesOf(brief.numbers?.allow) !== ''
+    || briefLinesOf(brief.numbers?.forbid) !== ''
+}
+
+/** 三棒 schema 5 的「初判 brief」组：四组五行，缺项沿用既有 Line/GroupAbsent。 */
+export function BriefGroup({ brief, missing, resolveText }: Readonly<{
+  brief: PostGenerationBrief | null | undefined
+  missing: MissingMode
+  resolveText: Resolve
+}>): ReactElement {
+  if (brief === null || brief === undefined) {
+    return (
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.brief} metaText={String(BRIEF_GROUP_COUNT)} resolveText={resolveText}>
+        <GroupAbsent mode={missing} resolveText={resolveText} />
+      </ExpandedGroup>
+    )
+  }
+  return (
+    <ExpandedGroup titleKey={POST_RUN_TEXT.group.brief} metaText={String(BRIEF_GROUP_COUNT)} resolveText={resolveText}>
+      <div className="post-run__rows">
+        <Line labelKey={POST_RUN_TEXT.brief.thesis} resolveText={resolveText} value={textOf(brief.thesis)} missing={missing} />
+        <Line labelKey={POST_RUN_TEXT.brief.evidence} resolveText={resolveText} value={briefLinesOf(brief.evidence)} missing={missing} />
+        <Line labelKey={POST_RUN_TEXT.brief.reader} resolveText={resolveText} value={textOf(brief.reader)} missing={missing} />
+        <Line labelKey={POST_RUN_TEXT.brief.allow} resolveText={resolveText} value={briefLinesOf(brief.numbers?.allow)} missing={missing} />
+        <Line labelKey={POST_RUN_TEXT.brief.forbid} resolveText={resolveText} value={briefLinesOf(brief.numbers?.forbid)} missing={missing} />
+      </div>
+    </ExpandedGroup>
+  )
 }
 
 /**

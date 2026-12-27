@@ -5,10 +5,12 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import type { WorkLogDetail } from '@platform/agent-hall'
+import type { PostGenerationBrief } from '../../contracts/postGenerationBrief'
 import { planFormOf } from '../../workflow/postGenerationTraceFields'
 import { POST_STEP_LABELS } from '../../workflow/postWorkflowTimeouts'
 import { POST_RUN_TEXT, RECEIPT_ITEMS } from '../postRunDetail/postRunDetailText'
 import {
+  BriefGroup,
   ExpandedGroup,
   GroupAbsent,
   GroupEmpty,
@@ -17,6 +19,7 @@ import {
   PREP_LABEL_KEYS,
   PREP_NAMES,
   actorDisplayOf,
+  briefHasContentOf,
   reviewLineTextOf,
   stepCellTextOf,
   textOf,
@@ -48,6 +51,7 @@ export type PostGenerationPayload = Readonly<{
   /** 2＝结构化字段已落；老行没有这个键（三种缺态的第一档）。 */
   schema?: number
   kind?: string
+  brief?: PostGenerationBrief | null
   plan?: Readonly<{ form?: string; writer?: string; defaulted?: boolean }> | null
   materialSheet?: Readonly<Record<string, string | null>> | null
   news?: Readonly<{ itemId?: string; title?: string; url?: string; publishedAt?: string }>
@@ -139,7 +143,8 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
   const msText = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(ms / 100) / 10) }) : '')
   const secondsText = (seconds: unknown): string => (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(seconds)) }) : '')
   /** 缺态档位：有 schema>=2 就是「这单没记」，老行是「字段未落」。 */
-  const missing: MissingMode = payload.schema === 2 || payload.schema === 3 ? 'run' : 'field'
+  const isThreeStep = typeof payload.schema === 'number' && payload.schema >= 5
+  const missing: MissingMode = typeof payload.schema === 'number' && payload.schema >= 2 ? 'run' : 'field'
   const steps = payload.steps ?? []
   const news = payload.news ?? {}
   const plan = payload.plan ?? null
@@ -147,7 +152,9 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
   const prep = payload.prep ?? null
   const outline = payload.outline ?? null
   const reviews = payload.reviews ?? null
-  const reviewRows = reviews?.final !== undefined ? REVIEW_ROWS_FINAL : REVIEW_ROWS_LEGACY
+  const reviewRows = isThreeStep || (typeof payload.schema === 'number' && payload.schema >= 4) || reviews?.final !== undefined
+    ? REVIEW_ROWS_FINAL
+    : REVIEW_ROWS_LEGACY
   const judgement = payload.judgement
   const delivery = payload.delivery
   const failed = status === 'failed'
@@ -186,6 +193,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
     || textOf(sheet?.['来源与链接']) !== '' || textOf(sheet?.['发布时间']) !== ''
   const anyMaterial = materialSheetAny || textOf(news.title) !== '' || textOf(news.url) !== '' || textOf(news.publishedAt) !== ''
   const anyOutline = OUTLINE_ROWS.some((row) => textOf(outline?.[row.key]) !== '')
+  const anyBrief = briefHasContentOf(payload.brief)
   const anyReview = reviewRows.some((row) => {
     const entry = reviews?.[row.key]
     return textOf(entry?.verdict) !== '' || textOf(entry?.reason) !== '' || textOf(entry?.rounds) !== ''
@@ -199,7 +207,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
   // 判「这一单有没有写过东西」只看**库里有值的**，不看界面的默认值（体裁恒显示「观点评论（按默认）」）。
   const recordedJudgement = initialText !== '' || plan !== null || textOf(judgement?.text) !== '' || judgement?.state === 'unavailable'
   const nothingAnywhere = post.title === '' && post.body === '' && steps.length === 0
-    && !recordedJudgement && !anyMaterial && !anyOutline && !anyReview
+    && !recordedJudgement && !anyMaterial && !anyOutline && !anyReview && !anyBrief
     && !prepValues.some((entry) => entry.value !== '')
     && (!Array.isArray(receipt) && (receipt === null || receipt === undefined || receiptBlank))
   return (
@@ -286,6 +294,11 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
         )}
       </ExpandedGroup>
 
+      {/* §9.60 三棒（schema 5）：初判 brief 四组五行；旧 8 棒不渲染这一组。 */}
+      {isThreeStep ? <BriefGroup brief={payload.brief} missing={missing} resolveText={resolveText} /> : null}
+
+      {isThreeStep ? null : (
+      <>
       {/* ③ 判断：⓪ 棒初判原文 ＋ 契约的 plan（版面／写手）＋ 申猴判读（读不到是块级错误＋原因）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.judgement} resolveText={resolveText}>
         {anyJudgement ? (
@@ -368,6 +381,8 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
           </div>
         ) : <GroupAbsent mode={missing} resolveText={resolveText} />}
       </ExpandedGroup>
+      </>
+      )}
 
       {/* ⑦ 审稿：新单一行终审（reviews.final）；旧记录兼容旧三行 card/draft/title。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.review} resolveText={resolveText}>
