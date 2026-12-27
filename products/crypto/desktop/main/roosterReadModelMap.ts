@@ -215,6 +215,14 @@ export function mapCharts(
         const value = rawNumber('us-10y-yield') ?? last?.value ?? null
         return value === null ? null : formatPercent(value, language, { digits: 2 })
       }
+      case key === 'ust10-real-30d': {
+        const value = rawNumber('us-10y-real-yield') ?? last?.value ?? null
+        return value === null ? null : formatPercent(value, language, { digits: 2 })
+      }
+      case key === 'ust10-spread-30d': {
+        const value = rawNumber('us-10y-2y-term-spread') ?? last?.value ?? null
+        return value === null ? null : formatBp(value, language)
+      }
       case key === 'dxy-7d': {
         const value = rawNumber('dollar-index-level') ?? last?.value ?? null
         return value === null ? null : formatIndexValue(value, language, 2)

@@ -11,7 +11,7 @@ export function directionTone(direction: RoosterDirection): StatusPillTone {
   switch (direction) {
     case 'bullish': return 'ok'
     case 'bearish': return 'bad'
-    case 'range': return 'info'
+    case 'range': return 'warn'
     case 'no-call': return 'muted'
   }
 }

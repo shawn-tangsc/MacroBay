@@ -142,6 +142,21 @@ function readingOnlyItemOf(
   }
 }
 
+function seriesOrReadingItemOf(
+  domains: ReadonlyMap<string, RoosterDomainChartView>,
+  domain: string,
+  seriesKey: string,
+  nameKey: string,
+  windowCode: string,
+  readingValue: string | null,
+  resolveText: ResolveText
+): DomainItemView {
+  const fallbackName = resolveText(`${BASE}.domains.items.${nameKey}`)
+  const series = domains.get(domain)?.series.find((entry) => entry.key === seriesKey)
+  if (series !== undefined) return seriesItemOf(series, fallbackName, resolveText, false)
+  return readingOnlyItemOf(nameKey, fallbackName, designWindow(resolveText, windowCode, null), readingValue, resolveText)
+}
+
 function domainItems(
   domains: ReadonlyMap<string, RoosterDomainChartView>,
   domain: string,
@@ -294,9 +309,9 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
       source={sourceOf(domains, ['ust10'], resolveText)}
       resolveText={resolveText}
       items={[
-        readingOnlyItemOf('real', itemTitle('real'), designWindow(resolveText, '30d', null), readingValueOf('us-10y-real-yield', 'us-treasury'), resolveText),
-        ...domainItems(domains, 'ust10', 'ust10', '30d', resolveText),
-        readingOnlyItemOf('spread', itemTitle('spread'), designWindow(resolveText, '30d', null), readingValueOf('us-10y-2y-term-spread', 'us-treasury'), resolveText)
+        seriesOrReadingItemOf(domains, 'ust10', 'ust10-real-30d', 'real', '30d', readingValueOf('us-10y-real-yield', 'us-treasury'), resolveText),
+        seriesOrReadingItemOf(domains, 'ust10', 'ust10-30d', 'ust10', '30d', readingValueOf('us-10y-yield', 'us-treasury'), resolveText),
+        seriesOrReadingItemOf(domains, 'ust10', 'ust10-spread-30d', 'spread', '30d', readingValueOf('us-10y-2y-term-spread', 'us-treasury'), resolveText)
       ]}
     />
   )

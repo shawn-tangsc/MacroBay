@@ -843,6 +843,8 @@ describe('酉鸡产品读模型', () => {
       { key: 'eth-24h', state: 'available' as const, points: [pt('2026-12-26T00:00:00.000Z', 1589.23), pt(at, 1579.52)] },
       { key: 'eth-7d', state: 'available' as const, points: pts },
       { key: 'ust10-30d', state: 'available' as const, points: [pt('2026-11-04T00:00:00.000Z', 4.9), pt('2026-12-17T00:00:00.000Z', 4.99)] },
+      { key: 'ust10-real-30d', state: 'available' as const, points: [pt('2026-11-04T00:00:00.000Z', 2.8), pt('2026-12-17T00:00:00.000Z', 2.86)] },
+      { key: 'ust10-spread-30d', state: 'available' as const, points: [pt('2026-11-04T00:00:00.000Z', 15), pt('2026-12-17T00:00:00.000Z', 18)] },
       { key: 'dxy-7d', state: 'available' as const, flags: { synthetic: true }, points: [pt('2026-12-20T00:15:00.000Z', 106.42), pt('2026-12-26T23:45:00.000Z', 106.0088)] },
       { key: 'gold-7d', state: 'available' as const, points: [pt('2026-12-20T00:05:00.000Z', 3663.53), pt('2026-12-26T23:55:00.000Z', 3646.8)] },
       { key: 'ndx-7d', state: 'available' as const, flags: { proxy: true }, points: [pt('2026-12-20T00:00:00.000Z', 680.3), pt(at, 679.07)] },
@@ -887,6 +889,8 @@ describe('酉鸡产品读模型', () => {
     expect(series('skew-7d')).toMatchObject({ valueText: '8.5 波动点' })
     expect(series('dvol-btc-7d')).toMatchObject({ valueText: '61.2' })
     expect(series('ust10-30d')).toMatchObject({ valueText: '4.99%' })
+    expect(series('ust10-real-30d')).toMatchObject({ label: '实际利率', valueText: '2.86%', state: 'available' })
+    expect(series('ust10-spread-30d')).toMatchObject({ label: '期限利差', valueText: '18bp', state: 'available' })
     expect(series('gold-7d')).toMatchObject({ valueText: '3,646.8' })
     expect(series('dxy-7d')).toMatchObject({ valueText: '106.01', tag: '合成', flags: { synthetic: true } })
     expect(series('ndx-7d')).toMatchObject({ valueText: '679.07', tag: '代理', flags: { proxy: true } })
@@ -919,6 +923,8 @@ describe('酉鸡产品读模型', () => {
     expect(enSeries('liquidation-btc-24h')).toMatchObject({ valueText: '24h total $48.54M' })
     expect(enSeries('feargreed-30d')).toMatchObject({ valueText: '14 (Extreme fear)' })
     expect(enSeries('skew-7d')).toMatchObject({ valueText: '8.5 vol points' })
+    expect(enSeries('ust10-real-30d')).toMatchObject({ label: 'Real yield', valueText: '2.86%' })
+    expect(enSeries('ust10-spread-30d')).toMatchObject({ label: 'Term spread', valueText: '18bp' })
     const enItems = new Map(enReadings.cards.flatMap((card) => card.items.map((item) => [item.key, item] as const)))
     expect(enItems.get('current-usd:stablecoins')?.value).toBe('$278.81B')
     expect(enItems.get('open-interest-notional-usd:BTC')?.value).toBe('$5.76B')

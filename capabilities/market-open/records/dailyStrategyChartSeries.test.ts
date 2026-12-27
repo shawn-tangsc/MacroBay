@@ -341,4 +341,63 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       expect(entry?.points.every((point) => Number.isFinite(point.value)), key).toBe(true)
     }
   })
+
+  it('实际利率 / 期限利差 30 天序列来自同一份 macro rates 快照：最后 30 个交易日、源/owner/粒度正确、利差转 bp', async () => {
+    const days = Array.from({ length: 35 }, (_, index) => new Date(Date.UTC(2026, 10, 1 + index)).toISOString().slice(0, 10))
+    const windowOf = (valueAt: (index: number) => number) => days.map((period, index) => ({ period, value: valueAt(index) }))
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF,
+      instruments: [],
+      readPorts: lookupOf({
+        'macro-research': {
+          queryMacroRatesSnapshot: () => ({
+            state: 'available',
+            readings: [
+              { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', window: windowOf((index) => 4 + index / 100) },
+              { seriesId: 'DFII10', metricKey: 'US_REAL_YIELD_10Y', window: windowOf((index) => 2 + index / 100) }
+            ],
+            spreads: [{
+              key: 'us10y-minus-us2y',
+              window: windowOf((index) => (18 + index) / 100)
+            }]
+          })
+        }
+      })
+    })
+    const dates = days.slice(-30)
+    for (const [key, valueAt] of [
+      ['ust10-30d', (index: number): number => 4 + (index + 5) / 100],
+      ['ust10-real-30d', (index: number): number => 2 + (index + 5) / 100],
+      ['ust10-spread-30d', (index: number): number => 18 + index + 5]
+    ] as const) {
+      const entry = block.series.find((series) => series.key === key)
+      expect(entry, key).toMatchObject({ state: 'available', owner: 'macro-research', sourceId: 'fred-rates-liquidity', resolution: '1d' })
+      expect(entry?.points, key).toEqual(dates.map((period, index) => ({ at: `${period}T00:00:00.000Z`, value: valueAt(index) })))
+    }
+  })
+
+  it('实际利率 / 期限利差缺窗口或缺读口时显式 missing，不补点、不拿别的序列顶', async () => {
+    const window = [{ period: '2026-12-17', value: 4.9 }]
+    const partial = await buildFrozenChartSeries({
+      asOf: AS_OF,
+      instruments: [],
+      readPorts: lookupOf({
+        'macro-research': {
+          queryMacroRatesSnapshot: () => ({
+            state: 'available',
+            readings: [{ seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', window }],
+            spreads: []
+          })
+        }
+      })
+    })
+    expect(partial.series.find((entry) => entry.key === 'ust10-30d')).toMatchObject({ state: 'available' })
+    expect(partial.series.find((entry) => entry.key === 'ust10-real-30d')).toMatchObject({ state: 'missing', reasonCode: 'rates-real-empty', points: [] })
+    expect(partial.series.find((entry) => entry.key === 'ust10-spread-30d')).toMatchObject({ state: 'missing', reasonCode: 'rates-spread-empty', points: [] })
+
+    const noPort = await buildFrozenChartSeries({ asOf: AS_OF, instruments: [], readPorts: lookupOf({}) })
+    for (const key of ['ust10-30d', 'ust10-real-30d', 'ust10-spread-30d']) {
+      expect(noPort.series.find((entry) => entry.key === key), key).toMatchObject({ state: 'missing', reasonCode: 'not-wired', points: [] })
+    }
+  })
 })

@@ -16,6 +16,7 @@ import type {
   RoosterRevisionView,
   RoosterTodayView
 } from '../../shared/rooster/roosterAnalysis'
+import { directionTone } from '../../shared/rooster/roosterTone'
 import type { RoosterClient } from '../../shared/rooster/roosterClient'
 import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
 import { RoosterAnalysisPage } from './RoosterAnalysisPage'
@@ -663,6 +664,58 @@ describe('酉鸡 · 完整分析页', () => {
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .lv { background: rgba(109, 74, 214, .04); }')
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .portrait { background: radial-gradient(280px 220px at 50% 24%, rgba(120, 80, 220, .18), transparent 62%), linear-gradient(180deg, #2a2340, #15102a); }')
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .dom-tag { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
+    expect(css).toContain('html[data-theme="light"] .rooster-analysis .pill.warn { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
     expect(css).not.toContain('.rooster-analysis .legend')
+  })
+
+  it('利率卡：实际利率/期限利差有 30 天序列时画真实迷你图，旧版无序列仍回退读数+走势缺', async () => {
+    const point = (at: string, value: number) => ({ at, value })
+    const series = (key: string, label: string, valueText: string, values: readonly number[]) => ({
+      key, label, state: 'available' as const, valueText, windowLabel: '30 天',
+      points: values.map((value, index) => point(`2026-12-${String(10 + index).padStart(2, '0')}T00:00:00.000Z`, value))
+    })
+    const withSeries = revision({
+      charts: {
+        state: 'available', asOf: at, price: [],
+        domains: [{
+          domain: 'ust10', label: '10 年期美债', state: 'available', sourceLabel: '辰龙 · 利率 · 截至 08:00',
+          series: [
+            series('ust10-real-30d', '实际利率', '2.86%', [2.8, 2.86]),
+            series('ust10-30d', '10 年期美债', '4.99%', [4.9, 4.99]),
+            series('ust10-spread-30d', '期限利差', '18bp', [15, 18])
+          ]
+        }]
+      }
+    })
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: withSeries
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const ratesCard = [...dom.querySelectorAll('.rooster-analysis .dom-card')]
+      .find((card) => card.querySelector('.dom-title')?.textContent === '利率')
+    expect(ratesCard).toBeDefined()
+    expect([...ratesCard?.querySelectorAll('.dom-h b') ?? []].map((node) => node.textContent)).toEqual(['实际利率', '10 年期美债', '期限利差'])
+    expect([...ratesCard?.querySelectorAll('.dom-v') ?? []].map((node) => node.textContent)).toEqual(['2.86%', '4.99%', '18bp'])
+    expect(ratesCard?.querySelectorAll('.dom-svg')).toHaveLength(3)
+    expect(ratesCard?.querySelector('.dom-note')).toBeNull()
+    expect(ratesCard?.querySelector('.miss')).toBeNull()
+  })
+
+  it('方向标签：震荡用金黄色 warn，看涨/看跌/不判断不变', async () => {
+    expect(directionTone('bullish')).toBe('ok')
+    expect(directionTone('bearish')).toBe('bad')
+    expect(directionTone('range')).toBe('warn')
+    expect(directionTone('no-call')).toBe('muted')
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({ calls: [call({ direction24h: 'range' })] })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const pill = dom.querySelector('.rooster-analysis .call-head .pill')
+    expect(pill?.classList.contains('warn')).toBe(true)
+    expect(pill?.textContent).toContain('震荡')
   })
 })

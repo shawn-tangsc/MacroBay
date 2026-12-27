@@ -121,6 +121,8 @@ export const roosterAnalysisText = {
       },
       series: {
         'ust10-30d': '10 年期美债',
+        'ust10-real-30d': '实际利率',
+        'ust10-spread-30d': '期限利差',
         'dxy-7d': '美元指数',
         'gold-7d': '黄金',
         'ndx-7d': '纳指',
@@ -410,6 +412,8 @@ export const roosterAnalysisText = {
       },
       series: {
         'ust10-30d': '10-year UST',
+        'ust10-real-30d': 'Real yield',
+        'ust10-spread-30d': 'Term spread',
         'dxy-7d': 'US dollar index',
         'gold-7d': 'Gold',
         'ndx-7d': 'Nasdaq',

@@ -96,34 +96,49 @@ export async function buildFrozenChartSeries(input: Readonly<{
     }
   }
 
-  // 10Y 美债（辰龙 macro-research 日频窗；近 30 个交易日；非交易日无点、不当缺）
+  // 10Y / 实际利率 / 10Y−2Y 期限利差（辰龙 macro-research 同一份日频快照；各取近 30 个交易日；非交易日无点、不当缺）
+  const pushMissingRates = (reasonCode: string): void => {
+    for (const key of ['ust10-30d', 'ust10-real-30d', 'ust10-spread-30d']) {
+      series.push({ key, state: 'missing', reasonCode, points: [] })
+    }
+  }
+  const macroWindowPoints = (
+    window: readonly Readonly<{ period: string; value: number }>[] | undefined,
+    toValue: (value: number) => number
+  ): readonly Readonly<{ at: string; value: number }>[] =>
+    (window ?? [])
+      .slice(-30)
+      .filter((point) => typeof point.period === 'string' && Number.isFinite(point.value))
+      .map((point) => ({ at: `${point.period}T00:00:00.000Z`, value: toValue(point.value) }))
   const queryMacroRatesSnapshot = fnOf<() => MacroRatesLike>(macroResearch?.queryMacroRatesSnapshot)
   if (queryMacroRatesSnapshot === undefined) {
-    series.push({ key: 'ust10-30d', state: 'missing', reasonCode: 'not-wired', points: [] })
+    pushMissingRates('not-wired')
   } else {
     try {
       const snapshot = queryMacroRatesSnapshot()
       if (snapshot.state === 'available') {
-        const reading = (snapshot.readings ?? []).find((entry) => entry.seriesId === 'DGS10' || entry.metricKey === 'US_10Y_YIELD')
-        const points = (reading?.window ?? []).slice(-30)
-          .filter((point) => typeof point.period === 'string' && Number.isFinite(point.value))
-          .map((point) => ({ at: `${point.period}T00:00:00.000Z`, value: point.value }))
-        if (points.length > 0) {
-          series.push({
-            key: 'ust10-30d', state: 'available', points, sourceId: 'fred-rates-liquidity',
-            observedAt: points[points.length - 1]!.at, resolution: '1d'
-          })
-        } else {
-          series.push({ key: 'ust10-30d', state: 'missing', reasonCode: 'rates-empty', points: [] })
+        const readings = snapshot.readings ?? []
+        const readingWindow = (seriesId: string, metricKey: string) =>
+          readings.find((entry) => entry.seriesId === seriesId || entry.metricKey === metricKey)?.window
+        const pushRateSeries = (key: string, points: readonly Readonly<{ at: string; value: number }>[], emptyReason: string): void => {
+          if (points.length > 0) {
+            series.push({
+              key, state: 'available', points, sourceId: 'fred-rates-liquidity',
+              observedAt: points[points.length - 1]!.at, resolution: '1d'
+            })
+          } else {
+            series.push({ key, state: 'missing', reasonCode: emptyReason, points: [] })
+          }
         }
+        pushRateSeries('ust10-30d', macroWindowPoints(readingWindow('DGS10', 'US_10Y_YIELD'), (value) => value), 'rates-empty')
+        pushRateSeries('ust10-real-30d', macroWindowPoints(readingWindow('DFII10', 'US_REAL_YIELD_10Y'), (value) => value), 'rates-real-empty')
+        const spread = (snapshot.spreads ?? []).find((entry) => entry.key === 'us10y-minus-us2y')
+        pushRateSeries('ust10-spread-30d', macroWindowPoints(spread?.window, (value) => Math.round(value * 100)), 'rates-spread-empty')
       } else {
-        series.push({
-          key: 'ust10-30d', state: 'missing',
-          reasonCode: snapshot.state === 'empty' ? 'rates-empty' : 'rates-unavailable', points: []
-        })
+        pushMissingRates(snapshot.state === 'empty' ? 'rates-empty' : 'rates-unavailable')
       }
     } catch {
-      series.push({ key: 'ust10-30d', state: 'missing', reasonCode: 'reader-threw', points: [] })
+      pushMissingRates('reader-threw')
     }
   }
 

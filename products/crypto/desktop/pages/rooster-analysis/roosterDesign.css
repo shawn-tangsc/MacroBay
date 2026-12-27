@@ -316,6 +316,7 @@ html[data-theme="light"] .rooster-analysis .chart-tag--lower { color: color-mix(
 .rooster-analysis .dom-window { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rooster-analysis .dom-tag { flex: 0 0 auto; font-size: var(--rooster-fs-10); line-height: 1.4; padding: 0 5px; border-radius: 99px; border: 1px solid var(--rooster-dom-tag-border); color: var(--rooster-gold); background: transparent; white-space: nowrap; }
 html[data-theme="light"] .rooster-analysis .dom-tag { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }
+html[data-theme="light"] .rooster-analysis .pill.warn { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }
 .rooster-analysis svg.dom-svg { width: 100%; height: 40px; display: block; margin-top: 1px; }
 .rooster-analysis svg.dom-svg .dom-zero { stroke: rgba(180, 190, 230, .35); stroke-dasharray: 3 3; stroke-width: 1; }
 .rooster-analysis svg.dom-svg .dom-line-path.up { stroke: var(--mi-dashboard-chart-bull); }

@@ -55,7 +55,11 @@ export type DvolSeriesLike =
   | Readonly<{ state: 'empty' | 'not-connected' | 'unavailable' }>
 
 export type MacroRatesLike =
-  | Readonly<{ state: 'available' | 'empty'; readings?: readonly Readonly<{ seriesId?: string; metricKey?: string; window?: readonly Readonly<{ period: string; value: number }>[] }>[] }>
+  | Readonly<{
+    state: 'available' | 'empty'
+    readings?: readonly Readonly<{ seriesId?: string; metricKey?: string; window?: readonly Readonly<{ period: string; value: number }>[] }>[]
+    spreads?: readonly Readonly<{ key?: string; window?: readonly Readonly<{ period: string; value: number }>[] }>[]
+  }>
   | Readonly<{ state: 'unavailable' }>
 
 export const DAY_MS = 24 * 60 * 60 * 1_000
