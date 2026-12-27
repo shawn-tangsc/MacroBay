@@ -57,6 +57,12 @@
   line-height: var(--line-meta);
 }
 
+.xwl-settings .xwl-description {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
 .xwl-settings .xwl-row__actions {
   display: flex;
   align-items: center;

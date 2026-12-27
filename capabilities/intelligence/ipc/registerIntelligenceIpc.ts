@@ -302,6 +302,7 @@ export function registerIntelligenceIpc(
           || account.restId !== expected.restId
           || account.handle !== expected.handle
           || account.label !== expected.label
+          || account.description !== expected.description
       })
     ) {
       throw new Error('x-blogger-whitelist-save-verify-failed')

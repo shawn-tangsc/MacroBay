@@ -103,4 +103,31 @@ describe('X 博主白名单文件存储', () => {
     expect(readFileSync(file, 'utf8')).toBe(before)
     expect(existsSync(file)).toBe(true)
   })
+
+  it('description：可保存/读回；旧文件无 description 照常可读（不编造）；超过 20 条可保存', () => {
+    const dir = tempDir()
+    const file = join(dir, 'whitelist.json')
+    const store = createXBloggerWhitelistStore(file, { now: () => '2026-12-27T01:00:00.000Z' })
+    store.save({ accounts: [
+      { restId: '302505363', handle: 'ki_young_ju', label: 'Ki Young Ju', description: 'CryptoQuant 创始人兼 CEO' },
+      ...Array.from({ length: 27 }, (_, index) => ({ restId: String(index + 1000), handle: `user_${index}`, label: `User ${index}` }))
+    ] })
+    const read = store.readResult()
+    expect(read.state).toBe('ok')
+    if (read.state !== 'ok') return
+    expect(read.accounts).toHaveLength(28)
+    expect(read.accounts[0]).toMatchObject({ handle: 'ki_young_ju', description: 'CryptoQuant 创始人兼 CEO' })
+    expect(read.accounts[1]?.description).toBeUndefined()
+
+    // 旧格式文件（无 description）照常读，不编造：
+    writeFileSync(file, JSON.stringify({
+      schemaVersion: 1,
+      accounts: [{ restId: '302505363', handle: 'ki_young_ju', label: 'Ki Young Ju', tier: 'kol' }],
+      updatedAt: 't'
+    }), 'utf8')
+    const old = createXBloggerWhitelistStore(file).readResult()
+    expect(old.state).toBe('ok')
+    if (old.state !== 'ok') return
+    expect(old.accounts[0]).toEqual({ restId: '302505363', handle: 'ki_young_ju', label: 'Ki Young Ju', tier: 'kol' })
+  })
 })

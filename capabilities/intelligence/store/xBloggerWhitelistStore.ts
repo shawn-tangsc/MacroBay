@@ -120,6 +120,7 @@ export function createXBloggerWhitelistStore(
           || account.restId !== expected.restId
           || account.handle !== expected.handle
           || account.label !== expected.label
+          || account.description !== expected.description
       })
     ) {
       throw new XBloggerWhitelistError('save-verify-failed')

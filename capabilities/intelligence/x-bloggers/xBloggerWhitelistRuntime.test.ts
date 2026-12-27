@@ -24,7 +24,7 @@ function configWith(accounts: readonly Record<string, unknown>[]) {
     trustLevel: 'medium', language: 'en', collectionPreset: 'balanced', desiredRuntimeState: 'polling',
     parserStrategy: 'x-bloggers-v1', noisePolicy: 'balanced', scopePolicy: 'all', rawArchiveEnabled: true,
     retentionMode: 'balanced', autoReplayAfterParserUpgrade: true,
-    adapterConfig: { apiBaseUrl: 'https://api.fxtwitter.com/2', accounts, maxAgeDays: 7, maxPostsPerPoll: 30, maxAccountsPerPoll: 20, maxRequestsPerRound: 20 }
+    adapterConfig: { apiBaseUrl: 'https://api.fxtwitter.com/2', accounts, maxAgeDays: 7, maxPostsPerPoll: 30 }
   } as never
 }
 

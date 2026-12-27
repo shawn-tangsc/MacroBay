@@ -8,12 +8,16 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { XBloggerWhitelistAccount, XBloggerWhitelistView } from '../contracts/xBloggerWhitelist'
 import { XBloggerWhitelistSettings } from './XBloggerWhitelistSettings'
 
-const A = (restId: string, handle: string, label?: string): XBloggerWhitelistAccount => ({
-  restId, handle, ...(label === undefined ? {} : { label }), tier: 'kol'
+const A = (restId: string, handle: string, label?: string, description?: string): XBloggerWhitelistAccount => ({
+  restId,
+  handle,
+  ...(label === undefined ? {} : { label }),
+  ...(description === undefined ? {} : { description }),
+  tier: 'kol'
 })
 const DEFAULTS: readonly XBloggerWhitelistAccount[] = [
-  A('302505363', 'ki_young_ju', 'Ki Young Ju'),
-  A('1499656309487590912', 'EmberCN', 'EmberCN')
+  A('302505363', 'ki_young_ju', 'Ki Young Ju', 'CryptoQuant 创始人兼 CEO'),
+  A('1499656309565657089', 'EmberCN', 'EmberCN', '链上数据分析博主')
 ]
 const VIEW: XBloggerWhitelistView = { accounts: DEFAULTS, isDefault: true, defaults: DEFAULTS }
 
@@ -66,7 +70,7 @@ async function mount(
   initial: XBloggerWhitelistView = VIEW,
   options: Readonly<{ failRead?: boolean; failSave?: boolean; resolve?: (handle: string) => Resolve }> = {}
 ): Promise<{ view: ConfirmHarness; calls: Call[]; pane: { current: Pane | undefined } }> {
-  const { calls, state } = stubBridge(initial, options)
+  const { calls } = stubBridge(initial, options)
   const pane: { current: Pane | undefined } = { current: undefined }
   const view = renderWithConfirm(
     <ShellLanguageProvider language="zh-CN">
@@ -75,7 +79,6 @@ async function mount(
   )
   harness = view
   await settle(view)
-  void state
   return { view, calls, pane }
 }
 
@@ -108,7 +111,7 @@ function buttonByText(host: HTMLElement, text: string): HTMLButtonElement | unde
     .find((button) => (button.textContent ?? '').replace(/\s+/gu, '') === text)
 }
 
-describe('情报黑市设置 · X 博主白名单（r58）', () => {
+describe('情报黑市设置 · X 博主白名单（即时保存、无上限、带描述）', () => {
   it('读取失败：整节错误态 + productReason + 重试，不展示默认名单', async () => {
     const { view } = await mount(VIEW, { failRead: true })
     expect(view.host.textContent).toContain('博主名单没有读出来。')
@@ -116,19 +119,24 @@ describe('情报黑市设置 · X 博主白名单（r58）', () => {
     expect(view.host.textContent).not.toContain('ki_young_ju')
   })
 
-  it('正常：列表显示显示名 + @handle、计数 x / 20、不展示数字账号 ID；ⓘ 可访问名', async () => {
-    const { view } = await mount()
+  it('正常：显示显示名 + @handle + 描述、计数不带 /20、不展示数字账号 ID；无保存/取消更改按钮，onState 恒 dirty=false', async () => {
+    const { view, pane } = await mount()
     expect(view.host.querySelector('h3')?.textContent).toContain('博主名单')
-    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('2 / 20')
+    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('2')
     expect(view.host.textContent).toContain('Ki Young Ju')
     expect(view.host.textContent).toContain('@ki_young_ju')
+    expect(view.host.textContent).toContain('CryptoQuant 创始人兼 CEO')
     expect(view.host.textContent).not.toContain('302505363')
     expect(view.host.querySelector('button[aria-label="编辑 @ki_young_ju"]')).not.toBeNull()
     expect(view.host.querySelector('button[aria-label="删除 @ki_young_ju"]')).not.toBeNull()
     expect(view.host.querySelector('button[aria-label="X 博主白名单说明"]')).not.toBeNull()
+    expect(buttonByText(view.host, '取消更改')).toBeUndefined()
+    expect(buttonByText(view.host, '保存')).toBeUndefined()
+    expect(pane.current?.dirty).toBe(false)
+    expect(pane.current?.save).toBeUndefined()
   })
 
-  it('添加：本地校验（空/格式/重复）、解析成功后追加并只在 Hub 保存；保存成功提示', async () => {
+  it('添加：本地校验后解析成功立即保存；保存成功清空输入并提示；无保存栏', async () => {
     const { view, calls, pane } = await mount()
     const addInput = inputByAria(view.host, 'X 用户名')
     await click(buttonByText(view.host, '添加'))
@@ -140,25 +148,24 @@ describe('情报黑市设置 · X 博主白名单（r58）', () => {
     await click(buttonByText(view.host, '添加'))
     expect(view.host.textContent).toContain('这个 X 用户已经在名单里。')
     expect(calls.filter((call) => call.method === 'intelligence.resolveXBloggerAccount')).toHaveLength(0)
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(0)
 
     await setInput(addInput, '@new_user')
     await click(buttonByText(view.host, '添加'))
     await settle(view)
     expect(calls.filter((call) => call.method === 'intelligence.resolveXBloggerAccount'))
       .toEqual([{ method: 'intelligence.resolveXBloggerAccount', payload: { handle: 'new_user' } }])
-    expect(view.host.textContent).toContain('Name new_user')
-    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('3 / 20')
-    expect(pane.current?.dirty).toBe(true)
-    expect(pane.current?.save).toBeTypeOf('function')
-
-    await act(async () => { pane.current?.save?.() })
-    await settle(view)
     expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
+    expect(view.host.textContent).toContain('Name new_user')
+    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('3')
     expect(view.host.textContent).toContain('已保存，下一轮采集生效。')
+    expect((inputByAria(view.host, 'X 用户名')).value).toBe('')
+    expect(pane.current?.dirty).toBe(false)
+    expect(pane.current?.save).toBeUndefined()
   })
 
-  it('解析失败：not-found 与 unavailable 分开；unavailable 可重试；失败保留输入且阻止保存', async () => {
-    const { view, pane, calls } = await mount(VIEW, {
+  it('解析失败：not-found 与 unavailable 分开；unavailable 可重试；失败不保存', async () => {
+    const { view, calls, pane } = await mount(VIEW, {
       resolve: (handle) => handle === 'nobody' ? { state: 'not-found' } : { state: 'unavailable' }
     })
     const addInput = inputByAria(view.host, 'X 用户名')
@@ -167,7 +174,7 @@ describe('情报黑市设置 · X 博主白名单（r58）', () => {
     await settle(view)
     expect(view.host.textContent).toContain('没有查到该 X 用户，请检查用户名。')
     expect(view.host.textContent).not.toContain('暂时查不到')
-    expect(pane.current?.save).toBeUndefined()
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(0)
 
     await setInput(addInput, 'flaky')
     await click(buttonByText(view.host, '添加'))
@@ -178,10 +185,12 @@ describe('情报黑市设置 · X 博主白名单（r58）', () => {
     await settle(view)
     expect(calls.filter((call) => call.method === 'intelligence.resolveXBloggerAccount')).toHaveLength(3)
     expect(view.host.textContent).toContain('暂时查不到该 X 用户，请稍后重试。')
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(0)
+    expect(pane.current?.dirty).toBe(false)
   })
 
-  it('行内编辑：重新解析并替换该行（restId/label 更新）；取消恢复原值', async () => {
-    const { view } = await mount(VIEW, {
+  it('行内编辑：重新解析并立即保存替换该行，清空旧描述；取消恢复原值', async () => {
+    const { view, calls } = await mount(VIEW, {
       resolve: () => ({ state: 'ok', account: A('999', 'renamed', 'Renamed') })
     })
     await click(view.host.querySelector('button[aria-label="编辑 @ki_young_ju"]'))
@@ -190,62 +199,69 @@ describe('情报黑市设置 · X 博主白名单（r58）', () => {
     await setInput(editInput, 'renamed')
     await click(view.host.querySelector('button[aria-label="确认修改 @ki_young_ju"]'))
     await settle(view)
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
     expect(view.host.textContent).toContain('Renamed')
     expect(view.host.textContent).toContain('@renamed')
     expect(view.host.textContent).not.toContain('Ki Young Ju')
+    expect(view.host.textContent).not.toContain('CryptoQuant 创始人兼 CEO')
 
     await click(view.host.querySelector('button[aria-label="编辑 @EmberCN"]'))
     const cancelInput = inputByAria(view.host, '修改 @EmberCN 的用户名')
     await setInput(cancelInput, 'whatever')
     await click(view.host.querySelector('button[aria-label="取消修改 @EmberCN"]'))
     expect(view.host.textContent).toContain('@EmberCN')
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
   })
 
-  it('删到 0 条：显示至少保留 1 个且不给保存；20 条时再添加提示上限', async () => {
-    const one: XBloggerWhitelistView = { accounts: [DEFAULTS[0]!], isDefault: false, defaults: DEFAULTS }
-    const { view, pane } = await mount(one)
+  it('删除即时保存；至少 1 条：删最后一条只提示不保存；超过 20 条可保存（无上限）', async () => {
+    const { view, calls } = await mount(VIEW)
     await click(view.host.querySelector('button[aria-label="删除 @ki_young_ju"]'))
+    await settle(view)
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
+    expect((calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')[0]!.payload as { accounts: unknown[] }).accounts)
+      .toHaveLength(1)
+    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('1')
+    await click(view.host.querySelector('button[aria-label="删除 @EmberCN"]'))
+    await settle(view)
     expect(view.host.textContent).toContain('至少保留 1 个博主才能保存。')
-    expect(pane.current?.dirty).toBe(true)
-    expect(pane.current?.save).toBeUndefined()
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
+    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('1')
 
     const twenty: XBloggerWhitelistAccount[] = Array.from({ length: 20 }, (_, index) => A(`id-${index}`, `user_${index}`))
     await harness?.unmount()
     const second = await mount({ accounts: twenty, isDefault: false, defaults: DEFAULTS })
     await setInput(inputByAria(second.view.host, 'X 用户名'), 'another_user')
     await click(buttonByText(second.view.host, '添加'))
-    expect(second.view.host.textContent).toContain('最多只能有 20 个博主。')
+    await settle(second.view)
+    expect(second.calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
+    expect(second.view.host.querySelector('.xwl-count')?.textContent).toBe('21')
+    expect(second.view.host.textContent).toContain('another_user')
   })
 
-  it('恢复默认/取消更改：二次确认；恢复默认只改编辑区、保存后才落盘', async () => {
+  it('恢复默认：二次确认后立即保存，不需再点保存；取消不改不保存', async () => {
     const modified: XBloggerWhitelistView = { accounts: [DEFAULTS[1]!], isDefault: false, defaults: DEFAULTS }
-    const { view, calls, pane } = await mount(modified)
-    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('1 / 20')
+    const { view, calls } = await mount(modified)
     await click(buttonByText(view.host, '恢复默认名单'))
     expect(await view.waitForDialog()).not.toBeNull()
     expect(view.dialogText()).toContain('默认的 2 个博主')
     await view.clickDialogButton('恢复默认')
     await settle(view)
-    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('2 / 20')
-    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(0)
-    expect(pane.current?.dirty).toBe(true)
-
-    await click(buttonByText(view.host, '取消更改'))
-    expect(await view.waitForDialog()).not.toBeNull()
-    await view.clickDialogButton('放弃更改')
-    await settle(view)
-    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('1 / 20')
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
+    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('2')
+    expect(view.host.textContent).toContain('已保存，下一轮采集生效。')
+    expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')[0]!.payload)
+      .toEqual({ accounts: DEFAULTS })
   })
 
-  it('保存失败：保留编辑内容，Hub failure 显示失败句且可重试', async () => {
-    const { view, pane, calls } = await mount(VIEW, { failSave: true })
+  it('保存失败：回滚到上一份已保存名单并在节内提示，不显示成功、不把失败草稿当有效名单', async () => {
+    const { view, calls, pane } = await mount(VIEW, { failSave: true })
     await click(view.host.querySelector('button[aria-label="删除 @ki_young_ju"]'))
-    expect(pane.current?.dirty).toBe(true)
-    await act(async () => { pane.current?.save?.() })
     await settle(view)
-    expect(pane.current?.failure).toBe('名单没有保存成功，请重试。')
-    expect(pane.current?.save).toBeTypeOf('function')
-    expect(view.host.textContent).toContain('@EmberCN')
     expect(calls.filter((call) => call.method === 'intelligence.saveXBloggerWhitelist')).toHaveLength(1)
+    expect(view.host.textContent).toContain('名单没有保存成功，请重试。')
+    expect(view.host.textContent).not.toContain('已保存，下一轮采集生效。')
+    expect(view.host.textContent).toContain('@ki_young_ju')
+    expect(view.host.querySelector('.xwl-count')?.textContent).toBe('2')
+    expect(pane.current?.dirty).toBe(false)
   })
 })

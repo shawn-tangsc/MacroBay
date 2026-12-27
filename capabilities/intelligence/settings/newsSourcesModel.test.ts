@@ -64,18 +64,19 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(bloggers?.provider.purposes).toEqual([])
     expect(bloggers?.catalog?.readiness).toBe('live')
     expect(bloggers?.provider.readiness).toBe('live')
-    const bloggerAccounts = bloggers?.catalog?.adapterConfig.accounts as ReadonlyArray<{ restId: string; handle: string }>
-    expect(bloggerAccounts).toHaveLength(8)
-    expect(bloggerAccounts.map((account) => account.handle)).toEqual([
-      'ki_young_ju', 'EmberCN', 'nic_carter', 'LynAldenContact', 'CryptoHayes', 'VitalikButerin', 'hasufl', 'thankUcrypto'
-    ])
-    expect(bloggerAccounts.map((account) => account.restId)).toEqual([
-      '302505363', '1499656309565657089', '420308365', '823766058909761536',
-      '983993370048630785', '295218901', '566534886', '705564530936418304'
-    ])
+    const bloggerAccounts = bloggers?.catalog?.adapterConfig.accounts as ReadonlyArray<{ restId: string; handle: string; label?: string; description?: string; tier?: string }>
+    expect(bloggerAccounts).toHaveLength(28)
+    expect(bloggerAccounts.map((account) => account.handle)).toEqual(['ki_young_ju', 'EmberCN', 'nic_carter', 'LynAldenContact', 'CryptoHayes', 'VitalikButerin', 'hasufl', 'thankUcrypto', 'elonmusk', 'realDonaldTrump', 'SecScottBessent', 'CathieDWood', 'RayDalio', 'cz_binance', 'saylor', 'justinsuntron', 'brian_armstrong', 'heyibinance', 'fundstrat', 'SECPaulSAtkins', 'DonaldJTrumpJr', 'sundarpichai', 'satyanadella', 'sama', 'JDVance', 'BillAckman', 'JensenHuang', 'howardlutnick'])
+    expect(bloggerAccounts.map((account) => account.restId)).toEqual(['302505363', '1499656309565657089', '420308365', '823766058909761536', '983993370048630785', '295218901', '566534886', '705564530936418304', '44196397', '25073877', '1889019333960998912', '2361631088', '62603893', '902926941413453824', '244647486', '902839045356744704', '14379660', '1003840309166366721', '2648357839', '1917675528082911232', '39344374', '14130366', '20571756', '1605', '1542228578', '880412538625810432', '2070631956824698880', '1393335583834091521'])
     expect(bloggerAccounts.find((account) => account.handle === 'thankUcrypto')).toMatchObject({
-      restId: '705564530936418304', handle: 'thankUcrypto', label: '熬鹰资本', tier: 'kol'
+      restId: '705564530936418304', handle: 'thankUcrypto', label: '熬鹰资本', description: '加密交易员、X 博主', tier: 'kol'
     })
+    expect(bloggerAccounts.find((account) => account.handle === 'elonmusk')).toMatchObject({
+      restId: '44196397', handle: 'elonmusk', label: 'Elon Musk', description: '特斯拉和 SpaceX 掌舵人；一条帖可同时牵动美股与加密资产', tier: 'kol'
+    })
+    expect((bloggers?.catalog?.adapterConfig as Record<string, unknown>).maxAccountsPerPoll).toBe(20)
+    expect((bloggers?.catalog?.adapterConfig as Record<string, unknown>).maxRequestsPerRound).toBe(20)
+    expect((bloggers?.catalog?.adapterConfig as Record<string, unknown>).maxPostsPerPoll).toBe(30)
     expect(bloggers?.catalog?.readinessNote).toContain('只收白名单博主的带图/视频观点帖')
     expect(bloggers?.catalog?.readinessNote).not.toContain('8 个')
     expect(bloggers?.catalog?.readinessNote).toContain('只覆盖带图/视频且有文字的原帖')

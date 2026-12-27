@@ -66,18 +66,22 @@ function isRoundAbortError(message: string): boolean {
 /**
  * `x-bloggers` 采集器：逐博主读 `/2/profile/id:<restId>/media`（临时路径，只覆盖带图/视频且有文字的帖子）。
  *
- * 一轮 ≤20 账号、每账号 1 次请求、总请求 ≤20；串行；429/5xx/超时提前结束本轮。
+ * 名单不设条数上限；单轮最多 `maxRequestsPerRound`（20）次请求，账号数超过每轮上限时**按批轮转**：
+ * 记一个进程内游标，跨轮覆盖全部账号（不截断名单、不饿死后面的账号）；串行；源端 429/5xx/超时
+ * 提前结束本轮、按现有失败/部分失败语义上报。`maxPostsPerPoll` 只是每轮帖子数上限，不是账号上限。
  * 只写 raw record（7 天保留），不触发 news enrichment/评分；全失败抛错、部分失败经
  * collectDetailed.partialFailure 进源健康，零新帖且无失败按 emptyIsNormal 正常成功。
  */
 export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): IntelligenceSourceAdapter {
   const now = deps.now ?? (() => new Date())
   const log = deps.log ?? ((line: string) => console.log(line))
+  /** 超过每轮上限时跨轮轮转的起始下标（同一适配器实例内持久；重启后从 0 开始，仍会跨轮覆盖）。 */
+  let accountCursor = 0
 
   async function collectOutcome(input: IntelligenceSourceCollectInput): Promise<IntelligenceSourceCollectOutcome> {
     const { config, runId, fetchText, isKnownDuplicate, existingRecordParserVersion, existingRecords } = input
     if (!fetchText) return { records: [] }
-    const accounts = (() => {
+    const allAccounts = (() => {
       if (deps.readWhitelist === undefined) return xArticlesAccountsOf(config.adapterConfig)
       const resolved = resolveXBloggerWhitelist({
         read: deps.readWhitelist(),
@@ -87,8 +91,8 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
         throw new Error(`x-blogger-whitelist-unreadable:${resolved.reason}`)
       }
       return resolved.accounts
-    })().slice(0, X_BLOGGERS_MAX_ACCOUNTS_PER_POLL)
-    if (accounts.length === 0) {
+    })()
+    if (allAccounts.length === 0) {
       throw new Error('X blogger account whitelist is empty; configure whitelisted accounts before collecting.')
     }
     const apiBaseUrl = xArticlesApiBaseUrlOf(config.adapterConfig)
@@ -97,7 +101,14 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     }
     const maxAgeDays = readMaxAgeDays(config)
     const maxPosts = readLimit(config, 'maxPostsPerPoll', X_BLOGGERS_MAX_POSTS_PER_POLL, X_BLOGGERS_MAX_POSTS_PER_POLL)
+    const maxAccounts = readLimit(config, 'maxAccountsPerPoll', X_BLOGGERS_MAX_ACCOUNTS_PER_POLL, X_BLOGGERS_MAX_ACCOUNTS_PER_POLL)
     const maxRequests = readLimit(config, 'maxRequestsPerRound', X_BLOGGERS_MAX_REQUESTS_PER_ROUND, X_BLOGGERS_MAX_REQUESTS_PER_ROUND)
+    const rotationNeeded = allAccounts.length > maxAccounts
+    const batchSize = Math.min(maxAccounts, maxRequests)
+    const batchStart = rotationNeeded ? accountCursor % allAccounts.length : 0
+    const accounts = rotationNeeded
+      ? Array.from({ length: batchSize }, (_, offset) => allAccounts[(batchStart + offset) % allAccounts.length]!)
+      : allAccounts
     const collectedAt = now()
     const failureMessages: string[] = []
     const candidates = new Map<string, XBloggerPost>()
@@ -108,6 +119,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     /** 本轮已经请求过 /status 的 status id，防止旧回填与增速补点重复请求同一帖。 */
     const requestedStatusIds = new Set<string>()
     let succeededAccounts = 0
+    let processedAccounts = 0
     let requests = 0
     let abortReason: string | undefined
     let budgetReached = false
@@ -122,6 +134,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
       if (requests >= maxRequests) { budgetReached = true; break }
       try {
         requests += 1
+        processedAccounts += 1
         const body = await fetchText(buildXBloggersMediaUrl(account, apiBaseUrl))
         const posts = parseXBloggersMediaResponse(body, collectedAt, maxAgeDays)
         succeededAccounts += 1
@@ -151,6 +164,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
         logLine('mi.x-bloggers.account-failed', { restId: account.restId, reason: message })
       }
     }
+    if (rotationNeeded) accountCursor = (batchStart + processedAccounts) % allAccounts.length
 
     if (succeededAccounts === 0) {
       if (abortReason !== undefined) throw new Error(`X blogger collection aborted: ${abortReason}`)
@@ -201,7 +215,7 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
     }
 
     // 增速补点轮转（§2.3 优先级 3）：发布 0–6h、本轮未被 /media 观察过的帖，按最久未观察优先
-    // 用剩余请求预算逐帖 /status 补一次；>6h 永不入选；缺 metrics 读口不花预算。
+    // 逐帖 /status 补一次；>6h 永不入选；缺 metrics 读口不补点。
     const metricsPort = configuredXBloggersMetricsPort()
     if (abortReason === undefined && metricsPort !== undefined) {
       const postedFromIso = new Date(collectedAt.getTime() - bloggerMetricsPolicy.maxPostAgeMs).toISOString()

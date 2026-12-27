@@ -216,7 +216,7 @@ describe('xBloggersAdapter', () => {
     ])
   })
 
-  it('caps accounts at 20, posts at 30 and requests at 20', async () => {
+  it('keeps 20-request/20-account batch per round and rotates to the remaining accounts next round; posts per round still capped at 30', async () => {
     const accounts = Array.from({ length: 25 }, (_, index) => ({ restId: String(3000 + index) }))
     const { calls, fetchText } = fakeFetch((url) => {
       const match = /\/profile\/id:(\d+)\/media$/.exec(url)
@@ -232,7 +232,12 @@ describe('xBloggersAdapter', () => {
     expect(calls).toHaveLength(20)
     expect(calls.every((url) => url.endsWith('/media'))).toBe(true)
     expect(records).toHaveLength(30)
-    expect(calls.some((url) => url.includes('id:3020/'))).toBe(false)
+    expect(calls.some((url) => url.includes('id:3019/'))).toBe(true)
+    expect(calls.some((url) => url.includes('id:3024/'))).toBe(false)
+    calls.length = 0
+    await adapter.collect({ config: configWith(accounts), runId: 'run-2', fetchText })
+    expect(calls).toHaveLength(20)
+    expect(calls.some((url) => url.includes('id:3024/'))).toBe(true)
   })
 
   it('returns partialFailure for a failed account while keeping other accounts, and rejects all-fail/empty-whitelist', async () => {
@@ -378,7 +383,7 @@ describe('xBloggersAdapter', () => {
     }
   })
 
-  it('rotation budget exhaustion after a successful media round with all posts already stored returns a normal empty round', async () => {
+  it('no request budget: rotation probes all candidates; all posts already stored still returns normal empty round', async () => {
     const recorded: XBloggersMetricsObservation[] = []
     setXBloggersMetricsPort({
       record: (observation) => { recorded.push(observation) },
@@ -388,38 +393,57 @@ describe('xBloggersAdapter', () => {
       ]
     })
     try {
-      const { fetchText } = fakeFetch(() => mediaBody([
-        row({ id: '1001', createdAt: 'Wed Dec 23 10:00:00 +0000 2026', metrics: { views: 10 } })
-      ]))
+      const { calls, fetchText } = fakeFetch((url) => {
+        if (url.endsWith('/profile/id:111/media')) {
+          return mediaBody([row({ id: '1001', createdAt: 'Wed Dec 23 10:00:00 +0000 2026', metrics: { views: 10 } })])
+        }
+        if (url.endsWith('/status/1003')) {
+          return JSON.stringify({ code: 200, status: row({ id: '1003', createdAt: 'Wed Dec 23 09:00:00 +0000 2026', metrics: { views: 33 } }) })
+        }
+        if (url.endsWith('/status/1004')) {
+          return JSON.stringify({ code: 200, status: row({ id: '1004', createdAt: 'Wed Dec 23 08:00:00 +0000 2026', metrics: { views: 44 } }) })
+        }
+        throw new Error(`unexpected ${url}`)
+      })
       const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
       const outcome = await adapter.collectDetailed!({
-        config: configWith([{ restId: '111' }], { maxRequestsPerRound: 1 }),
+        config: configWith([{ restId: '111' }]),
         runId: 'run-1',
         fetchText,
         existingRecordParserVersion: () => 'x-bloggers-v3'
       })
       expect(outcome).toEqual({ records: [], emptyIsNormal: true })
-      expect(recorded.map((entry) => [entry.postId, entry.source])).toEqual([['1001', 'media']])
+      expect(calls).toEqual([
+        'https://api.fxtwitter.com/2/profile/id:111/media',
+        'https://api.fxtwitter.com/2/status/1003',
+        'https://api.fxtwitter.com/2/status/1004'
+      ])
+      expect(recorded.map((entry) => [entry.postId, entry.source])).toEqual([
+        ['1001', 'media'], ['1003', 'status'], ['1004', 'status']
+      ])
     } finally {
       setXBloggersMetricsPort(undefined)
     }
   })
 
-  it('zero fetched posts + budget exhausted still fails the round', async () => {
-    setXBloggersMetricsPort({
-      record: () => undefined,
-      rotationCandidates: () => [{ postKey: 'x-post:1003', postId: '1003' }]
-    })
-    try {
-      const { fetchText } = fakeFetch(() => mediaBody([]))
-      const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
-      await expect(adapter.collectDetailed!({
-        config: configWith([{ restId: '111' }, { restId: '222' }], { maxRequestsPerRound: 1 }),
-        runId: 'run-1',
-        fetchText
-      })).rejects.toThrow('request budget was exhausted before any post was fetched')
-    } finally {
-      setXBloggersMetricsPort(undefined)
-    }
+  it('rotates account batches across rounds: 28 accounts → 20 /media calls per round, all 28 covered within two rounds (no truncation)', async () => {
+    const accounts = Array.from({ length: 28 }, (_, index) => ({ restId: String(index + 1) }))
+    const { calls, fetchText } = fakeFetch(() => mediaBody([]))
+    const adapter = createXBloggersAdapter({ now: () => NOW, log: () => undefined })
+    const first = await adapter.collectDetailed!({ config: configWith(accounts), runId: 'run-1', fetchText })
+    expect(first).toEqual({ records: [], emptyIsNormal: true })
+    expect(calls).toHaveLength(20)
+    expect(calls[0]).toBe('https://api.fxtwitter.com/2/profile/id:1/media')
+    expect(calls[19]).toBe('https://api.fxtwitter.com/2/profile/id:20/media')
+    calls.length = 0
+    const second = await adapter.collectDetailed!({ config: configWith(accounts), runId: 'run-2', fetchText })
+    expect(second).toEqual({ records: [], emptyIsNormal: true })
+    expect(calls).toHaveLength(20)
+    expect(calls.some((url) => url.includes('id:21/media'))).toBe(true)
+    expect(calls.some((url) => url.includes('id:28/media'))).toBe(true)
+    const covered = new Set([...calls.map((url) => /id:(\d+)\/media/.exec(url)?.[1])])
+    // 第一轮覆盖 1..20，第二轮覆盖 21..28（并环绕到开头），两轮并集覆盖全部 28 个。
+    for (let index = 1; index <= 20; index += 1) covered.add(String(index))
+    expect(covered.size).toBe(28)
   })
 })

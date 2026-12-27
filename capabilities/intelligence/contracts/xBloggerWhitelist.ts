@@ -2,8 +2,10 @@
  * X 博主白名单配置契约（r58 / 架构 `10-x-blogger-whitelist-config-design.md`，2026-12-27）。
  *
  * 用户只填 X 用户名（handle）；数字账号 ID（restId）与显示名（label）由系统解析、保存后只读。
+ * 默认账号可带只读 description（用户新增/解析账号不抓 X bio，无则省略）。
  * 持久化在 intelligence dataDir 的独立 JSON（`intelligence-x-bloggers-whitelist.json`）：
- * 文件不存在 = 用 entries.ts 的默认 8 条；文件存在但读/解析/形状/版本失败 = error，绝不回落默认。
+ * 文件不存在 = 用 entries.ts 的默认名单；文件存在但读/解析/形状/版本失败 = error，绝不回落默认。
+ * 名单条数不设上限（用户 2026-12-27：源端没限制就不该由设置设限），只保留至少 1 条。
  * 本文件只有类型、策略与纯函数（校验 / 读取解析 / 默认名单规范化），不碰文件与网络。
  */
 export type XBloggerWhitelistAccount = Readonly<{
@@ -13,6 +15,8 @@ export type XBloggerWhitelistAccount = Readonly<{
   handle: string
   /** 显示名（沿用 entries 的 label 字段）；系统解析；可空，UI 缺省显示 @handle。 */
   label?: string
+  /** 只读简介（默认名单自带；用户新增/解析账号不抓 bio，无则省略；编辑 handle 成功后清空）。 */
+  description?: string
   /** 沿用现有 adapterConfig 的 tier；v1 全为 'kol'，不暴露。 */
   tier?: 'kol'
 }>
@@ -21,10 +25,10 @@ export const xBloggerWhitelistPolicy = Object.freeze({
   schemaVersion: 1,
   fileName: 'intelligence-x-bloggers-whitelist.json',
   minAccounts: 1,
-  maxAccounts: 20,
   handlePattern: /^[A-Za-z0-9_]{1,15}$/u,
   restIdPattern: /^\d{1,32}$/u,
-  labelMaxLength: 80
+  labelMaxLength: 80,
+  descriptionMaxLength: 160
 })
 
 export type XBloggerWhitelistReadFailureReason =
@@ -67,8 +71,8 @@ export type XBloggerWhitelistErrorCode =
   | 'invalid-rest-id'
   | 'duplicate-rest-id'
   | 'invalid-label'
+  | 'invalid-description'
   | 'too-few'
-  | 'too-many'
   | 'read-failed'
   | 'save-failed'
   | 'save-verify-failed'
@@ -100,14 +104,24 @@ function normalizeLabel(value: unknown): string | undefined {
   return label
 }
 
+function normalizeDescription(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new XBloggerWhitelistError('invalid-description')
+  const description = value.trim()
+  if (description.length === 0) return undefined
+  if (description.length > xBloggerWhitelistPolicy.descriptionMaxLength) {
+    throw new XBloggerWhitelistError('invalid-description')
+  }
+  return description
+}
+
 /**
  * 保存端整份校验与规范化：任何一项非法整份抛具名错误（不截断、不跳过、不猜）。
- * 顺序：数组/数量 → 每项形状 → restId/handle/label → 重复（handle 忽略大小写、restId）。
+ * 顺序：数组/至少 1 条 → 每项形状 → restId/handle/label/description → 重复（handle 忽略大小写、restId）。
  */
 export function normalizeXBloggerWhitelistAccounts(input: unknown): readonly XBloggerWhitelistAccount[] {
   if (!Array.isArray(input)) throw new XBloggerWhitelistError('invalid-shape')
   if (input.length < xBloggerWhitelistPolicy.minAccounts) throw new XBloggerWhitelistError('too-few')
-  if (input.length > xBloggerWhitelistPolicy.maxAccounts) throw new XBloggerWhitelistError('too-many')
   const out: XBloggerWhitelistAccount[] = []
   const handles = new Set<string>()
   const restIds = new Set<string>()
@@ -125,6 +139,7 @@ export function normalizeXBloggerWhitelistAccounts(input: unknown): readonly XBl
     const handle = normalizeXBloggerHandle(record.handle)
     if (handle === undefined) throw new XBloggerWhitelistError('invalid-handle')
     const label = normalizeLabel(record.label)
+    const description = normalizeDescription(record.description)
     const handleKey = handle.toLowerCase()
     if (handles.has(handleKey)) throw new XBloggerWhitelistError('duplicate-handle')
     if (restIds.has(restId)) throw new XBloggerWhitelistError('duplicate-rest-id')
@@ -134,6 +149,7 @@ export function normalizeXBloggerWhitelistAccounts(input: unknown): readonly XBl
       restId,
       handle,
       ...(label === undefined ? {} : { label }),
+      ...(description === undefined ? {} : { description }),
       tier: 'kol' as const
     }))
   }
@@ -164,12 +180,18 @@ export function xBloggerWhitelistDefaultsFromConfig(accounts: unknown): readonly
       const trimmed = record.label.trim()
       if (trimmed.length > 0 && trimmed.length <= xBloggerWhitelistPolicy.labelMaxLength) label = trimmed
     }
+    let description: string | undefined
+    if (typeof record.description === 'string') {
+      const trimmed = record.description.trim()
+      if (trimmed.length > 0 && trimmed.length <= xBloggerWhitelistPolicy.descriptionMaxLength) description = trimmed
+    }
     handles.add(handleKey)
     restIds.add(restId)
     out.push(Object.freeze({
       restId,
       handle,
       ...(label === undefined ? {} : { label }),
+      ...(description === undefined ? {} : { description }),
       tier: 'kol' as const
     }))
   }
@@ -190,8 +212,7 @@ export function resolveXBloggerWhitelist(input: Readonly<{
   if (input.read.state === 'error') {
     return Object.freeze({ state: 'error', reason: input.read.reason })
   }
-  if (input.read.accounts.length < xBloggerWhitelistPolicy.minAccounts
-    || input.read.accounts.length > xBloggerWhitelistPolicy.maxAccounts) {
+  if (input.read.accounts.length < xBloggerWhitelistPolicy.minAccounts) {
     return Object.freeze({ state: 'error', reason: 'invalid-shape' })
   }
   return Object.freeze({
