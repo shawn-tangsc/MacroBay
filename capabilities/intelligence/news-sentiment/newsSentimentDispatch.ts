@@ -17,6 +17,14 @@ export const NEWS_DISPATCH_RETRYABLE_REASONS: readonly string[] = Object.freeze(
 ])
 export const NEWS_DISPATCH_MAX_ATTEMPTS = 3
 export const NEWS_DISPATCH_RETRY_DELAY_MS = 10 * 60 * 1000
+/**
+ * 规则拒收（不是失败）的原因码：事件过时、有效评分低于进列表门槛。
+ * 这些结果不会因重试而改变（重试只会让门槛/时效来回抖、白跑模型），dispatch 直接终态，不再重排。
+ */
+export const NEWS_DISPATCH_TERMINAL_REJECTION_REASONS: readonly string[] = Object.freeze([
+  'analysis-event-stale',
+  'analysis-news-score-below-threshold'
+])
 
 export type NewsSentimentDispatchStorePort = Readonly<{
   listOpenDispatches: () => readonly NewsAnalysisDispatchRow[]
@@ -124,6 +132,18 @@ export async function sweepNewsAnalysisDispatches(input: Readonly<{
       continue
     }
     const reason = latest?.reasonCode ?? (run?.status === 'failed' ? 'sentiment-no-judgment' : undefined)
+    if (run?.status === 'failed' && run.failureCode !== null
+      && run.failureCode !== undefined
+      && NEWS_DISPATCH_TERMINAL_REJECTION_REASONS.includes(run.failureCode)) {
+      // 规则拒收：直接终态（拒绝原因留档），不重排、不再花模型调用。
+      input.store.markDispatchTerminal({
+        itemId: row.itemId,
+        reasonCode: run.failureCode,
+        terminalAt: nowIso
+      })
+      terminal += 1
+      continue
+    }
     if (!within) {
       input.store.markDispatchTerminal({
         itemId: row.itemId,

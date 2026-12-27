@@ -93,6 +93,7 @@ export function createNewsSentimentAnalysisPorts(repository: Readonly<{
   listLatestSignalLedgerStates: SignalLedgerPort['listLatestSignalLedgerStates']
   getRun: (runId: string) => Readonly<{
     status: string
+    failureCode?: string | null
     assignedAuthorAgentId?: string | null
     authorBotId?: string | null
   }> | undefined
@@ -107,6 +108,7 @@ export function createNewsSentimentAnalysisPorts(repository: Readonly<{
         if (run === undefined) return undefined
         return {
           status: run.status,
+          ...(run.failureCode === undefined ? {} : { failureCode: run.failureCode }),
           ...(run.assignedAuthorAgentId === undefined ? {} : { assignedAuthorAgentId: run.assignedAuthorAgentId }),
           ...(run.authorBotId === undefined ? {} : { authorBotId: run.authorBotId })
         }

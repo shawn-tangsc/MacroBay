@@ -81,6 +81,8 @@ export type SignalLedgerPort = Readonly<{
 export type AnalysisRunPort = Readonly<{
   getRun(runId: string): Readonly<{
     status: string
+    /** 失败运行的原因码（sweeper 用来区分「规则拒收」与真失败）。 */
+    failureCode?: string | null
     assignedAuthorAgentId?: string | null
     authorBotId?: string | null
   }> | undefined

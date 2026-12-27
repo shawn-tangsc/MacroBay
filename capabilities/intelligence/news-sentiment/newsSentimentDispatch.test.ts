@@ -25,7 +25,7 @@ function record(itemId = 'item-a', publishedAt = FRESH_PUBLISHED): NewsSentiment
 function harness(input: {
   rows: readonly Partial<NewsAnalysisDispatchRow>[]
   ledger?: readonly Readonly<{ changeHash: string; decision: string; reasonCode: string | null; analysisRunId: string | null }>[]
-  runs?: Readonly<Record<string, string>>
+  runs?: Readonly<Record<string, string | Readonly<{ status: string; failureCode?: string | null }>>>
   record?: NewsSentimentRecord | undefined
   outcome?: { state: string }
 }) {
@@ -59,7 +59,11 @@ function harness(input: {
     listLatestSignalLedgerStates: vi.fn(() => input.ledger ?? [])
   }
   const runs = {
-    getRun: vi.fn((id: string) => input.runs?.[id] === undefined ? undefined : { status: input.runs![id]! })
+    getRun: vi.fn((id: string) => {
+      const value = input.runs?.[id]
+      if (value === undefined) return undefined
+      return typeof value === 'string' ? { status: value } : value
+    })
   }
   return { store, ledger, runs, requestAnalysis, rows }
 }
@@ -157,5 +161,35 @@ describe('sweepNewsAnalysisDispatches', () => {
     await sweepNewsAnalysisDispatches({ store: h.store, ledger: h.ledger, runs: h.runs, requestAnalysis: h.requestAnalysis, now: () => NOW })
     expect(h.requestAnalysis).not.toHaveBeenCalled()
     expect(h.rows[0]?.state).toBe('terminal')
+  })
+
+  it('规则拒收（过期/低分）不重试：failed 运行直接终态，不重排模型、不再 attempt', async () => {
+    for (const failureCode of ['analysis-event-stale', 'analysis-news-score-below-threshold']) {
+      const h = harness({
+        rows: [{ itemId: 'item-a', state: 'queued', attempts: 0 }],
+        ledger: [{ changeHash: 'item:item-a', decision: 'queued', reasonCode: null, analysisRunId: 'run-1' }],
+        runs: { 'run-1': { status: 'failed', failureCode } }
+      })
+      const result = await sweepNewsAnalysisDispatches({
+        store: h.store, ledger: h.ledger, runs: h.runs, requestAnalysis: h.requestAnalysis, now: () => NOW
+      })
+      expect(result, failureCode).toMatchObject({ considered: 1, terminal: 1, retried: 0 })
+      expect(h.requestAnalysis, failureCode).not.toHaveBeenCalled()
+      expect(h.rows[0], failureCode).toMatchObject({ state: 'terminal', reasonCode: failureCode })
+    }
+  })
+
+  it('真失败（provider/shape 等）仍在窗口内重试：failed 运行重排 attempt+1', async () => {
+    const h = harness({
+      rows: [{ itemId: 'item-a', state: 'queued', attempts: 0 }],
+      ledger: [{ changeHash: 'item:item-a', decision: 'queued', reasonCode: null, analysisRunId: 'run-1' }],
+      runs: { 'run-1': { status: 'failed', failureCode: 'analysis-provider-error' } }
+    })
+    const result = await sweepNewsAnalysisDispatches({
+      store: h.store, ledger: h.ledger, runs: h.runs, requestAnalysis: h.requestAnalysis, now: () => NOW
+    })
+    expect(result).toMatchObject({ considered: 1, retried: 1, terminal: 0 })
+    expect(h.requestAnalysis).toHaveBeenCalledTimes(1)
+    expect(h.rows[0]).toMatchObject({ state: 'retry-wait', attempts: 1 })
   })
 })
