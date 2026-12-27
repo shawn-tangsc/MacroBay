@@ -7,8 +7,8 @@
  *    + 名册 `role:'lead'` 按 order；**缺哪席就不画哪席**，不编占位；
  *  - 角色状态与殿同一套推导（`statusSummary` + 声明 `enabled`）；
  *  - 记录与殿同源（调用方用 `list({ reportableOnly: true, homeSentinels: true })` 喂）；
- *    行内真实执行者；用量本轮不接（不画进度条、不编数字，标题行保留「今日用量 —」）；
- *  - 流程只从行的 handoff/acceptedFrom 推导，**两端都在已加载席位里才画边**；
+ *    任务卡卡头按 `leadOf` 归老大，zsh 流水行内仍写真实执行者；用量本轮不接（不画进度条、不编数字，标题行保留「今日用量 —」）；
+ *  - 流程只从行的 handoff/acceptedFrom 推导，**两端先按 `leadOf` 归到老大，再要求都在已加载席位里才画边；同一老大内部不画**；
  *  - 产品文案解不出用状态词兜底，**绝不印键名**；浮层/对外虚线无真实来源不画。
  */
 import type { AgentHallCopyRequest } from '@platform/agent-hall/contracts/copy'

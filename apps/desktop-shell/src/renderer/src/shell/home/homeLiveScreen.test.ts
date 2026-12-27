@@ -408,7 +408,7 @@ describe('首页真实数据构建', () => {
     expect(JSON.stringify(screen.tasks)).not.toContain('chip.key')
   })
 
-  it('流程只从 handoff/acceptedFrom 推导，两端都在已加载席位里才画边（小弟/未加载席位不画）', () => {
+  it('流程只从 handoff/acceptedFrom 推导，过 leadOf 后两端都在已加载席位才画边（同老大内部/未加载席位不画）', () => {
     const items = [
       itemOf(1, 'lead-a', { workKey: 'w:handoff', handoffTo: 'lead-b', occurredAt: '2026-12-17T09:00:00.000Z' }),
       itemOf(2, 'lead-a', { workKey: 'w:to-deputy', payload: { to: 'deputy-a' }, occurredAt: '2026-12-17T09:01:00.000Z' }),
@@ -427,6 +427,23 @@ describe('首页真实数据构建', () => {
       ['handoff', 'lead-a', 'lead-b'],
       ['handoff', 'lead-a', 'lead-b']
     ])
+  })
+
+  it('同一老大内部的交接不画流转线', () => {
+    const items = [
+      itemOf(1, 'lead-a', { workKey: 'w:lead-to-deputy', handoffTo: 'deputy-a' }),
+      itemOf(2, 'deputy-a', { workKey: 'w:deputy-to-lead', handoffTo: 'lead-a' }),
+      itemOf(3, 'deputy-a', { workKey: 'w:accept-lead', acceptedFrom: 'lead-a' })
+    ]
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      projection,
+      statuses: [],
+      items,
+      lines: [],
+      copyTexts: new Array(homeCopyRequestsOf(items).length).fill(null)
+    })
+    expect(screen.flows).toEqual([])
   })
 
   it('空数据：无席位、无记录、无流水 → 空数组（页面画空态），不编占位', () => {
