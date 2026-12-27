@@ -402,7 +402,7 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
 describe('§9.45 内部分析进观点池与冻结证据（2026-12-26）', () => {
   it('初读/素材/写稿/审稿技能都写明内部分析证据、署名+来源条目、无假 @handle/外链与判断式短文', () => {
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
-    for (const phrase of ['analysisEvidence', '证据可核度', 'snapshot-hash-mismatch', '8 小时', 'supersedesId', '不豁免、不直通']) {
+    for (const phrase of ['analysisEvidence', '证据可核度', 'snapshot-hash-mismatch', '1 小时', '时效与势能', '不因有效期短降分', 'supersedesId', '不豁免、不直通']) {
       expect(gate).toContain(phrase)
     }
     const material = readFileSync(resolve(here, '../skills/publish-material/SKILL.md'), 'utf8')

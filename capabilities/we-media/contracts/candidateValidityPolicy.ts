@@ -11,6 +11,9 @@ export const HOUR_MS = 3_600_000
 export const RELEASED_ACTUAL_WINDOW_MS = 3 * HOUR_MS
 export const POLICY_EARNINGS_WINDOW_MS = 168 * HOUR_MS
 export const STANDARD_VALIDITY_WINDOW_MS = 12 * HOUR_MS
+/** §9.57 酉鸡内部分析观点（开盘定调/盘中复判）硬窗口 1 小时；覆盖旧约 8 小时，其它三家不套。 */
+export const ROOSTER_SHORT_WINDOW_HOURS = 1
+export const ROOSTER_SHORT_WINDOW_MS = ROOSTER_SHORT_WINDOW_HOURS * HOUR_MS
 
 export const CANDIDATE_VALIDITY_CAP_HOURS: Readonly<Record<CandidateTimelinessKind, number>> = Object.freeze({
   'released-actual': 3,
@@ -69,6 +72,50 @@ function finiteTime(value: number | null | undefined): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
+/** §9.57 酉鸡内部分析观点身份（provider=zodiac-rooster 且 pool=view+分析来源前缀）；两档都算。 */
+export function isRoosterInternalAnalysisOf(input: Readonly<{
+  pool?: string | null
+  providerId?: string | null
+  sourceRef?: string | null
+}>): boolean {
+  return input.providerId === 'zodiac-rooster'
+    && isInternalAnalysisGateCandidate({ pool: input.pool ?? null, providerId: input.providerId, sourceRef: input.sourceRef ?? null })
+}
+
+/**
+ * §9.57 旧行/已存候选是否属于「酉鸡 1 小时短打」：provider=zodiac-rooster、内部分析来源、已存窗口 ≤1h。
+ * 只看结构化字段与已存有效窗口，不读正文/关键词；旧酉鸡 >1h 不算（不回溯、不优先、不豁免衰减）。
+ */
+export function isRoosterShortWindowRow(row: Readonly<{
+  provider_id?: unknown
+  pool?: unknown
+  source_ref?: unknown
+  validity_kind?: unknown
+  validity_hours?: unknown
+  valid_until?: unknown
+  event_at?: unknown
+  source_published_at?: unknown
+}>): boolean {
+  if (row.provider_id !== 'zodiac-rooster') return false
+  if (!isInternalAnalysisGateCandidate({
+    pool: typeof row.pool === 'string' ? row.pool : null,
+    providerId: row.provider_id,
+    sourceRef: typeof row.source_ref === 'string' ? row.source_ref : null
+  })) return false
+  if (row.validity_kind === 'duration') {
+    return typeof row.validity_hours === 'number'
+      && Number.isFinite(row.validity_hours)
+      && row.validity_hours > 0
+      && row.validity_hours <= ROOSTER_SHORT_WINDOW_HOURS
+  }
+  if (row.validity_kind === 'until_next_release') {
+    const anchor = finiteTime(row.event_at as number | null | undefined) ?? finiteTime(row.source_published_at as number | null | undefined)
+    const validUntil = finiteTime(row.valid_until as number | null | undefined)
+    return anchor !== undefined && validUntil !== undefined && validUntil > anchor && validUntil - anchor <= ROOSTER_SHORT_WINDOW_MS
+  }
+  return false
+}
+
 /** 唯一分类与上限：顺序固定，返回类别、是否豁免、上限与原始事件/来源锚点。 */
 export function candidateValidityPolicyOf(input: CandidateValidityPolicyIdentity): CandidateValidityPolicy {
   const kind = storedCandidateTimelinessKindOf(input.timelinessKind)
@@ -87,6 +134,15 @@ export function candidateValidityPolicyOf(input: CandidateValidityPolicyIdentity
     providerId: input.providerId ?? null,
     sourceRef: input.sourceRef ?? null
   })) {
+    if (isRoosterInternalAnalysisOf({ pool: input.pool, providerId: input.providerId, sourceRef: input.sourceRef })) {
+      return Object.freeze({
+        timelinessKind: kind,
+        exempt: false,
+        capHours: ROOSTER_SHORT_WINDOW_HOURS,
+        capMs: ROOSTER_SHORT_WINDOW_MS,
+        ...(anchorAt === undefined ? {} : { anchorAt })
+      })
+    }
     return Object.freeze({
       timelinessKind: kind,
       exempt: true,
@@ -166,6 +222,11 @@ export function applyCandidateValidityPolicy(input: CandidateValidityDecisionInp
   const anchor = policy.anchorAt ?? input.nowMs
   const capMs = policy.exempt ? null : policy.capMs!
   const capHours = policy.exempt ? null : policy.capHours!
+  const roosterShort = !policy.exempt && isRoosterInternalAnalysisOf({ pool: input.pool, providerId: input.providerId, sourceRef: input.sourceRef })
+  const timingOf = (validUntil: number): Readonly<{ timingUntil?: number }> => {
+    if (input.timingUntil === undefined) return {}
+    return { timingUntil: roosterShort ? Math.min(input.timingUntil, validUntil) : input.timingUntil }
+  }
   if (kind === 'duration') {
     if (typeof input.validityHours !== 'number' || !Number.isInteger(input.validityHours) || input.validityHours <= 0) {
       return invalid('validityHours')
@@ -179,7 +240,7 @@ export function applyCandidateValidityPolicy(input: CandidateValidityDecisionInp
       validityKind: 'duration',
       validityHours: hours,
       validUntil,
-      ...(input.timingUntil === undefined ? {} : { timingUntil: input.timingUntil }),
+      ...timingOf(validUntil),
       capped: hours !== input.validityHours,
       exempt: policy.exempt
     })
@@ -195,7 +256,7 @@ export function applyCandidateValidityPolicy(input: CandidateValidityDecisionInp
       timelinessKind: parsedKind,
       validityKind: 'until_next_release',
       validUntil,
-      ...(input.timingUntil === undefined ? {} : { timingUntil: input.timingUntil }),
+      ...timingOf(validUntil),
       capped: validUntil !== input.validUntil,
       exempt: policy.exempt
     })
@@ -220,7 +281,7 @@ export function applyCandidateValidityPolicy(input: CandidateValidityDecisionInp
     validityKind: 'duration',
     validityHours: capHours!,
     validUntil,
-    ...(input.timingUntil === undefined ? {} : { timingUntil: input.timingUntil }),
+    ...timingOf(validUntil),
     capped: true,
     exempt: false
   })
@@ -245,6 +306,8 @@ export function candidateValidityExceedsPolicyOf(input: Readonly<{
   nowMs: number
 }>): boolean {
   const policy = candidateValidityPolicyOf(input)
+  // §9.57 旧酉鸡不回溯：旧记录即使已存窗口 >1h，也不按新 1h 规则清理/提前过期/重排。
+  if (isRoosterInternalAnalysisOf({ pool: input.pool, providerId: input.providerId, sourceRef: input.sourceRef })) return false
   if (policy.exempt || policy.timelinessKind === 'released-actual') return false
   if (input.validityKind === 'none') return true
   if (input.validityKind === 'duration') {

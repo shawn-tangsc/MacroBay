@@ -254,7 +254,7 @@ describe('§A82 候选池两池按新鲜总分倒序（PRD v38）', () => {
       row({ id: 'id-b', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW }),
       row({ id: 'id-a', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW })
     ]
-    expect([...rows].sort(compareScoredCandidates).map((entry) => entry.id)).toEqual([
+    expect([...rows].sort((a, b) => compareScoredCandidates(a, b, NOW)).map((entry) => entry.id)).toEqual([
       'hook', 'aud', 'timing', 'source', 'wallet', 'writable', 'older', 'newer', 'id-a', 'id-b'
     ])
   })

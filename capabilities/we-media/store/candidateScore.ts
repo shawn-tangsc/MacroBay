@@ -1,5 +1,6 @@
 import type { CandidateScoreDims, CandidateTimingState } from '../contracts/candidate'
 import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
+import { isRoosterShortWindowRow } from '../contracts/candidateValidityPolicy'
 
 /** §9.33 评分口径代：时效权重再提高后旧版本分不算 fresh。 */
 export const CANDIDATE_SCORE_VERSION = 3
@@ -112,6 +113,8 @@ export function hotSlugOf(sourceRef: unknown): string | undefined {
 }
 
 export type CurrentScoreRow = Readonly<{
+  pool?: unknown
+  provider_id?: unknown
   content_hash?: unknown
   score_total?: unknown
   score_content_hash?: unknown
@@ -183,7 +186,9 @@ export function currentScoreOf(
       timingState = 'off-board'
     }
   }
-  if (timingState !== 'window-expired' && timingState !== 'off-board' && timingUntil !== null) {
+  // §9.57 酉鸡 1 小时短打：有效期内不因剩余窗口比例二次衰减（到点仍归 0）；旧酉鸡 >1h 与其它候选照旧衰减。
+  const roosterShort = isRoosterShortWindowRow(row)
+  if (!roosterShort && timingState !== 'window-expired' && timingState !== 'off-board' && timingUntil !== null) {
     const eventAt = typeof row.event_at === 'number' && Number.isFinite(row.event_at) ? row.event_at : undefined
     const publishedAt = typeof row.source_published_at === 'number' && Number.isFinite(row.source_published_at) ? row.source_published_at : undefined
     let startAt = eventAt ?? publishedAt

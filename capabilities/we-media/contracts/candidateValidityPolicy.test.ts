@@ -7,6 +7,7 @@ import {
   candidateValidityPolicyOf,
   CANDIDATE_VALIDITY_CAP_HOURS,
   CANDIDATE_VALIDITY_CAP_MS,
+  isRoosterShortWindowRow,
   parseCandidateTimelinessKind,
   POLICY_EARNINGS_WINDOW_MS,
   RELEASED_ACTUAL_WINDOW_MS,
@@ -19,6 +20,75 @@ const HOUR = 3_600_000
 
 const internalView = (providerId: string, sourceRef: string) => ({
   pool: 'view' as const, providerId, sourceRef, eventAt: NOW - 2 * HOUR, nowMs: NOW
+})
+
+describe('§9.57 酉鸡 1 小时短打：硬上限 + 旧酉鸡不回溯', () => {
+  const rooster = {
+    pool: 'view' as const, providerId: 'zodiac-rooster', sourceRef: 'analysis-run:run-r',
+    eventAt: NOW - 10 * 60_000, nowMs: NOW
+  }
+  it('duration 8h 截到 1h；none 归一成 duration 1h；until_next_release 截到 anchor+1h；timingUntil 压到 validUntil', () => {
+    expect(applyCandidateValidityPolicy({ ...rooster, validityKind: 'duration', validityHours: 8 })).toEqual({
+      ok: true, timelinessKind: 'standard', validityKind: 'duration', validityHours: 1,
+      validUntil: NOW + 50 * 60_000, capped: true, exempt: false
+    })
+    expect(applyCandidateValidityPolicy({ ...rooster, validityKind: 'none' })).toEqual({
+      ok: true, timelinessKind: 'standard', validityKind: 'duration', validityHours: 1,
+      validUntil: NOW + 50 * 60_000, capped: true, exempt: false
+    })
+    expect(applyCandidateValidityPolicy({
+      ...rooster, validityKind: 'until_next_release', validUntil: NOW + 6 * 3_600_000, timingUntil: NOW + 6 * 3_600_000
+    })).toEqual({
+      ok: true, timelinessKind: 'standard', validityKind: 'until_next_release',
+      validUntil: NOW + 50 * 60_000, timingUntil: NOW + 50 * 60_000, capped: true, exempt: false
+    })
+  })
+
+  it('锚点取 eventAt 否则 sourcePublishedAt；截断后已过期 → timeliness-expired；两档同规则（analysis-series 也认）', () => {
+    const anchor = NOW - 90 * 60_000
+    expect(applyCandidateValidityPolicy({
+      ...rooster, eventAt: null, sourcePublishedAt: anchor,
+      validityKind: 'duration', validityHours: 8
+    })).toEqual({ ok: false, reason: 'timeliness-expired', detail: 'validity-window-passed' })
+    expect(applyCandidateValidityPolicy({
+      pool: 'view', providerId: 'zodiac-rooster', sourceRef: 'analysis-series:zodiac-rooster:daily-strategy:run-a',
+      eventAt: NOW - 10 * 60_000, nowMs: NOW, validityKind: 'until_next_release', validUntil: NOW + 4 * 3_600_000
+    })).toMatchObject({ ok: true, validUntil: NOW + 50 * 60_000, capped: true, exempt: false })
+  })
+
+  it('辰龙/戌狗/丑牛豁免不变；酉鸡播报素材（material）不按酉鸡 1h，按普通 12h', () => {
+    expect(applyCandidateValidityPolicy({
+      pool: 'view', providerId: 'zodiac-dog', sourceRef: 'analysis-run:x', eventAt: NOW - 60_000, nowMs: NOW,
+      validityKind: 'duration', validityHours: 24
+    })).toMatchObject({ ok: true, validityHours: 24, exempt: true })
+    expect(applyCandidateValidityPolicy({
+      pool: 'material', providerId: 'zodiac-rooster', sourceRef: 'calendar-broadcast:x', eventAt: NOW - 60_000, nowMs: NOW,
+      validityKind: 'duration', validityHours: 24
+    })).toMatchObject({ ok: true, validityHours: 12, capped: true, exempt: false })
+  })
+
+  it('旧酉鸡 >1h 不按新 1h 回溯（超上限判定 false、不清理）；旧酉鸡 8h 不算短打窗口', () => {
+    expect(candidateValidityExceedsPolicyOf({
+      pool: 'view', providerId: 'zodiac-rooster', sourceRef: 'analysis-run:old', eventAt: NOW - HOUR,
+      validityKind: 'duration', validityHours: 8, validUntil: NOW + 7 * HOUR, nowMs: NOW
+    })).toBe(false)
+    expect(candidateValidityExceedsPolicyOf({
+      pool: 'view', providerId: 'zodiac-rooster', sourceRef: 'analysis-run:old', eventAt: NOW - HOUR,
+      validityKind: 'none', validityHours: null, validUntil: null, nowMs: NOW
+    })).toBe(false)
+    expect(isRoosterShortWindowRow({
+      provider_id: 'zodiac-rooster', pool: 'view', source_ref: 'analysis-run:old', validity_kind: 'duration', validity_hours: 8
+    })).toBe(false)
+    expect(isRoosterShortWindowRow({
+      provider_id: 'zodiac-rooster', pool: 'view', source_ref: 'analysis-run:new', validity_kind: 'duration', validity_hours: 1
+    })).toBe(true)
+    expect(isRoosterShortWindowRow({
+      provider_id: 'zodiac-rooster', pool: 'material', source_ref: 'calendar-broadcast:x', validity_kind: 'duration', validity_hours: 1
+    })).toBe(false)
+    expect(isRoosterShortWindowRow({
+      provider_id: 'zodiac-rooster', pool: 'view', source_ref: 'analysis-run:old', validity_kind: 'duration', validity_hours: 2
+    })).toBe(false)
+  })
 })
 
 describe('§9.48.1 唯一分类与上限表', () => {
@@ -36,12 +106,16 @@ describe('§9.48.1 唯一分类与上限表', () => {
     expect(storedCandidateTimelinessKindOf('bogus-old')).toBe('standard')
   })
 
-  it('内部分析四家观点（view+四家 providerId+三前缀）豁免；丑牛播报素材/普通/旧行按 standard；policy 7d', () => {
-    for (const providerId of ['zodiac-dragon', 'zodiac-dog', 'zodiac-rooster', 'zodiac-ox']) {
-      for (const prefix of ['analysis-run:', 'calendar-interpretation:', 'calendar-broadcast:']) {
+  it('内部分析四家观点（view+四家 providerId+前缀）豁免（酉鸡另按 1h）；丑牛播报素材/普通/旧行按 standard；policy 7d', () => {
+    for (const providerId of ['zodiac-dragon', 'zodiac-dog', 'zodiac-ox']) {
+      for (const prefix of ['analysis-run:', 'analysis-series:', 'calendar-interpretation:', 'calendar-broadcast:']) {
         const policy = candidateValidityPolicyOf(internalView(providerId, `${prefix}x`))
         expect(policy).toMatchObject({ exempt: true, capHours: null, capMs: null, timelinessKind: 'standard' })
       }
+    }
+    for (const prefix of ['analysis-run:', 'analysis-series:']) {
+      const policy = candidateValidityPolicyOf(internalView('zodiac-rooster', `${prefix}x`))
+      expect(policy).toMatchObject({ exempt: false, capHours: 1, capMs: 3_600_000, timelinessKind: 'standard' })
     }
     // 丑牛 calendar-broadcast 播报素材是 material，不豁免。
     expect(candidateValidityPolicyOf({

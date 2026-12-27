@@ -39,7 +39,7 @@ function orderedRowsOf(rows: readonly RawCandidate[], nowMs: number, context?: C
         : { ...raw, score_total: current.total, score_timing: current.dims.timing }
     }
   })
-  return prepared.sort((a, b) => compareBoardCandidates(a.order, b.order)).map((entry) => entry.raw)
+  return prepared.sort((a, b) => compareBoardCandidates(a.order, b.order, nowMs)).map((entry) => entry.raw)
 }
 
 /**

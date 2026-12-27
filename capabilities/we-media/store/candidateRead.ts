@@ -300,7 +300,7 @@ export function readCandidateBoard(
         : { ...raw, score_total: current.total, score_timing: current.dims.timing }
     }
   })
-  const mapped = [...prepared].sort((a, b) => compareBoardCandidates(a.order, b.order)).map(({ raw, current }) => {
+  const mapped = [...prepared].sort((a, b) => compareBoardCandidates(a.order, b.order, nowMs)).map(({ raw, current }) => {
     const row = rowOf(raw)
     const source = sourceOf(database, row)
     return boardRowOf(raw, nowMs, source.sourceState, current)

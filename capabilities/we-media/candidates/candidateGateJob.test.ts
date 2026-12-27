@@ -440,3 +440,24 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     expect(enqueued.count).toBe(2)
   })
 })
+
+describe('§9.57 初读提示词：酉鸡 1 小时短打满档、不因短窗口降分、过期不收', () => {
+  it('叫醒文案写明酉鸡 1h（duration/none/until 截到锚点+1h）、时效势能满档 3、无内容门禁；不再写「酉鸡约 8」', async () => {
+    const { store } = seeded()
+    const submitted = store.submitCandidate({
+      pool: 'view', contentKind: 'text', text: '酉鸡开盘定调观点', providerKind: 'agent',
+      providerId: 'zodiac-rooster', providerLabel: '酉鸡 · 跨资产策略师',
+      sourceKind: 'analysis', sourceRef: 'analysis-run:rooster-1', sourceLabel: '酉鸡 · 跨资产策略师',
+      idempotencyKey: 'rooster-1'
+    })
+    if (!submitted.ok) throw new Error(submitted.detail)
+    const claimed = store.claimNextPendingGate('sess-rooster-prompt')
+    if (claimed === null) throw new Error('claim failed')
+    const { candidateGateWakeTextOf } = await import('./candidateGateJob')
+    const text = candidateGateWakeTextOf([{ candidate: claimed.candidate, sessionId: 'sess-rooster-prompt', attempts: 1 }])
+    for (const phrase of ['酉鸡（zodiac-rooster）', '硬上限 1 小时', '时效与势能', '满档 3', '不因有效期短降分', '不设及格线', '过期或超 1h 不收']) {
+      expect(text).toContain(phrase)
+    }
+    expect(text).not.toContain('酉鸡约 8')
+  })
+})

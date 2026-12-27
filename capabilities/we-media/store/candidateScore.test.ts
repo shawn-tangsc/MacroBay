@@ -354,3 +354,28 @@ describe('§9.16 timingUntil 可选写入与 decision 快照', () => {
     expect(rowOf(database, failed.id).score_timing_until).toBeNull()
   })
 })
+
+describe('§9.57 酉鸡 1 小时短打：有效期内不因剩余窗口二次衰减，到期归 0', () => {
+  const NOW = 1_800_000_000_000
+  const HOUR = 3_600_000
+  const MIN = 60_000
+  const roosterRow = (overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
+    pool: 'view', provider_id: 'zodiac-rooster', source_ref: 'analysis-run:run-rooster',
+    content_hash: 'h1', score_content_hash: 'h1', score_total: 69, score_version: 3,
+    score_audience: 4, score_hook: 2, score_wallet: 2, score_timing: 2, score_source: 2, score_writable: 2,
+    score_timing_until: NOW + 60 * MIN, valid_until: NOW + 60 * MIN, source_published_at: NOW,
+    validity_kind: 'duration', validity_hours: 1,
+    ...overrides
+  })
+  it('酉鸡 1h 内剩余 30/15 分钟仍保持 base timing；到点 timing=0；旧酉鸡 8h 仍按比例衰减', () => {
+    expect(currentScoreOf(roosterRow(), NOW + 30 * MIN)).toMatchObject({ total: 69, timingBase: 2, dims: { timing: 2 }, timingState: 'static' })
+    expect(currentScoreOf(roosterRow(), NOW + 45 * MIN)).toMatchObject({ total: 69, timingBase: 2, dims: { timing: 2 }, timingState: 'static' })
+    expect(currentScoreOf(roosterRow(), NOW + 60 * MIN)).toMatchObject({ dims: { timing: 0 }, timingState: 'window-expired' })
+    // 旧酉鸡（已存窗口 8h）不算短打：剩余 1.5h/8h < 1/4 → 衰减归 0。
+    const old = roosterRow({ validity_hours: 8, valid_until: NOW + 8 * HOUR, score_timing_until: NOW + 8 * HOUR })
+    expect(currentScoreOf(old, NOW + 6.5 * HOUR)).toMatchObject({ timingState: 'decayed', dims: { timing: 0 } })
+    // 非酉鸡 1h 普通候选仍按原规则衰减（标准 12h 上限不会被截 1h；此处直接构造 1h 行验证规则只认酉鸡）。
+    const other = roosterRow({ provider_id: 'zodiac-dog', source_ref: 'analysis-run:x' })
+    expect(currentScoreOf(other, NOW + 45 * MIN)).toMatchObject({ timingState: 'decayed', dims: { timing: 1 } })
+  })
+})

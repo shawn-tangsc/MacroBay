@@ -30,7 +30,7 @@ export function selectAutoPickCandidates(
   context?: CandidateReadContext
 ): readonly AutoPickCandidate[] {
   const rows = database.prepare(
-    `select id, pool, source_ref, entered_at, content_hash, score_content_hash, score_version,
+    `select id, pool, provider_id, source_ref, entered_at, content_hash, score_content_hash, score_version,
             score_total, score_audience, score_hook, score_wallet, score_timing,
             score_timing_until, score_source, score_writable, valid_until,
             validity_kind, validity_hours, judged_at, event_at, source_published_at
@@ -50,7 +50,7 @@ export function selectAutoPickCandidates(
       order: { ...raw, score_total: current.total, score_timing: current.dims.timing }
     }]
   })
-  return Object.freeze([...prepared].sort((a, b) => compareScoredCandidates(a.order, b.order)).map(({ raw, current }) => Object.freeze({
+  return Object.freeze([...prepared].sort((a, b) => compareScoredCandidates(a.order, b.order, nowMs)).map(({ raw, current }) => Object.freeze({
     id: String(raw.id),
     pool: String(raw.pool) as CandidatePool,
     ...(typeof raw.source_ref === 'string' && raw.source_ref !== '' ? { sourceRef: raw.source_ref } : {}),

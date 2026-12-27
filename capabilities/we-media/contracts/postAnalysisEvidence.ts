@@ -23,6 +23,7 @@ export type PostAnalysisEvidenceReader = (
 /** 内部分析四来源的规范前缀；热点候选也是 sourceKind='analysis'，但以 square-hot-topic: 开头，不算内部来源。 */
 export const INTERNAL_ANALYSIS_SOURCE_REF_PREFIXES = [
   'analysis-run:',
+  'analysis-series:',
   'calendar-interpretation:',
   'calendar-broadcast:'
 ] as const

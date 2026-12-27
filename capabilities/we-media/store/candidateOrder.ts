@@ -12,6 +12,7 @@
  * 组内入池时间新→旧（entered_at DESC）→ id ASC。
  */
 import { isScoreFresh } from './candidateScore'
+import { isRoosterShortWindowRow } from '../contracts/candidateValidityPolicy'
 
 type CandidateOrderRow = Readonly<Record<string, unknown>>
 
@@ -48,8 +49,24 @@ const SCORE_DESC_KEYS = [
   'score_source', 'score_wallet', 'score_writable'
 ] as const
 
+/**
+ * §9.57 酉鸡 1 小时短打最高优先层：provider=zodiac-rooster、内部分析来源、已存窗口 ≤1h、未过期。
+ * 只读结构化字段与时刻，不读正文；未评分/过期不在此判（由调用方先过滤）。
+ */
+export function isRoosterShortPriorityRow(row: CandidateOrderRow, nowMs: number): boolean {
+  if (typeof row.valid_until !== 'number' || !Number.isFinite(row.valid_until) || !(row.valid_until > nowMs)) return false
+  return isRoosterShortWindowRow({
+    provider_id: row.provider_id, pool: row.pool, source_ref: row.source_ref,
+    validity_kind: row.validity_kind, validity_hours: row.validity_hours,
+    valid_until: row.valid_until, event_at: row.event_at, source_published_at: row.source_published_at
+  })
+}
+
 /** 按钮按分选材同一次序（只用于有新鲜分的候选）。 */
-export function compareScoredCandidates(a: CandidateOrderRow, b: CandidateOrderRow): number {
+export function compareScoredCandidates(a: CandidateOrderRow, b: CandidateOrderRow, nowMs: number): number {
+  const aRooster = isRoosterShortPriorityRow(a, nowMs)
+  const bRooster = isRoosterShortPriorityRow(b, nowMs)
+  if (aRooster !== bRooster) return aRooster ? -1 : 1
   for (const key of SCORE_DESC_KEYS) {
     const diff = descOf(a[key], b[key])
     if (diff !== 0) return diff
@@ -60,11 +77,11 @@ export function compareScoredCandidates(a: CandidateOrderRow, b: CandidateOrderR
 }
 
 /** 候选池列表：有新鲜分的在前（同一比较器）；未评分在后，入池时间新→旧→id 升序。 */
-export function compareBoardCandidates(a: CandidateOrderRow, b: CandidateOrderRow): number {
+export function compareBoardCandidates(a: CandidateOrderRow, b: CandidateOrderRow, nowMs: number): number {
   const aFresh = isScoreFresh(a)
   const bFresh = isScoreFresh(b)
   if (aFresh !== bFresh) return aFresh ? -1 : 1
-  if (aFresh) return compareScoredCandidates(a, b)
+  if (aFresh) return compareScoredCandidates(a, b, nowMs)
   const entered = descOf(a.entered_at, b.entered_at)
   if (entered !== 0) return entered
   return textAscOf(a.id, b.id)
