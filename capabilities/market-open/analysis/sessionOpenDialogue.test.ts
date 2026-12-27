@@ -132,8 +132,8 @@ describe('盘口五问编排', () => {
     expect(result.kind).toBe('ok')
     // 重试用的是**同一问**、新的 call_index（io 表的唯一键是 run+call_index，不能复用）。
     expect(calls.slice(0, 2)).toEqual(['previous#1', 'previous#2'])
-    // 每问**只调用一次**（用户 2026-12-10 10:4x 撤掉了自检回问）+ 那次超时重试 = 6 次。
-    expect(calls).toHaveLength(6)
+    // 每问**只调用一次**（用户 2026-12-10 10:4x 撤掉了自检回问）+ 那次超时重试 + 第 6 问 postCard = 7 次。
+    expect(calls).toHaveLength(7)
   })
 
   it('fails the run when the same question times out twice', async () => {

@@ -107,7 +107,7 @@ function profileSection(): string {
   return [
     `档位：${sessionOpenProfile.id}`,
     `四段顺序：${sessionOpenProfile.narrative.sections.map(section => section.key).join(' → ')}`,
-    `建议问：${sessionOpenProfile.planQuestionId}；方向问：${sessionOpenProfile.chipQuestionId}`,
+    `建议问：${sessionOpenProfile.planQuestionId}；方向问：${sessionOpenProfile.chipQuestionId}；可选观点卡问：postCard（非 fatal，不带读数，不进四段正文）`,
     `技能：${MARKET_OPEN_SKILL_VERSION}（酉鸡：${MARKET_OPEN_ROOSTER_AGENT_ID}）`
   ].join('\n')
 }
@@ -120,7 +120,8 @@ export const MARKET_OPEN_OUTPUT_CONTRACT = [
   '领域扩展（定时盘口）：',
   '- sessionPlan 分两段 { avoid, suggested }，由第二轮补齐：第一轮可缺席，第二轮两段都必须有内容。',
   '- sessionPlan 两段只写具体动作与条件（不追 / 减半 / 分批 / 等确认再进），不写目标价、不写数字、百分比与价位；写了也照发，不改写、不拦截。',
-  '- 不把「开盘」当事件：没有发布、没有新闻就不编事件反应；盘口常态只是待检验的先验，不是结论。'
+  '- 不把「开盘」当事件：没有发布、没有新闻就不编事件反应；盘口常态只是待检验的先验，不是结论。',
+  '- 可选 postCard：{ text: "<观点卡>" }；回答观点卡正文＝存在＝决定送观点池，回答「不送」或留空＝不送；只查形状（一个非空 text），不设字数/措辞门禁；六条高门槛同时满足才送、宁缺毋滥，何时送与写什么见技能与 postCard 问。'
 ].join('\n')
 
 export async function buildSessionOpenPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {

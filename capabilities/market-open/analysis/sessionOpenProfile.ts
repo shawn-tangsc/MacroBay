@@ -32,10 +32,11 @@ const SESSION_OPEN_METRICS: Readonly<Record<string, readonly string[]>> = Object
   ],
   expectation: ['scheduled-at', 'scheduled-date', 'event-name', 'importance'],
   plan: [],
-  chip: []
+  chip: [],
+  postCard: []
 })
 
-/** 盘口每问的族名与段序：顺序按 skill（过去 8 小时 → 原因 → 后面 8 小时 → 动作）。 */
+/** 盘口五问 + 可选观点卡问（postCard 排在最后，非 fatal、不带读数，不进四段正文）。 */
 export const sessionOpenProfile: SessionProfile = Object.freeze({
   id: 'session-open',
   questions: specsOf(sessionOpenQuestions, SESSION_OPEN_METRICS, ['previous', 'judgement'], ['expectation'], SESSION_OPEN_FAMILIES),
