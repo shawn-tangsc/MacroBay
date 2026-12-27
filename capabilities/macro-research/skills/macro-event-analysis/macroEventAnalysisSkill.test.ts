@@ -20,12 +20,13 @@ describe('辰龙宏观解读 skill（短判断）', () => {
     expect(SKILL).toContain('无表格、无 Markdown')
     expect(SKILL).toContain('不逐行写来源 / 窗口 / 截至时刻')
     expect(SKILL).toContain('数据截至：…')
-    expect(SKILL).toContain('缺口：…')
+    expect(SKILL).toContain('数据缺口')
+    expect(SKILL).not.toContain('有缺口加「缺口：…」')
     for (const piece of ['一句结论', '为什么', '已定价多少', '什么情况推翻', '接下来看什么、怎么做', '建议：', '避免：']) {
       expect(SKILL, piece).toContain(piece)
     }
     expect(SKILL).toContain('同一结论、同一个数字只说一次')
-    expect(SKILL).toContain('缺口最多一句')
+    expect(SKILL).toContain('缺口不写进正文')
   })
 
   it('五个问题与题面一一对应，数据按 skill 调六个只读工具现取', () => {
