@@ -47,6 +47,9 @@ import { createTranslationFallbackModelReader } from './translationFallbackModel
 import { intelligenceNewItemQueuedJobIds } from './newItemQueuedJobs'
 import { createIntelligenceSquareHotTopicsRuntime } from './squareHotTopicsRuntime'
 import { createBloggerRuntime } from './bloggerFeedRuntime'
+import { createXBloggerWhitelistRuntime } from './xBloggerWhitelistRuntime'
+import { createXBloggerWhitelistStore } from '../store/xBloggerWhitelistStore'
+import { xBloggerWhitelistPolicy } from '../contracts/xBloggerWhitelist'
 import { ensureIntelligenceDeputyActorDeclarations } from '../contracts/workLogActorDeclaration'
 import { setXBloggersMetricsPort } from '../x-bloggers/xBloggersMetricsSink'
 import type { BloggerFeedQuery, BloggerFeedView } from '../contracts/bloggerPosts'
@@ -124,6 +127,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     sourceItemReader
   )
   const rawRecordStore = createSelfRuntimeRawRecordStore(dataDir)
+  const xBloggerWhitelistStore = createXBloggerWhitelistStore(join(dataDir, xBloggerWhitelistPolicy.fileName))
   // 博主帖「信息价值」判定库（r55 §十二）+ feed 读口：打不开时 feed 报 unavailable。
   const { valueStore: bloggerValueStore, metricsStore: bloggerMetricsStore, readBloggerFeed } = createBloggerRuntime({
     dataDir,
@@ -136,6 +140,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       }
     },
     now: ports.now ?? (() => new Date().toISOString()),
+    readWhitelist: () => xBloggerWhitelistStore.readResult(),
     ...(ports.log === undefined ? {} : { log: ports.log })
   })
   setXBloggersMetricsPort(bloggerMetricsStore === undefined ? undefined : {
@@ -146,6 +151,10 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     createIntelligenceCredentialJsonStorage(join(dataDir, 'intelligence-credentials.json'))
   )
   const fetchText = createIntelligenceFetchText({ profileStore, credentialStore, catalog: sourceCatalogReader })
+  const xBloggerWhitelist = createXBloggerWhitelistRuntime({ store: xBloggerWhitelistStore, fetchText })
+  const getAdapterForRuntime = (sourceId: string) => sourceId === 'x-bloggers'
+    ? xBloggerWhitelist.adapter
+    : getIntelligenceAdapter(sourceId)
   const fetchMetricTarget = (target: Parameters<typeof executeIntelligenceFetchTarget>[0], sourceId: string) =>
     executeIntelligenceFetchTarget(target, sourceId, { profileStore, credentialStore, catalog: sourceCatalogReader })
   const bindings: IntelligencePipelineBindings = {
@@ -175,7 +184,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       })
     },
     resolveSourceDefinition: getIntelligenceSourceDefinition,
-    getAdapter: getIntelligenceAdapter,
+    getAdapter: getAdapterForRuntime,
     catalogReader: sourceCatalogReader,
     sourceItems: sourceItemReader,
     queuedJobsForNewItems: intelligenceNewItemQueuedJobIds()
@@ -352,7 +361,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     ...(ports.workerRuntime === undefined ? {} : { workerRuntime: ports.workerRuntime }),
     credentialStore,
     probeConnection: (config, probeDeps) => probeSourceConnection(config, {
-      getAdapter: sourceId => getIntelligenceAdapter(sourceId),
+      getAdapter: sourceId => getAdapterForRuntime(sourceId),
       catalog: sourceCatalogReader,
       isMacroSource: sourceId => getIntelligenceSourceDefinition(sourceId)?.intelligenceLayer === 'macro',
       resolveMacroProbeTarget: () => undefined
@@ -362,7 +371,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     }),
     onSourceEnabledChanged: (sourceId) => { sentimentOnSourceEnabledChanged(sourceId) },
     syncSourceOwnedSchedules: input => syncSourceOwnedJobSchedules(input),
-    hasAdapter: sourceId => Boolean(getIntelligenceAdapter(sourceId)),
+    hasAdapter: sourceId => Boolean(getAdapterForRuntime(sourceId)),
     projectJobRegistration
   })
   sourcesService.setSourceConnectionProbe('deribit-options', async () => {
@@ -433,6 +442,12 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     newsInterestProfile: {
       readResult: () => newsInterestProfileStore.readResult(),
       save: (input) => newsInterestProfileStore.save(input)
+    },
+    xBloggerWhitelist: {
+      readResult: xBloggerWhitelist.readResult,
+      defaults: xBloggerWhitelist.defaults,
+      resolve: xBloggerWhitelist.resolve,
+      save: xBloggerWhitelist.save
     },
     enqueuePipelineJobs: async (jobIds, payload) => {
       await enqueueIntelligencePipelineJobs(ports.jobRuntime, jobIds, payload === undefined ? {} : { ...payload }, {

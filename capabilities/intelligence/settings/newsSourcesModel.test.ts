@@ -76,7 +76,8 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(bloggerAccounts.find((account) => account.handle === 'thankUcrypto')).toMatchObject({
       restId: '705564530936418304', handle: 'thankUcrypto', label: '熬鹰资本', tier: 'kol'
     })
-    expect(bloggers?.catalog?.readinessNote).toContain('8 个白名单博主')
+    expect(bloggers?.catalog?.readinessNote).toContain('只收白名单博主的带图/视频观点帖')
+    expect(bloggers?.catalog?.readinessNote).not.toContain('8 个')
     expect(bloggers?.catalog?.readinessNote).toContain('只覆盖带图/视频且有文字的原帖')
     expect(bloggers?.catalog?.adapterConfig.maxAgeDays).toBe(7)
     expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')

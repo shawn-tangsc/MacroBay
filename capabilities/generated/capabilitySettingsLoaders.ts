@@ -10,6 +10,7 @@ export const capabilitySettingsLoaders = {
   "intelligence/news-sources": () => import("@capabilities/intelligence/ui").then((module) => module.NewsSourcesSettings),
   "intelligence/content-processing": () => import("@capabilities/intelligence/ui").then((module) => module.ProcessingSettingsPanel),
   "intelligence/interest-profile": () => import("@capabilities/intelligence/ui").then((module) => module.InterestProfileSettings),
+  "intelligence/x-blogger-whitelist": () => import("@capabilities/intelligence/ui").then((module) => module.XBloggerWhitelistSettings),
   "macro-research/core-indicators": () => import("@capabilities/macro-research/ui").then((module) => module.CoreIndicatorsSourcesSettings),
   "macro-research/policy-treasury-sources": () => import("@capabilities/macro-research/ui").then((module) => module.MacroSourceCellsSettings),
   "market-watch/quotes": () => import("@capabilities/market-watch/ui").then((module) => module.QuotesSourceSettings),

@@ -17,6 +17,11 @@ import {
 } from '../contracts/newsInterestProfile'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/jobIds'
 import { newsSentimentTriggerPolicy } from '../news-sentiment/newsSentimentTriggerPolicy'
+import {
+  normalizeXBloggerHandle,
+  resolveXBloggerWhitelist,
+  type XBloggerWhitelistIpcPort
+} from '../contracts/xBloggerWhitelist'
 
 /**
  * intelligence 服务 IPC 的过渡服务端口（§4.1.20.6 ① / §4.1.19）：平台统一端口只提供
@@ -60,6 +65,8 @@ export type IntelligenceIpcServicePorts = Readonly<{
     readResult: () => NewsInterestProfileReadResult
     save: (input: NewsInterestProfileSaveInput) => NewsInterestProfile
   }>
+  /** X 博主白名单（r58）：get/resolve/save；resolve 只在用户操作时联网，save 不联网。 */
+  xBloggerWhitelist?: XBloggerWhitelistIpcPort
   /** 流水线重建/重判作业入队（作业身份与文案由装配方持有）。 */
   enqueuePipelineJobs?: (
     jobIds: readonly string[],
@@ -246,6 +253,61 @@ export function registerIntelligenceIpc(
     if (result.state === 'ok') return result.profile
     if (result.state === 'missing') return EMPTY_NEWS_INTEREST_PROFILE
     throw new Error(`News interest profile could not be read (${result.reason}).`)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getXBloggerWhitelist, async () => {
+    const whitelist = ports.xBloggerWhitelist
+    if (whitelist === undefined) throw new Error('X blogger whitelist is unavailable.')
+    const defaults = whitelist.defaults()
+    const resolved = resolveXBloggerWhitelist({ read: whitelist.readResult(), defaults })
+    if (resolved.state === 'error') {
+      throw new Error(`X blogger whitelist could not be read (${resolved.reason}).`)
+    }
+    return {
+      accounts: resolved.accounts,
+      isDefault: resolved.isDefault,
+      ...(resolved.updatedAt === undefined ? {} : { updatedAt: resolved.updatedAt }),
+      defaults
+    }
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.resolveXBloggerAccount, async (payload) => {
+    const whitelist = ports.xBloggerWhitelist
+    if (whitelist === undefined) throw new Error('X blogger whitelist is unavailable.')
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('x-blogger-whitelist-invalid-handle')
+    }
+    const handle = normalizeXBloggerHandle((payload as Record<string, unknown>).handle)
+    if (handle === undefined) throw new Error('x-blogger-whitelist-invalid-handle')
+    return await whitelist.resolve(handle)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.saveXBloggerWhitelist, async (payload) => {
+    const whitelist = ports.xBloggerWhitelist
+    if (whitelist === undefined) throw new Error('X blogger whitelist is unavailable.')
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('x-blogger-whitelist-invalid-shape')
+    }
+    const accounts = (payload as Record<string, unknown>).accounts
+    if (!Array.isArray(accounts)) throw new Error('x-blogger-whitelist-invalid-shape')
+    const saved = whitelist.save(accounts)
+    const readback = whitelist.readResult()
+    if (
+      readback.state !== 'ok'
+      || readback.updatedAt !== saved.updatedAt
+      || readback.accounts.length !== saved.accounts.length
+      || readback.accounts.some((account, index) => {
+        const expected = saved.accounts[index]
+        return expected === undefined
+          || account.restId !== expected.restId
+          || account.handle !== expected.handle
+          || account.label !== expected.label
+      })
+    ) {
+      throw new Error('x-blogger-whitelist-save-verify-failed')
+    }
+    const defaults = whitelist.defaults()
+    return { accounts: saved.accounts, isDefault: false, updatedAt: saved.updatedAt, defaults }
   })
 
   register(productId, INTELLIGENCE_IPC_CHANNELS.saveNewsInterestProfile, async (payload) => {

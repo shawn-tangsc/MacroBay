@@ -60,6 +60,7 @@ export * from './contracts/newsDeepReviewPackage'
 export * from './contracts/newsEventKindLabels'
 export * from './contracts/intelligenceEvents'
 export * from './contracts/monkeyHandoff'
+export * from './contracts/xBloggerWhitelist'
 export * from './contracts/intelligenceProfiles'
 export * from './contracts/intelligenceQueryContracts'
 export {

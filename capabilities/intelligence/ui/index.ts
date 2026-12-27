@@ -46,6 +46,7 @@ export { NewsSourcesSettings } from '../settings/NewsSourcesSettings'
 export { ProcessingEntryRow } from '../settings/ProcessingEntryRow'
 export { ProcessingSettingsPanel, type ProcessingSection } from '../settings/ProcessingSettingsPanel'
 export { InterestProfileSettings } from '../settings/InterestProfileSettings'
+export { XBloggerWhitelistSettings } from '../settings/XBloggerWhitelistSettings'
 export { newsSentimentSettingsText, resolveNewsSentimentSettingsText } from '../settings/newsSentimentSettingsText'
 export {
   NewsAnalysisDetailContent,

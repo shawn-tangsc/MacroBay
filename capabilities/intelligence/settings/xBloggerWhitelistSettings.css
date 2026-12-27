@@ -1,0 +1,130 @@
+/* 情报黑市设置 · X 博主白名单（r58，界面规格 2026-12-27 §2–§7）。只用既有 token/档位。 */
+.xwl-settings {
+  min-width: 0;
+}
+
+.xwl-settings .xwl-count {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.xwl-settings .xwl-notice {
+  margin: 0 12px 8px;
+}
+
+.xwl-settings .xwl-list {
+  min-width: 0;
+}
+
+.xwl-settings .xwl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.xwl-settings .xwl-row:last-child {
+  border-bottom: 0;
+}
+
+.xwl-settings .xwl-row__who {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 400;
+  line-height: var(--line-body);
+}
+
+.xwl-settings .xwl-label {
+  color: var(--text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.xwl-settings .xwl-handle {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.xwl-settings .xwl-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xwl-settings .xwl-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.xwl-settings .xwl-edit .ant-input {
+  min-width: 0;
+}
+
+.xwl-settings .xwl-error {
+  min-width: 0;
+}
+
+.xwl-settings .xwl-resolving {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.xwl-settings .xwl-row--add {
+  align-items: start;
+  border-top: 1px solid var(--border);
+}
+
+.xwl-settings .xwl-add__label {
+  min-width: 0;
+  padding-top: 6px;
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 400;
+  line-height: var(--line-body);
+}
+
+.xwl-settings .xwl-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.xwl-settings .xwl-add__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.xwl-settings .xwl-add__controls .ant-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.xwl-settings .xwl-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px 0;
+}

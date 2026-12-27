@@ -346,6 +346,11 @@ export const capabilityRegistry = [
           "id": "interest-profile",
           "title": { "zh-CN": "关注方向", "en-US": "Topics you follow" },
           "component": "./settings/InterestProfileSettings"
+        },
+        {
+          "id": "x-blogger-whitelist",
+          "title": { "zh-CN": "X 博主白名单", "en-US": "X blogger whitelist" },
+          "component": "./settings/XBloggerWhitelistSettings"
         }
       ],
       "agents": [

@@ -24,6 +24,11 @@ import {
   type XBloggerPost
 } from './xBloggersParser'
 import { xArticlesAccountsOf, xArticlesApiBaseUrlOf } from '../x-articles/xArticlesParser'
+import {
+  resolveXBloggerWhitelist,
+  xBloggerWhitelistDefaultsFromConfig,
+  type XBloggerWhitelistReadResult
+} from '../contracts/xBloggerWhitelist'
 import { bloggerMetricsPolicy } from '../contracts/bloggerMetrics'
 import {
   configuredXBloggersMetricsPort,
@@ -35,6 +40,8 @@ type XBloggersLog = (line: string) => void
 export type XBloggersAdapterDeps = Readonly<{
   now?: () => Date
   log?: XBloggersLog
+  /** 运行时注入的白名单读口（架构设计 §3.2）：每轮采集现读一次；error 抛具名、不回落默认。 */
+  readWhitelist?: () => XBloggerWhitelistReadResult
 }>
 
 function readLimit(config: IntelligenceSourceConfig, key: string, fallback: number, hardCap: number): number {
@@ -70,7 +77,17 @@ export function createXBloggersAdapter(deps: XBloggersAdapterDeps = {}): Intelli
   async function collectOutcome(input: IntelligenceSourceCollectInput): Promise<IntelligenceSourceCollectOutcome> {
     const { config, runId, fetchText, isKnownDuplicate, existingRecordParserVersion, existingRecords } = input
     if (!fetchText) return { records: [] }
-    const accounts = xArticlesAccountsOf(config.adapterConfig).slice(0, X_BLOGGERS_MAX_ACCOUNTS_PER_POLL)
+    const accounts = (() => {
+      if (deps.readWhitelist === undefined) return xArticlesAccountsOf(config.adapterConfig)
+      const resolved = resolveXBloggerWhitelist({
+        read: deps.readWhitelist(),
+        defaults: xBloggerWhitelistDefaultsFromConfig(config.adapterConfig.accounts)
+      })
+      if (resolved.state === 'error') {
+        throw new Error(`x-blogger-whitelist-unreadable:${resolved.reason}`)
+      }
+      return resolved.accounts
+    })().slice(0, X_BLOGGERS_MAX_ACCOUNTS_PER_POLL)
     if (accounts.length === 0) {
       throw new Error('X blogger account whitelist is empty; configure whitelisted accounts before collecting.')
     }

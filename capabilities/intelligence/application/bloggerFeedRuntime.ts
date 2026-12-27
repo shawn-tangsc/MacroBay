@@ -10,6 +10,7 @@ import {
   type MonkeyPostValueStore
 } from '../store/monkeyPostValueStore'
 import { createBloggerFeedReader } from '../x-bloggers/bloggerFeedRead'
+import type { XBloggerWhitelistReadResult } from '../contracts/xBloggerWhitelist'
 import {
   BLOGGER_METRICS_FILE_NAME,
   createBloggerMetricsStore,
@@ -27,6 +28,7 @@ export function createBloggerFeedRuntime(input: Readonly<{
   now: () => string
   valueStore: () => MonkeyPostValueStore | undefined
   metricsStore?: Pick<BloggerMetricsStore, 'latestByPostKeys' | 'samplesForPost'>
+  readWhitelist?: () => XBloggerWhitelistReadResult
 }>): (query?: BloggerFeedQuery) => Promise<BloggerFeedView> {
   return createBloggerFeedReader({
     rawRecordStore: input.rawRecordStore,
@@ -38,7 +40,8 @@ export function createBloggerFeedRuntime(input: Readonly<{
       if (store === undefined) throw new Error('blogger-value-store-unavailable')
       return store.listVerdicts()
     },
-    ...(input.metricsStore === undefined ? {} : { metricsStore: input.metricsStore })
+    ...(input.metricsStore === undefined ? {} : { metricsStore: input.metricsStore }),
+    ...(input.readWhitelist === undefined ? {} : { readWhitelist: input.readWhitelist })
   })
 }
 
@@ -52,6 +55,7 @@ export function createBloggerRuntime(input: Readonly<{
   resolveProfile: () => Promise<IntelligenceSourceProfile | undefined>
   now: () => string
   log?: (level: 'info' | 'warn' | 'error', message: string, fields?: Readonly<Record<string, unknown>>) => void
+  readWhitelist?: () => XBloggerWhitelistReadResult
 }>): Readonly<{
   valueStore: MonkeyPostValueStore | undefined
   metricsStore: BloggerMetricsStore | undefined
@@ -76,7 +80,8 @@ export function createBloggerRuntime(input: Readonly<{
     resolveProfile: input.resolveProfile,
     now: input.now,
     valueStore: () => valueStore,
-    ...(metricsStore === undefined ? {} : { metricsStore })
+    ...(metricsStore === undefined ? {} : { metricsStore }),
+    ...(input.readWhitelist === undefined ? {} : { readWhitelist: input.readWhitelist })
   })
   return { valueStore, metricsStore, readBloggerFeed }
 }

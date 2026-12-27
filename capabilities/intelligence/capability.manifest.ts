@@ -132,6 +132,11 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
       id: 'interest-profile',
       title: Object.freeze({ 'zh-CN': '关注方向', 'en-US': 'Topics you follow' }),
       component: './settings/InterestProfileSettings'
+    }),
+    Object.freeze({
+      id: 'x-blogger-whitelist',
+      title: Object.freeze({ 'zh-CN': 'X 博主白名单', 'en-US': 'X blogger whitelist' }),
+      component: './settings/XBloggerWhitelistSettings'
     })
   ]),
   agents: intelligenceAgentDeclarations,

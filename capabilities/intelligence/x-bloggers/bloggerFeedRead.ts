@@ -27,6 +27,11 @@ import {
   type BloggerValueVerdictRecord
 } from '../contracts/bloggerValueVerdict'
 import { xArticlesAccountsOf } from '../x-articles/xArticlesParser'
+import {
+  resolveXBloggerWhitelist,
+  xBloggerWhitelistDefaultsFromConfig,
+  type XBloggerWhitelistReadResult
+} from '../contracts/xBloggerWhitelist'
 import { bloggerRawPostOf } from './bloggerRawPost'
 
 export type BloggerFeedReaderDeps = Readonly<{
@@ -41,6 +46,8 @@ export type BloggerFeedReaderDeps = Readonly<{
   readValueVerdicts: () => readonly BloggerValueVerdictRecord[]
   /** 计数时间序列库（可选）：读 latest/样本嵌进 feed；未接或读失败 → metricsState:'unavailable'。 */
   metricsStore?: Pick<BloggerMetricsStore, 'latestByPostKeys' | 'samplesForPost'>
+  /** 白名单读口（架构设计 §3.3）：error → feed unavailable，不画成 no-whitelist/空；不按当前名单过滤旧帖。 */
+  readWhitelist?: () => XBloggerWhitelistReadResult
 }>
 
 function clampLimit(value: unknown): number {
@@ -99,7 +106,18 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
       if (definition === undefined) {
         return { state: 'unavailable', asOf, generatedAt, reason: 'x-bloggers-source-not-registered' }
       }
-      const accounts = xArticlesAccountsOf(definition.adapterConfig)
+      const fallbackAccounts = xArticlesAccountsOf(definition.adapterConfig)
+      let accounts: readonly { restId: string }[] = fallbackAccounts
+      if (deps.readWhitelist !== undefined) {
+        const resolved = resolveXBloggerWhitelist({
+          read: deps.readWhitelist(),
+          defaults: xBloggerWhitelistDefaultsFromConfig(definition.adapterConfig.accounts)
+        })
+        if (resolved.state === 'error') {
+          return { state: 'unavailable', asOf, generatedAt, reason: 'x-blogger-whitelist-unreadable' }
+        }
+        accounts = resolved.accounts
+      }
       if (accounts.length === 0) {
         return { state: 'empty', asOf, generatedAt, cause: 'no-whitelist' }
       }
