@@ -5,6 +5,7 @@ import type { IntelligenceSourceDefinition, RawIntelligenceRecord } from '@capab
 
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT } from '../contracts/bloggerPosts'
 import { bloggerPostKeyOf, contentSigOfText } from '../contracts/bloggerValueVerdict'
+import type { XBloggerWhitelistReadResult } from '../contracts/xBloggerWhitelist'
 import { createBloggerFeedReader } from './bloggerFeedRead'
 import { createBloggerMetricsStore, type BloggerMetricsStore } from '../store/bloggerMetricsStore'
 import { xBloggerRawRecordOf, type XBloggerPost } from './xBloggersParser'
@@ -61,6 +62,7 @@ function readerWith(options: {
   rawRecordStore?: Parameters<typeof createBloggerFeedReader>[0]['rawRecordStore']
   readValueVerdicts?: Parameters<typeof createBloggerFeedReader>[0]['readValueVerdicts']
   metricsStore?: BloggerMetricsStore
+  readWhitelist?: () => XBloggerWhitelistReadResult
   now?: string
 } = {}) {
   const store = createRawRecordStore()
@@ -95,6 +97,7 @@ function readerWith(options: {
       verdict: 'keep' as const,
       contentSig: contentSigOfText(entry.text)
     }))),
+    ...(options.readWhitelist === undefined ? {} : { readWhitelist: options.readWhitelist }),
     ...(options.metricsStore === undefined ? {} : { metricsStore: options.metricsStore })
   })
 }
@@ -311,5 +314,47 @@ describe('bloggerFeedRead', () => {
     if (view.state !== 'available') throw new Error('expected available')
     expect(view.metricsState).toBe('unavailable')
     expect(view.items[0]).not.toHaveProperty('metrics')
+  })
+
+  it('attaches whitelist description by handle ignoring case; accounts without description omit the field', async () => {
+    const posts = [
+      post({ id: '1', handle: 'EmberCN', displayName: '余烬' }),
+      post({ id: '2', handle: 'cz_binance', displayName: 'CZ' }),
+      post({ id: '3', handle: 'sama', displayName: 'Sam Altman' })
+    ]
+    const read = readerWith({
+      posts,
+      readWhitelist: () => ({
+        state: 'ok',
+        updatedAt: NOW,
+        accounts: [
+          { restId: '1499656309565657089', handle: 'embercn', label: 'EmberCN', description: '链上数据分析博主', tier: 'kol' },
+          { restId: '902926941413453824', handle: 'cz_binance', label: 'CZ', description: '币安创始人', tier: 'kol' },
+          { restId: '1605', handle: 'sama', label: 'Sam Altman', tier: 'kol' }
+        ]
+      })
+    })
+    const view = await read({})
+    if (view.state !== 'available') throw new Error('expected available')
+    expect(view.items.find((item) => item.id === '1')?.description).toBe('链上数据分析博主')
+    expect(view.items.find((item) => item.id === '2')?.description).toBe('币安创始人')
+    expect(view.items.find((item) => item.id === '3')).not.toHaveProperty('description')
+  })
+
+  it('uses defaults description when whitelist file is missing; whitelist read error stays unavailable', async () => {
+    const posts = [post({ id: '1', handle: 'EmberCN', displayName: '余烬' })]
+    const defaults = readerWith({
+      posts,
+      accounts: [{ restId: '1499656309565657089', handle: 'EmberCN', label: 'EmberCN', description: '链上数据分析博主', tier: 'kol' }],
+      readWhitelist: () => ({ state: 'missing' })
+    })
+    const view = await defaults({})
+    if (view.state !== 'available') throw new Error('expected available')
+    expect(view.items[0]?.description).toBe('链上数据分析博主')
+    const errored = readerWith({
+      posts,
+      readWhitelist: () => ({ state: 'error', reason: 'invalid-json' })
+    })
+    await expect(errored({})).resolves.toMatchObject({ state: 'unavailable', reason: 'x-blogger-whitelist-unreadable' })
   })
 })

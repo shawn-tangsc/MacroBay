@@ -26,6 +26,8 @@ export type BloggerPostView = Readonly<{
   /** X screen_name（不含 @；展示时加 @）。 */
   handle: string
   displayName?: string
+  /** 当前白名单该账号的只读身份备注（X 博主白名单 description；缺/空则省略）。 */
+  description?: string
   postedAt: string
   url: string
   /** 原帖文本；textState='unreadable' 时为空串，不是「没有文字」。 */

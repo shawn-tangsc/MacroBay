@@ -107,7 +107,7 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
         return { state: 'unavailable', asOf, generatedAt, reason: 'x-bloggers-source-not-registered' }
       }
       const fallbackAccounts = xArticlesAccountsOf(definition.adapterConfig)
-      let accounts: readonly { restId: string }[] = fallbackAccounts
+      let accounts: readonly { restId: string; handle?: string; description?: string }[] = fallbackAccounts
       if (deps.readWhitelist !== undefined) {
         const resolved = resolveXBloggerWhitelist({
           read: deps.readWhitelist(),
@@ -120,6 +120,12 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
       }
       if (accounts.length === 0) {
         return { state: 'empty', asOf, generatedAt, cause: 'no-whitelist' }
+      }
+      const descriptionsByHandle = new Map<string, string>()
+      for (const account of accounts) {
+        const handleKey = typeof account.handle === 'string' ? account.handle.trim().replace(/^@/u, '').toLowerCase() : ''
+        const description = typeof account.description === 'string' ? account.description.trim() : ''
+        if (handleKey !== '' && description !== '') descriptionsByHandle.set(handleKey, description)
       }
       const profile = await deps.resolveProfile()
       if (profile?.enabled !== true || (definition.readiness ?? 'live') !== 'live') {
@@ -160,10 +166,12 @@ export function createBloggerFeedReader(deps: BloggerFeedReaderDeps): (query?: B
           && wantedItemId !== post.id
           && wantedItemId !== post.rawRecordId
           && wantedItemId !== `x:post:${post.id}`) continue
+        const description = descriptionsByHandle.get(post.handle.toLowerCase())
         items.push({
           id: post.id,
           handle: post.handle,
           ...(post.displayName ? { displayName: post.displayName } : {}),
+          ...(description === undefined ? {} : { description }),
           postedAt: post.postedAt,
           url: post.url,
           text: post.text,

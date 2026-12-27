@@ -42,6 +42,7 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
   const textAvailable = post.textState === 'available'
   const name = bloggerDisplayNameOf(post)
   const displayName = post.displayName?.trim() ?? ''
+  const description = post.description?.trim() ?? ''
   const ariaLabel = displayName !== ''
     ? t(bazaarKey('bloggers.openItem'), { handle: name }).replace(`@${name}`, name)
     : t(bazaarKey('bloggers.openItem'), { handle: post.handle.trim().replace(/^@/u, '') })
@@ -57,6 +58,7 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
       />
       <div className="blogger-head">
         <span className="blogger-handle">{name}</span>
+        {description !== '' ? <span className="blogger-description">{description}</span> : null}
         <span className="blogger-time">{time.dateTime(post.postedAt)}</span>
       </div>
       <div className="blogger-text">
