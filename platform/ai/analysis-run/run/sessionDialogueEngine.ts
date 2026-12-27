@@ -262,7 +262,10 @@ export async function runSessionDialogueForProfile(input: SessionDialogueEngineI
   const sectionKeys = sectionKeysOf(profile)
   const dialogue = await runSessionDialogue({
     questions: { id: profile.id, questions: profile.questions },
-    fatalIds: profile.questions.filter(question => question.fatal === true).map(question => question.id),
+    // 观点卡问是可选追加问：即使档位误标 fatal，也绝不拿它判整条失败。
+    fatalIds: profile.questions
+      .filter(question => question.fatal === true && question.id !== 'postCard')
+      .map(question => question.id),
     directionTerms: input.directionTerms,
     chipQuestionId: profile.chipQuestionId ?? null,
     planQuestionId: profile.planQuestionId ?? null,

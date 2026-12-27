@@ -17,6 +17,7 @@ export type SessionOpenQuestionId =
   | 'why' | 'invalidation'
   | 'report'
   | 'story'
+  | 'postCard'
 
 export type SessionOpenQuestion = Readonly<{
   id: SessionOpenQuestionId

@@ -73,6 +73,8 @@ export type DialogueRecord = Readonly<{
     /** 模型写的那句「钱贵不贵、松不松」；没有就不带。 */
     fundsStory?: string
     dragonWork?: import('@capabilities/briefing/browser').DragonWork
+    /** 可选观点卡（对话档 `postCard` 问）：回答非空且不是「不送」才带；缺席＝不送。 */
+    postCard?: Readonly<{ text: string }>
     sessionNarrative: Readonly<Record<string, unknown>>
   }>
 }>
@@ -263,6 +265,14 @@ function fundsStoryOf(answer: string | undefined): string | undefined {
   return text === '' ? undefined : text
 }
 
+/** 对话档观点卡问：空 /「不送」（含句末标点）/ 没回答都不送；其余原文照收，不改写。 */
+function postCardOfDialogue(answer: string | undefined): Readonly<{ text: string }> | undefined {
+  const text = (answer ?? '').trim()
+  if (text === '') return undefined
+  if (text.replace(/[。.!！]+$/u, '') === '不送') return undefined
+  return Object.freeze({ text })
+}
+
 export function dialogueRecordOf(input: Readonly<{
   dialogue: Extract<SessionDialogueOutcome, { kind: 'ok' }>
   profile: SessionProfile
@@ -354,7 +364,9 @@ export function dialogueRecordOf(input: Readonly<{
     ...(profile.chipQuestionId === undefined ? {} : { [profile.chipQuestionId]: 'direction' }),
     ...(profile.planQuestionId === undefined ? {} : { [profile.planQuestionId]: 'action' })
   }
+  // 观点卡问不进逐问痕迹：它不是读者看到的正文段，只是可选的送池决定。
   const sessionTrace = profile.questions
+    .filter(question => String(question.id) !== 'postCard')
     .map(question => ({
       questionId: STEP_ID_OF[String(question.id)] ?? String(question.id),
       text: (dialogue.answers[question.id] ?? '').trim()
@@ -379,6 +391,7 @@ export function dialogueRecordOf(input: Readonly<{
   const summary = summarySource === undefined
     ? (calendarEvent ? (composed.previous ?? firstSectionText) : (dialogue.narrative.plan ?? firstSectionText))
     : firstSentenceOf(summarySource) ?? composed.previous ?? firstSectionText
+  const postCard = postCardOfDialogue(dialogue.answers.postCard)
   return {
     ...(direction === undefined ? {} : { direction }),
     value: {
@@ -427,6 +440,7 @@ export function dialogueRecordOf(input: Readonly<{
        */
       ...(storyIsAnswered(dialogue) ? { fundsStory: fundsStoryOf(dialogue.answers.story)! } : {}),
       ...(dragonWork === undefined ? {} : { dragonWork }),
+      ...(postCard === undefined ? {} : { postCard }),
       // 触发句是**结构化**的：正文那一句由渲染层按语言拼，服务端不写死中文；手动触发没有它。
       sessionNarrative: readerWordsInNarrative({
         ...eventNarrative,

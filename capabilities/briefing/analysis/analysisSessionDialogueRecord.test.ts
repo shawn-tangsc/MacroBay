@@ -183,3 +183,48 @@ describe('声明式单段 narrative：只落 report，不再按四段拼', () =>
     expect(record.value.conclusion.dataGaps.join('\n')).not.toContain('要盯的三件事')
   })
 })
+
+const postCardProfile: SessionProfile = {
+  ...singleReportProfile,
+  questions: [
+    ...singleReportProfile.questions,
+    { id: 'postCard', zh: '要不要写成观点卡', en: 'Should this become a view card', shape: 'prose', fatal: false, metrics: [] }
+  ]
+}
+
+describe('对话档可选观点卡（postCard）', () => {
+  it('非空且非「不送」：value 带 postCard.text；不进 sessionTrace、不改 narrative/缺口', () => {
+    const report = '别追多，有单的降杠杆。'
+    const record = dialogueRecordOf({
+      dialogue: singleDialogue({
+        reasoning: 'BTC/ETH 都是新多。',
+        invalidation: '下方强平带。',
+        report,
+        postCard: 'BTC 下方强平带贴着现价，先降杠杆。'
+      }),
+      profile: postCardProfile
+    })
+    expect(record.value.postCard).toEqual({ text: 'BTC 下方强平带贴着现价，先降杠杆。' })
+    expect(record.value.sessionTrace?.map(entry => entry.questionId)).toEqual(['reasoning', 'invalidation', 'report'])
+    expect(record.value.sessionNarrative.report).toBe(report)
+    expect(record.value.conclusion.dataGaps).toEqual([])
+  })
+
+  it.each(['不送', '不送。', '  不送  ', '', '   '])('回答「%s」不产 postCard', (answer) => {
+    const record = dialogueRecordOf({
+      dialogue: singleDialogue({ report: '别追多。', postCard: answer }),
+      profile: postCardProfile
+    })
+    expect(Object.hasOwn(record.value, 'postCard')).toBe(false)
+    expect(record.value.conclusion.dataGaps).toEqual([])
+  })
+
+  it('没有 postCard 回答时也不产字段、不落缺口', () => {
+    const record = dialogueRecordOf({
+      dialogue: singleDialogue({ report: '别追多。' }),
+      profile: postCardProfile
+    })
+    expect(Object.hasOwn(record.value, 'postCard')).toBe(false)
+    expect(record.value.conclusion.dataGaps).toEqual([])
+  })
+})

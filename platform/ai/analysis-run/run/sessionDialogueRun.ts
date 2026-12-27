@@ -123,6 +123,13 @@ export type SessionDialogueMessage = Readonly<{ role: 'user' | 'system'; content
 
 const gapText = '这次没拿到，先按缺口看。'
 
+/** 可选观点卡问：回答是观点卡正文或「不送」；缺席/空/失败都不算缺口、不使分析失败。 */
+const POST_CARD_QUESTION_ID = 'postCard'
+
+function isPostCardQuestion(id: string): boolean {
+  return id === POST_CARD_QUESTION_ID
+}
+
 /** 取一句话的第一句（到第一个句号/问号/感叹号或换行）：芯片只看这一句就够。 */
 function byIdFirstSentence(text: string | undefined): string | undefined {
   const value = (text ?? '').trim()
@@ -168,7 +175,8 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
     // 空切片：这一问要的读数一条都没切到 → 写具名缺口，不调模型。
-    if (slice !== undefined && slice.family !== undefined && slice.facts.length === 0) {
+    const postCardQuestion = isPostCardQuestion(question.id)
+    if (!postCardQuestion && slice !== undefined && slice.family !== undefined && slice.facts.length === 0) {
       const family = deps.language === 'zh-CN' ? slice.family.zh : slice.family.en
       const missingNames = (slice.missing ?? []).filter(name => name.trim() !== '')
       const detail = missingNames.length > 0
@@ -184,7 +192,7 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
     }
     // 触发证据只进问阈值的那几问：别的问带了它，模型会把触发值说成自己读到的最新价。
     const asksThreshold = (deps.triggerBriefQuestionIds ?? []).includes(question.id)
-    if (asksThreshold && deps.triggerBriefGap !== undefined) {
+    if (!postCardQuestion && asksThreshold && deps.triggerBriefGap !== undefined) {
       const text = deps.triggerBriefGap
       answers.push({ id: question.id, text })
       deps.onAnswered?.({ questionId: question.id, text, ms: 0, promptBytes: 0, attempts: 0, gapReason: 'trigger-brief-missing' })
@@ -218,9 +226,15 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
     const askedMessages = buildSessionQuestionMessage({
       question: { ...question, zh: withReadings(question.zh), en: withReadings(question.en) },
       language: deps.language,
-      priorFacts,
-      priorConfirmedCount: allPriorFacts.length,
-      ...(directionBasis === undefined ? {} : { previousAnswers: [{ id: 'judgement' as const, text: directionBasis }] }),
+      // 观点卡问排在普通问题之后：它要据刚写完的正文决定送不送、写什么，所以把前几问原文给它；
+      // 普通问题保持原口径（只回灌新增读数，不灌原句）。
+      ...(postCardQuestion
+        ? { previousAnswers: answers.map(answer => ({ id: answer.id, text: answer.text })) }
+        : {
+            priorFacts,
+            priorConfirmedCount: allPriorFacts.length,
+            ...(directionBasis === undefined ? {} : { previousAnswers: [{ id: 'judgement' as const, text: directionBasis }] })
+          }),
     })
     // 背景用 system 消息与问题分开：模型不会顺手把它当正文素材抄。
     const messages = briefSection === ''
@@ -246,9 +260,11 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
     const ms = deps.now() - startedAt
     const failed = result?.ok !== true || text === ''
     // 骨架两问拿不到就整条失败；其余三问只缺自己那一段。
-    const fatal = deps.fatalIds === undefined
-      ? failurePolicyOf(question.id) === 'fail-run'
-      : deps.fatalIds.includes(question.id)
+    const fatal = postCardQuestion
+      ? false
+      : deps.fatalIds === undefined
+        ? failurePolicyOf(question.id) === 'fail-run'
+        : deps.fatalIds.includes(question.id)
     const gapOf = (reason: string, details?: string): void => {
       gaps.set(question.id, reason)
       answers.push({ id: question.id, text: gapText })
@@ -257,12 +273,17 @@ export async function runSessionDialogue(deps: SessionDialogueDeps): Promise<Ses
     }
     if (failed) {
       const reason = result?.ok === true ? 'empty-answer' : (result?.errorCode ?? 'threw')
+      // 观点卡问没答/失败＝不送：不落缺口、不写缺口句，分析照常成功。
+      if (postCardQuestion) continue
       if (fatal) return { kind: 'failed', questionId: question.id, reason }
       gapOf(reason)
       continue
     }
+    // 观点卡问的空白回答按没答处理（不送）；其它问保持原样。
+    if (postCardQuestion && text.trim() === '') continue
     // 形状校验：这一档要的是散文，不是 JSON 字面量；形状不对就这一问落缺口，不替它改字。
     if (looksLikeJsonStringAnswer(text)) {
+      if (postCardQuestion) continue
       gapOf('answer-not-prose', text.slice(0, 40))
       continue
     }
