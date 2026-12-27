@@ -119,7 +119,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
     }),
     Object.freeze({
       id: WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
-      title: Object.freeze({ 'zh-CN': '候选池 30 条整理', 'en-US': 'Candidate pool trim' }),
+      title: Object.freeze({ 'zh-CN': '候选池 10 条整理', 'en-US': 'Candidate pool trim' }),
       audience: 'internal' as const,
       trigger: Object.freeze({ kind: 'interval' as const, intervalMs: CANDIDATE_POOL_TRIM_INTERVAL_MS, anchor: 'lastComplete' as const }),
       handler: Object.freeze({ module: './candidates/candidatePoolTrimJob.ts', export: 'handleCandidatePoolTrimJob' }),

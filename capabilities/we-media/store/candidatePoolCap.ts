@@ -5,12 +5,12 @@ import { compareBoardCandidates } from './candidateOrder'
 import { currentScoreOf, type CurrentScore } from './candidateScore'
 import { candidateVisibleSql } from './candidateVisible'
 
-/** 两池各保留 30 条（单一常量；素材/观点各自独立计数）。 */
-export const CANDIDATE_POOL_CAP = 30
+/** 两池各保留 10 条（单一常量；素材/观点各自独立计数）。 */
+export const CANDIDATE_POOL_CAP = 10
 
-export const POOL_CAP_DROP_REASON = '超出每池 30 条上限，分数未高于末位候选'
-export const POOL_CAP_EVICT_REASON = '超出每池 30 条上限，被更高分新候选挤出'
-export const POOL_CAP_TRIM_REASON = '两池各保留 30 条，一次性整理移出'
+export const POOL_CAP_DROP_REASON = '超出每池 10 条上限，分数未高于末位候选'
+export const POOL_CAP_EVICT_REASON = '超出每池 10 条上限，被更高分新候选挤出'
+export const POOL_CAP_TRIM_REASON = '两池各保留 10 条，一次性整理移出'
 export const POOL_CAP_DECIDED_BY = 'candidate-pool-cap'
 
 export type PoolAdmission = 'admitted' | 'evicted' | 'dropped'
@@ -44,7 +44,7 @@ function orderedRowsOf(rows: readonly RawCandidate[], nowMs: number, context?: C
 
 /**
  * §9.20 准入（decideCandidate 事务内调用）：
- * 可见条数 < 30 → admitted；满/超 30 时只在可挤出 pooled（可写未过期）里取比较器末位，
+ * 可见条数 < 10 → admitted；满/超 10 时只在可挤出 pooled（可写未过期）里取比较器末位，
  * 新候选当前总分严格高于末位才 evicted，否则 dropped；picked 计入名额但不可挤出。
  */
 export function admitCandidateToPool(
@@ -111,7 +111,7 @@ function scoreDimsOf(raw: RawCandidate): CandidateScoreDims | undefined {
   return Object.freeze({ audience, hook, wallet, timing, source, writable })
 }
 
-/** §9.20 一次性整理计划（只读）：每池按当前比较器保留前 30，picked 必留，其余名额按序给 pooled。 */
+/** §9.20 一次性整理计划（只读）：每池按当前比较器保留前 10，picked 必留，其余名额按序给 pooled。 */
 export function poolTrimPlan(
   database: DatabaseSync,
   nowMs: number,
@@ -160,7 +160,7 @@ export function poolTrimPlan(
   return Object.freeze({ material, view, items: Object.freeze(items) })
 }
 
-/** 两池任一可见条数 >30（条件调度唯一判据）。 */
+/** 两池任一可见条数 >10（条件调度唯一判据）。 */
 export function hasPoolOverCap(database: DatabaseSync, nowMs: number): boolean {
   const rows = database.prepare(
     `select c.pool as pool, count(*) as n from we_media_candidate c

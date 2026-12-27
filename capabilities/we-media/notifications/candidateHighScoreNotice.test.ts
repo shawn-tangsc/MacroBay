@@ -287,7 +287,7 @@ describe('§9.48.3 首次高分入池触发（candidateToolPorts 异步 fire-and
     expect(store.candidateDetail(failPush.id)).toMatchObject({ status: 'pooled', validityState: 'ok', score: { total: 85 } })
   })
 
-  it('30 条上限 dropped 不推（即使首次 accept 高分）', async () => {
+  it('10 条上限 dropped 不推（即使首次 accept 高分）', async () => {
     const calls: CandidateHighScoreNotificationDraft[] = []
     const fakeDetail = {
       id: 'cand-dropped', pool: 'material', title: '被挤出', text: '正文',

@@ -26,9 +26,9 @@ export type CandidatePoolTrimJobDeps = Readonly<{
 
 /**
  * `we-media.candidate-pool-trim`（§9.20 一次性整理，临时自收口）：
- * - 任一池可见 ≤30 → removeSchedule；
+ * - 任一池可见 ≤10 → removeSchedule；
  * - 仍有待重评/待补评的 pooled 候选 → 本轮 no-op、保留调度（等补评分完成再按当前分裁）；
- * - 先写 pre-image 备份文件，写失败本轮不裁；随后按当前分每池保留前 30（picked 必留），
+ * - 先写 pre-image 备份文件，写失败本轮不裁；随后按当前分每池保留前 10（picked 必留），
  *   其余 pooled → discarded + decision(pool-cap-trim)；收口后移除调度。
  */
 export async function runCandidatePoolTrimJob(context: JobLog, deps: CandidatePoolTrimJobDeps = {}): Promise<void> {

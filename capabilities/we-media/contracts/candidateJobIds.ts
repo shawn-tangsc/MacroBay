@@ -10,7 +10,7 @@ export const WE_MEDIA_CANDIDATE_SOURCE_SYNC_JOB = jobDefinitionIdOf('we-media', 
 export const WE_MEDIA_CANDIDATE_SCORE_JOB = jobDefinitionIdOf('we-media', 'candidate-score')
 /** §9.17 现有池时效复评（manual 事件入队：候选写入/入池/回池/复评后仍有待复评才入队，60s expiry 尾部兜底；不周期复评）。 */
 export const WE_MEDIA_CANDIDATE_TIMELINESS_JOB = jobDefinitionIdOf('we-media', 'candidate-timeliness-review')
-/** §9.20 两池各 30 条一次性整理（临时条件调度：某池可见 >30 才 setSchedule，收口 removeSchedule）。 */
+/** §9.20 两池各 10 条一次性整理（临时条件调度：某池可见 >10 才 setSchedule，收口 removeSchedule）。 */
 export const WE_MEDIA_CANDIDATE_POOL_TRIM_JOB = jobDefinitionIdOf('we-media', 'candidate-pool-trim')
 
 /** 初读占用超时：超过这个时长仍未给结论先释放占用重排 pending_gate，达到尝试上限才 gate_failed。 */
@@ -23,5 +23,5 @@ export const CANDIDATE_GATE_BATCH_MAX = 5
 export const CANDIDATE_EXPIRY_INTERVAL_MS = 60_000
 /** 申猴候选来源同步间隔（5 分钟；@platform/jobs interval，不另造定时器）。 */
 export const CANDIDATE_SOURCE_SYNC_INTERVAL_MS = 5 * 60_000
-/** 一次性整理临时调度间隔（30 秒；有池超 30 时才挂）。 */
+/** 一次性整理临时调度间隔（30 秒；有池超 10 时才挂）。 */
 export const CANDIDATE_POOL_TRIM_INTERVAL_MS = 30_000

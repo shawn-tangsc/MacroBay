@@ -10,7 +10,7 @@ import type { CandidatePool, CandidateReadContext, CandidateScoreDims } from '..
 import type { CandidateDecideInput } from '../contracts/candidateWrite'
 import type { CandidateJobPort } from '../candidates/candidateJobPorts'
 import { runCandidatePoolTrimJob } from '../candidates/candidatePoolTrimJob'
-import type { PoolTrimPlan } from './candidatePoolCap'
+import { CANDIDATE_POOL_CAP, type PoolTrimPlan } from './candidatePoolCap'
 
 const NOW = 50_000_000_000
 const SCORE_MID: CandidateScoreDims = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
@@ -84,7 +84,7 @@ function seedFullPool(
   options: Readonly<{ lowest?: 'low' | 'unscored' }> = {}
 ): string[] {
   const ids: string[] = []
-  for (let index = 0; index < 29; index += 1) {
+  for (let index = 0; index < 9; index += 1) {
     const id = `${pool}-ok-${String(index).padStart(2, '0')}`
     insertRow(database, id, pool, { entered_at: NOW - 1_000_000 + index * 1_000 })
     ids.push(id)
@@ -137,7 +137,16 @@ function rowOf(database: DatabaseSync, id: string): Record<string, unknown> {
   return database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
 }
 
-describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
+describe('§9.20 两池各 10 条准入/挤出/丢弃', () => {
+  it('容量常量为 10：恰好 10 条不算超上限，11 条才算', () => {
+    const { database, store } = seeded()
+    expect(CANDIDATE_POOL_CAP).toBe(10)
+    seedFullPool(database, 'material')
+    expect(store.hasPoolOverCap()).toBe(false)
+    insertRow(database, 'material-over-10', 'material', { entered_at: NOW - 1_000 })
+    expect(store.hasPoolOverCap()).toBe(true)
+  })
+
   it('未满：accept 入池 admitted；素材/观点各自独立计数', () => {
     const { database, store } = seeded()
     seedFullPool(database, 'material')
@@ -157,7 +166,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(rowOf(database, targetId).status).toBe('pooled')
   })
 
-  it('满 30 且新分严格高于末位待选：新进、末位 discarded + decision(pool-cap-evicted) 指向新候选', () => {
+  it('满 10 且新分严格高于末位待选：新进、末位 discarded + decision(pool-cap-evicted) 指向新候选', () => {
     const { database, store } = seeded()
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'high')
@@ -166,7 +175,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(rowOf(database, id).status).toBe('pooled')
     expect(rowOf(database, 'material-last')).toMatchObject({
       status: 'discarded',
-      status_reason: '超出每池 30 条上限，被更高分新候选挤出',
+      status_reason: '超出每池 10 条上限，被更高分新候选挤出',
       status_by: 'candidate-pool-cap'
     })
     const evicted = decisionsOf(database, 'material-last').at(-1)
@@ -175,11 +184,11 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
       outcome: 'pool-cap-evicted', decided_by_kind: 'system', decided_by: 'candidate-pool-cap',
       related_candidate_id: id
     })
-    expect((database.prepare("select count(*) as n from we_media_candidate c where c.pool='material'").get() as { n: number }).n).toBe(31)
-    expect(store.candidateBoard().pools.material.items).toHaveLength(30)
+    expect((database.prepare("select count(*) as n from we_media_candidate c where c.pool='material'").get() as { n: number }).n).toBe(11)
+    expect(store.candidateBoard().pools.material.items).toHaveLength(10)
   })
 
-  it('满 30 低分或同分：新候选直接 discarded，gate 仍留 accept、另记 pool-cap-dropped', () => {
+  it('满 10 低分或同分：新候选直接 discarded，gate 仍留 accept、另记 pool-cap-dropped', () => {
     const { database, store } = seeded()
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'same')
@@ -187,7 +196,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(result).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
     expect(rowOf(database, id)).toMatchObject({
       status: 'discarded',
-      status_reason: '超出每池 30 条上限，分数未高于末位候选'
+      status_reason: '超出每池 10 条上限，分数未高于末位候选'
     })
     const decisions = decisionsOf(database, id).filter((entry) => entry.kind !== 'submit')
     expect(decisions.map((entry) => [entry.kind, entry.to_status, entry.outcome])).toEqual([
@@ -197,7 +206,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(decisions[0]).toMatchObject({ kind: 'gate', outcome: 'accept', score_total: 31 })
     expect(decisions[1]).toMatchObject({
       from_status: 'pending_gate', decided_by_kind: 'system', decided_by: 'candidate-pool-cap',
-      reason: '超出每池 30 条上限，分数未高于末位候选'
+      reason: '超出每池 10 条上限，分数未高于末位候选'
     })
     expect(rowOf(database, 'material-last').status).toBe('pooled')
   })
@@ -214,7 +223,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
 
   it('picked 占名额不可挤出：挤最后一个 pooled；全 picked 时新候选丢', () => {
     const { database, store } = seeded()
-    for (let index = 0; index < 29; index += 1) {
+    for (let index = 0; index < 9; index += 1) {
       insertRow(database, `m-ok-${index}`, 'material', { entered_at: NOW - 100_000 + index * 1_000 })
     }
     insertRow(database, 'm-picked-low', 'material', {
@@ -224,14 +233,14 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(store.decideCandidate(acceptInput(first.id, first.session, SCORE_HIGH)))
       .toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted', firstGateDecision: true })
     expect(rowOf(database, 'm-picked-low').status).toBe('picked')
-    // 现在 30 条中 29 条 pooled（除被挤的）+ picked；把剩余 pooled 全改成 picked（正使用、空链接）。
+    // 现在 10 条中 9 条 pooled（除被挤的）+ picked；把剩余 pooled 全改成 picked（正使用、空链接）。
     database.prepare("update we_media_candidate set status='picked', picked_post_id=null where pool='material' and status='pooled'").run()
     const second = pendingCandidate(database, store, 'all-picked')
     expect(store.decideCandidate(acceptInput(second.id, second.session, SCORE_HIGH)))
       .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
   })
 
-  it('同笔 supersede 先过准入：满 30 时替换旧条不挤出别人', () => {
+  it('同笔 supersede 先过准入：满 10 时替换旧条不挤出别人', () => {
     const { database, store } = seeded()
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'supersede')
@@ -246,7 +255,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(rowOf(database, id)).toMatchObject({ status: 'pooled', supersedes_candidate_id: 'material-last' })
   })
 
-  it('新观点被 30 条上限丢弃：新 discarded、旧仍 pooled、旧不写 superseded_by', () => {
+  it('新观点被 10 条上限丢弃：新 discarded、旧仍 pooled、旧不写 superseded_by', () => {
     const { database, store } = seeded()
     seedFullPool(database, 'material')
     const oldBefore = rowOf(database, 'material-last')
@@ -291,7 +300,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
       .toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted', firstGateDecision: true })
     expect(store.decideCandidate(acceptInput(b.id, b.session, SCORE_65)))
       .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
-    expect(store.candidateBoard().pools.material.items).toHaveLength(30)
+    expect(store.candidateBoard().pools.material.items).toHaveLength(10)
   })
 
   it('同会话幂等重放 discarded：返回 status discarded 不重复判/不重复留痕', () => {
@@ -346,7 +355,7 @@ function seedLegacyPool(database: DatabaseSync, pool: CandidatePool, count: numb
 }
 
 describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () => {
-  it('素材 66→30（picked 必留）、观点 16 不动；写备份文件；36 条 discarded + decision；重跑 no-op', async () => {
+  it('素材 66→10（picked 必留）、观点 16→10；写备份文件；62 条 discarded + decision；重跑 no-op', async () => {
     const { database, store } = seeded()
     const materialIds = seedLegacyPool(database, 'material', 66)
     seedLegacyPool(database, 'view', 16)
@@ -364,19 +373,19 @@ describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () =>
       expect(syncs).toEqual([false])
       const material = store.candidateBoard().pools.material
       const view = store.candidateBoard().pools.view
-      expect(material.items).toHaveLength(30)
+      expect(material.items).toHaveLength(10)
       expect(material.items.some((row) => row.id === pickedId)).toBe(true)
-      expect(view.items).toHaveLength(16)
-      expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(36)
+      expect(view.items).toHaveLength(10)
+      expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(56)
       const discardedDecisions = database.prepare(
         "select count(*) as n from we_media_candidate_decision where outcome='pool-cap-trim'"
       ).get() as { n: number }
-      expect(discardedDecisions.n).toBe(36)
+      expect(discardedDecisions.n).toBe(62)
       const files = readFileSync(join(dir, readdirSync(dir)[0]!), 'utf8')
       const parsed = JSON.parse(files) as { hotBoardState: string; plan: { material: { visible: number; discard: string[] } } }
       expect(parsed.hotBoardState).toBe('unavailable')
       expect(parsed.plan.material.visible).toBe(66)
-      expect(parsed.plan.material.discard).toHaveLength(36)
+      expect(parsed.plan.material.discard).toHaveLength(56)
       expect(store.hasPoolOverCap()).toBe(false)
 
       const before = (database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n
@@ -433,7 +442,7 @@ describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () =>
     }
   })
 
-  it('§9.20 trim 等重评清空后继续收口：先等待 no-op，重评版本到齐后再裁到 30', async () => {
+  it('§9.20 trim 等重评清空后继续收口：先等待 no-op，重评版本到齐后再裁到 10', async () => {
     const { database, store } = seeded()
     const ids = seedLegacyPool(database, 'material', 40)
     database.prepare('update we_media_candidate set score_version = 1 where id = ?').run(ids[0]!)
@@ -446,14 +455,14 @@ describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () =>
       await runCandidatePoolTrimJob({ log: firstLog.log }, { port: trimPortOf(store, dir), now: () => NOW })
       expect(store.hasPoolOverCap()).toBe(true)
       expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(0)
-      // 重评完成（全部升到 version=2）后再跑 trim，应继续收口到 30。
+      // 重评完成（全部升到 version=2）后再跑 trim，应继续收口到 10。
       database.prepare("update we_media_candidate set score_version = 3 where pool='material'").run()
       const secondLog = fakeLog()
       await runCandidatePoolTrimJob({ log: secondLog.log }, { port: trimPortOf(store, dir), now: () => NOW + 1 })
       setCandidatePoolTrimScheduleSync(undefined)
       expect(syncs).toEqual([true, false])
-      expect(store.candidateBoard().pools.material.items).toHaveLength(30)
-      expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(10)
+      expect(store.candidateBoard().pools.material.items).toHaveLength(10)
+      expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(30)
       expect(secondLog.entries.some((entry) => entry.message.includes('trimmed'))).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })

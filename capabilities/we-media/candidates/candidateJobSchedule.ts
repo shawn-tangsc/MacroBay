@@ -93,14 +93,14 @@ export function candidateTimelinessJobDefinition(): ScheduledJobDefinition<Recor
   }
 }
 
-/** §9.20 两池各 30 条一次性整理（临时自收口）：某池可见 >30 才 setSchedule，收口 removeSchedule；不常驻。 */
+/** §9.20 两池各 10 条一次性整理（临时自收口）：某池可见 >10 才 setSchedule，收口 removeSchedule；不常驻。 */
 export function candidatePoolTrimJobDefinition(): ScheduledJobDefinition<Record<string, never>> {
   return {
     id: WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
     owner: 'capability',
     capabilityId: 'we-media',
     handlerId: WE_MEDIA_CANDIDATE_POOL_TRIM_JOB,
-    title: { 'zh-CN': '候选池 30 条整理', 'en-US': 'Candidate pool trim' },
+    title: { 'zh-CN': '候选池 10 条整理', 'en-US': 'Candidate pool trim' },
     audience: 'internal',
     trigger: { kind: 'interval', intervalMs: CANDIDATE_POOL_TRIM_INTERVAL_MS, anchor: 'lastComplete' },
     payload: {},

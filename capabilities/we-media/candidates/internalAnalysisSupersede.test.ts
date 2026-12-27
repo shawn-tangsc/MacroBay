@@ -59,11 +59,11 @@ afterEach(() => {
   setCandidateToolPort(undefined)
 })
 
-describe('§9.45 同分析师同题材 supersede（真实写口/初读/30 条准入）', () => {
-  it('新观点被 30 条上限丢弃时旧观点仍在池；新观点入池后才替换旧、且不挤出别人', async () => {
+describe('§9.45 同分析师同题材 supersede（真实写口/初读/10 条准入）', () => {
+  it('新观点被 10 条上限丢弃时旧观点仍在池；新观点入池后才替换旧、且不挤出别人', async () => {
     const { database } = seeded()
     const fillerIds: string[] = []
-    for (let index = 0; index < 29; index += 1) {
+    for (let index = 0; index < 9; index += 1) {
       const id = submit(`analysis-run:mi-ar-fill-${String(index)}`, `辰龙填充观点 ${String(index)}`)
       fillerIds.push(id)
       expect(await accept(database, id, HIGH)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
@@ -77,17 +77,17 @@ describe('§9.45 同分析师同题材 supersede（真实写口/初读/30 条准
     expect(rowOf(database, oldId)).toMatchObject({ status: 'pooled', superseded_by_candidate_id: null })
     expect(rowOf(database, droppedId)).toMatchObject({
       status: 'discarded', supersedes_candidate_id: null,
-      status_reason: '超出每池 30 条上限，分数未高于末位候选'
+      status_reason: '超出每池 10 条上限，分数未高于末位候选'
     })
 
     const admittedId = submit('analysis-run:mi-ar-dragon-new-admitted', '辰龙新观点：实际利率回落，收回偏空判断。')
     expect(await accept(database, admittedId, MID, oldId)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, oldId)).toMatchObject({ status: 'discarded', superseded_by_candidate_id: admittedId })
     expect(rowOf(database, admittedId)).toMatchObject({ status: 'pooled', supersedes_candidate_id: oldId })
-    // 替换旧条不挤出别人：其余 29 条填充观点仍在池，池内仍 30 条。
+    // 替换旧条不挤出别人：其余 9 条填充观点仍在池，池内仍 10 条。
     for (const id of fillerIds) expect(rowOf(database, id).status).toBe('pooled')
     const pooled = database.prepare("select count(*) as n from we_media_candidate where pool='view' and status='pooled'").get() as { n: number }
-    expect(pooled.n).toBe(30)
+    expect(pooled.n).toBe(10)
     const oldDiscard = database.prepare(
       "select outcome, relation, related_candidate_id from we_media_candidate_decision where candidate_id = ? and kind = 'discard' order by id desc limit 1"
     ).get(oldId) as Record<string, unknown>

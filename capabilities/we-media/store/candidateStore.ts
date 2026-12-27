@@ -190,9 +190,9 @@ export type CandidateStorePort = Readonly<{
   hasBloggerGrowthAlert: (postKey: string) => boolean
   recordBloggerGrowthAlert: (input: BloggerGrowthAlertRecord) => boolean
   pruneBloggerGrowthAlerts: (nowMs: number) => number
-  /** §9.20 两池各 30 条：任一池可见 >30。 */
+  /** §9.20 两池各 10 条：任一池可见 >10。 */
   hasPoolOverCap: () => boolean
-  /** §9.20 一次性整理只读计划（按当前分保留前 30，picked 必留）。 */
+  /** §9.20 一次性整理只读计划（按当前分保留前 10，picked 必留）。 */
   poolTrimPlan: (context?: CandidateReadContext) => PoolTrimPlan
   /** §9.20 应用整理计划（仍 pooled+writable+未过期才丢弃并留痕）。 */
   applyPoolTrim: (plan: PoolTrimPlan) => number

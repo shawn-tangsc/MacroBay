@@ -45,7 +45,7 @@ export type CandidateJobPort = Readonly<{
   createTimelinessBatch: (input: Readonly<{ batchId: string; items: readonly TimelinessBatchCandidate[]; createdAt: number; expiresAt: number }>) => void
   discardTimelinessBatch: (batchId: string) => void
   enqueueTimeliness?: () => Promise<void>
-  /** §9.20 两池各 30 条：任一类池可见 >30、整理计划、应用、备份目录。 */
+  /** §9.20 两池各 10 条：任一类池可见 >10、整理计划、应用、备份目录。 */
   hasPoolOverCap?: () => boolean
   poolTrimPlan?: (context?: CandidateReadContext) => PoolTrimPlan
   applyPoolTrim?: (plan: PoolTrimPlan) => number
@@ -69,7 +69,7 @@ export function setCandidatePoolTrimScheduleSync(next: ((hasPending: boolean) =>
   poolTrimScheduleSync = next
 }
 
-/** §9.20 两池各 30 条：某池可见 >30 才 setSchedule / 收口 removeSchedule（临时自收口）。 */
+/** §9.20 两池各 10 条：某池可见 >10 才 setSchedule / 收口 removeSchedule（临时自收口）。 */
 export function syncCandidatePoolTrimSchedule(hasPending: boolean): void {
   poolTrimScheduleSync?.(hasPending)
 }
