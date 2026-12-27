@@ -10,7 +10,7 @@ const HOUR = 3_600_000
 const MIN = 60_000
 
 function dimsOf(audience: number, timing: number) {
-  return { audience, hook: 2, wallet: 2, timing, source: 2, writable: 2 }
+  return { money: 2, figure: 2, drama: 2, timing, evidence: 2, audience }
 }
 
 function insert(db: DatabaseSync, id: string, overrides: Readonly<Record<string, unknown>> = {}): void {
@@ -23,10 +23,10 @@ function insert(db: DatabaseSync, id: string, overrides: Readonly<Record<string,
     entered_at: NOW - 60_000, created_at: NOW - 60_000, updated_at: NOW - 60_000,
     status: 'pooled', can_write: 'writable', validity_kind: 'duration', validity_hours: 12,
     valid_until: NOW + 10 * HOUR, event_at: NOW - 60_000, content_hash: hash,
-    score_total: scoreTotalOf({ audience: dims.audience, hook: dims.hook, wallet: dims.wallet, timing: dims.timing, source: dims.source, writable: dims.writable }),
-    score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
-    score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
-    scored_at: NOW - 60_000, score_content_hash: hash, score_version: 3, score_origin: 'gate',
+    score_total: scoreTotalOf({ money: dims.money, figure: dims.figure, drama: dims.drama, timing: dims.timing, evidence: dims.evidence, audience: dims.audience }),
+    score_money: dims.money, score_figure: dims.figure, score_drama: dims.drama,
+    score_audience: dims.audience, score_timing: dims.timing, score_evidence: dims.evidence,
+    scored_at: NOW - 60_000, score_content_hash: hash, score_version: 4, score_origin: 'gate',
     ...overrides
   }
   delete base.dims
@@ -51,7 +51,7 @@ describe('§9.57 酉鸡 1 小时短打最高优先（列表与按钮共用比较
     // 旧酉鸡 8h：不短打、不优先（分数介于两个酉鸡之间偏上）。
     insert(db, 'rooster-old8', { provider_id: 'zodiac-rooster', source_ref: 'analysis-run:old', validity_hours: 8, valid_until: NOW + 8 * HOUR, score_timing_until: NOW + 8 * HOUR, dims: dimsOf(4, 2) })
     // 未评分酉鸡：排在有分之后、不优先。
-    insert(db, 'rooster-unrated', { provider_id: 'zodiac-rooster', source_ref: 'analysis-run:unrated', validity_hours: 1, valid_until: NOW + 50 * MIN, score_total: null, score_audience: null, score_hook: null, score_wallet: null, score_timing: null, score_source: null, score_writable: null, scored_at: null, score_content_hash: null, score_version: null, score_origin: null })
+    insert(db, 'rooster-unrated', { provider_id: 'zodiac-rooster', source_ref: 'analysis-run:unrated', validity_hours: 1, valid_until: NOW + 50 * MIN, score_total: null, score_money: null, score_figure: null, score_drama: null, score_audience: null, score_timing: null, score_evidence: null, scored_at: null, score_content_hash: null, score_version: null, score_origin: null })
     // 过期酉鸡：不在列表与按钮候选里。
     insert(db, 'rooster-expired', { provider_id: 'zodiac-rooster', source_ref: 'analysis-run:exp', validity_hours: 1, valid_until: NOW - 1, score_timing_until: NOW - 1, dims: dimsOf(5, 3) })
 

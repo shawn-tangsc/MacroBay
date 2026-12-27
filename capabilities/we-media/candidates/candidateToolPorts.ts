@@ -79,6 +79,8 @@ export type CandidateToolPort = Readonly<{
   snapshotHotTopicProofBackfill: (candidateIds: readonly string[]) => HotTopicProofBackfillSnapshot
   /** §9.48.3 高分候选推送端口（由 wirePostAskBotWorkflow 经 wirePostBoard 注入；未接线/失败只日志）。 */
   notifyCandidateHighScore?: (draft: CandidateHighScoreNotificationDraft) => Promise<unknown> | void
+  /** §9.61.4 热点掉榜主动移出（榜可核且非 stale 时的当前榜 slug 集合）；只动 pooled。 */
+  discardOffBoardHotTopicCandidates: (input: Readonly<{ onBoardSlugs: readonly string[] }>) => readonly string[]
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -252,6 +254,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     , discardCandidate: (input) => port.discardCandidate(input)
     , discardPooledCandidateByUser: (candidateId) => port.discardPooledCandidateByUser(candidateId)
     , listHotTopicProofBackfillTargets: () => port.listHotTopicProofBackfillTargets()
+    , discardOffBoardHotTopicCandidates: (input) => port.discardOffBoardHotTopicCandidates(input)
     , snapshotHotTopicProofBackfill: (candidateIds) => port.snapshotHotTopicProofBackfill(candidateIds)
     , ...(port.notifyCandidateHighScore === undefined ? {} : { notifyCandidateHighScore: port.notifyCandidateHighScore })
   })

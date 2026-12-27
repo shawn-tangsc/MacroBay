@@ -34,14 +34,14 @@ export type CandidateDecisionKind = (typeof CANDIDATE_DECISION_KINDS)[number]
 export const CANDIDATE_DECIDED_BY_KINDS = ['agent', 'user', 'module', 'system'] as const
 export type CandidateDecidedByKind = (typeof CANDIDATE_DECIDED_BY_KINDS)[number]
 
-/** 六维原始档位（§9.13；代码只做范围校验与总分算术，不设及格线）。 */
+/** 六维原始档位（§9.61 v2；代码只做范围校验与总分算术，不设及格线）。 */
 export type CandidateScoreDims = Readonly<{
-  audience: number
-  hook: number
-  wallet: number
+  money: number
+  figure: number
+  drama: number
   timing: number
-  source: number
-  writable: number
+  evidence: number
+  audience: number
 }>
 
 export type CandidateScoreOrigin = 'gate' | 'backfill' | 'recheck'
@@ -57,12 +57,12 @@ export type CandidateTimingState = (typeof CANDIDATE_TIMING_STATES)[number]
 /** 读口实际给出的 fresh 总分与六维（score 只在 score_content_hash===content_hash 时出现）。 */
 export type CandidateScore = Readonly<{
   total: number
-  audience: number
-  hook: number
-  wallet: number
+  money: number
+  figure: number
+  drama: number
   timing: number
-  source: number
-  writable: number
+  evidence: number
+  audience: number
   scoredAt: number
   origin: CandidateScoreOrigin
   /** §9.16 当前分的时效依据：初评时效档、生效时效窗口终点、当前时效状态。 */

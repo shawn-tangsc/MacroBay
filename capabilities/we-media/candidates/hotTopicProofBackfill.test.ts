@@ -186,7 +186,7 @@ describe('旧未采用热点候选一次性补证/撤下（#85 阶段三）', ()
     expect(claimed?.candidate.id).toBe(id)
     expect(store.decideCandidate({
       candidateId: id, sessionId: 'sess-1', outcome: 'accept',
-      score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
+      score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 },
       canWrite: 'writable', validityKind: 'none'
     })).toMatchObject({ ok: true, status: 'pooled' })
     const before = rowOf(database, id)

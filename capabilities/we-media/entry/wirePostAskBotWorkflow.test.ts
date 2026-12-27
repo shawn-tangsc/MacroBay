@@ -52,7 +52,7 @@ describe('§9.48.3 通知接线', () => {
     expect(port!.decideCandidate({
       candidateId: submitted.candidate.id, sessionId: 'sess-wire-high', outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 8, reason: '有判断有失效条件',
-      score: { audience: 5, hook: 3, wallet: 2, timing: 2, source: 3, writable: 3 }
+      score: { money: 2, figure: 3, drama: 3, timing: 2, evidence: 3, audience: 4 }
     })).toMatchObject({ ok: true, status: 'pooled', firstGateDecision: true })
     for (let index = 0; index < 10; index += 1) await Promise.resolve()
     expect(calls).toHaveLength(1)

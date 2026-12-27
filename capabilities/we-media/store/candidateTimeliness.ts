@@ -80,8 +80,8 @@ export function pendingTimelinessCandidates(
   const rows = database.prepare(
     `select id, pool, text, title, url, source_label, source_ref, event_at, source_published_at,
             entered_at, content_hash, valid_until, score_timing_until, validity_kind, validity_hours, judged_at,
-            score_total, score_audience, score_hook, score_wallet, score_timing, score_source,
-            score_writable, score_content_hash, score_version
+            score_total, score_money, score_figure, score_drama, score_audience, score_timing, score_evidence,
+            score_content_hash, score_version
        from we_media_candidate
       where ${PENDING_WHERE}
       order by coalesce(event_at, source_published_at, entered_at) asc, id asc`

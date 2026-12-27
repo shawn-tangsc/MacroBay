@@ -123,6 +123,84 @@ const newHotAvailable = (
 const worthyAvailable = (items: readonly PostCandidateSourceWorthyItem[] = [worthyItem], stale = false): PostCandidateSourceWorthyView => ({
   state: 'available', capturedAt: '2026-12-24T02:00:00.000Z', stale, items
 })
+
+describe('§9.61.4 热点掉榜主动移出（同轮 5 分钟来源同步）', () => {
+  it('榜可核且非 stale：仅 pooled 的不在榜热点标 discarded 留痕；picked 不动；stale 不误移', async () => {
+    const { database, store, enqueued } = seeded()
+    const { log } = fakeLog()
+    const pooledHot = async (slug: string): Promise<string> => {
+      const submitted = await handleSubmitPostCandidate({
+        pool: 'material', contentKind: 'link', text: `热点 ${slug}`, title: slug,
+        url: `https://www.binance.com/square/topic/${slug}`,
+        providerKind: 'agent', providerId: 'zodiac-monkey', providerLabel: '申猴',
+        sourceKind: 'analysis', sourceRef: `square-hot-topic:${slug}`, sourceLabel: slug,
+        idempotencyKey: `hot-topic:${slug}`
+      }) as { candidateId: string }
+      const session = `sess-${slug}`
+      expect(store.claimNextPendingGate(session)?.candidate.id).toBe(submitted.candidateId)
+      expect(store.decideCandidate({
+        candidateId: submitted.candidateId, sessionId: session, outcome: 'accept', canWrite: 'writable',
+        validityKind: 'duration', validityHours: 12,
+        score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, reason: '可写'
+      })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
+      return submitted.candidateId
+    }
+    const drop = await pooledHot('drop-off')
+    const keep = await pooledHot('keep-on')
+    const picked = await pooledHot('picked-off')
+    database.prepare("update we_media_candidate set status = 'picked', picked_post_id = 'post-p', picked_by = 'user', picked_at = ? where id = ?").run(NOW, picked)
+    const base = portOf({ state: 'empty', cause: 'no-worthy' }, { state: 'empty', cause: 'no-posts' }, newsEmpty())
+    const stalePort = {
+      ...base,
+      readHotTopicBoard: async () => ({
+        state: 'available' as const, capturedAt: '2026-12-27T00:00:00.000Z', stale: true,
+        items: [{ slug: 'keep-on', topicTag: '#keep-on', topicUrl: 'https://www.binance.com/square/topic/keep-on', rank: 1 }]
+      })
+    } as PostCandidateSourceReadPort
+    // 旧榜/stale：不把不在榜的当成掉榜。
+    await runCandidateSourceSyncJob({ log }, { port: stalePort, now: () => NOW + 1_000 })
+    expect(store.candidateDetail(drop)?.status).toBe('pooled')
+    expect(store.candidateDetail(picked)?.status).toBe('picked')
+    expect(enqueued.gate).toBe(3)
+
+    const freshPort = {
+      ...base,
+      readHotTopicBoard: async () => ({
+        state: 'available' as const, capturedAt: '2026-12-27T00:00:00.000Z', stale: false,
+        items: [{ slug: 'keep-on', topicTag: '#keep-on', topicUrl: 'https://www.binance.com/square/topic/keep-on', rank: 1 }]
+      })
+    } as PostCandidateSourceReadPort
+    await runCandidateSourceSyncJob({ log }, { port: freshPort, now: () => NOW + 2_000 })
+    expect(store.candidateDetail(drop)).toMatchObject({
+      status: 'discarded', statusReason: '热点已掉榜，移出候选池'
+    })
+    expect(store.candidateDetail(drop)?.recentDecision).toMatchObject({
+      kind: 'discard', fromStatus: 'pooled', toStatus: 'discarded',
+      outcome: 'hot-topic-off-board', reason: '热点已掉榜，移出候选池',
+      decidedByKind: 'system', decidedBy: 'candidate-source-sync'
+    })
+    expect(store.candidateDetail(keep)?.status).toBe('pooled')
+    expect(store.candidateDetail(picked)?.status).toBe('picked')
+    // 幂等重跑：已 discarded 不再命中，不重复决策。
+    const decisionsBefore = decisionCountOf(database, drop)
+    await runCandidateSourceSyncJob({ log }, { port: freshPort, now: () => NOW + 3_000 })
+    expect(decisionCountOf(database, drop)).toBe(decisionsBefore)
+    // 榜 unavailable / empty：不误移。
+    const drop2 = await pooledHot('drop-unavailable')
+    const unavailablePort = {
+      ...base,
+      readHotTopicBoard: async () => ({ state: 'unavailable' as const, reason: 'down' })
+    } as PostCandidateSourceReadPort
+    await runCandidateSourceSyncJob({ log }, { port: unavailablePort, now: () => NOW + 4_000 })
+    expect(store.candidateDetail(drop2)?.status).toBe('pooled')
+    const emptyPort = {
+      ...base,
+      readHotTopicBoard: async () => ({ state: 'empty' as const, cause: 'not-captured' })
+    } as PostCandidateSourceReadPort
+    await runCandidateSourceSyncJob({ log }, { port: emptyPort, now: () => NOW + 5_000 })
+    expect(store.candidateDetail(drop2)?.status).toBe('pooled')
+  })
+})
 const bloggerAvailable = (items: readonly PostCandidateSourceBloggerPost[] = [bloggerPost], nextCursor?: string): PostCandidateSourceBloggerFeed => ({
   state: 'available', asOf: '2026-12-24T02:00:00.000Z', generatedAt: '2026-12-24T02:00:00.000Z', items,
   ...(nextCursor === undefined ? {} : { nextCursor })
@@ -527,7 +605,7 @@ describe('§13 新热点候选入池与后到解读补写', () => {
     expect(enqueued.gate).toBe(1)
   })
 
-  it('rejected 热点在 worthy+解读到达时同一条再初读一次；再次判不写后终止，不重复入队', async () => {
+  it('§9.61.4 rejected 热点回榜/补写不复活：保持 rejected、旧文本不变、不重复入队/不新建第二条', async () => {
     const { database, store, enqueued } = seeded()
     const { log } = fakeLog()
     await runCandidateSourceSyncJob({ log }, {
@@ -535,12 +613,14 @@ describe('§13 新热点候选入池与后到解读补写', () => {
       now: () => NOW
     })
     const id = candidateIds(database, 'material')[0]!
+    const textBefore = rowOf(database, id).text
     const claimed = store.claimNextPendingGate('sess-r1')
     expect(claimed?.candidate.id).toBe(id)
     expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '先不写'
+      candidateId: id, sessionId: 'sess-r1', outcome: 'reject', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'unwritable', validityKind: 'none', reason: '先不写'
     })).toEqual({ ok: true, status: 'rejected' })
     expect(enqueued.gate).toBe(1)
+    const decisions = decisionCountOf(database, id)
     const worthy = worthyAvailable([{
       ...worthyItem, slug: 'new-topic', topicTag: '#新话题', topicUrl: newHotItem.topicUrl,
       rank: 2, discussingCount: 1234567
@@ -550,27 +630,9 @@ describe('§13 新热点候选入池与后到解读补写', () => {
       now: () => NOW + 60_000
     })
     expect(candidateIds(database, 'material')).toEqual([id])
-    expect(store.candidateDetail(id)).toMatchObject({
-      status: 'pending_gate',
-      text: '#新话题（币安广场热榜第 2 名 · 浏览 1,234,567）\n\n来源：CoinDesk · Bitcoin ETF inflows returned on Friday.\n\n热点解读正文\n\n值得发帖：影响价格交易'
-    })
-    expect(store.candidateDetail(id)?.recentDecision).toMatchObject({
-      kind: 'recheck', fromStatus: 'rejected', toStatus: 'pending_gate', outcome: 'requeued'
-    })
-    expect(enqueued.gate).toBe(2)
-    const decisions = decisionCountOf(database, id)
-    const claimedAgain = store.claimNextPendingGate('sess-r2')
-    expect(claimedAgain?.candidate.id).toBe(id)
-    expect(store.decideCandidate({
-      candidateId: id, sessionId: 'sess-r2', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '还是不写'
-    })).toEqual({ ok: true, status: 'rejected' })
-    await runCandidateSourceSyncJob({ log }, {
-      port: portOf(worthy, { state: 'empty', cause: 'no-posts' }, newsEmpty(), newHotEmpty()),
-      now: () => NOW + 120_000
-    })
-    expect(store.candidateDetail(id)?.status).toBe('rejected')
-    expect(decisionCountOf(database, id)).toBe(decisions + 1)
-    expect(enqueued.gate).toBe(2)
+    expect(store.candidateDetail(id)).toMatchObject({ status: 'rejected', text: textBefore })
+    expect(decisionCountOf(database, id)).toBe(decisions)
+    expect(enqueued.gate).toBe(1)
   })
 
   it('picked/used/discarded/expired 一律不补写、不新建', async () => {

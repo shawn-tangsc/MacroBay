@@ -40,7 +40,7 @@ function acceptedInternal(store: ReturnType<typeof createPublishBoardStore>, dat
   const decided = store.decideCandidate({
     candidateId: id, sessionId: 'sess-internal', outcome: 'accept', canWrite: 'writable',
     validityKind: 'duration', validityHours: 8,
-    score: { audience: 4, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }, reason: '可写'
+    score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 3 }, reason: '可写'
   })
   if (!decided.ok) throw new Error(JSON.stringify(decided))
   return id

@@ -188,18 +188,18 @@ describe('候选池表与只读读口（S2）', () => {
 })
 
 describe('§A82 候选池两池按新鲜总分倒序（PRD v38）', () => {
-  const MAX = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
-  const MID = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
-  const ZERO = { audience: 0, hook: 0, wallet: 0, timing: 0, source: 0, writable: 0 } as const
+  const MAX = { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } as const
+  const MID = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
+  const ZERO = { money: 0, figure: 0, drama: 0, timing: 0, evidence: 0, audience: 0 } as const
   const scored = (id: string, dims: Readonly<Record<string, number>>, enteredAt: number, extra: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
     id, entered_at: enteredAt,
     score_total: Math.round(
-      20 * dims.audience! / 5 + 20 * dims.hook! / 3 + 20 * dims.wallet! / 3
-      + 25 * dims.timing! / 3 + 10 * dims.source! / 3 + 5 * dims.writable! / 3
+      25 * dims.money! / 3 + 20 * dims.figure! / 3 + 20 * dims.drama! / 3
+      + 15 * dims.timing! / 3 + 10 * dims.evidence! / 3 + 10 * dims.audience! / 5
     ),
-    score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
-    score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
-    score_content_hash: 'hash-1', score_version: 3,
+    score_money: dims.money, score_figure: dims.figure, score_drama: dims.drama,
+    score_audience: dims.audience, score_timing: dims.timing, score_evidence: dims.evidence,
+    score_content_hash: 'hash-1', score_version: 4,
     ...extra
   })
 
@@ -242,37 +242,38 @@ describe('§A82 候选池两池按新鲜总分倒序（PRD v38）', () => {
     const row = (overrides: Readonly<Record<string, unknown>>): Record<string, unknown> => ({
       score_total: 69, entered_at: NOW, id: 'x', ...overrides
     })
+    const base = { score_money: 2, score_figure: 2, score_drama: 2, score_timing: 2, score_evidence: 2, score_audience: 2 }
     const rows = [
-      row({ id: 'hook', score_hook: 3, score_audience: 1 }),
-      row({ id: 'aud', score_hook: 2, score_audience: 5 }),
-      row({ id: 'timing', score_hook: 2, score_audience: 4, score_timing: 3 }),
-      row({ id: 'source', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 3 }),
-      row({ id: 'wallet', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 3 }),
-      row({ id: 'writable', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 3 }),
-      row({ id: 'older', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW - 2 * HOUR }),
-      row({ id: 'newer', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW - HOUR }),
-      row({ id: 'id-b', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW }),
-      row({ id: 'id-a', score_hook: 2, score_audience: 4, score_timing: 2, score_source: 2, score_wallet: 2, score_writable: 2, entered_at: NOW })
+      row({ id: 'money', ...base, score_money: 3 }),
+      row({ id: 'figure', ...base, score_figure: 3 }),
+      row({ id: 'drama', ...base, score_drama: 3 }),
+      row({ id: 'timing', ...base, score_timing: 3 }),
+      row({ id: 'evidence', ...base, score_evidence: 3 }),
+      row({ id: 'audience', ...base, score_audience: 4 }),
+      row({ id: 'older', ...base, entered_at: NOW - 2 * HOUR }),
+      row({ id: 'newer', ...base, entered_at: NOW - HOUR }),
+      row({ id: 'id-b', ...base, entered_at: NOW }),
+      row({ id: 'id-a', ...base, entered_at: NOW })
     ]
     expect([...rows].sort((a, b) => compareScoredCandidates(a, b, NOW)).map((entry) => entry.id)).toEqual([
-      'hook', 'aud', 'timing', 'source', 'wallet', 'writable', 'older', 'newer', 'id-a', 'id-b'
+      'money', 'figure', 'drama', 'timing', 'evidence', 'audience', 'older', 'newer', 'id-a', 'id-b'
     ])
   })
 })
 
 
 describe('§9.16 读口当前分：列表/详情/按钮同一来源', () => {
-  const MAX = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
-  const MID = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+  const MAX = { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } as const
+  const MID = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
   const scored = (id: string, dims: Readonly<Record<string, number>>, extra: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({
     id, entered_at: NOW - 5 * HOUR,
     score_total: Math.round(
-      20 * dims.audience! / 5 + 20 * dims.hook! / 3 + 20 * dims.wallet! / 3
-      + 25 * dims.timing! / 3 + 10 * dims.source! / 3 + 5 * dims.writable! / 3
+      25 * dims.money! / 3 + 20 * dims.figure! / 3 + 20 * dims.drama! / 3
+      + 15 * dims.timing! / 3 + 10 * dims.evidence! / 3 + 10 * dims.audience! / 5
     ),
-    score_audience: dims.audience, score_hook: dims.hook, score_wallet: dims.wallet,
-    score_timing: dims.timing, score_source: dims.source, score_writable: dims.writable,
-    score_content_hash: 'hash-1', score_version: 3, ...extra
+    score_money: dims.money, score_figure: dims.figure, score_drama: dims.drama,
+    score_audience: dims.audience, score_timing: dims.timing, score_evidence: dims.evidence,
+    score_content_hash: 'hash-1', score_version: 4, ...extra
   })
   const hotBoard = (items: readonly string[]) => ({
     state: 'available' as const, capturedAt: '2026-12-25T00:00:00.000Z', stale: false,
@@ -286,24 +287,24 @@ describe('§9.16 读口当前分：列表/详情/按钮同一来源', () => {
     insertCandidate(database, scored('c-hot', MAX, { entered_at: NOW - 3 * HOUR, source_ref: 'square-hot-topic:slug-off' }))
     const board = store.candidateBoard(undefined, { hotBoard: hotBoard(['slug-on']) })
     expect(board.pools.material.items.map((row) => row.id)).toEqual(['c-normal', 'c-window', 'c-hot'])
-    expect(board.pools.material.items.map((row) => row.score)).toEqual([100, 75, 75])
+    expect(board.pools.material.items.map((row) => row.score)).toEqual([100, 85, 85])
     // 存储静态分与 decision 快照不被读口改写。
     expect((database.prepare('select score_total, score_timing from we_media_candidate where id = ?').get('c-window') as Record<string, unknown>))
       .toMatchObject({ score_total: 100, score_timing: 3 })
     const detail = store.candidateDetail('c-window', { hotBoard: hotBoard(['slug-on']) })
     expect(detail).toMatchObject({
       scoreFresh: true,
-      score: { total: 75, timing: 0, timingBase: 3, timingUntil: NOW - 1, timingState: 'window-expired' }
+      score: { total: 85, timing: 0, timingBase: 3, timingUntil: NOW - 1, timingState: 'window-expired' }
     })
     const hotDetail = store.candidateDetail('c-hot', { hotBoard: hotBoard(['slug-on']) })
     expect(hotDetail).toMatchObject({
       scoreFresh: true,
-      score: { total: 75, timing: 0, timingBase: 3, timingState: 'off-board' }
+      score: { total: 85, timing: 0, timingBase: 3, timingState: 'off-board' }
     })
     // 榜不可核：热点保持初评档（不编 0、不假涨）。
     const unchecked = store.candidateBoard(undefined, {})
     expect(unchecked.pools.material.items.map((row) => row.id)).toEqual(['c-normal', 'c-hot', 'c-window'])
-    expect(unchecked.pools.material.items.map((row) => row.score)).toEqual([100, 100, 75])
+    expect(unchecked.pools.material.items.map((row) => row.score)).toEqual([100, 100, 85])
     expect(store.candidateDetail('c-hot', {})?.score).toMatchObject({ total: 100, timing: 3, timingState: 'unchecked' })
   })
 

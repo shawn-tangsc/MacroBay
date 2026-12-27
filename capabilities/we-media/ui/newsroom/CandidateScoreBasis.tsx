@@ -13,7 +13,7 @@ export type CandidateScoreBasisProps = Readonly<{
   showUnrated?: boolean
 }>
 
-const DIMS = ['audience', 'hook', 'wallet', 'timing', 'source', 'writable'] as const
+const DIMS = ['money', 'figure', 'drama', 'timing', 'evidence', 'audience'] as const
 
 /** 初评理由：decisions 里最近一条 kind='gate' 的非空 reason；没有就 undefined（不编）。 */
 export function gateReasonOf(candidate: CandidateDetail): string | undefined {

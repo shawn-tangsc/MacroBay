@@ -296,9 +296,9 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         '初读用：对一条待初读候选给出结论（accept=进池可写，reject=初读不写，failed=判定未成）。'
         + 'accept 必须 canWrite=writable 并给有效期 validityKind（duration 带 validityHours>0，或 until_next_release 带具体 validUntil 时刻，或 none）；'
         + 'reject 必须 canWrite=unwritable、validityKind=none 并写理由；failed 必须写理由。形状不合会被拒绝，不要猜默认值。'
-        + 'accept 与 reject 都必须给六维 score（audience 0-5、hook/wallet/timing/source/writable 各 0-3，整数）；'
+        + 'accept 与 reject 都必须给六维 score（audience 0-5、money/figure/drama/timing/evidence 各 0-3，整数）；'
         + '代码按公式算总分并落库（只算术与范围校验，不设及格线/不当 accept/reject 门槛）；failed 不打分。'
-        + '可选 timingUntil（ISO 或毫秒）：时效与势能这一档到什么时候为止还成立（通常不晚于 validUntil）；缺省用有效期终点兜底；不是 accept/reject 必填或判据。'
+        + '可选 timingUntil（ISO 或毫秒）：时效·当场这一档到什么时候为止还成立（通常不晚于 validUntil）；缺省用有效期终点兜底；不是 accept/reject 必填或判据。'
         + '可选 timelinessKind（released-actual|policy-earnings|standard，默认 standard）与 timelinessAnchorAt（公布/事件时刻，ISO 或毫秒；released-actual 时必填）：'
         + 'released-actual=已公布数据实际值（宏观实际读数、财报已公布实际数字等），公布时刻起上限 3 小时，识别为此类但读不到公布时刻→用 outcome:\'failed\' 判判定未成、不入池（不按普通规则放行、不猜），accept 时超公布+3h 返回 timeliness-expired（不改状态不耗会话），未超窗归一为公布+3h 到期；'
         + 'policy-earnings=只限真正政策/监管文件与真正的财报预告/指引/前瞻（一般公司经营计划、行业/分析师预测、个人观点不算），上限 7 天；'
@@ -320,22 +320,22 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
           validityKind: { type: 'string', enum: ['duration', 'until_next_release', 'none'], description: '有效期类型；普通/policy-earnings 不允许 none（代码按对应上限归一为 duration，standard 12 小时 / policy-earnings 7 天）；内部分析观点可用 none' },
           validityHours: { type: 'number', description: 'validityKind=duration 时的有效小时数（>0）' },
           validUntil: { ...timeField, description: 'validityKind=until_next_release 时的到期时刻（ISO 或毫秒，必须晚于现在）' },
-          timingUntil: { ...timeField, description: '可选：时效与势能档位到什么时候为止还成立（ISO 或毫秒，通常不晚于 validUntil）；缺省用有效期终点兜底' },
+          timingUntil: { ...timeField, description: '可选：时效·当场档位到什么时候为止还成立（ISO 或毫秒，通常不晚于 validUntil）；缺省用有效期终点兜底' },
           timelinessKind: { type: 'string', enum: ['released-actual', 'policy-earnings', 'standard'], description: '可选：时效声明；released-actual=已公布数据实际值（上限 3 小时）；policy-earnings=只限真正政策/监管与真正财报预告/指引/前瞻（上限 7 天）；standard=其余全部（普通素材/普通观点/X 博主帖/热点/丑牛播报素材，上限 12 小时）；内部分析四家观点按各自窗口不套上限；缺省 standard' },
           timelinessAnchorAt: { ...timeField, description: 'timelinessKind=released-actual 时必填：公布/事件时刻（ISO 或毫秒）；读不到公布时刻→判 failed/判定未成（不入池），不按普通规则放行、不猜；其余类别按事件/来源发布时刻起算' },
           reason: { type: 'string', description: '初读结论的理由（原样展示给用户）' },
           score: {
             type: 'object',
-            description: '六维评分（accept/reject 必填；failed 不评）：audience 0-5，其余各 0-3，均为整数',
+            description: '六维评分（accept/reject 必填；failed 不评）：audience 0-5；money/figure/drama/timing/evidence 各 0-3，均为整数',
             properties: {
-              audience: { type: 'integer', minimum: 0, maximum: 5 },
-              hook: { type: 'integer', minimum: 0, maximum: 3 },
-              wallet: { type: 'integer', minimum: 0, maximum: 3 },
+              money: { type: 'integer', minimum: 0, maximum: 3 },
+              figure: { type: 'integer', minimum: 0, maximum: 3 },
+              drama: { type: 'integer', minimum: 0, maximum: 3 },
               timing: { type: 'integer', minimum: 0, maximum: 3 },
-              source: { type: 'integer', minimum: 0, maximum: 3 },
-              writable: { type: 'integer', minimum: 0, maximum: 3 }
+              evidence: { type: 'integer', minimum: 0, maximum: 3 },
+              audience: { type: 'integer', minimum: 0, maximum: 5 },
             },
-            required: ['audience', 'hook', 'wallet', 'timing', 'source', 'writable']
+            required: ['money', 'figure', 'drama', 'timing', 'evidence', 'audience']
           },
           duplicateOf: { type: 'string', description: '同一事实重复时的原候选 id（只许 outcome=reject）' },
           supersedesId: { type: 'string', description: '同事件新进展时被替换的旧 pooled 候选 id（只许 outcome=accept）' }
@@ -366,7 +366,7 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
         '给现有池补评分（一次性批次）：用唤醒消息里的 scoreBatchId 与候选列表，按同一张六维评分表给每条打分后交分。'
         + 'scores 必须正好覆盖该批次每条候选（无缺/无重/无外）；缺项、非整数、越界、批次过期/已用、候选内容或状态已变都会整批被拒，不写部分分。'
         + '只写分数（score_origin=backfill），不改候选状态/decision/初读占用。'
-        + '每条可带可选 timingUntil（ISO 或毫秒，时效与势能档位到什么时候为止还成立；缺省用有效期终点兜底）。',
+        + '每条可带可选 timingUntil（ISO 或毫秒，时效·当场档位到什么时候为止还成立；缺省用有效期终点兜底）。',
       inputSchema: {
         type: 'object',
         properties: {
@@ -377,18 +377,18 @@ export function createPostCandidateTools(deps: Readonly<{ log?: (event: string, 
               type: 'object',
               properties: {
                 candidateId: { type: 'string' },
-                timingUntil: { ...timeField, description: '可选：时效与势能档位到什么时候为止还成立（ISO 或毫秒）；缺省用有效期终点兜底' },
+                timingUntil: { ...timeField, description: '可选：时效·当场档位到什么时候为止还成立（ISO 或毫秒）；缺省用有效期终点兜底' },
                 score: {
                   type: 'object',
                   properties: {
-                    audience: { type: 'integer', minimum: 0, maximum: 5 },
-                    hook: { type: 'integer', minimum: 0, maximum: 3 },
-                    wallet: { type: 'integer', minimum: 0, maximum: 3 },
+                    money: { type: 'integer', minimum: 0, maximum: 3 },
+                    figure: { type: 'integer', minimum: 0, maximum: 3 },
+                    drama: { type: 'integer', minimum: 0, maximum: 3 },
                     timing: { type: 'integer', minimum: 0, maximum: 3 },
-                    source: { type: 'integer', minimum: 0, maximum: 3 },
-                    writable: { type: 'integer', minimum: 0, maximum: 3 }
+                    evidence: { type: 'integer', minimum: 0, maximum: 3 },
+                    audience: { type: 'integer', minimum: 0, maximum: 5 },
                   },
-                  required: ['audience', 'hook', 'wallet', 'timing', 'source', 'writable']
+                  required: ['money', 'figure', 'drama', 'timing', 'evidence', 'audience']
                 }
               },
               required: ['candidateId', 'score']

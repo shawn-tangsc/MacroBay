@@ -8,7 +8,7 @@ import { selectAutoPickCandidates } from './candidateAutoPick'
 
 const NOW = 60_000_000_000
 const HOUR = 3_600_000
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -84,7 +84,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     expect(rowOf(database, id)).toMatchObject({
       status: 'pooled', validity_kind: 'until_next_release', validity_hours: null, valid_until: deadline,
       score_timing_until: deadline, timeliness_kind: 'released-actual', timeliness_anchor_at: anchor,
-      score_total: 69, score_timing: 2
+      score_total: 69, score_timing: 3
     })
     const decision = database.prepare(
       'select * from we_media_candidate_decision where candidate_id = ? order by id desc limit 1'
@@ -95,7 +95,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     })
     expect(store.candidateDetail(id)).toMatchObject({
       timelinessKind: 'released-actual', timelinessAnchorAt: anchor,
-      score: { timingUntil: deadline, timingBase: 2 }
+      score: { timingUntil: deadline, timingBase: 3 }
     })
   })
 

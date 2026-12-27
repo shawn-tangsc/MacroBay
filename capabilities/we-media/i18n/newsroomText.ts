@@ -190,14 +190,14 @@ export const newsroomText = {
         origin: { gate: '初评', backfill: '补评', recheck: '重评' },
         scoredAtLabel: '评分时间',
         dim: {
-          audience: '受众面',
-          hook: '爆点强度',
-          wallet: '钱包相关',
-          timing: '时效与势能',
-          source: '来源硬度',
-          writable: '可写度'
+          money: '钱 / 下一步',
+          figure: '话题人物 / 主体',
+          drama: '冲突 · 戏',
+          timing: '时效 · 当场',
+          evidence: '细节可核',
+          audience: '受众'
         },
-        timingFolded: '时效与势能当前为 0',
+        timingFolded: '时效·当场当前为 0',
         timingReason: { windowExpired: '时效窗口已到期', offBoard: '热点已掉榜' },
         reasonLabel: '初评理由'
       },
@@ -515,14 +515,14 @@ export const newsroomText = {
         origin: { gate: 'Initial review', backfill: 'Backfill', recheck: 'Re-review' },
         scoredAtLabel: 'Scored at',
         dim: {
-          audience: 'Audience',
-          hook: 'Hook strength',
-          wallet: 'Wallet relevance',
-          timing: 'Timing & momentum',
-          source: 'Source strength',
-          writable: 'Writability'
+          money: 'Money / next step',
+          figure: 'Figure / subject',
+          drama: 'Conflict / drama',
+          timing: 'Timeliness / now',
+          evidence: 'Verifiable detail',
+          audience: 'Audience'
         },
-        timingFolded: 'Timing & momentum is currently 0',
+        timingFolded: 'Timeliness / now is 0',
         timingReason: { windowExpired: 'Timing window expired', offBoard: 'No longer on the hot list' },
         reasonLabel: 'Initial review reason'
       },

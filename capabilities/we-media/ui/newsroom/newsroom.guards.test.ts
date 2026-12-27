@@ -557,9 +557,12 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       expect(newsroomText['zh-CN'].pool.score[key]).toEqual(expect.any(String))
       expect(newsroomText['en-US'].pool.score[key]).toEqual(expect.any(String))
     }
-    for (const key of ['audience', 'hook', 'wallet', 'timing', 'source', 'writable'] as const) {
+    for (const key of ['money', 'figure', 'drama', 'timing', 'evidence', 'audience'] as const) {
       expect(newsroomText['zh-CN'].pool.score.dim[key]).toEqual(expect.any(String))
       expect(newsroomText['en-US'].pool.score.dim[key]).toEqual(expect.any(String))
+    }
+    for (const key of ['hook', 'wallet', 'source', 'writable'] as const) {
+      expect('dim' in newsroomText['zh-CN'].pool.score ? (newsroomText['zh-CN'].pool.score.dim as Record<string, unknown>)[key] : undefined).toBeUndefined()
     }
     for (const key of ['gate', 'backfill', 'recheck'] as const) {
       expect(newsroomText['zh-CN'].pool.score.origin[key]).toEqual(expect.any(String))

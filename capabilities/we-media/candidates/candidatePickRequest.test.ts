@@ -14,8 +14,8 @@ import { createCandidatePickRequest } from './candidatePickRequest'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 
 const NOW = Date.now()
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
-type ScoreDims = { audience: number; hook: number; wallet: number; timing: number; source: number; writable: number }
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
+type ScoreDims = { money: number; figure: number; drama: number; timing: number; evidence: number; audience: number }
 
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -57,8 +57,8 @@ function pooled(
   if (options.score === null) {
     database.prepare(
       `update we_media_candidate
-          set score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-              score_timing = null, score_source = null, score_writable = null, scored_at = null,
+          set score_total = null, score_money = null, score_figure = null, score_drama = null,
+              score_audience = null, score_timing = null, score_evidence = null, scored_at = null,
               score_content_hash = null, score_version = null, score_origin = null
         where id = ?`
     ).run(id)
@@ -114,8 +114,8 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
   it('两池合并按总分→hook→audience→timing→source→wallet→writable→enteredAt 取第一条；未评分不参与', async () => {
     const { database, store, state } = seeded()
     const unrated = pooled(database, store, state, 'unrated', { score: null })
-    const low = pooled(database, store, state, 'low', { score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } })
-    const high = pooled(database, store, state, 'high', { pool: 'view', score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } })
+    const low = pooled(database, store, state, 'low', { score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 } })
+    const high = pooled(database, store, state, 'high', { pool: 'view', score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } })
     const requests: PostGenerationRequest[] = []
     setPostGenerationRunner(runnerCapturing(requests))
     const result = await createCandidatePickRequest()()
@@ -130,9 +130,9 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
 
   it('同分按 hook→audience→timing→source→wallet→writable→enteredAt 收口', async () => {
     const { database, store, state } = seeded()
-    const older = pooled(database, store, state, 'older', { score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } })
-    const first = pooled(database, store, state, 'first', { score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } })
-    const betterHook = pooled(database, store, state, 'better-hook', { score: { audience: 4, hook: 3, wallet: 2, timing: 2, source: 2, writable: 2 } })
+    const older = pooled(database, store, state, 'older', { score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } })
+    const first = pooled(database, store, state, 'first', { score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } })
+    const betterHook = pooled(database, store, state, 'better-hook', { score: { money: 2, figure: 3, drama: 2, timing: 3, evidence: 2, audience: 2 } })
     const requests: PostGenerationRequest[] = []
     setPostGenerationRunner(runnerCapturing(requests))
     expect(await createCandidatePickRequest()()).toEqual({ ok: true, code: 'handed' })
@@ -144,11 +144,11 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
     const { database, store, state } = seeded()
     const hotOff = pooled(database, store, state, 'hot-off', {
       sourceRef: 'square-hot-topic:slug-off',
-      score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
+      score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 }
     })
     const normal = pooled(database, store, state, 'normal', {
       sourceRef: 'topic:normal',
-      score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
+      score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 }
     })
     registerPostCandidateSourceReadPort({
       readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
@@ -165,17 +165,17 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
     expect(requests[0]).toMatchObject({ body: '候选 normal' })
     // 热点掉榜当前时效 0：85 分（不再按初评 100 分）；非热点保持 100 分。
     expect(store.candidateDetail(hotOff, { hotBoard: { state: 'available', capturedAt: 'x', stale: false, items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }] } })?.score)
-      .toMatchObject({ total: 75, timing: 0, timingState: 'off-board' })
+      .toMatchObject({ total: 85, timing: 0, timingState: 'off-board' })
     expect(store.candidateDetail(normal)?.score).toMatchObject({ total: 100, timing: 3, timingState: 'static' })
   })
 
   it('过期/不可用/被抢的跳过下一条；耗尽 empty；起单失败回滚当前候选返 failed 不换下一条', async () => {
     const { database, store, state } = seeded()
-    const expired = pooled(database, store, state, 'expired-cand', { score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } })
+    const expired = pooled(database, store, state, 'expired-cand', { score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } })
     database.prepare("update we_media_candidate set valid_until = ? where id = ?").run(NOW - 1, expired)
-    const gone = pooled(database, store, state, 'gone-cand', { score: { audience: 4, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } })
+    const gone = pooled(database, store, state, 'gone-cand', { score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 3 } })
     database.prepare("update we_media_candidate set status = 'used' where id = ?").run(gone)
-    const good = pooled(database, store, state, 'good-cand', { score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } })
+    const good = pooled(database, store, state, 'good-cand', { score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } })
     const requests: PostGenerationRequest[] = []
     setPostGenerationRunner(runnerCapturing(requests))
     expect(await createCandidatePickRequest()()).toEqual({ ok: true, code: 'handed' })
@@ -201,8 +201,8 @@ describe('§9.13.3 按钮按分确定性自动挑选', () => {
 
   it('热点确定性资格：掉榜/不在榜跳过；不可核/过期跳过热点，仅剩热点→unreadable，有非热点照常选', async () => {
     const { database, store, state } = seeded()
-    const hot = pooled(database, store, state, 'hot', { sourceRef: 'square-hot-topic:slug-a', score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } })
-    const cold = pooled(database, store, state, 'cold', { sourceRef: 'square-hot-topic:slug-cold', score: { audience: 4, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } })
+    const hot = pooled(database, store, state, 'hot', { sourceRef: 'square-hot-topic:slug-a', score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } })
+    const cold = pooled(database, store, state, 'cold', { sourceRef: 'square-hot-topic:slug-cold', score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 3 } })
     const normal = pooled(database, store, state, 'normal', { sourceRef: 'topic:normal', score: SCORE })
     const requests: PostGenerationRequest[] = []
     setPostGenerationRunner(runnerCapturing(requests))
@@ -269,7 +269,7 @@ describe('§9.36.3 按需起写手：按钮起单前 writeTriggerOf', () => {
       items: [{ slug: 'slug-on', topicTag: '#on', topicUrl: 'https://x/on', rank: 1 }]
     })
   }
-  const high = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
+  const high = { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } as const
 
   it('热点解读未到 defer：不建单不调模型，按钮跳到下一条可写候选', async () => {
     const { database, store, state } = seeded()

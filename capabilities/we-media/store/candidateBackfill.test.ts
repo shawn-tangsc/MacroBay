@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createPublishBoardStore } from './publishBoardStore'
 
 const NOW = 30_000_000_000
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -34,9 +34,9 @@ function pooledUnscored(
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
   }).ok) throw new Error('decide failed')
   database.prepare(
-    `update we_media_candidate
-        set score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-            score_timing = null, score_source = null, score_writable = null, scored_at = null,
+      `update we_media_candidate
+        set score_total = null, score_money = null, score_figure = null, score_drama = null,
+            score_audience = null, score_timing = null, score_evidence = null, scored_at = null,
             score_content_hash = null, score_version = null, score_origin = null
       where id = ?`
   ).run(id)
@@ -104,8 +104,9 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     for (const id of [a, b]) {
       const row = database.prepare('select * from we_media_candidate where id = ?').get(id) as Record<string, unknown>
       expect(row).toMatchObject({
-        status: 'pooled', score_total: 69, score_audience: 4, score_hook: 2, score_origin: 'backfill',
-        score_content_hash: row.content_hash, score_version: 3, scored_at: state.now
+        status: 'pooled', score_total: 69, score_money: 2, score_figure: 2, score_drama: 2,
+        score_timing: 3, score_evidence: 2, score_audience: 2, score_origin: 'backfill',
+        score_content_hash: row.content_hash, score_version: 4, scored_at: state.now
       })
     }
     expect(Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)).toBe(decisions)
@@ -121,8 +122,8 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     database.prepare(
       `update we_media_candidate
           set status = 'picked', picked_post_id = null, picked_by = 'user', picked_at = ?,
-              score_total = 40, score_audience = 2, score_hook = 2, score_wallet = 2,
-              score_timing = 2, score_source = 2, score_writable = 2, scored_at = ?,
+              score_total = 40, score_money = 1, score_figure = 1, score_drama = 1,
+              score_audience = 2, score_timing = 2, score_evidence = 1, scored_at = ?,
               score_content_hash = content_hash, score_version = 1, score_origin = 'backfill'
         where id = ?`
     ).run(state.now, state.now, a)
@@ -135,7 +136,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(database.prepare('select status, picked_post_id, picked_by, picked_at, score_version, score_origin, score_total from we_media_candidate where id = ?').get(a))
       .toMatchObject({
         status: 'picked', picked_post_id: null, picked_by: 'user', picked_at: state.now,
-        score_version: 3, score_origin: 'recheck', score_total: 69
+        score_version: 4, score_origin: 'recheck', score_total: 69
       })
     expect(Number((database.prepare('select count(*) as n from we_media_candidate_decision').get() as { n: number }).n)).toBe(decisions)
     expect(store.hasUnscoredCandidates()).toBe(false)
@@ -177,7 +178,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     const { database: db3, store: store3, state: state3 } = seeded()
     const e = pooledUnscored(db3, store3, state3, 'e')
     batchOf(db3, store3, [e], state3.now, 'batch-3')
-    db3.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 3 where id = ?").run(e)
+    db3.prepare("update we_media_candidate set score_total = 50, score_content_hash = content_hash, score_version = 4 where id = ?").run(e)
     expect(store3.scoreCandidatesByBatch({ batchId: 'batch-3', scores: scoresOf([e]) }))
       .toMatchObject({ ok: false, reason: 'score-already-fresh', detail: e })
   })
@@ -201,7 +202,7 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     expect(store.scoreCandidatesByBatch({ batchId: 'batch-v2', scores: scoresOf([a]) }))
       .toEqual({ ok: true, batchId: 'batch-v2', scored: 1 })
     expect(database.prepare('select score_origin, score_version, score_total from we_media_candidate where id = ?').get(a))
-      .toMatchObject({ score_origin: 'backfill', score_version: 3, score_total: 69 })
+      .toMatchObject({ score_origin: 'backfill', score_version: 4, score_total: 69 })
     // 口径代切换到旧版本：原六维/总分保留，但不算 fresh、重新进补评队列。
     database.prepare('update we_media_candidate set score_version = 2 where id = ?').run(a)
     expect(store.hasUnscoredCandidates()).toBe(true)
@@ -209,8 +210,8 @@ describe('§9.13.5 现有池补评分（批次/交分）', () => {
     batchOf(database, store, [a], state.now, 'batch-recheck')
     expect(store.scoreCandidatesByBatch({ batchId: 'batch-recheck', scores: scoresOf([a]) }))
       .toEqual({ ok: true, batchId: 'batch-recheck', scored: 1 })
-    expect(database.prepare('select score_origin, score_version, score_total, score_audience, score_hook from we_media_candidate where id = ?').get(a))
-      .toMatchObject({ score_origin: 'recheck', score_version: 3, score_total: 69, score_audience: 4, score_hook: 2 })
+    expect(database.prepare('select score_origin, score_version, score_total, score_audience, score_money, score_evidence from we_media_candidate where id = ?').get(a))
+      .toMatchObject({ score_origin: 'recheck', score_version: 4, score_total: 69, score_audience: 2, score_money: 2, score_evidence: 2 })
     expect(store.hasUnscoredCandidates()).toBe(false)
   })
 })

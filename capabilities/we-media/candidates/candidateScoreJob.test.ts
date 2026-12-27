@@ -10,7 +10,7 @@ import { candidateScoreWakeKeyOf, candidateScoreWakeTextOf, runCandidateScoreJob
 import { runCandidateExpiryJob } from './candidateExpiryJob'
 
 const NOW = 40_000_000_000
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -64,8 +64,8 @@ function pooledUnscored(
   })
   database.prepare(
     `update we_media_candidate
-        set score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-            score_timing = null, score_source = null, score_writable = null, scored_at = null,
+        set score_total = null, score_money = null, score_figure = null, score_drama = null,
+            score_audience = null, score_timing = null, score_evidence = null, scored_at = null,
             score_content_hash = null, score_version = null, score_origin = null
       where id = ?`
   ).run(id)

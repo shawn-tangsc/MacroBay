@@ -94,7 +94,7 @@ describe('§9.46 候选初读队列：内部分析观点优先与普通防饿死
     for (const entry of first) {
       const decided = store.decideCandidate({
         candidateId: entry.candidate.id, sessionId: entry.sessionId, outcome: 'reject', canWrite: 'unwritable',
-        validityKind: 'none', score: { audience: 2, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 }, reason: '普通初读'
+        validityKind: 'none', score: { money: 1, figure: 1, drama: 1, timing: 0, evidence: 1, audience: 5 }, reason: '普通初读'
       })
       expect(decided).toMatchObject({ ok: true })
       expect(sessionOf(database, entry.candidate.id)).toBeNull()
@@ -174,7 +174,7 @@ describe('§9.46 候选初读队列：内部分析观点优先与普通防饿死
     expect(store.claimNextPendingGate(session)?.candidate.id).toBe(id)
     const decided = store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'reject', canWrite: 'unwritable',
-      validityKind: 'none', score: { audience: 1, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 },
+      validityKind: 'none', score: { money: 1, figure: 1, drama: 1, timing: 0, evidence: 1, audience: 3 },
       reason: '例行震荡、轻仓等确认，无明确方向和失效条件'
     })
     expect(decided).toEqual({ ok: true, status: 'rejected' })

@@ -91,7 +91,7 @@ const baseCandidate: CandidateDetail = {
   scoreFresh: true,
   score: {
     total: 70,
-    audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2,
+    money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2,
     scoredAt: 1_767_000_000_000,
     origin: 'recheck',
     timingBase: 2,

@@ -54,7 +54,7 @@ function seeded(validHours: number) {
   const decided = board.decideCandidate({
     candidateId, sessionId: 'sess', outcome: 'accept', canWrite: 'writable',
     validityKind: 'duration', validityHours: validHours, reason: '可写',
-    score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+    score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }
   })
   if (!decided.ok) throw new Error(decided.reason)
   setCandidateToolPort(createCandidateToolPort(board))

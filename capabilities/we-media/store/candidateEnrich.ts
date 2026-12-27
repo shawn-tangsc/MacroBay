@@ -45,8 +45,7 @@ function enrichInvalid(detail: string): CandidateEnrichResult {
 /**
  * 候选来源同步的窄写口（§13）：按 idempotencyKey/sourceRef 定位，仅 pending_gate/pooled 且未 picked 时
  * 补写 title/text/sourceLabel/eventAt/contentHash；不改 id/状态/decision/初读占用；无变化不写。
- * 判定未成（gate_failed）同样可补写；rejected 热点在 worthy+解读到达时经一次性例外同条再初读
- * （写 recheck 留痕；已用过即终止）。
+ * 判定未成（gate_failed）同样可补写；热点终态（rejected/discarded/expired/used）不再复活，回榜/补写都不重判。
  */
 export function enrichCandidate(
   database: DatabaseSync,
@@ -98,24 +97,14 @@ export function enrichCandidate(
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'not-found' })
     }
-    const requeueRequested = input.requeueRejected === true && row.status === 'rejected'
     const enrichable = row.status === 'pending_gate' || row.status === 'pooled' || row.status === 'gate_failed'
-    if (row.picked_post_id !== null || (!enrichable && !requeueRequested)) {
+    if (row.picked_post_id !== null || !enrichable) {
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
     }
     if (row.status === 'pending_gate' && row.gate_session_id !== null) {
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status, detail: 'gate-in-flight' })
-    }
-    if (requeueRequested) {
-      const already = database.prepare(
-        `select 1 as hit from we_media_candidate_decision where candidate_id = ? and reason = 'worthy-recheck' limit 1`
-      ).get(row.id) as { hit: number } | undefined
-      if (already !== undefined) {
-        database.exec('commit')
-        return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
-      }
     }
     const nextText = input.text ?? row.text
     const nextTitle = input.title !== undefined ? input.title.trim() : row.title
@@ -138,43 +127,16 @@ export function enrichCandidate(
     })
     const unchanged = nextText === row.text && nextTitle === row.title && nextUrl === row.url
       && nextSourceLabel === row.source_label && nextEventAt === row.event_at && nextHash === row.content_hash
-    if (unchanged && !requeueRequested) {
+    if (unchanged) {
       database.exec('commit')
       return Object.freeze({ ok: true, id: row.id, updated: false })
-    }
-    if (requeueRequested) {
-      const changed = database.prepare(
-        `update we_media_candidate
-            set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
-                score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-                score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
-                score_content_hash = null, score_version = null, score_origin = null,
-                timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null,
-                status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
-                can_write = 'writable', validity_kind = 'none', validity_hours = null, valid_until = null,
-                validity_reason = null, judged_at = null, expired_at = null,
-                gate_session_id = null, gate_claimed_at = null, gate_attempts = 0,
-                gate_last_error = null, gate_last_attempt_at = null
-          where id = ? and status = 'rejected'`
-      ).run(nextText, nextTitle, nextUrl, nextSourceLabel, nextEventAt, nextHash, nowMs, row.id)
-      if (Number(changed.changes) !== 1) {
-        database.exec('rollback')
-        return Object.freeze({ ok: false, reason: 'not-enrichable', currentStatus: row.status })
-      }
-      database.prepare(
-        `insert into we_media_candidate_decision (
-          candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
-        ) values (?, 'recheck', 'rejected', 'pending_gate', 'requeued', 'worthy-recheck', 'system', 'candidate-source-sync', ?)`
-      ).run(row.id, nowMs)
-      database.exec('commit')
-      return Object.freeze({ ok: true, id: row.id, updated: true, requeued: true })
     }
     if (row.status === 'pooled') {
       const changed = database.prepare(
         `update we_media_candidate
             set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
-                score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-                score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
+                score_total = null, score_money = null, score_figure = null, score_drama = null,
+                score_audience = null, score_timing = null, score_timing_until = null, score_evidence = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
                 timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null,
                 status = 'pending_gate', status_reason = null, status_by = null, status_at = null,
@@ -200,8 +162,8 @@ export function enrichCandidate(
       database.prepare(
         `update we_media_candidate
             set text = ?, title = ?, url = ?, source_label = ?, event_at = ?, content_hash = ?, updated_at = ?,
-                score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-                score_timing = null, score_timing_until = null, score_source = null, score_writable = null, scored_at = null,
+                score_total = null, score_money = null, score_figure = null, score_drama = null,
+                score_audience = null, score_timing = null, score_timing_until = null, score_evidence = null, scored_at = null,
                 score_content_hash = null, score_version = null, score_origin = null,
                 timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null
           where id = ? and status in ('pending_gate','gate_failed') and picked_post_id is null`

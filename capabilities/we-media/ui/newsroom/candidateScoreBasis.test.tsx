@@ -78,7 +78,7 @@ const baseCandidate: CandidateDetail = {
   scoreFresh: true,
   score: {
     total: 70,
-    audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2,
+    money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2,
     scoredAt: 1_767_000_000_000,
     origin: 'recheck',
     timingBase: 2,
@@ -116,9 +116,14 @@ describe('§9.19.3 评分依据块（候选详情与帖子详情共用）', () =
     const basis = el.querySelector('.cd-score-basis')
     expect(basis?.textContent ?? '').toContain('评分依据')
     expect(basis?.textContent ?? '').toContain('70 分')
-    expect(basis?.textContent ?? '').toContain('受众面')
-    expect(basis?.textContent ?? '').toContain('4 / 5')
-    expect(basis?.textContent ?? '').toContain('爆点强度')
+    expect(basis?.textContent ?? '').toContain('钱 / 下一步')
+    expect(basis?.textContent ?? '').toContain('话题人物 / 主体')
+    expect(basis?.textContent ?? '').toContain('冲突 · 戏')
+    expect(basis?.textContent ?? '').toContain('时效 · 当场')
+    expect(basis?.textContent ?? '').toContain('细节可核')
+    expect(basis?.textContent ?? '').toContain('受众')
+    expect(basis?.textContent ?? '').toContain('3 / 3')
+    expect(basis?.textContent ?? '').toContain('2 / 5')
     expect(basis?.textContent ?? '').toContain('2 / 3')
     expect(basis?.textContent ?? '').toContain('重评')
     expect(basis?.textContent ?? '').toContain(`FMT(${new Date(1_767_000_000_000).toISOString()})`)
@@ -148,7 +153,7 @@ describe('§9.19.3 评分依据块（候选详情与帖子详情共用）', () =
       }),
       pool: 'material', index: 0, total: 1, resolveText: t, time, onRetry: () => undefined
     }))
-    expect(folded.querySelector('.cd-score-basis')?.textContent ?? '').toContain('时效与势能当前为 0')
+    expect(folded.querySelector('.cd-score-basis')?.textContent ?? '').toContain('时效·当场当前为 0')
     expect(folded.querySelector('.cd-score-basis')?.textContent ?? '').toContain('时效窗口已到期')
   })
 

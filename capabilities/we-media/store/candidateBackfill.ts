@@ -240,8 +240,8 @@ export function scoreCandidatesByBatch(
     }
     const update = database.prepare(
       `update we_media_candidate
-          set score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
-              score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
+          set score_total = ?, score_money = ?, score_figure = ?, score_drama = ?, score_audience = ?, score_timing = ?,
+              score_timing_until = ?, score_evidence = ?, scored_at = ?, score_content_hash = ?,
               score_version = ?, score_origin = ?
         where id = ? and status in ('pooled', 'picked') and can_write = 'writable' and content_hash = ?`
     )
@@ -252,8 +252,8 @@ export function scoreCandidatesByBatch(
         .get(entry.item.candidateId) as Readonly<{ score_total: number | null }> | undefined
       const origin = prior?.score_total !== null && prior?.score_total !== undefined ? 'recheck' : 'backfill'
       const changed = update.run(
-        scoreTotalOf(dims), dims.audience, dims.hook, dims.wallet, dims.timing, entry.timingUntil ?? null,
-        dims.source, dims.writable,
+        scoreTotalOf(dims), dims.money, dims.figure, dims.drama, dims.audience, dims.timing, entry.timingUntil ?? null,
+        dims.evidence,
         nowMs, entry.item.contentHash, CANDIDATE_SCORE_VERSION, origin,
         entry.item.candidateId, entry.item.contentHash
       )

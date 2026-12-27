@@ -14,7 +14,7 @@ import {
 import { runCandidateExpiryJob } from './candidateExpiryJob'
 
 const NOW = 70_000_000_000
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 
 function seeded() {
   const database = new DatabaseSync(':memory:')

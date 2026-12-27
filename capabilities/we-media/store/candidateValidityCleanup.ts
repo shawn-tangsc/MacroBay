@@ -129,8 +129,8 @@ export function requeueCandidateForValidityPolicy(
             picked_post_id = case when ? = 'picked' then null else picked_post_id end,
             picked_by = case when ? = 'picked' then null else picked_by end,
             picked_at = case when ? = 'picked' then null else picked_at end,
-            score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-            score_timing = null, score_timing_until = null, score_source = null, score_writable = null,
+            score_total = null, score_money = null, score_figure = null, score_drama = null,
+            score_audience = null, score_timing = null, score_timing_until = null, score_evidence = null,
             scored_at = null, score_content_hash = null, score_version = null, score_origin = null,
             timeliness_kind = null, timeliness_anchor_at = null, timeliness_reviewed_at = null,
             updated_at = ?

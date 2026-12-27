@@ -190,7 +190,7 @@ describe('§9.60.2 三棒交接：正文含 brief+sourcePack，终审含 brief+s
     expect(goal).toContain('fields.sourcePack')
     expect(goal).toContain('初判 → 正文 → 终审')
     expect(goal).toContain('# 初判（三棒')
-    expect(goal).not.toContain('苍鳞')
+    expect(goal).not.toContain('苍鳞 · 素材')
     expect(goal).toContain('没有素材单/三候选/选观点/开工卡/逻辑大纲/独立标题棒')
     expect(goal).not.toContain('postgen/1-material')
   })

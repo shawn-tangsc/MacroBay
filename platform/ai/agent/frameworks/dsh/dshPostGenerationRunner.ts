@@ -44,12 +44,12 @@ export type PostGenerationGateConclusion = Readonly<{
   reason?: string
   scoreTotal?: number
   scoreDims?: Readonly<{
-    audience: number
-    hook: number
-    wallet: number
+    money: number
+    figure: number
+    drama: number
     timing: number
-    source: number
-    writable: number
+    evidence: number
+    audience: number
   }>
   decidedAt?: number
 }>

@@ -76,7 +76,7 @@ export function gateConclusionBlockOf(
   const dims = gate.scoreDims
   const score = gate.scoreTotal === undefined
     ? undefined
-    : `总分 ${gate.scoreTotal}${dims === undefined ? '' : `（受众 ${dims.audience}/5 · 爆点 ${dims.hook}/3 · 钱包 ${dims.wallet}/3 · 时效与势能 ${dims.timing}/3 · 来源 ${dims.source}/3 · 可写 ${dims.writable}/3）`}`
+    : `总分 ${gate.scoreTotal}${dims === undefined ? '' : `（钱/下一步 ${dims.money}/3 · 话题人物 ${dims.figure}/3 · 冲突·戏 ${dims.drama}/3 · 时效·当场 ${dims.timing}/3 · 细节可核 ${dims.evidence}/3 · 受众 ${dims.audience}/5）`}`
   return [([
     '巳蛇初读结论（已落库，原样，不再重判）：',
     `- 能不能写：可写`,

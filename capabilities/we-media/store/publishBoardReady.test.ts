@@ -26,7 +26,7 @@ function acceptedCandidate(store: ReturnType<typeof createPublishBoardStore>, ke
   const result = store.decideCandidate({
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable',
     validityKind: 'duration', validityHours: 12,
-    score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+    score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }
   })
   if (!result.ok) throw new Error(result.reason)
   return id

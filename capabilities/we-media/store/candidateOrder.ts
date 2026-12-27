@@ -45,8 +45,8 @@ const textAscOf = (a: unknown, b: unknown): number => {
 }
 
 const SCORE_DESC_KEYS = [
-  'score_total', 'score_hook', 'score_audience', 'score_timing',
-  'score_source', 'score_wallet', 'score_writable'
+  'score_total', 'score_money', 'score_figure', 'score_drama',
+  'score_timing', 'score_evidence', 'score_audience'
 ] as const
 
 /**

@@ -9,8 +9,8 @@ import { setInternalAnalysisSeriesRepository, type InternalAnalysisRunMeta } fro
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
-const SCORE_HIGH = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
-const SCORE_MID = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+const SCORE_HIGH = { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 }
+const SCORE_MID = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }
 
 afterEach(() => {
   setCandidateToolPort(undefined)

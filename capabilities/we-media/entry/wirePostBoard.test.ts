@@ -73,7 +73,7 @@ describe('we-media 启动装配对账', () => {
     const decided = port!.decideCandidate({
       candidateId: submitted.candidate.id, sessionId: 'sess-wire', outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 12, reason: '有未来预期',
-      score: { audience: 5, hook: 3, wallet: 2, timing: 2, source: 3, writable: 3 }
+      score: { money: 2, figure: 3, drama: 3, timing: 2, evidence: 3, audience: 4 }
     })
     expect(decided).toMatchObject({ ok: true, status: 'pooled', firstGateDecision: true })
     expect(calls).toHaveLength(0)

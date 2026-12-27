@@ -22,7 +22,7 @@ import { handleDecidePostCandidate, handleReadPostCandidate } from './toolHandle
 const NOW = 140_000_000_000
 const AT = '2026-12-26T08:00:00.000Z'
 const FETCHED = '2026-12-26T08:05:00.000Z'
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 const TITLE = '辰龙 · 宏观研究所'
 const PROVIDER = 'zodiac-dragon'
 

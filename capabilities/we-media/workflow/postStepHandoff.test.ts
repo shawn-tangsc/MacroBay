@@ -34,7 +34,7 @@ const SEEDS: readonly PostGenerationSeedCandidate[] = [{
   userRequest: '候选里的用户口头要求原话',
   gateConclusion: {
     canWrite: 'writable', validityKind: 'none', reason: '可写',
-    scoreTotal: 88, scoreDims: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 },
+    scoreTotal: 88, scoreDims: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 },
     decidedAt: 1
   }
 } as unknown as PostGenerationSeedCandidate]

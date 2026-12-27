@@ -9,9 +9,9 @@ import { submitInternalCandidate } from './internalCandidateWrite'
 import { handleDecidePostCandidate } from './toolHandlers'
 
 const NOW = 130_000_000_000
-const HIGH = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 } as const
-const MID = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
-const LOW = { audience: 1, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 } as const
+const HIGH = { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 } as const
+const MID = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
+const LOW = { money: 1, figure: 1, drama: 1, timing: 0, evidence: 1, audience: 3 } as const
 
 function seeded() {
   const database = new DatabaseSync(':memory:')

@@ -31,8 +31,8 @@ export function selectAutoPickCandidates(
 ): readonly AutoPickCandidate[] {
   const rows = database.prepare(
     `select id, pool, provider_id, source_ref, entered_at, content_hash, score_content_hash, score_version,
-            score_total, score_audience, score_hook, score_wallet, score_timing,
-            score_timing_until, score_source, score_writable, valid_until,
+            score_total, score_money, score_figure, score_drama, score_audience, score_timing,
+            score_timing_until, score_evidence, valid_until,
             validity_kind, validity_hours, judged_at, event_at, source_published_at
        from we_media_candidate
       where status = 'pooled' and can_write = 'writable'

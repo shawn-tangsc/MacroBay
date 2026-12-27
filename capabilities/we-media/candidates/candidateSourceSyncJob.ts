@@ -53,7 +53,47 @@ export type CandidateSourceSyncDeps = Readonly<{
   wake?: typeof wakeDshBotByName
   /** #85 旧候选补证备份目录（默认由 wirePostBoard 绑定 dataDir）；用例可注入。 */
   backfillDataDir?: string
+  /** §9.61.4 热点掉榜主动移出（默认经当前候选工具端口）。 */
+  discardOffBoardHotTopics?: (input: Readonly<{ onBoardSlugs: readonly string[] }>) => readonly string[]
 }>
+
+async function syncHotTopicOffBoard(
+  port: PostCandidateSourceReadPort,
+  discard: (input: Readonly<{ onBoardSlugs: readonly string[] }>) => readonly string[],
+  log: JobLog['log']
+): Promise<void> {
+  const reader = port.readHotTopicBoard
+  if (typeof reader !== 'function') return
+  let board: Awaited<ReturnType<NonNullable<PostCandidateSourceReadPort['readHotTopicBoard']>>>
+  try {
+    board = await reader()
+  } catch (error) {
+    await log({
+      level: 'warn',
+      message: 'candidate source: hot topic board read failed',
+      metadata: { message: error instanceof Error ? error.message : String(error) }
+    })
+    return
+  }
+  if (board.state !== 'available' || board.stale === true) return
+  const onBoardSlugs = board.items.map((item) => item.slug)
+  try {
+    const discarded = discard({ onBoardSlugs })
+    if (discarded.length > 0) {
+      await log({
+        level: 'info',
+        message: 'candidate source: hot topics off board discarded',
+        metadata: { count: discarded.length, candidateIds: [...discarded] }
+      })
+    }
+  } catch (error) {
+    await log({
+      level: 'warn',
+      message: 'candidate source: hot topic off-board discard failed',
+      metadata: { message: error instanceof Error ? error.message : String(error) }
+    })
+  }
+}
 
 async function syncBlogger(
   port: PostCandidateSourceReadPort,
@@ -313,6 +353,9 @@ export async function runCandidateSourceSyncJob(context: JobLog, deps: Candidate
     })
   }
   await syncWorthy(port, submit, enrich, context.log, counts)
+  const discardOffBoardHotTopics = deps.discardOffBoardHotTopics
+    ?? ((input) => currentCandidateToolPort()?.discardOffBoardHotTopicCandidates(input) ?? [])
+  await syncHotTopicOffBoard(port, discardOffBoardHotTopics, context.log)
   await syncBloggerValueGate(port, listActiveBloggerCandidates, listValueWithdrawnBloggerCandidates, withdrawBloggerCandidates, restoreBloggerCandidates, context.log)
   await syncBlogger(port, submit, context.log, counts)
   await syncBloggerGrowthAlerts(port, context.log, { nowMs, ...(deps.wake === undefined ? {} : { wake: deps.wake }) })

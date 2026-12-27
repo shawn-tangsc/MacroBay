@@ -98,17 +98,17 @@ export type PoolTrimPlan = Readonly<{
 }>
 
 function scoreDimsOf(raw: RawCandidate): CandidateScoreDims | undefined {
-  const audience = raw.score_audience
-  const hook = raw.score_hook
-  const wallet = raw.score_wallet
+  const money = raw.score_money
+  const figure = raw.score_figure
+  const drama = raw.score_drama
   const timing = raw.score_timing
-  const source = raw.score_source
-  const writable = raw.score_writable
+  const evidence = raw.score_evidence
+  const audience = raw.score_audience
   if (
-    typeof audience !== 'number' || typeof hook !== 'number' || typeof wallet !== 'number'
-    || typeof timing !== 'number' || typeof source !== 'number' || typeof writable !== 'number'
+    typeof money !== 'number' || typeof figure !== 'number' || typeof drama !== 'number'
+    || typeof timing !== 'number' || typeof evidence !== 'number' || typeof audience !== 'number'
   ) return undefined
-  return Object.freeze({ audience, hook, wallet, timing, source, writable })
+  return Object.freeze({ money, figure, drama, timing, evidence, audience })
 }
 
 /** §9.20 一次性整理计划（只读）：每池按当前比较器保留前 10，picked 必留，其余名额按序给 pooled。 */

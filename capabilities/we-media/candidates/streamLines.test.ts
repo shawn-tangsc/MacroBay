@@ -20,7 +20,7 @@ import { appendReadyPushStreamLineOf, appendSendStreamLineOf } from './streamLin
 import { wirePostBoard } from '../entry/wirePostBoard'
 import { runCandidateExpiryJob } from './candidateExpiryJob'
 
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 registerPostAgentDirectory(weMediaRoleRows.map((role) => ({
   agentId: role.agentId, title: role.title, en: role.en, zh: role.zh, emoji: role.emoji
 })))
@@ -123,8 +123,8 @@ describe('§9.18 we-media 动作入流水', () => {
     const scored = pooled(store, 's1', '待补评')
     database.prepare(
       `update we_media_candidate
-          set score_total = null, score_audience = null, score_hook = null, score_wallet = null,
-              score_timing = null, score_timing_until = null, score_source = null, score_writable = null,
+          set score_total = null, score_money = null, score_figure = null, score_drama = null,
+              score_audience = null, score_timing = null, score_timing_until = null, score_evidence = null,
               scored_at = null, score_content_hash = null, score_version = null, score_origin = null
         where id = ?`
     ).run(scored)

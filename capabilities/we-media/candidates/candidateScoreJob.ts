@@ -41,7 +41,7 @@ export function candidateScoreWakeTextOf(batchId: string, candidates: readonly P
     lines.push('')
   })
   lines.push(
-    '请按 publish-candidate-gate 技能的六维评分表给每条打分（audience 0-5，hook/wallet/timing/source/writable 各 0-3，整数），'
+    '请按 publish-candidate-gate 技能的六维评分表给每条打分（audience 0-5；money/figure/drama/timing/evidence 各 0-3，整数），'
       + '有时效窗口的可选给 `timingUntil`（ISO 或毫秒，通常不晚于有效期终点；慢变量/无期限可省略，缺省用有效期终点兜底），'
       + '然后调 `score_post_candidates({ scoreBatchId, scores: [{ candidateId, score, timingUntil? }] })` 一次交齐：'
       + '必须正好覆盖本批每条候选（无缺/无重/无外）；缺项、越界、批次过期/已用、候选内容或状态已变都会整批被拒。'

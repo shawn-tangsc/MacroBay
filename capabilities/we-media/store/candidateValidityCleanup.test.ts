@@ -10,7 +10,7 @@ import { createPublishBoardStore } from './publishBoardStore'
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
-const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
+const SCORE = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 } as const
 
 type Store = ReturnType<typeof createPublishBoardStore>
 
@@ -67,9 +67,9 @@ function makeOldLong(
         set event_at = ?, source_published_at = null,
             validity_kind = ?, validity_hours = ?, valid_until = ?,
             timeliness_kind = ?, timeliness_anchor_at = null, judged_at = ?,
-            score_total = ?, score_audience = 4, score_hook = 2, score_wallet = 2,
-            score_timing = 2, score_source = 2, score_writable = 2, score_timing_until = null,
-            scored_at = ?, score_content_hash = content_hash, score_version = 3, score_origin = 'gate'
+            score_total = ?, score_money = 2, score_figure = 2, score_drama = 2,
+            score_audience = 2, score_timing = 3, score_evidence = 2, score_timing_until = null,
+            scored_at = ?, score_content_hash = content_hash, score_version = 4, score_origin = 'gate'
       where id = ?`
   ).run(
     input.anchor ?? NOW - HOUR,

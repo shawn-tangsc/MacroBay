@@ -13,11 +13,11 @@ import { runCandidatePoolTrimJob } from '../candidates/candidatePoolTrimJob'
 import { CANDIDATE_POOL_CAP, type PoolTrimPlan } from './candidatePoolCap'
 
 const NOW = 50_000_000_000
-const SCORE_MID: CandidateScoreDims = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
-const SCORE_HIGH: CandidateScoreDims = { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
-const SCORE_LOW: CandidateScoreDims = { audience: 1, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 }
-const SCORE_ZERO: CandidateScoreDims = { audience: 0, hook: 0, wallet: 0, timing: 0, source: 0, writable: 0 }
-const SCORE_65: CandidateScoreDims = { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+const SCORE_MID: CandidateScoreDims = { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }
+const SCORE_HIGH: CandidateScoreDims = { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 }
+const SCORE_LOW: CandidateScoreDims = { money: 1, figure: 1, drama: 1, timing: 0, evidence: 1, audience: 3 }
+const SCORE_ZERO: CandidateScoreDims = { money: 0, figure: 0, drama: 0, timing: 0, evidence: 0, audience: 0 }
+const SCORE_65: CandidateScoreDims = { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }
 
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -28,8 +28,8 @@ function seeded() {
 
 function totalOf(dims: CandidateScoreDims): number {
   return Math.round(
-    20 * dims.audience / 5 + 20 * dims.hook / 3 + 20 * dims.wallet / 3
-    + 25 * dims.timing / 3 + 10 * dims.source / 3 + 5 * dims.writable / 3
+    25 * dims.money / 3 + 20 * dims.figure / 3 + 20 * dims.drama / 3
+    + 15 * dims.timing / 3 + 10 * dims.evidence / 3 + 10 * dims.audience / 5
   )
 }
 
@@ -60,15 +60,15 @@ function insertRow(
     validity_kind: 'none',
     content_hash: hash,
     score_total: totalOf(dims),
+    score_money: dims.money,
+    score_figure: dims.figure,
+    score_drama: dims.drama,
     score_audience: dims.audience,
-    score_hook: dims.hook,
-    score_wallet: dims.wallet,
     score_timing: dims.timing,
-    score_source: dims.source,
-    score_writable: dims.writable,
+    score_evidence: dims.evidence,
     scored_at: NOW - 60_000,
     score_content_hash: hash,
-    score_version: 3,
+    score_version: 4,
     score_origin: 'gate',
     ...overrides
   }
@@ -92,8 +92,8 @@ function seedFullPool(
   const last = `${pool}-last`
   if (options.lowest === 'unscored') {
     insertRow(database, last, pool, {
-      entered_at: NOW - 2_000, score_total: null, score_audience: null, score_hook: null,
-      score_wallet: null, score_timing: null, score_source: null, score_writable: null,
+      entered_at: NOW - 2_000, score_total: null, score_audience: null, score_money: null,
+      score_figure: null, score_drama: null, score_timing: null, score_evidence: null,
       scored_at: null, score_content_hash: null, score_version: null, score_origin: null
     })
   } else {
@@ -455,8 +455,8 @@ describe('§9.20 一次性整理作业（we-media.candidate-pool-trim）', () =>
       await runCandidatePoolTrimJob({ log: firstLog.log }, { port: trimPortOf(store, dir), now: () => NOW })
       expect(store.hasPoolOverCap()).toBe(true)
       expect((database.prepare("select count(*) as n from we_media_candidate where pool='material' and status='discarded'").get() as { n: number }).n).toBe(0)
-      // 重评完成（全部升到 version=2）后再跑 trim，应继续收口到 10。
-      database.prepare("update we_media_candidate set score_version = 3 where pool='material'").run()
+      // 重评完成（全部升到当前版本 4）后再跑 trim，应继续收口到 10。
+      database.prepare("update we_media_candidate set score_version = 4 where pool='material'").run()
       const secondLog = fakeLog()
       await runCandidatePoolTrimJob({ log: secondLog.log }, { port: trimPortOf(store, dir), now: () => NOW + 1 })
       setCandidatePoolTrimScheduleSync(undefined)

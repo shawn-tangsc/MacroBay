@@ -104,6 +104,7 @@ import {
   type HotTopicProofBackfillSnapshot,
   type HotTopicProofBackfillTarget
 } from './candidateHotTopicBackfill'
+import { discardOffBoardHotTopicCandidates } from './candidateHotTopicOffBoard'
 
 /** 候选两池/详情/写口/初读作业共用的帖子库端口（与发帖三表同一连接、同一服务时钟）。 */
 export type CandidateStorePort = Readonly<{
@@ -204,6 +205,8 @@ export type CandidateStorePort = Readonly<{
   listHotTopicProofBackfillTargets: () => readonly HotTopicProofBackfillTarget[]
   /** #85 动前完整快照：指定候选全行 + 关联 decision 行（供 0600 备份 JSON 回滚）。 */
   snapshotHotTopicProofBackfill: (candidateIds: readonly string[]) => HotTopicProofBackfillSnapshot
+  /** §9.61.4 热点掉榜主动移出：榜可核且非 stale 时传当前榜 slug 集合；只动 pooled。 */
+  discardOffBoardHotTopicCandidates: (input: Readonly<{ onBoardSlugs: readonly string[] }>) => readonly string[]
 }>
 
 export function createCandidateStorePort(database: DatabaseSync, now: () => number): CandidateStorePort {
@@ -283,6 +286,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     poolTrimPlan: (context) => poolTrimPlan(database, now(), context),
     applyPoolTrim: (plan) => applyPoolTrim(database, plan, now()),
     listHotTopicProofBackfillTargets: () => listHotTopicProofBackfillTargets(database),
-    snapshotHotTopicProofBackfill: (candidateIds) => snapshotHotTopicProofBackfill(database, candidateIds)
+    snapshotHotTopicProofBackfill: (candidateIds) => snapshotHotTopicProofBackfill(database, candidateIds),
+    discardOffBoardHotTopicCandidates: (input) => discardOffBoardHotTopicCandidates(database, input, now())
   }
 }

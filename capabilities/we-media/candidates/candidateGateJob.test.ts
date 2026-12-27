@@ -109,15 +109,15 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     const first = ids[0]!
     const firstSession = sessions.get(first)!
     expect(store.decideCandidate({
-      candidateId: first, sessionId: 'wrong-session', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
+      candidateId: first, sessionId: 'wrong-session', outcome: 'accept', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable', validityKind: 'none'
     })).toMatchObject({ ok: false, reason: 'session-mismatch' })
     expect(store.decideCandidate({
-      candidateId: first, sessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none', reason: '可写'
+      candidateId: first, sessionId: firstSession, outcome: 'accept', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable', validityKind: 'none', reason: '可写'
     })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect((database.prepare('select gate_session_id from we_media_candidate where id = ?').get(first) as { gate_session_id: string | null }).gate_session_id).toBeNull()
     // 重复判定 / 并发只一次成功。
     expect(store.decideCandidate({
-      candidateId: first, sessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
+      candidateId: first, sessionId: firstSession, outcome: 'accept', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable', validityKind: 'none'
     })).toEqual({ ok: true, status: 'pooled', idempotent: true })
 
     // 还剩 4 条在判：仍不领下一批。
@@ -128,7 +128,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
     for (const id of ids.slice(1, 5)) {
       expect(store.decideCandidate({
         candidateId: id, sessionId: sessions.get(id)!, outcome: 'accept',
-        score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
+        score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable', validityKind: 'none'
       })).toMatchObject({ ok: true, status: 'pooled' })
     }
     await runCandidateGateJob({ log }, { port, wake: wake as never })
@@ -140,9 +140,9 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
 
   it('批量与逐条判定结果逐字段一致（同 fixture：verdict/score/有效期/入池）', async () => {
     const decisions = [
-      { outcome: 'accept' as const, canWrite: 'writable' as const, validityKind: 'duration' as const, validityHours: 12, score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, reason: '可写' },
-      { outcome: 'reject' as const, canWrite: 'unwritable' as const, validityKind: 'none' as const, score: { audience: 2, hook: 1, wallet: 1, timing: 1, source: 1, writable: 1 }, reason: '旧闻' },
-      { outcome: 'accept' as const, canWrite: 'writable' as const, validityKind: 'none' as const, score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, reason: '可写' }
+      { outcome: 'accept' as const, canWrite: 'writable' as const, validityKind: 'duration' as const, validityHours: 12, score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }, reason: '可写' },
+      { outcome: 'reject' as const, canWrite: 'unwritable' as const, validityKind: 'none' as const, score: { money: 1, figure: 1, drama: 1, timing: 0, evidence: 1, audience: 5 }, reason: '旧闻' },
+      { outcome: 'accept' as const, canWrite: 'writable' as const, validityKind: 'none' as const, score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, reason: '可写' }
     ]
     const single = seeded()
     const batch = seeded()
@@ -177,9 +177,9 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
         validityState: detail.validityState,
         statusReason: detail.statusReason,
         score: detail.score === undefined ? undefined : {
-          total: detail.score.total, audience: detail.score.audience, hook: detail.score.hook,
-          wallet: detail.score.wallet, timing: detail.score.timing, source: detail.score.source,
-          writable: detail.score.writable
+          total: detail.score.total, money: detail.score.money, figure: detail.score.figure,
+          drama: detail.score.drama, timing: detail.score.timing, evidence: detail.score.evidence,
+          audience: detail.score.audience
         },
         recentDecision: detail.recentDecision === null ? null : {
           kind: detail.recentDecision.kind, outcome: detail.recentDecision.outcome,
@@ -347,7 +347,7 @@ describe('S3 候选初读作业（we-media.candidate-gate）', () => {
       const claimed = store.claimNextPendingGate(sessionId)
       expect(claimed?.candidate.id).toBe(id)
       const decision = store.decideCandidate({
-        candidateId: id, sessionId, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable',
+        candidateId: id, sessionId, outcome: 'accept', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable',
         validityKind: validUntil === undefined ? 'none' : 'until_next_release',
         ...(validUntil === undefined ? {} : { validUntil })
       })
@@ -455,7 +455,7 @@ describe('§9.57 初读提示词：酉鸡 1 小时短打满档、不因短窗口
     if (claimed === null) throw new Error('claim failed')
     const { candidateGateWakeTextOf } = await import('./candidateGateJob')
     const text = candidateGateWakeTextOf([{ candidate: claimed.candidate, sessionId: 'sess-rooster-prompt', attempts: 1 }])
-    for (const phrase of ['酉鸡（zodiac-rooster）', '硬上限 1 小时', '时效与势能', '满档 3', '不因有效期短降分', '不设及格线', '过期或超 1h 不收']) {
+    for (const phrase of ['酉鸡（zodiac-rooster）', '硬上限 1 小时', '时效·当场', '满档 3', '不因有效期短降分', '不设及格线', '过期或超 1h 不收']) {
       expect(text).toContain(phrase)
     }
     expect(text).not.toContain('酉鸡约 8')

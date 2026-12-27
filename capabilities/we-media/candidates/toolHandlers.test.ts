@@ -105,7 +105,7 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     claim(database, other.candidateId, 'sess-p1-other')
     await expect(handleDecidePostCandidate({
       candidateId: other.candidateId, gateSessionId: 'sess-p1-other', outcome: 'accept', canWrite: 'writable',
-      validityKind: 'none', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+      validityKind: 'none', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }
     })).resolves.toMatchObject({ ok: true, status: 'pooled' })
     store.createPost({ id: 'post-p1-published', originKind: 'reader', state: 'published', now: NOW - 1_000 })
     store.appendVersion({
@@ -184,18 +184,18 @@ describe('S3 agent 工具 handler（submit/get/read/decide/retry）', () => {
     const id = submitView.candidateId
     claim(database, id, 'sess-1')
     await expect(handleDecidePostCandidate({
-      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写'
+      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable', validityKind: 'duration', validityHours: 24, reason: '可写'
     }, { agentId: 'zodiac-snake' })).resolves.toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled', validityKind: 'duration', validityHours: 12, validityState: 'ok' })
     expect(store.candidateDetail(id)?.recentDecision).toMatchObject({ kind: 'gate', decidedBy: 'zodiac-snake', outcome: 'accept' })
     await expect(handleDecidePostCandidate({
-      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
+      candidateId: id, gateSessionId: 'sess-1', outcome: 'accept', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'writable', validityKind: 'none'
     })).resolves.toEqual({ ok: true, status: 'pooled', idempotent: true })
 
     const rejectSubmit = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '不收素材' }, { agentId: 'intelligence' }) as { candidateId: string }
     claim(database, rejectSubmit.candidateId, 'sess-2')
     await expect(handleDecidePostCandidate({
-      candidateId: rejectSubmit.candidateId, gateSessionId: 'sess-2', outcome: 'reject', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'unwritable', validityKind: 'none', reason: '不值'
+      candidateId: rejectSubmit.candidateId, gateSessionId: 'sess-2', outcome: 'reject', score: { money: 2, figure: 2, drama: 2, timing: 1, evidence: 2, audience: 5 }, canWrite: 'unwritable', validityKind: 'none', reason: '不值'
     })).resolves.toEqual({ ok: true, status: 'rejected' })
     expect(store.candidateDetail(rejectSubmit.candidateId)?.validityState).toBe('not_stored')
 
@@ -278,17 +278,17 @@ describe('§9.16 decide 的可选 timingUntil 入参', () => {
     const iso = new Date(NOW + 3_600_000).toISOString()
     await expect(handleDecidePostCandidate({
       candidateId: submit.candidateId, gateSessionId: 'sess-tu', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
-      score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, timingUntil: iso
+      score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }, timingUntil: iso
     })).resolves.toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(store.candidateDetail(submit.candidateId)?.score).toMatchObject({
-      timingBase: 2, timingUntil: Date.parse(iso), timingState: 'static'
+      timingBase: 3, timingUntil: Date.parse(iso), timingState: 'static'
     })
 
     const bad = await handleSubmitPostCandidate({ pool: 'material', contentKind: 'text', text: '坏窗口素材' }) as { candidateId: string }
     claim(database, bad.candidateId, 'sess-tu-bad')
     await expect(handleDecidePostCandidate({
       candidateId: bad.candidateId, gateSessionId: 'sess-tu-bad', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
-      score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, timingUntil: 'not-a-time'
+      score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }, timingUntil: 'not-a-time'
     })).resolves.toMatchObject({ ok: false, reason: 'invalid-shape', detail: 'timingUntil' })
     expect(store.candidateDetail(bad.candidateId)?.status).toBe('pending_gate')
   })
@@ -304,7 +304,7 @@ describe('§9.16 get_post_candidate 读口当前分', () => {
     claim(database, submit.candidateId, 'sess-hot')
     await expect(handleDecidePostCandidate({
       candidateId: submit.candidateId, gateSessionId: 'sess-hot', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
-      score: { audience: 5, hook: 3, wallet: 3, timing: 3, source: 3, writable: 3 }
+      score: { money: 3, figure: 3, drama: 3, timing: 3, evidence: 3, audience: 5 }
     })).resolves.toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     registerPostCandidateSourceReadPort({
       readWorthyTopics: async () => ({ state: 'empty', cause: 'no-worthy' }),
@@ -317,7 +317,7 @@ describe('§9.16 get_post_candidate 读口当前分', () => {
     } as never)
     const detail = await handleGetPostCandidate({ candidateId: submit.candidateId }) as { ok: true; candidate: { score?: Record<string, unknown> } }
     expect(detail.ok).toBe(true)
-    expect(detail.candidate.score).toMatchObject({ total: 75, timing: 0, timingBase: 3, timingState: 'off-board' })
+    expect(detail.candidate.score).toMatchObject({ total: 85, timing: 0, timingBase: 3, timingState: 'off-board' })
     expect(store.candidateDetail(submit.candidateId)?.scoreFresh).toBe(true)
   })
 })
@@ -330,7 +330,7 @@ describe('§9.17 review_post_candidate_timeliness 工具 handler', () => {
     claim(database, submit.candidateId, 'sess-timeliness')
     await handleDecidePostCandidate({
       candidateId: submit.candidateId, gateSessionId: 'sess-timeliness', outcome: 'accept', canWrite: 'writable', validityKind: 'none',
-      score: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }
+      score: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 }
     })
     const contentHash = String((database.prepare('select content_hash from we_media_candidate where id = ?').get(submit.candidateId) as { content_hash: string }).content_hash)
     store.createTimelinessBatch({

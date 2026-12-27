@@ -362,12 +362,12 @@ export function readCandidateDetail(
   const score: CandidateScore | undefined = scoreFresh && current !== undefined
     ? Object.freeze({
         total: current.total,
-        audience: current.dims.audience,
-        hook: current.dims.hook,
-        wallet: current.dims.wallet,
+        money: current.dims.money,
+        figure: current.dims.figure,
+        drama: current.dims.drama,
         timing: current.dims.timing,
-        source: current.dims.source,
-        writable: current.dims.writable,
+        evidence: current.dims.evidence,
+        audience: current.dims.audience,
         scoredAt: Number(raw.scored_at ?? 0),
         origin: (raw.score_origin === 'backfill'
           ? 'backfill'

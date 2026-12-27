@@ -2,16 +2,16 @@ import type { CandidateScoreDims, CandidateTimingState } from '../contracts/cand
 import type { PostCandidateSourceHotTopicBoard } from '../contracts/candidateSourcePort'
 import { isRoosterShortWindowRow } from '../contracts/candidateValidityPolicy'
 
-/** §9.33 评分口径代：时效权重再提高后旧版本分不算 fresh。 */
-export const CANDIDATE_SCORE_VERSION = 3
+/** §9.61 评分口径代：六维换血后旧版本分（≤3）一律不算 fresh。 */
+export const CANDIDATE_SCORE_VERSION = 4
 
 const DIM_MAX: Readonly<Record<keyof CandidateScoreDims, number>> = Object.freeze({
-  audience: 5,
-  hook: 3,
-  wallet: 3,
+  money: 3,
+  figure: 3,
+  drama: 3,
   timing: 3,
-  source: 3,
-  writable: 3
+  evidence: 3,
+  audience: 5,
 })
 
 /** 各维满档（界面「档位 / 满档」的唯一来源，不另抄）。 */
@@ -25,6 +25,9 @@ export type ScoreDimsValidation =
 export function validateScoreDims(raw: unknown): ScoreDimsValidation {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return Object.freeze({ ok: false, detail: 'score' })
   const record = raw as Record<string, unknown>
+  for (const key of Object.keys(record)) {
+    if (!(key in DIM_MAX)) return Object.freeze({ ok: false, detail: `score.${key}` })
+  }
   const dims: Partial<Record<keyof CandidateScoreDims, number>> = {}
   for (const key of Object.keys(DIM_MAX) as Array<keyof CandidateScoreDims>) {
     const value = record[key]
@@ -36,25 +39,25 @@ export function validateScoreDims(raw: unknown): ScoreDimsValidation {
   return Object.freeze({
     ok: true,
     dims: Object.freeze({
-      audience: dims.audience!,
-      hook: dims.hook!,
-      wallet: dims.wallet!,
+      money: dims.money!,
+      figure: dims.figure!,
+      drama: dims.drama!,
       timing: dims.timing!,
-      source: dims.source!,
-      writable: dims.writable!
+      evidence: dims.evidence!,
+      audience: dims.audience!,
     })
   })
 }
 
-/** 总分单点公式（§9.13/§9.33：受众 20、爆点 20、钱包 20、时效与势能 25、来源 10、可写 5；四舍五入）。 */
+/** 总分单点公式（§9.61：钱 25、话题人物 20、冲突·戏 20、当场 15、细节可核 10、受众 10；四舍五入）。 */
 export function scoreTotalOf(dims: CandidateScoreDims): number {
   return Math.round(
-    20 * dims.audience / 5
-    + 20 * dims.hook / 3
-    + 20 * dims.wallet / 3
-    + 25 * dims.timing / 3
-    + 10 * dims.source / 3
-    + 5 * dims.writable / 3
+    25 * dims.money / 3
+    + 20 * dims.figure / 3
+    + 20 * dims.drama / 3
+    + 15 * dims.timing / 3
+    + 10 * dims.evidence / 3
+    + 10 * dims.audience / 5
   )
 }
 
@@ -119,12 +122,12 @@ export type CurrentScoreRow = Readonly<{
   score_total?: unknown
   score_content_hash?: unknown
   score_version?: unknown
+  score_money?: unknown
+  score_figure?: unknown
+  score_drama?: unknown
   score_audience?: unknown
-  score_hook?: unknown
-  score_wallet?: unknown
   score_timing?: unknown
-  score_source?: unknown
-  score_writable?: unknown
+  score_evidence?: unknown
   score_timing_until?: unknown
   valid_until?: unknown
   validity_kind?: unknown
@@ -160,12 +163,12 @@ export function currentScoreOf(
 ): CurrentScore | undefined {
   if (!isScoreFresh(row)) return undefined
   const validated = validateScoreDims({
+    money: row.score_money,
+    figure: row.score_figure,
+    drama: row.score_drama,
     audience: row.score_audience,
-    hook: row.score_hook,
-    wallet: row.score_wallet,
     timing: row.score_timing,
-    source: row.score_source,
-    writable: row.score_writable
+    evidence: row.score_evidence
   })
   if (!validated.ok) return undefined
   const baseDims = validated.dims

@@ -165,7 +165,7 @@ export async function syncWorthy(
       url: proof.sourceUrl,
       title: item.topicTag.trim(),
       sourceLabel: item.topicTag.trim(),
-      requeueRejected: true
+      // §9.61.4 回榜不复活：热点终态一律不再 requeue。
     }
     let result: CandidateEnrichResult | undefined
     try {

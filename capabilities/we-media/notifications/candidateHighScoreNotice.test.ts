@@ -17,8 +17,8 @@ import { weMediaNotificationEvents } from './events'
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
-const SCORE_85 = { audience: 5, hook: 3, wallet: 2, timing: 2, source: 3, writable: 3 } as const
-const SCORE_84 = { audience: 4, hook: 3, wallet: 3, timing: 2, source: 2, writable: 3 } as const
+const SCORE_85 = { money: 2, figure: 3, drama: 3, timing: 2, evidence: 3, audience: 4 } as const
+const SCORE_84 = { money: 3, figure: 3, drama: 2, timing: 2, evidence: 3, audience: 3 } as const
 
 const flush = async (): Promise<void> => {
   for (let index = 0; index < 8; index += 1) await Promise.resolve()

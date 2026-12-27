@@ -575,7 +575,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const gateConclusion = {
       canWrite: 'writable' as const, validityKind: 'duration' as const, validityHours: 24,
       reason: '可写：成本线有数', scoreTotal: 70,
-      scoreDims: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
+      scoreDims: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 },
       decidedAt: 1_767_000_000_000
     }
     const seedCandidates = [{
@@ -617,7 +617,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const gateConclusion = {
       canWrite: 'writable' as const, validityKind: 'duration' as const, validityHours: 24,
       reason: '可写：成本线有数', scoreTotal: 70,
-      scoreDims: { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 },
+      scoreDims: { money: 2, figure: 2, drama: 2, timing: 3, evidence: 2, audience: 2 },
       decidedAt: 1_767_000_000_000
     }
     const seedCandidates = [{

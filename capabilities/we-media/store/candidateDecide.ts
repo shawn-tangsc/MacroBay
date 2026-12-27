@@ -299,12 +299,12 @@ export function decideCandidate(
         score_content_hash: row.content_hash,
         score_version: CANDIDATE_SCORE_VERSION,
         score_total: candidateScore,
+        score_money: scoreDims.money,
+        score_figure: scoreDims.figure,
+        score_drama: scoreDims.drama,
         score_audience: scoreDims.audience,
-        score_hook: scoreDims.hook,
-        score_wallet: scoreDims.wallet,
         score_timing: scoreDims.timing,
-        score_source: scoreDims.source,
-        score_writable: scoreDims.writable,
+        score_evidence: scoreDims.evidence,
         score_timing_until: timingUntil ?? null,
         valid_until: validUntil ?? null,
         validity_kind: validityKind,
@@ -340,8 +340,8 @@ export function decideCandidate(
 
     const scoreSet = scoreDims === undefined
       ? ''
-      : `, score_total = ?, score_audience = ?, score_hook = ?, score_wallet = ?, score_timing = ?,
-         score_timing_until = ?, score_source = ?, score_writable = ?, scored_at = ?, score_content_hash = ?,
+      : `, score_total = ?, score_money = ?, score_figure = ?, score_drama = ?, score_audience = ?, score_timing = ?,
+         score_timing_until = ?, score_evidence = ?, scored_at = ?, score_content_hash = ?,
          score_version = ?, score_origin = 'gate', timeliness_kind = ?, timeliness_anchor_at = ?`
     const changed = database.prepare(
       `update we_media_candidate
@@ -358,8 +358,8 @@ export function decideCandidate(
         ? []
         : [
             scoreTotalOf(scoreDims),
-            scoreDims.audience, scoreDims.hook, scoreDims.wallet, scoreDims.timing,
-            timingUntil ?? null, scoreDims.source, scoreDims.writable, nowMs, row.content_hash, CANDIDATE_SCORE_VERSION
+            scoreDims.money, scoreDims.figure, scoreDims.drama, scoreDims.audience, scoreDims.timing,
+            timingUntil ?? null, scoreDims.evidence, nowMs, row.content_hash, CANDIDATE_SCORE_VERSION
             , timelinessKind, timelinessAnchorAt ?? null
           ]),
       input.candidateId, sessionId
