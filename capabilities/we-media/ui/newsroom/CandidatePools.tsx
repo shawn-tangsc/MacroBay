@@ -11,6 +11,7 @@ import type { CandidatePoolDeleteResult } from '../../contracts/candidateWrite'
 import type { CandidateDirectStartResult } from '../read/newsroomReadClient'
 import {
   candidateChannelOf,
+  candidateSourceTagOf,
   lifeText,
   poolNumberText,
   poolStateText
@@ -88,7 +89,11 @@ function RealCards(props: Readonly<{
         const active = selection.kind === 'candidate' && selection.pool === pool && selection.id === row.id
         const using = row.status === 'picked'
         const state = using ? t(newsroomKey('pool.stateUsing')) : poolStateText(pool, t)
+        const sourceTag = candidateSourceTagOf(row)
         const channel = candidateChannelOf(row)
+        const sourceTagText = sourceTag !== undefined
+          ? t(newsroomKey(`pool.sourceTag.${sourceTag}`))
+          : channel === undefined ? undefined : t(newsroomKey(`pool.channel.${channel}`))
         const title = row.text.trim() !== '' ? row.text : (row.title ?? row.url ?? '')
         const userRequest = row.userRequest !== undefined && row.userRequest.trim() !== '' ? row.userRequest : undefined
         return (
@@ -109,8 +114,8 @@ function RealCards(props: Readonly<{
               {validScore(row.score)
                 ? <span className="cand-score">{t(newsroomKey('pool.score.tag'), { n: row.score })}</span>
                 : <span className="cand-score is-unrated">{t(newsroomKey('pool.score.unrated'))}</span>}
-              {channel === undefined ? null : (
-                <span className="cand-channel">{t(newsroomKey(`pool.channel.${channel}`))}</span>
+              {sourceTagText === undefined ? null : (
+                <span className="cand-channel">{sourceTagText}</span>
               )}
               <span className={`cand-st${using ? ' using' : pool === 'view' ? ' pick' : ''}`}>{state}</span>
               {row.validityState === 'soon' ? (

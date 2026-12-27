@@ -206,6 +206,7 @@ export const newsroomText = {
         user: { who: '用户', kind: '用户提供' }
       },
       channel: { hot: '热点', x: 'X', news: '舆情' },
+      sourceTag: { dragon: '辰龙', dog: '戌狗', rooster: '酉鸡', ox: '丑牛' },
       intake: {
         canWrite: '能不能写',
         validityLabel: '有效期',
@@ -521,6 +522,7 @@ export const newsroomText = {
         user: { who: 'User', kind: 'Provided by the user' }
       },
       channel: { hot: 'Hot topic', x: 'X', news: 'Sentiment' },
+      sourceTag: { dragon: 'Dragon', dog: 'Dog', rooster: 'Rooster', ox: 'Ox' },
       intake: {
         canWrite: 'Can write?',
         validityLabel: 'Valid for',

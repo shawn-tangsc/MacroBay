@@ -4,10 +4,12 @@ import {
   type NewsroomResolveText
 } from './newsroomModel'
 import type { CandidateBoardRow } from '../../contracts/candidate'
+import { isInternalAnalysisSourceRef } from '../../contracts/postAnalysisEvidence'
 
 /** 真实候选展示模型（S2 读口接上后共用派生；只服务真实读口）。 */
 export type NewsroomLife = 'ok' | 'soon' | 'gone' | 'no'
 export type NewsroomChannel = 'hot' | 'x' | 'news'
+export type NewsroomSourceTag = 'dragon' | 'dog' | 'rooster' | 'ox'
 
 export function poolNumberText(pool: NewsroomPoolKind, index: number, resolveText: NewsroomResolveText): string {
   const n = String(index + 1).padStart(2, '0')
@@ -32,6 +34,22 @@ export function candidateChannelOf(
   if (ref.startsWith('x-post:')) return 'x'
   if (row.sourceKind === 'news') return 'news'
   return undefined
+}
+
+/** 四家内部分析来源标签：只认四家 providerId + 内部分析前缀（丑牛播报素材也命中），不读正文/标签文本。 */
+export function candidateSourceTagOf(
+  row: Pick<CandidateBoardRow, 'providerId' | 'sourceRef'>
+): NewsroomSourceTag | undefined {
+  const tag = row.providerId === 'zodiac-dragon'
+    ? 'dragon'
+    : row.providerId === 'zodiac-dog'
+      ? 'dog'
+      : row.providerId === 'zodiac-rooster'
+        ? 'rooster'
+        : row.providerId === 'zodiac-ox'
+          ? 'ox'
+          : undefined
+  return tag !== undefined && isInternalAnalysisSourceRef(row.sourceRef) ? tag : undefined
 }
 
 export function lifeText(life: NewsroomLife, resolveText: NewsroomResolveText): string {
