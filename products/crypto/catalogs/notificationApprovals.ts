@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-26' as const
+export const SIGNED_AT = '2026-12-27' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:b5e36d92ead0fc5d6cd010f82669722c3eb56c606511714560b9ae5a034aeb83' as const
+export const SIGNATURE = 'sha256:022f03e51535cbed6afdff6c692c71e755993abe1b1000b88a53264f7fff1307' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -43,6 +43,13 @@ export const SIGNATURE = 'sha256:b5e36d92ead0fc5d6cd010f82669722c3eb56c606511714
  * 不穿免打扰。`category='reminder'` 虽可按平台规则省 `center`，但这两条是读者要留痕的判断事实，
  * 批准表仍显式含 `center`（中心恒在，不可关）。判断失效一条判断至多一条；盘中异动一次成功复判
  * 至多一条。值由签署人落，不是别人代加后再补签。
+ *
+ * **签署记录（2026-12-27，新增一条）**：`market-intelligence.we-media.candidate-high-score`（高分素材/观点候选）——
+ * 用户 2026-12-27 07:5x「巳蛇这里，如果发现了高分素材或者观点，请推送到我手机上」；PRD v75 §2.55/A136、
+ * 架构 §9.48.3 定它为该档的独立通知事件、以候选 id 去重（同候选只推一次）、默认开、可单独关、失败不推。
+ * 申请侧只要 `channel`；签署人批 **`center` + `channel`（手机）**，不批桌面 / toast、不穿免打扰。
+ * `category='completed'` 不是可省 `center` 的提醒类，`center` 必在（平台装配期会拒省掉它的表）；
+ * 一条 `candidate-high-score:{candidateId}` 至多一条。值由签署人落，不是别人代加后再补签。
  */
 
 /**
@@ -262,6 +269,22 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 阈值/窗口由情报能力按发布年龄分档判定，不进通知层；「推巳蛇」是内部唤醒，不新增通知事件。
    */
   'market-intelligence.x-bloggers.high-growth': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 高分素材/观点候选（用户 2026-12-27 07:5x「巳蛇这里，如果发现了高分素材或者观点，请推送到我手机上」；
+   * PRD v75 §2.55/A136；架构 §9.48.3；签署人 2026-12-27 签）：首次初读 accept 入池且 fresh 总分 ≥85 的
+   * 素材或观点，走现有手机通道推一次（含池别、总分、标题或首句、来源、真实一句为什么）。
+   *
+   * **批 `center` + `channel`（手机）**：中心留痕 + 手机推送；不批桌面/toast、不穿免打扰。
+   * 申请侧 `requestedDisruptionLevels=['channel']`、`category='completed'`、`requiresUserAction=false`、
+   * `bodyVariants=['material','view']`、`dedupeKeyTemplate='candidate-high-score:{candidateId}'`、
+   * `dedupeUnit='occurrence'`、`requestedBypassQuietHours=false`；`center` 恒在（completed 类不可省）。
+   * 同候选只推一次（重评/重判/再交分/旧池清理重判不重复）；低于 85 / reject / dropped 不推；
+   * 旧候选不补推；推送失败只记日志、不改候选状态/分数、不重试不轮询、不阻断入池。
+   */
+  'market-intelligence.we-media.candidate-high-score': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   },

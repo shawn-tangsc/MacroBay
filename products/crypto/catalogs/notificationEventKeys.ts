@@ -162,6 +162,13 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    */
   postGenerationResult: 'market-intelligence.post-generation.result',
   /**
+   * 高分素材/观点候选推手机（用户 2026-12-27 07:5x「巳蛇这里，如果发现了高分素材或者观点，请推送到我手机上」；
+   * PRD v75 §2.55/A136、架构 §9.48.3）：首次初读 accept 入池且 fresh 总分 ≥85 时推一次；
+   * 正文两变体 material / view 写明池别；只推中心 + 手机、不穿免打扰；
+   * 去重键 `candidate-high-score:{candidateId}`（同候选只推一次）。
+   */
+  candidateHighScore: 'market-intelligence.we-media.candidate-high-score',
+  /**
    * 分析没跑成（2026-11-17 用户「失败了，怎么不报应用内通知出来」）。
    *
    * 手动与自动共用一个事件、**只有 `center` 一档**：手动失败读者在等，自动失败只报链路级
