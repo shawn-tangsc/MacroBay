@@ -237,9 +237,9 @@ describe('WebSearchService search chain', () => {
       inChain: true,
       position: 1,
       status: 'free_quota_exhausted',
-      resetAt: MONTHLY_RESET,
       autoManaged: false
     })
+    expect(afterFailure.find((view) => view.id === 'tavily')?.search).not.toHaveProperty('resetAt')
 
     const secondFetch = createFetch((provider) => ok(provider, 'q'))
     const second = await createHarness({
@@ -270,6 +270,72 @@ describe('WebSearchService search chain', () => {
       inChain: true,
       position: 1,
       status: 'available',
+      autoManaged: false
+    })
+  })
+
+  it('keeps monthly retryAt internal for Tavily and Exa, and resets it when the half-open retry still returns quota', async () => {
+    const clock = { now: NOW }
+    const fetch = createFetch((provider) => {
+      if (provider === 'tavily') return fail(432)
+      if (provider === 'exa') return Response.json({ tag: 'NO_MORE_CREDITS' }, { status: 402 })
+      return ok(provider, 'q')
+    })
+    const tavilyHarness = await createHarness({
+      settings: settingsWith({ tavily: { enabled: true }, jina: { enabled: true } }),
+      keys: { tavily: 'tavily-key', jina: 'jina-key' },
+      clock,
+      fetch: fetch.fetch
+    })
+    const exaHarness = await createHarness({
+      settings: settingsWith({ exa: { enabled: true }, bocha: { enabled: true } }),
+      keys: { exa: 'exa-key', bocha: 'bocha-key' },
+      clock,
+      fetch: fetch.fetch
+    })
+
+    await tavilyHarness.service.searchKeywords({ keywords: ['q'] })
+    await exaHarness.service.searchKeywords({ keywords: ['q'] })
+    let tavilyView = (await tavilyHarness.service.listProviderViews()).find((view) => view.id === 'tavily')?.search
+    let exaView = (await exaHarness.service.listProviderViews()).find((view) => view.id === 'exa')?.search
+    expect(tavilyView).toEqual({ inChain: true, position: 1, status: 'free_quota_exhausted', autoManaged: false })
+    expect(exaView).toEqual({ inChain: true, position: 1, status: 'free_quota_exhausted', autoManaged: false })
+    expect(tavilyView).not.toHaveProperty('resetAt')
+    expect(exaView).not.toHaveProperty('resetAt')
+
+    clock.now = MONTHLY_RESET
+    const retryStart = fetch.calls.length
+    await tavilyHarness.service.searchKeywords({ keywords: ['q'] })
+    await exaHarness.service.searchKeywords({ keywords: ['q'] })
+    expect(fetch.calls.slice(retryStart).map((call) => call.provider)).toEqual(['tavily', 'jina', 'exa', 'bocha'])
+    tavilyView = (await tavilyHarness.service.listProviderViews()).find((view) => view.id === 'tavily')?.search
+    exaView = (await exaHarness.service.listProviderViews()).find((view) => view.id === 'exa')?.search
+    expect(tavilyView).not.toHaveProperty('resetAt')
+    expect(exaView).not.toHaveProperty('resetAt')
+
+    clock.now = '2027-01-02T00:00:00.000Z'
+    const beforeNextRetry = fetch.calls.length
+    await tavilyHarness.service.searchKeywords({ keywords: ['q'] })
+    await exaHarness.service.searchKeywords({ keywords: ['q'] })
+    expect(fetch.calls.slice(beforeNextRetry).map((call) => call.provider)).toEqual(['jina', 'bocha'])
+  })
+
+  it('exposes a provider-given resetAt in the view while internal retryAt stays hidden', async () => {
+    const harness = await createHarness({
+      settings: settingsWith({ exa: { enabled: true } }),
+      keys: { exa: 'exa-key' },
+      fetch: createFetch(() => ok('exa', 'q')).fetch
+    })
+    await harness.stateStore.recordQuotaExhausted('exa', {
+      retryAt: '2027-01-01T00:05:00.000Z',
+      resetAt: '2027-02-01T00:00:00.000Z'
+    })
+    const view = (await harness.service.listProviderViews()).find((item) => item.id === 'exa')?.search
+    expect(view).toEqual({
+      inChain: true,
+      position: 1,
+      status: 'free_quota_exhausted',
+      resetAt: '2027-02-01T00:00:00.000Z',
       autoManaged: false
     })
   })
@@ -368,9 +434,9 @@ describe('WebSearchService search chain', () => {
     const quotaViews = await quotaHarness.service.listProviderViews()
     expect(quotaViews.find((view) => view.id === 'exa')?.search).toMatchObject({ status: 'paid_balance_insufficient' })
     expect(quotaViews.find((view) => view.id === 'tavily')?.search).toMatchObject({
-      status: 'free_quota_exhausted',
-      resetAt: MONTHLY_RESET
+      status: 'free_quota_exhausted'
     })
+    expect(quotaViews.find((view) => view.id === 'tavily')?.search).not.toHaveProperty('resetAt')
 
     const unauthorizedFetch = createFetch(() => fail(401))
     const unauthorizedHarness = await createHarness({

@@ -4,8 +4,8 @@ import { createDefaultWebSearchSettings } from '../contracts/webSearchSettings'
 import type { WebSearchProviderId, WebSearchSettings } from '../contracts/webSearchContracts'
 import {
   buildSearchProviderChain,
-  nextMonthlyQuotaResetAt,
-  quotaResetAtForPreset,
+  nextMonthlyQuotaRetryAt,
+  quotaRetryAtForPreset,
   searchProviderChainOrder
 } from './searchProviderChain'
 
@@ -93,16 +93,16 @@ describe('search provider chain', () => {
     expect(onlyDeepSeek).toEqual([{ providerId: 'deepseek', position: 1, autoManaged: true }])
   })
 
-  it('computes the next monthly reset at the 1st 00:05 UTC', () => {
-    expect(nextMonthlyQuotaResetAt('2026-12-15T10:00:00.000Z')).toBe('2027-01-01T00:05:00.000Z')
-    expect(nextMonthlyQuotaResetAt('2027-01-01T00:04:59.000Z')).toBe('2027-01-01T00:05:00.000Z')
-    expect(nextMonthlyQuotaResetAt('2027-01-01T00:05:00.000Z')).toBe('2027-02-01T00:05:00.000Z')
+  it('computes the next internal monthly retryAt at the 1st 00:05 UTC', () => {
+    expect(nextMonthlyQuotaRetryAt('2026-12-15T10:00:00.000Z')).toBe('2027-01-01T00:05:00.000Z')
+    expect(nextMonthlyQuotaRetryAt('2027-01-01T00:04:59.000Z')).toBe('2027-01-01T00:05:00.000Z')
+    expect(nextMonthlyQuotaRetryAt('2027-01-01T00:05:00.000Z')).toBe('2027-02-01T00:05:00.000Z')
   })
 
-  it('only assigns a known resetAt to monthly-scheduled providers', () => {
-    expect(quotaResetAtForPreset('tavily', '2026-12-15T10:00:00.000Z')).toBe('2027-01-01T00:05:00.000Z')
-    expect(quotaResetAtForPreset('exa', '2026-12-15T10:00:00.000Z')).toBe('2027-01-01T00:05:00.000Z')
-    expect(quotaResetAtForPreset('bocha', '2026-12-15T10:00:00.000Z')).toBeUndefined()
-    expect(quotaResetAtForPreset('jina', '2026-12-15T10:00:00.000Z')).toBeUndefined()
+  it('computes an internal retryAt only for monthly-scheduled providers', () => {
+    expect(quotaRetryAtForPreset('tavily', '2026-12-15T10:00:00.000Z')).toBe('2027-01-01T00:05:00.000Z')
+    expect(quotaRetryAtForPreset('exa', '2026-12-15T10:00:00.000Z')).toBe('2027-01-01T00:05:00.000Z')
+    expect(quotaRetryAtForPreset('bocha', '2026-12-15T10:00:00.000Z')).toBeUndefined()
+    expect(quotaRetryAtForPreset('jina', '2026-12-15T10:00:00.000Z')).toBeUndefined()
   })
 })

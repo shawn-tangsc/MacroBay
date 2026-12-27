@@ -58,7 +58,7 @@ export type WebSearchProviderPreset = {
   requiresApiKey?: boolean
   /** 由模型供应商激活状态管理的搜索提供方（DeepSeek）。 */
   autoManagedByModelProvider?: 'deepseek'
-  /** 公开的免费额度重置周期；用于计算已知 resetAt（不在恢复时刻凭空编造）。 */
+  /** 公开的免费额度重置周期；只用于计算内部半开重试时刻 retryAt，不产生对外 resetAt。 */
   quotaResetSchedule?: 'monthly'
 }
 

@@ -16,15 +16,23 @@ export type WebSearchProviderRuntimeStatus =
 export type WebSearchProviderStateEntry = Readonly<{
   status: WebSearchProviderRuntimeStatus
   observedAt: string
-  /** 仅当提供方/公开规则给出可读恢复时刻时出现；内部退避时间用 until。 */
+  /** 内部半开重试时刻，不通过视图对外给。 */
+  retryAt?: string
+  /** 仅当提供方响应明确给出恢复时刻时出现；只有它透出到视图 search.resetAt；内部退避时间用 until。 */
   resetAt?: string
   /** 内存态的内部冷却到期时刻（skip 用），不参与持久化。 */
   until?: string
 }>
 
+export type WebSearchProviderStateTiming = Readonly<{
+  retryAt?: string
+  resetAt?: string
+}>
+
 export type WebSearchPersistedProviderState = Readonly<{
   status: 'free_quota_exhausted'
   observedAt: string
+  retryAt?: string
   resetAt?: string
 }>
 
@@ -47,7 +55,7 @@ export type WebSearchProviderStateStoreOptions = Readonly<{
 export type WebSearchProviderStateStore = Readonly<{
   get: (providerId: WebSearchProviderId) => Promise<WebSearchProviderStateEntry | undefined>
   list: () => Promise<ReadonlyMap<WebSearchProviderId, WebSearchProviderStateEntry>>
-  recordQuotaExhausted: (providerId: WebSearchProviderId, resetAt?: string) => Promise<void>
+  recordQuotaExhausted: (providerId: WebSearchProviderId, timing?: WebSearchProviderStateTiming) => Promise<void>
   recordBalanceInsufficient: (providerId: WebSearchProviderId) => Promise<void>
   recordRateLimited: (providerId: WebSearchProviderId, retryAfterMs?: number) => Promise<void>
   recordTransientFailure: (providerId: WebSearchProviderId) => Promise<void>
@@ -73,6 +81,7 @@ function toDocument(entries: ReadonlyMap<WebSearchProviderId, StoredEntry>): Web
     providers[providerId] = {
       status: 'free_quota_exhausted',
       observedAt: stored.entry.observedAt,
+      ...(stored.entry.retryAt === undefined ? {} : { retryAt: stored.entry.retryAt }),
       ...(stored.entry.resetAt === undefined ? {} : { resetAt: stored.entry.resetAt })
     }
   }
@@ -93,11 +102,13 @@ function normalizeDocument(raw: unknown): Map<WebSearchProviderId, StoredEntry> 
     const candidate = value as Record<string, unknown>
     if (candidate.status !== 'free_quota_exhausted') continue
     if (!isValidIsoUtc(candidate.observedAt)) continue
+    if (candidate.retryAt !== undefined && !isValidIsoUtc(candidate.retryAt)) continue
     if (candidate.resetAt !== undefined && !isValidIsoUtc(candidate.resetAt)) continue
     normalized.set(providerId, {
       entry: {
         status: 'free_quota_exhausted',
         observedAt: candidate.observedAt,
+        ...(candidate.retryAt === undefined ? {} : { retryAt: candidate.retryAt }),
         ...(candidate.resetAt === undefined ? {} : { resetAt: candidate.resetAt })
       },
       persisted: true
@@ -107,6 +118,7 @@ function normalizeDocument(raw: unknown): Map<WebSearchProviderId, StoredEntry> 
 }
 
 function isExpired(entry: WebSearchProviderStateEntry, nowMs: number): boolean {
+  if (entry.retryAt !== undefined && Date.parse(entry.retryAt) <= nowMs) return true
   if (entry.resetAt !== undefined && Date.parse(entry.resetAt) <= nowMs) return true
   if (entry.until !== undefined && Date.parse(entry.until) <= nowMs) return true
   return false
@@ -180,13 +192,15 @@ export function createWebSearchProviderStateStore(
       await purgeExpired(Date.parse(nowIso()))
       return new Map([...entries].map(([providerId, stored]) => [providerId, stored.entry]))
     },
-    async recordQuotaExhausted(providerId, resetAt) {
+    async recordQuotaExhausted(providerId, timing) {
       const observedAt = nowIso()
-      const normalizedResetAt = resetAt !== undefined && isValidIsoUtc(resetAt) ? resetAt : undefined
+      const retryAt = timing?.retryAt !== undefined && isValidIsoUtc(timing.retryAt) ? timing.retryAt : undefined
+      const resetAt = timing?.resetAt !== undefined && isValidIsoUtc(timing.resetAt) ? timing.resetAt : undefined
       await writeEntry(providerId, {
         status: 'free_quota_exhausted',
         observedAt,
-        ...(normalizedResetAt === undefined ? {} : { resetAt: normalizedResetAt })
+        ...(retryAt === undefined ? {} : { retryAt }),
+        ...(resetAt === undefined ? {} : { resetAt })
       }, true)
     },
     async recordBalanceInsufficient(providerId) {

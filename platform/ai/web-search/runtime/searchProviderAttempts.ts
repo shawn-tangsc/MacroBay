@@ -6,7 +6,7 @@ import type {
 } from '../contracts/webSearchContracts'
 import { createWebSearchError, isWebSearchError, type WebSearchAttemptDiagnostic } from './webSearchErrors'
 import type { WebSearchProviderRuntimeStatus, WebSearchProviderStateStore } from './webSearchProviderStateStore'
-import { quotaResetAtForPreset } from './searchProviderChain'
+import { quotaRetryAtForPreset } from './searchProviderChain'
 
 export const WEB_SEARCH_KEYWORD_TIMEOUT_MS = 8_000
 
@@ -82,7 +82,9 @@ export async function recordProviderFailure(input: Readonly<{
   const { providerId, code, error, preset, stateStore, now } = input
   switch (code) {
     case 'provider_quota_exhausted':
-      await stateStore.recordQuotaExhausted(providerId, quotaResetAtForPreset(preset, now()))
+      await stateStore.recordQuotaExhausted(providerId, {
+        retryAt: quotaRetryAtForPreset(preset, now())
+      })
       return
     case 'provider_balance_insufficient':
       await stateStore.recordBalanceInsufficient(providerId)

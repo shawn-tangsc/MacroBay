@@ -427,7 +427,7 @@ describe('WebSearchService runtime states and recovery', () => {
       clock,
       activation: { active: true, apiKey: 'ds-model-key' }
     })
-    await harness.stateStore.recordQuotaExhausted('exa', MONTHLY_RESET)
+    await harness.stateStore.recordQuotaExhausted('exa', { retryAt: MONTHLY_RESET })
     await harness.stateStore.recordBalanceInsufficient('bocha')
     await harness.stateStore.recordRateLimited('tavily', 10_000)
     await harness.stateStore.recordCredentialUnavailable('jina')
@@ -443,9 +443,9 @@ describe('WebSearchService runtime states and recovery', () => {
       inChain: true,
       position: 2,
       status: 'free_quota_exhausted',
-      resetAt: MONTHLY_RESET,
       autoManaged: false
     })
+    expect(views.find((view) => view.id === 'exa')?.search).not.toHaveProperty('resetAt')
     expect(views.find((view) => view.id === 'bocha')?.search).toEqual({
       inChain: true,
       position: 3,

@@ -28,14 +28,17 @@ function addMs(iso: string, ms: number): string {
 const NOW = '2026-12-27T10:00:00.000Z'
 
 describe('web search provider state store', () => {
-  it('persists only free-quota exhaustion as providerId, status and UTC timestamps', async () => {
+  it('persists only free-quota exhaustion with internal retryAt and provider-given resetAt separated', async () => {
     const memory = createMemoryStorage()
     const store = createWebSearchProviderStateStore({
       storage: memory.storage,
       now: () => NOW
     })
 
-    await store.recordQuotaExhausted('tavily', '2027-01-01T00:05:00.000Z')
+    await store.recordQuotaExhausted('tavily', {
+      retryAt: '2027-01-01T00:05:00.000Z',
+      resetAt: '2027-02-01T00:00:00.000Z'
+    })
 
     expect(memory.writes).toEqual([{
       version: 1,
@@ -43,7 +46,8 @@ describe('web search provider state store', () => {
         tavily: {
           status: 'free_quota_exhausted',
           observedAt: NOW,
-          resetAt: '2027-01-01T00:05:00.000Z'
+          retryAt: '2027-01-01T00:05:00.000Z',
+          resetAt: '2027-02-01T00:00:00.000Z'
         }
       }
     }])
@@ -54,7 +58,10 @@ describe('web search provider state store', () => {
   it('reads a persisted quota state after a restart', async () => {
     const memory = createMemoryStorage()
     const first = createWebSearchProviderStateStore({ storage: memory.storage, now: () => NOW })
-    await first.recordQuotaExhausted('tavily', '2027-01-01T00:05:00.000Z')
+    await first.recordQuotaExhausted('tavily', {
+      retryAt: '2027-01-01T00:05:00.000Z',
+      resetAt: '2027-02-01T00:00:00.000Z'
+    })
 
     const second = createWebSearchProviderStateStore({
       storage: memory.storage,
@@ -63,21 +70,36 @@ describe('web search provider state store', () => {
     await expect(second.get('tavily')).resolves.toEqual({
       status: 'free_quota_exhausted',
       observedAt: NOW,
-      resetAt: '2027-01-01T00:05:00.000Z'
+      retryAt: '2027-01-01T00:05:00.000Z',
+      resetAt: '2027-02-01T00:00:00.000Z'
     })
   })
 
-  it('prunes an expired resetAt so the next search can half-open retry it', async () => {
+  it('prunes an expired internal retryAt so the next search can half-open retry it', async () => {
     let now = NOW
     const memory = createMemoryStorage()
     const store = createWebSearchProviderStateStore({ storage: memory.storage, now: () => now })
-    await store.recordQuotaExhausted('exa', '2027-01-01T00:05:00.000Z')
+    await store.recordQuotaExhausted('exa', { retryAt: '2027-01-01T00:05:00.000Z' })
     now = '2026-12-31T23:59:59.000Z'
-    await expect(store.get('exa')).resolves.toMatchObject({ status: 'free_quota_exhausted' })
+    await expect(store.get('exa')).resolves.toEqual({
+      status: 'free_quota_exhausted',
+      observedAt: NOW,
+      retryAt: '2027-01-01T00:05:00.000Z'
+    })
+    await expect(store.get('exa')).resolves.not.toHaveProperty('resetAt')
 
     now = '2027-01-01T00:05:00.000Z'
     await expect(store.get('exa')).resolves.toBeUndefined()
     expect(memory.writes.at(-1)).toEqual({ version: 1, providers: {} })
+  })
+
+  it('prunes an expired provider-given resetAt as well', async () => {
+    let now = NOW
+    const memory = createMemoryStorage()
+    const store = createWebSearchProviderStateStore({ storage: memory.storage, now: () => now })
+    await store.recordQuotaExhausted('exa', { resetAt: '2027-02-01T00:00:00.000Z' })
+    now = '2027-02-01T00:00:00.000Z'
+    await expect(store.get('exa')).resolves.toBeUndefined()
   })
 
   it('keeps a quota state without resetAt indefinitely', async () => {
@@ -194,8 +216,9 @@ describe('web search provider state store', () => {
       version: 1,
       providers: {
         tavily: { status: 'free_quota_exhausted', observedAt: 'bad-date' },
-        exa: { status: 'free_quota_exhausted', observedAt: NOW, apiKey: 'raw-secret', resetAt: 'not-iso' },
+        exa: { status: 'free_quota_exhausted', observedAt: NOW, apiKey: 'raw-secret', retryAt: 'not-iso' },
         bocha: { status: 'free_quota_exhausted', observedAt: NOW, extra: 'ignored' },
+        deepseek: { status: 'free_quota_exhausted', observedAt: NOW, resetAt: 'not-iso' },
         jina: { status: 'credential_unavailable', observedAt: NOW }
       }
     })

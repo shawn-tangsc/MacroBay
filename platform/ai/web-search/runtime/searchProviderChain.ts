@@ -80,7 +80,8 @@ export function buildSearchProviderChain(input: BuildSearchProviderChainInput): 
   return chain
 }
 
-export function nextMonthlyQuotaResetAt(nowIso: string): string {
+/** 下一月 1 日 00:00 UTC + 5 分钟缓冲；只作为内部半开重试时刻，不对外宣称。 */
+export function nextMonthlyQuotaRetryAt(nowIso: string): string {
   const nowMs = Date.parse(nowIso)
   const now = new Date(nowMs)
   let candidate = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 5, 0, 0)
@@ -90,7 +91,7 @@ export function nextMonthlyQuotaResetAt(nowIso: string): string {
   return new Date(candidate).toISOString()
 }
 
-export function quotaResetAtForPreset(
+export function quotaRetryAtForPreset(
   presetOrId: WebSearchProviderPreset | WebSearchProviderId | undefined,
   nowIso: string
 ): string | undefined {
@@ -98,5 +99,5 @@ export function quotaResetAtForPreset(
     ? webSearchProviderPresets.find((candidate) => candidate.id === presetOrId)
     : presetOrId
   if (preset?.quotaResetSchedule !== 'monthly') return undefined
-  return nextMonthlyQuotaResetAt(nowIso)
+  return nextMonthlyQuotaRetryAt(nowIso)
 }
