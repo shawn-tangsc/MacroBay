@@ -6,12 +6,6 @@
  */
 export const sharedSkills = [
   {
-    id: 'capability-map-skill-v1',
-    dir: 'capability-map',
-    title: 'Bot 能力清单',
-    description: '谁取什么、从哪个读口取：14 行索引（角色／取什么／只读工具／字段摘要／缺时状态词／核对时间）。'
-  },
-  {
     id: 'plain-speech-skill-v1',
     dir: 'plain-speech',
     title: '说人话',
