@@ -7,7 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel'
-import type { KlineOverlays } from './klineOverlays'
+import type { KlineOverlayMarker, KlineOverlays } from './klineOverlays'
 
 const chartCalls = vi.hoisted(() => ({
   charts: [] as Array<{ series: Array<{ definition: unknown; options: unknown }> }>,
@@ -16,7 +16,8 @@ const chartCalls = vi.hoisted(() => ({
   rangeHandlers: [] as Array<(range: { from: number; to: number }) => void>,
   autoRangeFired: false,
   priceLines: [] as Array<{ price: number; color: string; title: string; lineStyle: unknown }>,
-  markers: [] as unknown[]
+  markers: [] as unknown[],
+  clickHandlers: [] as Array<(param: { point?: { x: number; y: number } }) => void>
 }))
 const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
@@ -30,7 +31,7 @@ vi.mock('lightweight-charts', () => {
     HistogramSeries,
     ColorType: { Solid: 'solid' },
     CrosshairMode: { Normal: 0 },
-    LineStyle: { Dashed: 0 },
+    LineStyle: { Dashed: 0, Solid: 1, Dotted: 2 },
     createSeriesMarkers: (_series: unknown, markers: unknown[]) => {
       chartCalls.markers = markers
       return { setMarkers: (next: unknown[]) => { chartCalls.markers = next } }
@@ -53,6 +54,7 @@ vi.mock('lightweight-charts', () => {
             applyOptions: () => undefined,
             attachPrimitive: (primitive: unknown) => { chartCalls.primitives.push(primitive) },
             detachPrimitive: () => undefined,
+            priceToCoordinate: (price: number) => 200 - price,
             createPriceLine: (options: { price: number; color: string; title: string; lineStyle: unknown }) => {
               chartCalls.priceLines.push(options)
               return options
@@ -67,12 +69,17 @@ vi.mock('lightweight-charts', () => {
           },
           unsubscribeVisibleLogicalRangeChange: () => undefined,
           setVisibleLogicalRange: (range: { from: number; to: number }) => { chartCalls.ranges.push(range) },
+          timeToCoordinate: (time: number) => time * 2,
           applyOptions: () => undefined
         }),
         subscribeCrosshairMove: () => undefined,
         unsubscribeCrosshairMove: () => undefined,
         setCrosshairPosition: () => undefined,
         clearCrosshairPosition: () => undefined,
+        subscribeClick: (handler: (param: { point?: { x: number; y: number } }) => void) => {
+          chartCalls.clickHandlers.push(handler)
+        },
+        unsubscribeClick: () => undefined,
         remove: () => undefined
       }
     }
@@ -137,13 +144,15 @@ afterEach(async () => {
   chartCalls.autoRangeFired = false
   chartCalls.priceLines.length = 0
   chartCalls.markers.length = 0
+  chartCalls.clickHandlers.length = 0
   libraryRenderCalls.items.length = 0
 })
 
 async function mount(
   indicators: KlineIndicatorState,
   standardIndicators: readonly string[] = [],
-  overlays?: KlineOverlays
+  overlays?: KlineOverlays,
+  onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
 ): Promise<void> {
   const host = document.createElement('div')
   document.body.append(host)
@@ -158,6 +167,7 @@ async function mount(
           bars, symbol: 'BTCUSDT', interval: '5m', language: 'zh-CN', timeZone: 'UTC',
           indicators, standardIndicators, drawings: [], tool: null,
           ...(overlays === undefined ? {} : { overlays }),
+          ...(onOverlayMarkerClick === undefined ? {} : { onOverlayMarkerClick }),
           onToolChange: () => undefined, onDrawingsChange: () => undefined
         })
       })
@@ -244,5 +254,36 @@ describe('K 线图表组件接线', () => {
     })
     expect(chartCalls.priceLines.map(line => line.price)).toEqual([100, 120])
     expect(chartCalls.markers).toEqual([])
+  })
+
+  it('overlays plan：入场/TP1/TP2 可指定颜色线型；点击 marker 回调原 marker', async () => {
+    const clicked: KlineOverlayMarker[] = []
+    await mount(KLINE_DEFAULT_INDICATORS, [], {
+      plan: {
+        entry: { price: 101, color: 'blue', lineStyle: 'solid', title: '计划入场线' },
+        tp1: { price: 110, color: 'green', lineStyle: 'dotted' },
+        tp2: { price: 120, color: 'lime', lineStyle: 'dashed' }
+      },
+      markers: [{
+        id: 'rule-1',
+        time: bars[10]!.openMs,
+        position: 'aboveBar',
+        shape: 'arrowUp',
+        color: 'red',
+        text: '信号'
+      }]
+    }, marker => clicked.push(marker))
+    expect(chartCalls.priceLines.map(line => [line.price, line.color, line.lineStyle, line.title])).toEqual([
+      [101, 'blue', 1, '计划入场线'],
+      [110, 'green', 2, 'TP1'],
+      [120, 'lime', 0, 'TP2']
+    ])
+    const handler = chartCalls.clickHandlers[0]
+    expect(handler).toBeDefined()
+    const x = Math.floor(bars[10]!.openMs / 1000) * 2
+    const anchorY = 200 - bars[10]!.high - 12
+    await act(async () => { handler!({ point: { x, y: anchorY } }) })
+    expect(clicked).toHaveLength(1)
+    expect(clicked[0]).toMatchObject({ id: 'rule-1', text: '信号' })
   })
 })

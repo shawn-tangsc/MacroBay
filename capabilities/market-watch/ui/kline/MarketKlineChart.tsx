@@ -22,7 +22,7 @@ import {
   type KlineFavoriteConfigs
 } from './klineIndicatorSettings'
 import { computeLibraryIndicators } from './klineLibraryIndicators'
-import type { KlineOverlays } from './klineOverlays'
+import type { KlineOverlayMarker, KlineOverlays } from './klineOverlays'
 import {
   KLINE_INDICATORS,
   chartBarsOf,
@@ -59,6 +59,7 @@ type Props = Readonly<{
   standardColors?: Readonly<Record<string, Readonly<Record<string, string>>>>
   drawingStyles?: Readonly<Record<string, Partial<DrawingStyle>>>
   overlays?: KlineOverlays
+  onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
   drawings: readonly KlineUserDrawing[]
   tool: string | null
   onToolChange: (tool: string | null) => void
@@ -263,6 +264,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlin
         drawings={props.drawings}
         drawingStyles={props.drawingStyles}
         overlays={props.overlays}
+        onOverlayMarkerClick={props.onOverlayMarkerClick}
         tool={props.tool}
         onToolChange={props.onToolChange}
         onDrawingsChange={props.onDrawingsChange}

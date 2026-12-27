@@ -74,9 +74,13 @@ export * from './kline/MarketKlinePage'
 /* 行情 K 线公开件：产品页面（如交易厅）复用图组件与挂载契约；均为能力层内部件，不含产品代码。 */
 export { MarketKlineChart, type MarketKlineChartHandle } from './kline/MarketKlineChart'
 export type {
+  KlineOverlayLineStyle,
   KlineOverlayMarker,
   KlineOverlayMarkerPosition,
   KlineOverlayMarkerShape,
+  KlineOverlayPlanLines,
+  KlineOverlayPriceLine,
+  KlineOverlayPriceLineInput,
   KlineOverlays
 } from './kline/klineOverlays'
 export {

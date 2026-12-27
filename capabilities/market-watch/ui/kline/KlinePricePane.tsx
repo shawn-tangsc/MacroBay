@@ -52,7 +52,14 @@ import {
 import type { KlineIndicatorLine } from './klineIndicators'
 import { KlineBandFillPrimitive } from './klineBandFillPrimitive'
 import type { KlineLibraryComputation } from './klineLibraryIndicators'
-import type { KlineOverlays } from './klineOverlays'
+import {
+  hitOverlayMarker,
+  overlayPriceLineOf,
+  type KlineOverlayLineStyle,
+  type KlineOverlayMarker,
+  type KlineOverlays,
+  type KlineOverlayPriceLine
+} from './klineOverlays'
 
 type AttachableLineSeries = ISeriesApi<'Line'> & {
   attachPrimitive?: (primitive: KlineBandFillPrimitive) => void
@@ -80,6 +87,7 @@ type PricePaneProps = Readonly<{
   unregisterChart: UnregisterChart
   resolveText: ResolveText
   overlays?: KlineOverlays
+  onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
 }>
 
 export function PricePane(props: PricePaneProps): React.ReactElement {
@@ -91,6 +99,10 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
   const libraryRendererRef = useRef(new Map<string, IndicatorRenderer>())
   const overlayLinesRef = useRef<IPriceLine[]>([])
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | undefined>(undefined)
+  const overlaysRef = useRef(props.overlays)
+  overlaysRef.current = props.overlays
+  const markerClickRef = useRef(props.onOverlayMarkerClick)
+  markerClickRef.current = props.onOverlayMarkerClick
   const barsRef = useRef(props.chartBars)
   barsRef.current = props.chartBars
   const [hoverTime, setHoverTime] = useState<number | undefined>(undefined)
@@ -147,6 +159,22 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       setHoverTime(typeof param.time === 'number' ? param.time : undefined)
     }
     chart.subscribeCrosshairMove(crosshairHandler)
+    const clickHandler = (param: MouseEventParams): void => {
+      const callback = markerClickRef.current
+      const overlays = overlaysRef.current
+      const point = param.point
+      if (callback === undefined || point === undefined) return
+      if (overlays?.markers === undefined || overlays.markers.length === 0) return
+      const hit = hitOverlayMarker(
+        overlays.markers,
+        barsRef.current,
+        point,
+        timeMs => chart.timeScale().timeToCoordinate(timeOf(timeMs) as Time),
+        price => candles.priceToCoordinate(price)
+      )
+      if (hit !== undefined) callback(hit)
+    }
+    chart.subscribeClick(clickHandler)
 
     const offChange = manager.on('change', () => {
       if (suppressRef.current) return
@@ -164,6 +192,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       offSelection()
       offTool()
       chart.unsubscribeCrosshairMove(crosshairHandler)
+      chart.unsubscribeClick(clickHandler)
       props.registerCrosshairTarget?.('price', undefined)
       props.unregisterChart('price')
       if (bollFillRef.current !== undefined) {
@@ -257,34 +286,52 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     const bandColor = overlays.dir === 'resistance'
       ? palette.indicator[1] || palette.text
       : palette.indicator[2] || palette.text
-    const pushPriceLine = (price: number, color: string, title: string): void => {
-      const line = candles.createPriceLine({
-        price,
-        color,
+    const lineStyleOf = (style: KlineOverlayLineStyle | undefined): LineStyle =>
+      style === 'solid' ? LineStyle.Solid : style === 'dotted' ? LineStyle.Dotted : LineStyle.Dashed
+    const pushPriceLine = (
+      line: KlineOverlayPriceLine,
+      defaultColor: string,
+      defaultTitle: string
+    ): void => {
+      const created = candles.createPriceLine({
+        price: line.price,
+        color: line.color || defaultColor,
         lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title
+        lineStyle: lineStyleOf(line.lineStyle),
+        axisLabelVisible: line.axisLabelVisible ?? true,
+        title: line.title || defaultTitle
       })
-      overlayLinesRef.current.push(line)
+      overlayLinesRef.current.push(created)
     }
     if (overlays.band !== undefined && overlays.band !== null) {
       const [low, high] = overlays.band
-      pushPriceLine(low, bandColor, props.resolveText('overlayBandLow'))
-      pushPriceLine(high, bandColor, props.resolveText('overlayBandHigh'))
+      pushPriceLine({ price: low }, bandColor, props.resolveText('overlayBandLow'))
+      pushPriceLine({ price: high }, bandColor, props.resolveText('overlayBandHigh'))
     }
-    if (
-      overlays.invalidation !== undefined && overlays.invalidation !== null &&
-      overlays.status !== 'retired'
-    ) {
-      pushPriceLine(overlays.invalidation, palette.down || palette.text, props.resolveText('overlayInvalidation'))
+    const invalidation = overlayPriceLineOf(overlays.invalidation)
+    if (invalidation !== null && overlays.status !== 'retired') {
+      pushPriceLine(invalidation, palette.down || palette.text, props.resolveText('overlayInvalidation'))
     }
     if (overlays.status !== 'retired') {
-      if (overlays.entry !== undefined && overlays.entry !== null) {
-        pushPriceLine(overlays.entry, palette.indicator[0] || palette.text, props.resolveText('overlayEntry'))
+      const planEntry = overlayPriceLineOf(overlays.plan?.entry)
+      const legacyEntry = overlayPriceLineOf(overlays.entry)
+      if (planEntry !== null || legacyEntry !== null) {
+        pushPriceLine(
+          planEntry ?? legacyEntry!,
+          palette.indicator[0] || palette.text,
+          props.resolveText('overlayEntry')
+        )
       }
-      if (overlays.takeProfit !== undefined && overlays.takeProfit !== null) {
-        pushPriceLine(overlays.takeProfit, palette.up || palette.text, props.resolveText('overlayTakeProfit'))
+      const planTp1 = overlayPriceLineOf(overlays.plan?.tp1)
+      const legacyTp = overlayPriceLineOf(overlays.takeProfit)
+      if (planTp1 !== null) {
+        pushPriceLine(planTp1, palette.up || palette.text, props.resolveText('overlayTp1'))
+      } else if (legacyTp !== null) {
+        pushPriceLine(legacyTp, palette.up || palette.text, props.resolveText('overlayTakeProfit'))
+      }
+      const planTp2 = overlayPriceLineOf(overlays.plan?.tp2)
+      if (planTp2 !== null) {
+        pushPriceLine(planTp2, palette.up || palette.text, props.resolveText('overlayTp2'))
       }
     }
     if (overlays.markers !== undefined && overlays.markers.length > 0) {
