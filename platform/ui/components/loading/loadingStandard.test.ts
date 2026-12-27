@@ -47,6 +47,11 @@ const DESIGNED_MOTION_EXCEPTIONS: ReadonlyArray<{ path: string; reason: string }
     path: 'capabilities/event-watch/ui/workbench/oxWorkbench.css',
     reason:
       '丑牛事件工作台 12-23 设计稿的常驻装饰动效 1:1（舞台粒子网/全息盘三环/扫光/beam/状态点脉冲，用户 2026-12-23 定与巳蛇、申猴主页一致），带 prefers-reduced-motion 停动与页签不活动 paused'
+  },
+  {
+    path: 'products/crypto/desktop/pages/rooster-analysis/roosterDesign.css',
+    reason:
+      '酉鸡策略页设计稿的常驻装饰动效 1:1（立绘呼吸/扫描/全息盘三环/扫光/beam/状态点脉冲，用户 12-27 设计稿还原），带 prefers-reduced-motion 停动'
   }
 ]
 function walk(root: string, extensions: readonly string[]): string[] {
