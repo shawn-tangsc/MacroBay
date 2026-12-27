@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
+  bazaarHotPersistenceText,
   bazaarHotTopicKey,
   bazaarHotKindText,
   bazaarKey,
@@ -54,6 +55,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
     // 解读首行的「话题 · 原帖 URL」身份行只在库里，详情只显示三段正文（下面「来源」已有可点话题页）。
     const interpretation = stripHotInterpretationIdentityLine(hot.interpretation ?? '')
     const dash = t(bazaarKey('common.dash'))
+    const persistence = bazaarHotPersistenceText(hot.persistedDays, t)
     return (
       <section className="panel detail">
         <div className="detail-body">
@@ -67,6 +69,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
               </span>
             )}
             {kind === '' ? null : <span className="chip">{kind}</span>}
+            {persistence === null ? null : <span className="chip">{persistence}</span>}
             {hotCapturedAt === null ? null : (
               <span className="chip">{t(bazaarKey('slip.captured'), { time: time.fullMinute(hotCapturedAt) })}</span>
             )}

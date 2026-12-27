@@ -349,6 +349,28 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.slip.front .sf')?.textContent).not.toContain('讨论')
   })
 
+  it('热点卡与详情显示「已持续 N 天」/「新」：取同一 persistedDays，缺省两处都不显示', async () => {
+    const snapshot = {
+      ...bazaarFixtureSnapshot,
+      hotTopics: bazaarFixtureSnapshot.hotTopics.map((hot, index) =>
+        index === 0 ? { ...hot, persistedDays: 3 } : index === 1 ? { ...hot, persistedDays: 0 } : hot)
+    }
+    const el = await renderPage({ snapshot })
+    const cards = [...el.querySelectorAll<HTMLButtonElement>('.hot-card')]
+    expect(cards[0]?.querySelector('.toprow .age')?.textContent).toBe('已持续 3 天')
+    expect(cards[1]?.querySelector('.toprow .age')?.textContent).toBe('新')
+    expect(cards[2]?.querySelector('.toprow .age')).toBeNull()
+    expect([...cards[0]!.querySelector('.toprow')!.children].map((node) => node.className)).toEqual(['rank', 'disc', 'age', 'imp'])
+    await click(cards[0])
+    expect([...el.querySelectorAll('.detail-chips .chip')].map((node) => node.textContent)).toContain('已持续 3 天')
+    await click(cards[1])
+    expect([...el.querySelectorAll('.detail-chips .chip')].map((node) => node.textContent)).toContain('新')
+    await click(cards[2])
+    const chips = [...el.querySelectorAll('.detail-chips .chip')].map((node) => node.textContent)
+    expect(chips).not.toContain('新')
+    expect(chips.some((chip) => chip?.startsWith('已持续'))).toBe(false)
+  })
+
   it('上游过滤后的热点全集全量展示：保留原榜 rank、不重编号，被过滤项不进详情与舞台', async () => {
     const filtered = bazaarFixtureSnapshot.hotTopics.filter((hot) => hot.rank !== 4)
     const el = await renderPage({ snapshot: { ...bazaarFixtureSnapshot, hotTopics: filtered } })

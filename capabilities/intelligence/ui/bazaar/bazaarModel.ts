@@ -48,7 +48,15 @@ export type BazaarHotTopic = Readonly<{
   coin: string | null
   change: string | null
   postWorthy: boolean | null
+  /** 已持续天数（0 起）；缺省表示算不出，不显示「新 / 已持续 N 天」。 */
+  persistedDays?: number
 }>
+
+/** 热点持续标记文案：≥1 天「已持续 N 天」，不足 1 天「新」；算不出（缺省）返回 null 不占位。 */
+export function bazaarHotPersistenceText(persistedDays: number | undefined, t: BazaarResolveText): string | null {
+  if (persistedDays === undefined) return null
+  return persistedDays >= 1 ? t(bazaarKey('hot.persistedDays'), { n: persistedDays }) : t(bazaarKey('hot.newBadge'))
+}
 
 /** 热点展示范围：按原榜真实 rank 升序返回全部（并列按 url/tag 稳定；不设自设条数上限）。 */
 export function bazaarTopHotTopics(items: readonly BazaarHotTopic[]): readonly BazaarHotTopic[] {

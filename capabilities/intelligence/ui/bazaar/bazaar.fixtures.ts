@@ -112,7 +112,8 @@ function boardOf(hotTopics: readonly BazaarHotTopic[], expired: boolean, capture
       ...(hot.importance === null ? {} : { importance: hot.importance }),
       ...(hot.eventKind === null ? {} : { eventKind: hot.eventKind }),
       ...(hot.interpretation === null ? {} : { interpretation: hot.interpretation }),
-      ...(hot.postWorthy === null ? {} : { postWorthy: hot.postWorthy })
+      ...(hot.postWorthy === null ? {} : { postWorthy: hot.postWorthy }),
+      ...(hot.persistedDays === undefined ? {} : { persistedDays: hot.persistedDays })
     }))
   }
 }

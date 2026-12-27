@@ -66,15 +66,67 @@ describe('squareHotTopicsRuntime readBoard（热点当前榜只读）', () => {
           importance: 4,
           eventKind: '市场结构',
           interpretation: '解读正文',
-          postWorthy: true
+          postWorthy: true,
+          persistedDays: 0
         },
         {
           rank: 2,
           topicTag: '#AIStatement',
-          topicUrl: 'https://www.binance.com/en/square/hashtag/AIStatement'
+          topicUrl: 'https://www.binance.com/en/square/hashtag/AIStatement',
+          persistedDays: 0
         }
       ]
     })
+  })
+
+  it('persistedDays: prefers earlier ledger first_captured_at, falls back to first_seen_at, floors 24h', () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    const btcUrl = CAPTURE.items[0]!.topicUrl
+    const btcSlug = squareHotTopicSlug(btcUrl)!
+    store.insertNewTopics({
+      capturedAt: '2026-12-20T00:30:00.000Z',
+      items: [{ slug: btcSlug, topicTag: '#BTCBottom', topicUrl: btcUrl, rank: 1, discussingCount: 838 }]
+    })
+    store.replaceCapture(CAPTURE)
+    for (const item of CAPTURE.items) {
+      store.applyTopicClassification({
+        slug: squareHotTopicSlug(item.topicUrl)!,
+        classification: { marketInfo: true },
+        interpretedState: 'none'
+      })
+    }
+    const early = buildSquareHotTopicsBoard(store, '2026-12-23T02:00:00.000Z')
+    if (early.state === 'not-captured') throw new Error('expected board')
+    // BTC 账本早于本轮 first_seen（12-20 → 12-23 = 3d 1.5h → 3）；AI 无账本行，按 first_seen（1h → 0）。
+    expect(early.rows.find((row) => row.topicTag === '#BTCBottom')?.persistedDays).toBe(3)
+    expect(early.rows.find((row) => row.topicTag === '#AIStatement')?.persistedDays).toBe(0)
+    const nextDay = buildSquareHotTopicsBoard(store, '2026-12-24T02:00:00.000Z')
+    if (nextDay.state === 'not-captured') throw new Error('expected board')
+    // 次日：BTC 4 天（4d 1.5h），AI 25h → 1 天。
+    expect(nextDay.rows.find((row) => row.topicTag === '#BTCBottom')?.persistedDays).toBe(4)
+    expect(nextDay.rows.find((row) => row.topicTag === '#AIStatement')?.persistedDays).toBe(1)
+  })
+
+  it('persistedDays: bad ledger time falls back to first_seen_at; both unparseable omit the field', () => {
+    const state = {
+      slug: 'A', topicTag: '#A', topicUrl: 'https://www.binance.com/en/square/hashtag/A', rank: 1,
+      firstSeenAt: '2026-12-23T01:00:00.000Z', lastSeenAt: '2026-12-23T01:00:00.000Z', seenCount: 1,
+      classifyState: 'classified' as const, interpretedState: 'none' as const,
+      classificationJson: JSON.stringify({ marketInfo: true })
+    }
+    const readWith = (firstSeenAt: string, ledgerFirst: string | undefined) => buildSquareHotTopicsBoard({
+      readLatest: () => ({ capture: { capturedAt: CAPTURED_AT, sourcePage: SOURCE_PAGE, items: [] }, stale: false }),
+      listTopicStates: () => [{ ...state, firstSeenAt }],
+      listNewTopics: () => ledgerFirst === undefined
+        ? []
+        : [{ slug: 'A', topicTag: '#A', topicUrl: state.topicUrl, rank: 1, firstCapturedAt: ledgerFirst }]
+    }, '2026-12-23T02:00:00.000Z')
+    const fallback = readWith('2026-12-23T01:00:00.000Z', 'not-a-time')
+    if (fallback.state === 'not-captured') throw new Error('expected board')
+    expect(fallback.rows[0]?.persistedDays).toBe(0)
+    const broken = readWith('not-a-time', 'also-bad')
+    if (broken.state === 'not-captured') throw new Error('expected board')
+    expect(broken.rows[0]).not.toHaveProperty('persistedDays')
   })
 
   it('keeps the rows and capturedAt when the capture is expired (old board still shown)', () => {
@@ -100,7 +152,8 @@ describe('squareHotTopicsRuntime readBoard（热点当前榜只读）', () => {
       readLatest: (): SquareHotTopicsLatest | undefined => {
         throw new Error('sqlite-read-failed')
       },
-      listTopicStates: () => []
+      listTopicStates: () => [],
+      listNewTopics: () => []
     }
     expect(() => buildSquareHotTopicsBoard(failing, '2026-12-23T01:10:00.000Z')).toThrow('sqlite-read-failed')
   })

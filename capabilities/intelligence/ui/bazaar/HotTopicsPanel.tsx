@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { resolveStateViewText } from '@platform/ui/components/state'
 
 import {
+  bazaarHotPersistenceText,
   bazaarHotTopicKey,
   bazaarKey,
   formatBazaarNumber,
@@ -77,6 +78,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
         ) : null}
         {items.length > 0 ? items.map((hot) => {
           const active = selectedHotKey === bazaarHotTopicKey(hot)
+          const persistence = bazaarHotPersistenceText(hot.persistedDays, t)
           return (
             <button
               key={bazaarHotTopicKey(hot)}
@@ -92,6 +94,7 @@ export function HotTopicsPanel(props: HotTopicsPanelProps): ReactElement {
                 {hot.discussing === null ? null : (
                   <span className="disc">{t(bazaarKey('hot.discussing'), { n: formatBazaarNumber(hot.discussing, time.locale) })}</span>
                 )}
+                {persistence === null ? null : <span className="age">{persistence}</span>}
                 <span className="imp">{t(bazaarKey('hot.importance'), { n: hot.importance ?? dash })}</span>
               </div>
               <div className="title">{hot.tag}</div>

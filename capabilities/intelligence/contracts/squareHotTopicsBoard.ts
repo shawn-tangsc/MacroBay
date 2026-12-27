@@ -16,6 +16,8 @@ export type SquareHotTopicsBoardRowView = Readonly<{
   eventKind?: string
   interpretation?: string
   postWorthy?: boolean
+  /** 已持续天数（floor((now-首次出现)/24h)，0 起）；缺省表示算不出，不显示标记。 */
+  persistedDays?: number
 }>
 
 export type SquareHotTopicsBoardView =

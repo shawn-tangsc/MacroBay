@@ -244,7 +244,8 @@ export function mapBazaarHotBoard(view: SquareHotTopicsBoardView): BazaarLiveHot
     interpretation: row.interpretation ?? null,
     coin: row.coinSymbol ?? null,
     change: row.coinChange ?? null,
-    postWorthy: row.postWorthy ?? null
+    postWorthy: row.postWorthy ?? null,
+    ...(row.persistedDays === undefined ? {} : { persistedDays: row.persistedDays })
   }))
   return {
     // 有榜但上游过滤后 0 条仍是 available（保留 capturedAt），由 HotTopicsPanel 显示「这一轮没有市场热点」；

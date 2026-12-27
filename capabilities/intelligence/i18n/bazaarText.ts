@@ -87,7 +87,9 @@ export const bazaarText = {
       interpretation: '解读',
       link: '来源',
       openTopic: '打开话题页',
-      noInterpretation: '（本条暂无解读）'
+      noInterpretation: '（本条暂无解读）',
+      persistedDays: '已持续 {n} 天',
+      newBadge: '新'
     },
     news: {
       title: '舆情流水',
@@ -318,7 +320,9 @@ export const bazaarText = {
       interpretation: 'Interpretation',
       link: 'Source',
       openTopic: 'Open topic page',
-      noInterpretation: '(No interpretation for this topic)'
+      noInterpretation: '(No interpretation for this topic)',
+      persistedDays: 'Active {n} days',
+      newBadge: 'New'
     },
     news: {
       title: 'Sentiment stream',

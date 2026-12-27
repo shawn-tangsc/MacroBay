@@ -12,6 +12,7 @@ import type { SourceProfileStore } from '@capabilities/data-sources'
 import { buildAnalysisTaskMessages } from '../analysis/analysisTaskMessage'
 import { INTELLIGENCE_MONKEY_FETCH_AGENT_ID } from '../agents/roles'
 import type { SquareHotTopicsBoardView } from '../contracts/squareHotTopicsBoard'
+import type { SquareHotTopicsNewTopicLedgerRow } from '../contracts/hotTopicsNewArrivalSentences'
 import { BLOGGER_FEED_MATERIAL_MAX_LIMIT, type BloggerFeedQuery, type BloggerFeedView } from '../contracts/bloggerPosts'
 import type { MonkeyHandoffRecord, MonkeyHandoffWriteRecord } from '../contracts/monkeyHandoff'
 import { judgeBloggerPostLeads } from '../analysis/monkeyLeadWiring'
@@ -56,7 +57,36 @@ import {
 export type SquareHotTopicsBoardSource = Readonly<{
   readLatest: (now: string) => SquareHotTopicsLatest | undefined
   listTopicStates: () => readonly SquareHotTopicTopicState[]
+  listNewTopics: () => readonly SquareHotTopicsNewTopicLedgerRow[]
 }>
+
+/** 每满 24 小时算 1 天；读者看到的「持续」与设置时区/自然日无关。 */
+const HOT_PERSISTED_DAY_MS = 24 * 60 * 60 * 1_000
+
+function hotTimeMs(value: string | undefined): number | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? ms : undefined
+}
+
+/**
+ * 首次出现时间取账本 first_captured_at 与当前榜 first_seen_at 中较早的合法时间；
+ * 没有账本行就只用 first_seen_at；都解析不了（或 now 坏）返回 undefined，不猜 0。
+ */
+function persistedDaysOf(
+  firstSeenAt: string,
+  ledgerFirstCapturedAt: string | undefined,
+  now: string
+): number | undefined {
+  const nowMs = hotTimeMs(now)
+  if (nowMs === undefined) return undefined
+  const seenMs = hotTimeMs(firstSeenAt)
+  const ledgerMs = hotTimeMs(ledgerFirstCapturedAt)
+  const candidates = [seenMs, ledgerMs].filter((value): value is number => value !== undefined)
+  if (candidates.length === 0) return undefined
+  const firstMs = Math.min(...candidates)
+  return Math.max(0, Math.floor((nowMs - firstMs) / HOT_PERSISTED_DAY_MS))
+}
 
 /**
  * 把最近一次抓取与逐话题状态合成「当前榜」。`listTopicStates` 不带币种/涨跌，
@@ -67,12 +97,14 @@ export function buildSquareHotTopicsBoard(source: SquareHotTopicsBoardSource, no
   const latest = source.readLatest(now)
   if (latest === undefined) return { state: 'not-captured' }
   const quotes = new Map(latest.capture.items.map(item => [`${item.rank}|${item.topicUrl}`, item]))
+  const ledgerFirstCapturedAt = new Map(source.listNewTopics().map(row => [row.slug, row.firstCapturedAt]))
   // 页面/舞台用的可用热点全集：只含 marketInfo===true 的话题（未判与 false 都不返回），
   // 保留原榜 rank；全被过滤时仍是 ok/expired + 空 rows（不退成 not-captured）。
   const rows = source.listTopicStates()
     .filter((state) => marketInfoOfState(state) === true)
     .map((state) => {
     const quote = quotes.get(`${state.rank}|${state.topicUrl}`)
+    const persistedDays = persistedDaysOf(state.firstSeenAt, ledgerFirstCapturedAt.get(state.slug), now)
     return {
       rank: state.rank,
       topicTag: state.topicTag,
@@ -83,7 +115,8 @@ export function buildSquareHotTopicsBoard(source: SquareHotTopicsBoardSource, no
       ...(state.importance === undefined ? {} : { importance: state.importance }),
       ...(state.eventKind === undefined ? {} : { eventKind: state.eventKind }),
       ...(state.interpretation === undefined ? {} : { interpretation: state.interpretation }),
-      ...(state.postWorthy === undefined ? {} : { postWorthy: state.postWorthy })
+      ...(state.postWorthy === undefined ? {} : { postWorthy: state.postWorthy }),
+      ...(persistedDays === undefined ? {} : { persistedDays })
     }
   })
   return {
