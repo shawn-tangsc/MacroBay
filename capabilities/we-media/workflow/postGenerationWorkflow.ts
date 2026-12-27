@@ -54,7 +54,6 @@ import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDead
 import {
   finalNotReadyFailureOf,
   finalReviewRoundsFailureOf,
-  noReasonFailureOf,
   prepMissingFailureOf,
   reviewFailureOf,
   reviewRejectFailureOf,
@@ -69,7 +68,7 @@ import {
 } from '../contracts/postGenerationItems'
 import { postSnapshotOfRunStepsOf, postTitleOfRunStepsOf } from './postGenerationPostOf'
 import { draftBodyOfStep, postBodyMeetsMinOf, postTitleOf, titleMarkerOf } from '../contracts/postGenerationPost'
-import { clockLabelOf, memberNameOf, objectOfMaterial, preBusinessFailureOf, readableFailureOf, sanitizeObject, textAtOf, textOfNamedOf } from './postGenerationNaming'
+import { clockLabelOf, memberNameOf, objectOfMaterial, preBusinessFailureOf, sanitizeObject, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion, refreshTerminalTokensOf } from './postGenerationRecordWrite'
 import { readyAtFinishOf } from './postGenerationReadyAtFinish'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
@@ -288,10 +287,12 @@ export function createPostGenerationRunner(input: Readonly<{
         if (!finalReadyOf(run)) {
           return { status: 'failed' as const, summary: finalNotReadyFailureOf(snake) }
         }
-        const runtimeReason = readableFailureOf(run.detail)
-        return run.ok
-          ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都过了终审）` }
-          : { status: 'failed' as const, summary: runtimeReason === '' ? noReasonFailureOf(writer) : runtimeReason }
+        /**
+         * §9.55：终审过、finalReadyOf 真（正文≥200 + 有效成品标题 + 终审不早于正文步）就是成功成稿。
+         * 平台收口前用当前步骤快照调 ledger.finish 时传的是 running 快照（ok=false、detail='进行中'），
+         * 那不是业务失败：不得据此判 failed / 推「进行中」失败手机。真正的失败走上面各分支与运行时早期失败。
+         */
+        return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都过了终审）` }
       },
       /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
       finish: (run) => {

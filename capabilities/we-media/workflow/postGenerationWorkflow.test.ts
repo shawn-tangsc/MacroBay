@@ -197,6 +197,117 @@ beforeEach(() => {
     return post === undefined ? undefined : { status: 'sent' as const, post }
   })
 })
+
+describe('§9.55 收口判据不看 running 快照的 ok/detail：终审过且成稿齐即 succeeded', () => {
+  /** 真实竞态：终审提交在运行时轮询间隙异步到达——落位后立刻触发 ledger.finish(running snapshot ok=false detail '进行中')。 */
+  const raceRooms = (options: Readonly<{ report: boolean }>) => {
+    const submitted = new Set<string>()
+    let roomName = ''
+    const timers: Array<ReturnType<typeof setTimeout>> = []
+    const client: HostRoomClient = {
+      createRoom: async (input) => {
+        roomName = input.name
+        return { ok: true, value: { roomId: 'room-race', name: input.name } }
+      },
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
+      progress: async () => {
+        const order = runningGroupTaskOrders().find((entry) => entry.workKey.startsWith('postgen:') && entry.workKey.includes(roomName))
+        if (order !== undefined) {
+          const index = order.stepNames.indexOf(order.currentStep)
+          const token = `${order.workKey}:${order.currentStep}`
+          if (index >= 0 && !submitted.has(token)) {
+            submitted.add(token)
+            if (order.currentStep === '终审') {
+              // 不像普通步那样在 progress() 里同步提交——那样会被同一轮立刻应用、走 cursor>=specs 路径；
+              // 这里故意等运行时空闲下来：下一次 sleep 期间到达，下一轮 applyPendingDeliveries 后立刻 ledger.finish(snapshot)。
+              timers.push(setTimeout(() => {
+                submitGroupTaskDelivery({ workKey: order.workKey, step: '终审', content: DEFAULT_STEP_TEXTS[index]! })
+                if (options.report) {
+                  timers.push(setTimeout(() => {
+                    reportGroupTaskFinished(order.workKey, { status: 'succeeded', detail: '稿已定稿' })
+                  }, 20))
+                }
+              }, 10))
+            } else {
+              submitGroupTaskDelivery({ workKey: order.workKey, step: order.currentStep, content: DEFAULT_STEP_TEXTS[index]! })
+            }
+          }
+        }
+        return { ok: true, value: [{ callId: 'c1', replies: [], speaking: [] }] }
+      }
+    }
+    return { client, timers }
+  }
+
+  const runRace = async (report: boolean) => {
+    const { db, store } = seededStore()
+    const rooms = raceRooms({ report })
+    setGroupTaskRooms(rooms.client)
+    const writes: Array<{ workKey: string; title: string; body: string; at: number }> = []
+    const sent: Array<Record<string, unknown>> = []
+    setPostReadyWriter((input) => { writes.push({ ...input }); return 'ready' })
+    try {
+      const runner = createPostGenerationRunner({
+        workLog: store, dataDir: '/tmp/never-read', material, pollMs: 80,
+        submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+      })
+      const result = await runner()
+      const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+      return { result, rows, writes, sent, db }
+    } finally {
+      for (const timer of rooms.timers) clearTimeout(timer)
+      setPostReadyWriter(undefined)
+    }
+  }
+
+  it('异步终审落位后 ledger.finish 拿 running 快照（ok=false detail 进行中）→ 必得 succeeded，落 ready+成稿推手机一次，不推失败通知', async () => {
+    const { result, rows, writes, sent } = await runRace(false)
+    expect(result.ok, result.detail).toBe(true)
+    expect(result.detail).toContain('成稿')
+    expect(rows.every((row) => row.status !== 'failed')).toBe(true)
+    const last = rows.at(-1)!
+    expect(last.status).toBe('succeeded')
+    const payload = JSON.parse(String(last.payload_json)) as Record<string, unknown>
+    expect(payload.ok).toBe(true)
+    expect(payload.detail).toBe('已完成 · 成稿（待发送）')
+    const steps = payload.steps as Array<Record<string, unknown>>
+    expect(steps.map((step) => step.name)).toEqual(['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '终审'])
+    expect(last.actor_key).toBe('zodiac-snake')
+    expect(writes).toHaveLength(1)
+    expect(writes[0]!.title).toBe('算力新高不是利好，是成本线在抬')
+    expect(writes[0]!.body).toContain('稿'.repeat(220))
+    expect(sent).toHaveLength(1)
+    const rendered = sent[0]!.rendered as Record<string, { body: string }>
+    expect(rendered['zh-CN']!.body).toContain('算力新高不是利好，是成本线在抬')
+    expect(rendered['zh-CN']!.body).not.toBe('进行中')
+    expect(payload.readyPush).toMatchObject({ state: 'sent', channel: 'phone' })
+    expect(payload.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
+    expect(payload.fallback).toBeUndefined()
+    expect(payload.fail).toBeUndefined()
+  })
+
+  it('终审过→稍后 report_finished(succeeded)：仍成稿 ready、只推成稿手机一次，不走兜底失败', async () => {
+    const { result, rows, writes, sent } = await runRace(true)
+    expect(result.ok, result.detail).toBe(true)
+    expect(rows.every((row) => row.status !== 'failed')).toBe(true)
+    const last = rows.at(-1)!
+    expect(last.status).toBe('succeeded')
+    const payload = JSON.parse(String(last.payload_json)) as Record<string, unknown>
+    expect(payload.ok).toBe(true)
+    expect((payload.steps as unknown[]).length).toBe(8)
+    expect(writes).toHaveLength(1)
+    expect(sent).toHaveLength(1)
+    const rendered = sent[0]!.rendered as Record<string, { body: string }>
+    expect(rendered['zh-CN']!.body).toContain('算力新高不是利好，是成本线在抬')
+    expect(rendered['zh-CN']!.body).not.toBe('进行中')
+    expect(payload.fallback).toBeUndefined()
+    expect(payload.fail).toBeUndefined()
+    expect(payload.readyPush).toMatchObject({ state: 'sent', channel: 'phone' })
+  })
+})
 afterEach(() => {
   forgetGroupTaskRoomsForTest()
   forgetPostDeliveryOnceForTest()
