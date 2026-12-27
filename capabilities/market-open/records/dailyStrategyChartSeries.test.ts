@@ -484,7 +484,7 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
         }
       })
     })
-    expect(seen).toEqual([{ from: '2026-12-25T00:00:00.000Z', to: AS_OF }])
+    expect(seen).toEqual([{ from: '2026-12-24T23:00:00.000Z', to: AS_OF }])
     const total = block.series.find((entry) => entry.key === 'total-24h')
     expect(total).toMatchObject({
       state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: AS_OF
@@ -493,6 +493,7 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       { at: '2026-12-25T00:00:00.000Z', value: 3_100_000_000_000 },
       { at: AS_OF, value: 3_200_000_000_000 }
     ])
+    expect(total?.changeBaseline).toEqual({ at: '2026-12-25T00:00:00.000Z', value: 3_100_000_000_000 })
     const dom = block.series.find((entry) => entry.key === 'dom-24h')
     expect(dom).toMatchObject({
       state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: AS_OF
@@ -502,6 +503,7 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       { at: '2026-12-25T12:00:00.000Z', value: 55.1 },
       { at: AS_OF, value: 55.2 }
     ])
+    expect(dom?.changeBaseline).toEqual({ at: '2026-12-25T00:00:00.000Z', value: 54.8 })
     expect(block.series.some((entry) => entry.key === 'total-7d' || entry.key === 'dom-7d')).toBe(false)
   })
 
@@ -538,6 +540,71 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
     })
     for (const key of ['total-24h', 'dom-24h']) {
       expect(onePoint.series.find((entry) => entry.key === key), key).toMatchObject({ state: 'missing', reasonCode: 'series-empty', points: [] })
+    }
+  })
+
+  it('CoinGecko 时间戳与 asOf 不对齐：查询窗多留余量找到 24h 基线，走势只含最近 24h 点', async () => {
+    const asOf = '2026-12-26T08:00:00.000Z'
+    const seen: unknown[] = []
+    // 源 updated_at 每 10 分钟落在 :57:04，最新点比 asOf 早 2 分 56 秒 → 窗内跨度不足 24h。
+    const points = [
+      { at: '2026-12-25T07:57:04.000Z', totalMarketCapUsd: 3_000_000_000_000, btcDominancePct: 55.0, marketCapChange24hPct: 1 },
+      { at: '2026-12-25T08:07:04.000Z', totalMarketCapUsd: 3_050_000_000_000, btcDominancePct: 55.1, marketCapChange24hPct: 1 },
+      { at: '2026-12-25T14:07:04.000Z', totalMarketCapUsd: null, btcDominancePct: 55.2, marketCapChange24hPct: null },
+      { at: '2026-12-26T07:57:04.000Z', totalMarketCapUsd: 3_210_000_000_000, btcDominancePct: 55.4, marketCapChange24hPct: 2 }
+    ]
+    const block = await buildFrozenChartSeries({
+      asOf,
+      instruments: [],
+      readPorts: lookupOf({
+        'market-watch': {
+          queryCoingeckoGlobalSeries: (request: unknown) => {
+            seen.push(request)
+            return { state: 'available', sourceId: 'coingecko-market', points }
+          }
+        }
+      })
+    })
+    expect(seen).toEqual([{ from: '2026-12-25T07:00:00.000Z', to: asOf }])
+    const total = block.series.find((entry) => entry.key === 'total-24h')
+    expect(total).toMatchObject({ state: 'available' })
+    expect(total?.points).toEqual([
+      { at: '2026-12-25T08:07:04.000Z', value: 3_050_000_000_000 },
+      { at: '2026-12-26T07:57:04.000Z', value: 3_210_000_000_000 }
+    ])
+    expect(total?.points.some((point) => point.at < '2026-12-25T08:00:00.000Z')).toBe(false)
+    expect(total?.changeBaseline).toEqual({ at: '2026-12-25T07:57:04.000Z', value: 3_000_000_000_000 })
+    const dom = block.series.find((entry) => entry.key === 'dom-24h')
+    expect(dom?.points).toEqual([
+      { at: '2026-12-25T08:07:04.000Z', value: 55.1 },
+      { at: '2026-12-25T14:07:04.000Z', value: 55.2 },
+      { at: '2026-12-26T07:57:04.000Z', value: 55.4 }
+    ])
+    expect(dom?.changeBaseline).toEqual({ at: '2026-12-25T07:57:04.000Z', value: 55.0 })
+  })
+
+  it('CoinGecko 真实覆盖不足 24h：走势照冻结最近点，但不给基线（读模型写 —）', async () => {
+    const asOf = '2026-12-26T08:00:00.000Z'
+    const block = await buildFrozenChartSeries({
+      asOf,
+      instruments: [],
+      readPorts: lookupOf({
+        'market-watch': {
+          queryCoingeckoGlobalSeries: () => ({
+            state: 'available', sourceId: 'coingecko-market',
+            points: [
+              { at: '2026-12-25T20:07:04.000Z', totalMarketCapUsd: 3_100_000_000_000, btcDominancePct: 55.0, marketCapChange24hPct: null },
+              { at: '2026-12-26T07:57:04.000Z', totalMarketCapUsd: 3_210_000_000_000, btcDominancePct: 55.4, marketCapChange24hPct: null }
+            ]
+          })
+        }
+      })
+    })
+    for (const key of ['total-24h', 'dom-24h']) {
+      const entry = block.series.find((series) => series.key === key)
+      expect(entry, key).toMatchObject({ state: 'available' })
+      expect(entry?.points.length, key).toBe(2)
+      expect(entry?.changeBaseline, key).toBeUndefined()
     }
   })
 })

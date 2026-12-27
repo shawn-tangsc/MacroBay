@@ -1021,6 +1021,34 @@ describe('酉鸡产品读模型', () => {
     expect(view.tape.tiles.find((entry) => entry.key === 'dom')).toMatchObject({ valueText: '55.4%', changeText: '—', tone: 'neutral' })
   })
 
+  it('总市值 / 市占率：带 24h 基线点时，不对齐时间戳下覆盖满 24h 也能算出变化', async () => {
+    const port: MarketOpenReadPortShape = {
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: '2026-12-26T08:00:00.000Z', series: [
+        { key: 'total-24h', state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: '2026-12-26T08:00:00.000Z',
+          points: [
+            { at: '2026-12-25T08:07:04.000Z', value: 3_000_000_000_000 },
+            { at: '2026-12-26T07:57:04.000Z', value: 3_210_000_000_000 }
+          ],
+          changeBaseline: { at: '2026-12-25T07:57:04.000Z', value: 3_000_000_000_000 } },
+        { key: 'dom-24h', state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: '2026-12-26T08:00:00.000Z',
+          points: [
+            { at: '2026-12-25T08:07:04.000Z', value: 55.0 },
+            { at: '2026-12-26T07:57:04.000Z', value: 55.4 }
+          ],
+          changeBaseline: { at: '2026-12-25T07:57:04.000Z', value: 55.0 } }
+      ] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }
+    const view = await readRoosterRevision(depsOf(port), { recordId: 'rec-1', version: 1 })
+    if (view?.tape.state !== 'available') throw new Error('expected available')
+    expect(view.tape.tiles.find((entry) => entry.key === 'total')).toMatchObject({ valueText: '$3.21T', changeText: '+7%', tone: 'up' })
+    expect(view.tape.tiles.find((entry) => entry.key === 'dom')).toMatchObject({ valueText: '55.4%', changeText: '+0.4pp', tone: 'up' })
+  })
+
   it('工作记录时间线：带 timeline 的新冻结版本五步用真实时刻（数据三步共用 dataCutoff、定调 startedAt、发布 publishedAt）', async () => {
     const timeline = {
       schemaVersion: 1 as const,

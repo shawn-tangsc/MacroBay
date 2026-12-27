@@ -402,6 +402,11 @@ export type ChartSeriesBlock = Readonly<{
     /** 价格序列与这一版判断同源的价基（spot / perp、symbol、sourceId）；只对价格图序列出现。 */
     priceBasis?: Readonly<{ sourceId: string; symbol: string; kind: 'spot' | 'perp' }>
     flags?: Readonly<{ synthetic?: boolean; proxy?: boolean; estimated?: boolean }>
+    /**
+     * 算 24h 变化用的真实基线点（早于 `points` 窗口起点、离「最新点 − 24h」最近的一点）。
+     * 只供读模型算变化，不是走势点、不进 sparkline；旧版冻结块可缺（缺时读模型退回用 `points` 自身覆盖判断）。
+     */
+    changeBaseline?: Readonly<{ at: string; value: number }>
     points: readonly Readonly<{ at: string; value: number }>[]
   }>[]
 }>

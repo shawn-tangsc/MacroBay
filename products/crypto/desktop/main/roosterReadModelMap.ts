@@ -338,9 +338,9 @@ export function mapCharts(
         case 'ust10':
           return rawNumber('us-10y-yield-change-1d')
         case 'total':
-          return percentChange24hOverDay(points)
+          return percentChange24hOverDay(points, series?.changeBaseline)
         case 'dom':
-          return difference24hOverDay(points)
+          return difference24hOverDay(points, series?.changeBaseline)
         case 'dxy':
           return rawNumber('dollar-index-return-24h')
         case 'gold':

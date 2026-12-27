@@ -118,6 +118,7 @@ export type ChartSeriesShape = Readonly<{
   resolution?: string
   priceBasis?: Readonly<{ sourceId: string; symbol: string; kind: 'spot' | 'perp' }>
   flags?: Readonly<{ synthetic?: boolean; proxy?: boolean; estimated?: boolean }>
+  changeBaseline?: Readonly<{ at: string; value: number }>
   points: readonly Readonly<{ at: string; value: number }>[]
 }>
 

@@ -1,7 +1,14 @@
 /**
  * 行情带「加密总市值 / BTC 市占率」的冻结序列（酉鸡 2026-12-27）：发布时从 market-watch 的
- * CoinGecko 10 分钟序列读口取 asOf 前 24h；只进图表块供行情带展示，不进判断输入。
- * 缺读口 / 空 / 读失败 / 点不足（<2 点）都显式 missing + reason，不补点、不插值。
+ * CoinGecko 10 分钟序列读口取数；只进图表块供行情带展示，不进判断输入。
+ *
+ * 两个窗口分开：
+ * - 走势 `points` 只含最近 24h（`[asOf−24h, asOf]`）的真实点，不补点、不插值；
+ * - 查询窗向前多留 1 小时（6 个采样间隔）只为找「最新点 − 24h」之前最近的真实基线点，放进
+ *   `changeBaseline` 供读模型算 24h 变化（源 `updated_at` 与 `asOf` 不对齐时，窗内跨度常略小于
+ *   24h，不留余量会永远算不出变化）。基线点不算走势点。
+ *
+ * 缺读口 / 空 / 读失败 / 走势点不足（<2 点）都显式 missing + reason。
  */
 import type { ChartSeriesBlock } from '../contracts/verdictRecord'
 import type { AnyRecord } from './dailyStrategyChartTypes'
@@ -21,6 +28,10 @@ export type CoingeckoGlobalSeriesLike = Readonly<{
 }>
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/** 查询窗比走势窗多留的余量：6 个 10 分钟采样间隔，容源 `updated_at` 与 asOf 不对齐/抖动。 */
+const BASELINE_LOOKBACK_MS = 60 * 60 * 1000
+
+type MappedPoint = Readonly<{ at: string; value: number; ms: number }>
 
 export function coingeckoGlobalChartSeriesOf(input: Readonly<{
   asOf: string
@@ -35,7 +46,7 @@ export function coingeckoGlobalChartSeriesOf(input: Readonly<{
   let result: CoingeckoGlobalSeriesLike
   try {
     result = input.queryGlobalSeries({
-      from: new Date(input.asOfMs - DAY_MS).toISOString(),
+      from: new Date(input.asOfMs - DAY_MS - BASELINE_LOOKBACK_MS).toISOString(),
       to: input.asOf
     })
   } catch {
@@ -50,17 +61,34 @@ export function coingeckoGlobalChartSeriesOf(input: Readonly<{
   const validPoint = (point: GlobalPointLike): boolean =>
     typeof point === 'object' && point !== null && typeof point.at === 'string' && point.at !== ''
     && Number.isFinite(Date.parse(point.at))
-  const entryOf = (key: string, mapped: readonly Readonly<{ at: string; value: number }>[]): SeriesEntry => mapped.length >= 2
-    ? {
-      key, owner: 'market-watch', state: 'available', points: mapped,
-      sourceId: 'coingecko-market', observedAt: input.asOf, resolution: '10m'
+  const mappedOf = (valueOf: (point: GlobalPointLike) => number | null): readonly MappedPoint[] => points
+    .filter((point) => validPoint(point) && typeof valueOf(point) === 'number' && Number.isFinite(valueOf(point)))
+    .map((point) => {
+      const at = point.at
+      return { at, value: valueOf(point) as number, ms: Date.parse(at) }
+    })
+    .sort((left, right) => left.ms - right.ms)
+  const entryOf = (key: string, all: readonly MappedPoint[]): SeriesEntry => {
+    const recent = all.filter((point) => point.ms >= input.asOfMs - DAY_MS && point.ms <= input.asOfMs)
+    if (recent.length < 2) {
+      return { key, owner: 'market-watch', state: 'missing', reasonCode: 'series-empty', points: [] }
     }
-    : { key, owner: 'market-watch', state: 'missing', reasonCode: 'series-empty', points: [] }
-  const totalPoints = points
-    .filter((point) => validPoint(point) && typeof point.totalMarketCapUsd === 'number' && Number.isFinite(point.totalMarketCapUsd))
-    .map((point) => ({ at: point.at, value: point.totalMarketCapUsd as number }))
-  const domPoints = points
-    .filter((point) => validPoint(point) && typeof point.btcDominancePct === 'number' && Number.isFinite(point.btcDominancePct))
-    .map((point) => ({ at: point.at, value: point.btcDominancePct as number }))
-  return [entryOf('total-24h', totalPoints), entryOf('dom-24h', domPoints)]
+    const last = recent[recent.length - 1]!
+    const cutoff = last.ms - DAY_MS
+    const baseline = [...all].reverse().find((point) => point.ms <= cutoff)
+    return {
+      key,
+      owner: 'market-watch',
+      state: 'available',
+      points: recent.map((point) => ({ at: point.at, value: point.value })),
+      sourceId: 'coingecko-market',
+      observedAt: input.asOf,
+      resolution: '10m',
+      ...(baseline === undefined ? {} : { changeBaseline: { at: baseline.at, value: baseline.value } })
+    }
+  }
+  return [
+    entryOf('total-24h', mappedOf((point) => point.totalMarketCapUsd)),
+    entryOf('dom-24h', mappedOf((point) => point.btcDominancePct))
+  ]
 }
