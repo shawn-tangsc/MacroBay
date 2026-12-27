@@ -538,6 +538,28 @@ describe('酉鸡 · 完整分析页', () => {
     expect(cards[1]?.querySelector('svg')).toBeNull()
   })
 
+  it('行情带 SOL 有序列：显示值、24h 变化与迷你走势，不标缺', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        tape: {
+          state: 'available', asOf: at, sourceLabel: '子鼠 · 行情 · 截至 08:00',
+          tiles: [
+            { key: 'sol', label: 'SOL', valueText: '165', changeText: '+10%', tone: 'up', state: 'available', points: [{ at: '2026-12-25T00:00:00.000Z', value: 150 }, { at, value: 165 }] }
+          ]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const card = dom.querySelector('.rooster-analysis .tape .tape-card')
+    expect(card?.textContent).toContain('SOL')
+    expect(card?.textContent).toContain('165')
+    expect(card?.textContent).toContain('+10%')
+    expect(card?.textContent).not.toContain('这一版没接这个数据')
+    expect(card?.querySelector('svg')).not.toBeNull()
+  })
+
   it('价格与关键位：两张价格卡结构、价位签贴线端、无重复说明行与起止时刻', async () => {
     const chart = (instrument: 'btc' | 'eth', symbol: string) => ({
       instrument, symbol,

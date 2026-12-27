@@ -17,7 +17,7 @@ export const PRICE_BASIS_SIGMA_POLICY = Object.freeze({
 })
 
 export type PriceBasisRange = '24h' | '7d'
-export type PriceBasisInstrument = 'btc' | 'eth'
+export type PriceBasisInstrument = 'btc' | 'eth' | 'sol'
 
 export const PRICE_SERIES_WINDOW_POLICY = Object.freeze({
   '24h': Object.freeze({ intervalMs: 5 * 60_000, points: 289 }),
@@ -33,7 +33,7 @@ export type PriceBasisReadFailureReason =
 
 export type PriceBasisReadInput = Readonly<{
   instrument: PriceBasisInstrument
-  /** 不传按共享币种配置的缺省现货（`binance-spot-market`，BTCUSDT/ETHUSDT）。 */
+  /** 不传按共享币种配置的缺省现货（`binance-spot-market`，BTCUSDT/ETHUSDT/SOLUSDT）。 */
   priceBasis?: PriceBasis
   asOf: string
 }>

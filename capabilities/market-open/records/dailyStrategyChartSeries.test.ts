@@ -299,7 +299,7 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       },
       readPorts: lookupOf({ 'market-watch': { readPriceSeries: async (request: unknown) => { seen.push(request); return { ok: false, reason: 'not-wired' } } } })
     })
-    expect(seen).toEqual([])
+    expect(seen.filter((request) => (request as { instrument?: string }).instrument !== 'sol')).toEqual([])
     for (const key of ['btc-24h', 'btc-7d', 'eth-24h', 'eth-7d']) {
       expect(block.series.find((entry) => entry.key === key)).toMatchObject({
         state: 'missing', reasonCode: 'price-basis-unsupported', owner: 'market-watch', points: [],
@@ -340,6 +340,70 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       expect(entry?.points.length, key).toBeGreaterThan(0)
       expect(entry?.points.every((point) => Number.isFinite(point.value)), key).toBe(true)
     }
+  })
+
+  it('SOL 行情带：走同一现货读口取 sol-24h（SOLUSDT 现货基），且不把 SOL 加进判断输入 instruments', async () => {
+    configureCryptoSpotSeriesReads({
+      readSeries: async (request: CryptoSpotSeriesInput) => ({
+        ok: true as const,
+        bars: request.interval === '5m' ? dayOfFiveMinuteBars() : threeWeeksOfHourlyBars()
+      })
+    })
+    const seen: unknown[] = []
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: ['btc', 'eth'],
+      priceBases: {
+        btc: { sourceId: 'binance-spot-market', symbol: 'BTCUSDT', kind: 'spot', quoteCurrency: 'USDT' },
+        eth: { sourceId: 'binance-spot-market', symbol: 'ETHUSDT', kind: 'spot', quoteCurrency: 'USDT' }
+      },
+      readPorts: lookupOf({
+        'market-watch': {
+          readPriceSeries: (request: Readonly<{ instrument: 'btc' | 'eth' | 'sol'; range: '24h' | '7d'; asOf: string; priceBasis?: CryptoSpotPriceBasis }>) => {
+            seen.push(request)
+            return readPriceSeries({
+              instrument: request.instrument, range: request.range, asOf: request.asOf,
+              ...(request.priceBasis === undefined ? {} : { priceBasis: request.priceBasis })
+            })
+          }
+        }
+      })
+    })
+    const sol = block.series.find((entry) => entry.key === 'sol-24h')
+    expect(sol).toMatchObject({
+      state: 'available', owner: 'market-watch', sourceId: 'binance-spot-market', resolution: '5m',
+      priceBasis: { sourceId: 'binance-spot-market', symbol: 'SOLUSDT', kind: 'spot' }
+    })
+    expect(sol?.points.length).toBeGreaterThan(0)
+    expect(sol?.points.every((point) => Number.isFinite(point.value))).toBe(true)
+    expect(block.series.some((entry) => entry.key === 'sol-7d')).toBe(false)
+    expect(seen.filter((request) => (request as { instrument?: string }).instrument === 'sol'))
+      .toEqual([expect.objectContaining({
+        instrument: 'sol', range: '24h',
+        priceBasis: {
+          market: 'crypto-spot', instrument: 'sol', sourceId: 'binance-spot-market',
+          venue: 'binance-spot', symbol: 'SOLUSDT', quoteCurrency: 'USDT'
+        }
+      })])
+  })
+
+  it('SOL 行情带：缺读口或读不到时显式标缺（not-wired / 原原因），不补点', async () => {
+    const noReader = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [], readPorts: lookupOf({ 'market-watch': {} })
+    })
+    expect(noReader.series.find((entry) => entry.key === 'sol-24h')).toMatchObject({
+      state: 'missing', owner: 'market-watch', reasonCode: 'not-wired', points: []
+    })
+    const failed = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [],
+      readPorts: lookupOf({
+        'market-watch': {
+          readPriceSeries: async () => ({ ok: false, reason: 'source-disabled' })
+        }
+      })
+    })
+    expect(failed.series.find((entry) => entry.key === 'sol-24h')).toMatchObject({
+      state: 'missing', owner: 'market-watch', reasonCode: 'source-disabled', points: []
+    })
   })
 
   it('实际利率 / 期限利差 30 天序列来自同一份 macro rates 快照：最后 30 个交易日、源/owner/粒度正确、利差转 bp', async () => {

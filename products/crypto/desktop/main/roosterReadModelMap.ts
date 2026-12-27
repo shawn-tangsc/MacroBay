@@ -282,7 +282,7 @@ export function mapCharts(
   const domainReason = new Map<string, string | undefined>()
   const domainSources = new Map<string, (string | null)[]>()
   for (const series of charts.series) {
-    if (/^(btc|eth)-(24h|7d)$/u.test(series.key)) continue
+    if (/^(btc|eth|sol)-(24h|7d)$/u.test(series.key)) continue
     const domain = series.key.split('-')[0] ?? series.key
     const list = domainMap.get(domain) ?? []
     const sourceList = domainSources.get(domain) ?? []
@@ -328,7 +328,8 @@ export function mapCharts(
       if (state !== 'available') return null
       switch (key) {
         case 'btc':
-        case 'eth': {
+        case 'eth':
+        case 'sol': {
           if (last === undefined || first === undefined || first.value === 0) return null
           return (last.value / first.value - 1) * 100
         }

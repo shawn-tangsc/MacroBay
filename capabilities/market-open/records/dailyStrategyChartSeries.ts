@@ -19,6 +19,7 @@ import {
   type MacroRatesLike, type MacroSeriesReadingLike, type OpenInterestHistoryLike, type OptionsCardLike,
   type PriceSeriesReadingLike
 } from './dailyStrategyChartTypes'
+import { solChartSeriesOf } from './dailyStrategyChartSolSeries'
 
 export async function buildFrozenChartSeries(input: Readonly<{
   asOf: string
@@ -95,6 +96,9 @@ export async function buildFrozenChartSeries(input: Readonly<{
       }
     }
   }
+
+  // 行情带 SOL（2026-12-27）：与 BTC/ETH 同一现货读口；只进图表块供行情带展示，不进判断输入。
+  series.push(await solChartSeriesOf({ asOf, readPriceSeries }))
 
   // 10Y / 实际利率 / 10Y−2Y 期限利差（辰龙 macro-research 同一份日频快照；各取近 30 个交易日；非交易日无点、不当缺）
   const pushMissingRates = (reasonCode: string): void => {
@@ -477,7 +481,7 @@ function spotReadBasisOf(
 
 /** 每条冻结序列的原主能力（面页/通知据此显示真实来源名，不用通用兜底）。 */
 function ownerOfSeriesKey(key: string): string {
-  if (/^(?:btc|eth)-(?:24h|7d)$/u.test(key)) return 'market-watch'
+  if (/^(?:btc|eth|sol)-(?:24h|7d)$/u.test(key)) return 'market-watch'
   if (key.startsWith('ust10-')) return 'macro-research'
   if (key.startsWith('dxy-')) return 'market-watch'
   if (key.startsWith('gold-') || key.startsWith('ndx-')) return 'market-watch'

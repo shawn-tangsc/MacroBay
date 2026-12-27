@@ -291,11 +291,12 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
       }
     }
     setup('Asia/Shanghai', NOW, { extraReadPorts })
-    await publishDailyStrategyVerdict({
+    const published = await publishDailyStrategyVerdict({
       run: { id: 'run-1', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z' },
       output: strategyOutput, snapshot: snapshotOf(), now: NOW, timeZone: 'Asia/Shanghai'
     })
-    expect(priceCalls.sort()).toEqual(['btc-24h', 'btc-7d', 'eth-24h', 'eth-7d'])
+    expect(priceCalls.sort()).toEqual(['btc-24h', 'btc-7d', 'eth-24h', 'eth-7d', 'sol-24h'])
+    expect(published.revision.instruments.map((entry) => entry.instrument)).toEqual(['btc', 'eth'])
     const charts = await marketOpenReadPorts.queryMarketOpenChartSeries({ recordId: RECORD_ID, version: 1 })
     expect(charts.state).toBe('available')
     if (charts.state !== 'available') return
@@ -305,6 +306,7 @@ describe('酉鸡 08:00 发布路径（快照 → strategyCall → RecordRevision
     expect(btc24.points.map((point) => point.value)).toEqual([89900, 90050])
     expect(series.find((entry) => entry.key === 'btc-7d')?.state).toBe('available')
     expect(series.find((entry) => entry.key === 'eth-24h')).toMatchObject({ state: 'missing', reasonCode: 'no-bar-at-or-before' })
+    expect(series.find((entry) => entry.key === 'sol-24h')).toMatchObject({ state: 'available', owner: 'market-watch' })
     expect(series.find((entry) => entry.key === 'ust10-30d')).toMatchObject({ state: 'available', resolution: '1d' })
     expect(series.find((entry) => entry.key === 'ust10-30d')?.points.map((point) => point.value)).toEqual([4.2, 4.25, 4.3])
     expect(series.find((entry) => entry.key === 'dxy-7d')).toMatchObject({ state: 'available', sourceId: 'dxy-real', flags: { synthetic: false }, resolution: '15m' })

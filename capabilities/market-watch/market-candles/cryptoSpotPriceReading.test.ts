@@ -104,6 +104,13 @@ describe('readCryptoSpotPriceAt：Binance 现货 5m，不用 fapi 合约 K 线',
     const bad = legWith({ respond: async () => jsonResponse(BARS) })
     expect(await bad.leg.readAt({ priceBasis: basisOf({ symbol: 'ETHUSDT' }), at: AT }))
       .toMatchObject({ ok: false, reason: 'instrument-unsupported' })
+    expect(await bad.leg.readAt({ priceBasis: basisOf({ instrument: 'sol', symbol: 'BTCUSDT' }), at: AT }))
+      .toMatchObject({ ok: false, reason: 'instrument-unsupported' })
+    const sol = await legWith({ respond: async () => jsonResponse(BARS) })
+      .leg.readAt({ priceBasis: basisOf({ instrument: 'sol', symbol: 'SOLUSDT' }), at: AT })
+    expect(sol).toMatchObject({
+      ok: true, symbol: 'SOLUSDT', priceBasis: { instrument: 'sol', symbol: 'SOLUSDT' }
+    })
     expect(await bad.leg.readAt({ priceBasis: basisOf({ sourceId: 'binance-futures-positioning' as never }), at: AT }))
       .toMatchObject({ ok: false, reason: 'instrument-unsupported' })
     expect(await bad.leg.readAt({ priceBasis: basisOf(), at: 'not-a-time' }))

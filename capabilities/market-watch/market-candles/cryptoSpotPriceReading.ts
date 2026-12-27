@@ -9,7 +9,7 @@ import type {
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 /**
- * 币现货同源价腿（辰龙 §2.7）：BTC/ETH 的 Binance 现货 5m 收盘与最新成交价。
+ * 币现货同源价腿（辰龙 §2.7）：BTC/ETH/SOL 的 Binance 现货 5m 收盘与最新成交价。
  *
  * 只打 `api.binance.com` 的现货接口（`/api/v3/klines`、`/api/v3/ticker/24hr`），
  * **绝不**读 `fapi` 合约 K 线或跨资产那份 fapi 数据；受 `binance-spot-market` 源开关约束。
@@ -53,6 +53,7 @@ export function cryptoSpotBasisFailure(basis: CryptoSpotPriceBasis): PriceFailur
   }
   if (basis.instrument === 'btc' && basis.symbol === 'BTCUSDT') return undefined
   if (basis.instrument === 'eth' && basis.symbol === 'ETHUSDT') return undefined
+  if (basis.instrument === 'sol' && basis.symbol === 'SOLUSDT') return undefined
   return 'instrument-unsupported'
 }
 

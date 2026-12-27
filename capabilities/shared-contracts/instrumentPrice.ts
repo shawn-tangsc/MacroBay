@@ -12,10 +12,10 @@ export type UsEquitySymbol =
 
 export type CryptoSpotPriceBasis = Readonly<{
   market: 'crypto-spot'
-  instrument: 'btc' | 'eth'
+  instrument: 'btc' | 'eth' | 'sol'
   sourceId: 'binance-spot-market'
   venue: 'binance-spot'
-  symbol: 'BTCUSDT' | 'ETHUSDT'
+  symbol: 'BTCUSDT' | 'ETHUSDT' | 'SOLUSDT'
   quoteCurrency: 'USDT'
 }>
 

@@ -1,6 +1,6 @@
 import type { CryptoSpotPriceBasis } from '@capabilities/shared-contracts'
 
-import { closeAtUtcDay } from '../cross-asset/closesAtUtcDay'
+import { closeAtUtcDay, type CrossAssetStoredSymbol } from '../cross-asset/closesAtUtcDay'
 import {
   computeUtcDayCloseSigma, utcDayCloseSigmaWindow,
   type SigmaDayClose
@@ -27,6 +27,13 @@ export type PriceSeriesWindow = Readonly<{
   intervalMs: number
   points: number
 }>
+
+/** 品种 → 币安现货交易对（缺省现货基的唯一映射处）。 */
+export function spotSymbolOf(instrument: PriceBasisInstrument): 'BTCUSDT' | 'ETHUSDT' | 'SOLUSDT' {
+  if (instrument === 'btc') return 'BTCUSDT'
+  if (instrument === 'eth') return 'ETHUSDT'
+  return 'SOLUSDT'
+}
 
 export function priceSeriesWindow(range: PriceBasisRange, asOfMs: number): PriceSeriesWindow {
   const policy = PRICE_SERIES_WINDOW_POLICY[range]
@@ -109,7 +116,7 @@ export function buildPriceSeriesReading(input: Readonly<{
 export function utcDayClosesFromHourlyBars(input: Readonly<{
   bars: readonly CryptoSpotSeriesBar[]
   asOfMs: number
-  symbol: 'BTCUSDT' | 'ETHUSDT'
+  symbol: 'BTCUSDT' | 'ETHUSDT' | 'SOLUSDT'
   days: readonly string[]
 }>): ReadonlyMap<string, SigmaDayClose> {
   const deps = {
@@ -120,7 +127,9 @@ export function utcDayClosesFromHourlyBars(input: Readonly<{
   const closes = new Map<string, SigmaDayClose>()
   for (const day of input.days) {
     const close = closeAtUtcDay(deps, {
-      symbol: input.symbol, day, asOfMs: input.asOfMs, resolution: '1h'
+      // closeAtUtcDay 只把 symbol 原样转给 deps.queryAt；这里的 queryAt 按传入 bars 过滤、不看 symbol，
+      // SOLUSDT 不需要进入跨资产存储的品种闭集。
+      symbol: input.symbol as CrossAssetStoredSymbol, day, asOfMs: input.asOfMs, resolution: '1h'
     })
     if (close !== undefined) closes.set(day, { day, value: close.value, resolution: close.resolution })
   }
@@ -137,7 +146,7 @@ export function sigma20dFromHourlyBars(input: Readonly<{
   const closes = utcDayClosesFromHourlyBars({
     bars: input.bars,
     asOfMs: input.asOfMs,
-    symbol: input.instrument === 'btc' ? 'BTCUSDT' : 'ETHUSDT',
+    symbol: spotSymbolOf(input.instrument),
     days: window.days
   })
   return computeUtcDayCloseSigma({ asOfMs: input.asOfMs, closes })

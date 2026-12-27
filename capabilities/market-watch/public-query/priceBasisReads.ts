@@ -15,7 +15,7 @@ import {
 } from '../market-candles/cryptoSpotSeriesReading'
 import { cryptoSpotBasisFailure } from '../market-candles/cryptoSpotPriceReading'
 import {
-  buildPriceSeriesReading, priceSeriesWindow, sigma20dFromHourlyBars, volumeSummaryOf
+  buildPriceSeriesReading, priceSeriesWindow, sigma20dFromHourlyBars, spotSymbolOf, volumeSummaryOf
 } from '../market-candles/priceBasisSeries'
 
 /**
@@ -58,7 +58,7 @@ function defaultSpotBasis(instrument: PriceBasisInstrument): CryptoSpotPriceBasi
     instrument,
     sourceId: 'binance-spot-market',
     venue: 'binance-spot',
-    symbol: instrument === 'btc' ? 'BTCUSDT' : 'ETHUSDT',
+    symbol: spotSymbolOf(instrument),
     quoteCurrency: 'USDT'
   })
 }
@@ -66,7 +66,9 @@ function defaultSpotBasis(instrument: PriceBasisInstrument): CryptoSpotPriceBasi
 function spotBasisOf(input: Readonly<{ instrument: PriceBasisInstrument; priceBasis?: PriceBasis }>):
   | Readonly<{ ok: true; basis: CryptoSpotPriceBasis }>
   | Readonly<{ ok: false; reason: PriceBasisReadFailureReason }> {
-  if (input.instrument !== 'btc' && input.instrument !== 'eth') return { ok: false, reason: 'instrument-unsupported' }
+  if (input.instrument !== 'btc' && input.instrument !== 'eth' && input.instrument !== 'sol') {
+    return { ok: false, reason: 'instrument-unsupported' }
+  }
   if (input.priceBasis === undefined) return { ok: true, basis: defaultSpotBasis(input.instrument) }
   const basis = input.priceBasis
   if (basis === null || typeof basis !== 'object') return { ok: false, reason: 'price-basis-unsupported' }

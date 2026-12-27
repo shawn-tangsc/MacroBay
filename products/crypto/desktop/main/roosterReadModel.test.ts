@@ -929,4 +929,28 @@ describe('酉鸡产品读模型', () => {
     expect(enItems.get('current-usd:stablecoins')?.value).toBe('$278.81B')
     expect(enItems.get('open-interest-notional-usd:BTC')?.value).toBe('$5.76B')
   })
+
+  it('行情带 SOL：有 sol-24h 时给值、24h 变化（首尾差）、迷你走势与真实来源，不进跨资产域名', async () => {
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [
+        { key: 'sol-24h', state: 'available', owner: 'market-watch', sourceId: 'binance-spot-market', observedAt: at, points: [{ at: '2026-12-25T00:00:00.000Z', value: 150 }, { at, value: 165 }] }
+      ] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.tape.state).toBe('available')
+    if (view?.tape.state === 'available') {
+      const sol = view.tape.tiles.find((entry) => entry.key === 'sol')
+      expect(sol).toMatchObject({ label: 'SOL', valueText: '165', changeText: '+10%', tone: 'up', state: 'available' })
+      expect(sol?.points).toHaveLength(2)
+      expect(sol?.tag).toBeUndefined()
+      expect(view.tape.sourceLabel).toContain('子鼠 · 行情 · 截至 08:00')
+    }
+    if (view?.charts.state === 'available') {
+      expect(view.charts.domains.some((domain) => domain.domain === 'sol')).toBe(false)
+    }
+  })
 })

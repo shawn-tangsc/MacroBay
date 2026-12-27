@@ -176,6 +176,22 @@ describe('价格基读口：24h/7d 序列与 σ', () => {
     })
   })
 
+  it('SOL 同走缺省现货基（SOLUSDT），序列/σ/快照都带同一份 basis', async () => {
+    const { reader, calls } = fakeReader()
+    configureCryptoSpotSeriesReads(reader)
+    const reading = await readPriceSeries({ instrument: 'sol', range: '24h', asOf: AS_OF })
+    expect(reading.ok).toBe(true)
+    const sigma = await readSigma20d({ instrument: 'sol', asOf: AS_OF })
+    expect(sigma.sampleCount).toBe(20)
+    const snapshot = await readPriceBasisSnapshot({ instrument: 'sol', asOf: AS_OF })
+    expect(snapshot.ok).toBe(true)
+    expect(calls.every(call => call.basis.market === 'crypto-spot' && call.basis.symbol === 'SOLUSDT')).toBe(true)
+    expect(calls[0]?.basis).toMatchObject({
+      market: 'crypto-spot', instrument: 'sol', sourceId: 'binance-spot-market',
+      venue: 'binance-spot', symbol: 'SOLUSDT', quoteCurrency: 'USDT'
+    })
+  })
+
   it('7d：按 1h 取 169 点；低于 7 天的点不补', async () => {
     const { reader, calls } = fakeReader()
     configureCryptoSpotSeriesReads(reader)
