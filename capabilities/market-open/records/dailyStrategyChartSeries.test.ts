@@ -464,4 +464,80 @@ describe('酉鸡冻结图表序列：纳指价格级读口与真实粒度', () =
       expect(noPort.series.find((entry) => entry.key === key), key).toMatchObject({ state: 'missing', reasonCode: 'not-wired', points: [] })
     }
   })
+
+  it('加密总市值 / BTC 市占率：从 market-watch CoinGecko 序列读口冻结 total-24h、dom-24h（10m，null 点跳过不补）', async () => {
+    const seen: unknown[] = []
+    const points = [
+      { at: '2026-12-25T00:00:00.000Z', totalMarketCapUsd: 3_100_000_000_000, btcDominancePct: 54.8, marketCapChange24hPct: 1.1 },
+      { at: '2026-12-25T12:00:00.000Z', totalMarketCapUsd: null, btcDominancePct: 55.1, marketCapChange24hPct: null },
+      { at: AS_OF, totalMarketCapUsd: 3_200_000_000_000, btcDominancePct: 55.2, marketCapChange24hPct: 2.0 }
+    ]
+    const block = await buildFrozenChartSeries({
+      asOf: AS_OF,
+      instruments: [],
+      readPorts: lookupOf({
+        'market-watch': {
+          queryCoingeckoGlobalSeries: (request: unknown) => {
+            seen.push(request)
+            return { state: 'available', sourceId: 'coingecko-market', points }
+          }
+        }
+      })
+    })
+    expect(seen).toEqual([{ from: '2026-12-25T00:00:00.000Z', to: AS_OF }])
+    const total = block.series.find((entry) => entry.key === 'total-24h')
+    expect(total).toMatchObject({
+      state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: AS_OF
+    })
+    expect(total?.points).toEqual([
+      { at: '2026-12-25T00:00:00.000Z', value: 3_100_000_000_000 },
+      { at: AS_OF, value: 3_200_000_000_000 }
+    ])
+    const dom = block.series.find((entry) => entry.key === 'dom-24h')
+    expect(dom).toMatchObject({
+      state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: AS_OF
+    })
+    expect(dom?.points).toEqual([
+      { at: '2026-12-25T00:00:00.000Z', value: 54.8 },
+      { at: '2026-12-25T12:00:00.000Z', value: 55.1 },
+      { at: AS_OF, value: 55.2 }
+    ])
+    expect(block.series.some((entry) => entry.key === 'total-7d' || entry.key === 'dom-7d')).toBe(false)
+  })
+
+  it('加密总市值 / BTC 市占率：缺读口、空、读失败、点不足都显式 missing + reason，不补点', async () => {
+    const noReader = await buildFrozenChartSeries({ asOf: AS_OF, instruments: [], readPorts: lookupOf({ 'market-watch': {} }) })
+    for (const key of ['total-24h', 'dom-24h']) {
+      expect(noReader.series.find((entry) => entry.key === key), key).toMatchObject({ state: 'missing', reasonCode: 'not-wired', points: [] })
+    }
+    const empty = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [],
+      readPorts: lookupOf({ 'market-watch': { queryCoingeckoGlobalSeries: () => ({ state: 'empty', sourceId: 'coingecko-market', points: [] }) } })
+    })
+    expect(empty.series.find((entry) => entry.key === 'total-24h')).toMatchObject({ state: 'missing', reasonCode: 'series-empty', points: [] })
+    const unavailable = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [],
+      readPorts: lookupOf({ 'market-watch': { queryCoingeckoGlobalSeries: () => ({ state: 'unavailable', sourceId: 'coingecko-market', reason: 'storage-unavailable' }) } })
+    })
+    expect(unavailable.series.find((entry) => entry.key === 'dom-24h')).toMatchObject({ state: 'missing', reasonCode: 'storage-unavailable', points: [] })
+    const threw = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [],
+      readPorts: lookupOf({ 'market-watch': { queryCoingeckoGlobalSeries: () => { throw new Error('boom') } } })
+    })
+    expect(threw.series.find((entry) => entry.key === 'total-24h')).toMatchObject({ state: 'missing', reasonCode: 'reader-threw', points: [] })
+    const onePoint = await buildFrozenChartSeries({
+      asOf: AS_OF, instruments: [],
+      readPorts: lookupOf({
+        'market-watch': {
+          queryCoingeckoGlobalSeries: () => ({
+            state: 'available', sourceId: 'coingecko-market',
+            points: [{ at: AS_OF, totalMarketCapUsd: 3_200_000_000_000, btcDominancePct: 55.2, marketCapChange24hPct: 2.0 }]
+          })
+        }
+      })
+    })
+    for (const key of ['total-24h', 'dom-24h']) {
+      expect(onePoint.series.find((entry) => entry.key === key), key).toMatchObject({ state: 'missing', reasonCode: 'series-empty', points: [] })
+    }
+  })
 })

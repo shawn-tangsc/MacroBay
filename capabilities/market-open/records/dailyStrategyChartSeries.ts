@@ -20,6 +20,7 @@ import {
   type PriceSeriesReadingLike
 } from './dailyStrategyChartTypes'
 import { solChartSeriesOf } from './dailyStrategyChartSolSeries'
+import { coingeckoGlobalChartSeriesOf, type CoingeckoGlobalSeriesLike } from './dailyStrategyChartCoingeckoSeries'
 
 export async function buildFrozenChartSeries(input: Readonly<{
   asOf: string
@@ -99,6 +100,11 @@ export async function buildFrozenChartSeries(input: Readonly<{
 
   // 行情带 SOL（2026-12-27）：与 BTC/ETH 同一现货读口；只进图表块供行情带展示，不进判断输入。
   series.push(await solChartSeriesOf({ asOf, readPriceSeries }))
+  // 行情带加密总市值 / BTC 市占率（2026-12-27）：CoinGecko 10 分钟序列；只进图表块，不进判断输入。
+  series.push(...coingeckoGlobalChartSeriesOf({
+    asOf, asOfMs,
+    queryGlobalSeries: fnOf<(request: AnyRecord) => CoingeckoGlobalSeriesLike>(marketWatch?.queryCoingeckoGlobalSeries)
+  }))
 
   // 10Y / 实际利率 / 10Y−2Y 期限利差（辰龙 macro-research 同一份日频快照；各取近 30 个交易日；非交易日无点、不当缺）
   const pushMissingRates = (reasonCode: string): void => {

@@ -54,6 +54,7 @@ import {
   formatFundingRate,
   formatIndexValue,
   formatPercent,
+  formatPp,
   formatUsdCompact,
   formatUsdFlow,
   formatUsdSigned,
@@ -64,6 +65,7 @@ import {
   percentChange24h,
   type ReadingItemLike
 } from './roosterReadModelFormat'
+import { difference24hOverDay, percentChange24hOverDay } from './roosterTapeChange'
 
 export function mapReadings(
   readings: ReadingsBlockShape | null,
@@ -282,7 +284,7 @@ export function mapCharts(
   const domainReason = new Map<string, string | undefined>()
   const domainSources = new Map<string, (string | null)[]>()
   for (const series of charts.series) {
-    if (/^(btc|eth|sol)-(24h|7d)$/u.test(series.key)) continue
+    if (/^(btc|eth|sol|total|dom)-(24h|7d)$/u.test(series.key)) continue
     const domain = series.key.split('-')[0] ?? series.key
     const list = domainMap.get(domain) ?? []
     const sourceList = domainSources.get(domain) ?? []
@@ -335,6 +337,10 @@ export function mapCharts(
         }
         case 'ust10':
           return rawNumber('us-10y-yield-change-1d')
+        case 'total':
+          return percentChange24hOverDay(points)
+        case 'dom':
+          return difference24hOverDay(points)
         case 'dxy':
           return rawNumber('dollar-index-return-24h')
         case 'gold':
@@ -364,6 +370,10 @@ export function mapCharts(
         }
         case 'ndx':
           return last === undefined ? '—' : formatIndexValue(last.value, language, 2)
+        case 'total':
+          return last === undefined ? '—' : formatUsdCompact(last.value, language)
+        case 'dom':
+          return last === undefined ? '—' : formatPercent(last.value, language, { digits: 2 })
         default:
           return last === undefined ? '—' : formatNumber(last.value, language, 2)
       }
@@ -381,7 +391,9 @@ export function mapCharts(
           ? textOf(language, 'pages.roosterAnalysis.common.dash', '—')
           : key === 'ust10'
             ? formatBp(change, language, true)
-            : formatPercent(change, language, { digits: 2, signed: true }),
+            : key === 'dom'
+              ? formatPp(change, language, true)
+              : formatPercent(change, language, { digits: 2, signed: true }),
       tone: change === null ? 'neutral' : change > 0 ? 'up' : change < 0 ? 'down' : 'neutral',
       state,
       points,

@@ -111,6 +111,13 @@ export function formatBp(value: number, language: Language, signed = false): str
   return wrapSign(value, language, body, signed)
 }
 
+/** 百分点变化（如 BTC 市占率 24h）：最多 2 位小数去尾零，带方向时 +/−，单位 pp。 */
+export function formatPp(value: number, language: Language, signed = false): string {
+  if (!Number.isFinite(value)) return template(language, 'common.dash')
+  const body = text(language, 'formats.pp', { value: formatNumber(Math.abs(value), language, 2) })
+  return wrapSign(value, language, body, signed)
+}
+
 export function formatVolPoints(value: number, language: Language): string {
   if (!Number.isFinite(value)) return template(language, 'common.dash')
   const body = text(language, 'formats.volPoints', { value: formatNumber(Math.abs(value), language, 1) })

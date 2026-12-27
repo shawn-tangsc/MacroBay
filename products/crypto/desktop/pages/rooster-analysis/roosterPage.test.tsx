@@ -560,6 +560,35 @@ describe('酉鸡 · 完整分析页', () => {
     expect(card?.querySelector('svg')).not.toBeNull()
   })
 
+  it('行情带加密总市值 / BTC 市占率：显示值、24h 变化（% / pp）与真实迷你走势', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        tape: {
+          state: 'available', asOf: at, sourceLabel: '子鼠 · 行情 · 截至 08:00',
+          tiles: [
+            { key: 'total', label: '加密总市值', valueText: '$3.21T', changeText: '+7%', tone: 'up', state: 'available', points: [{ at: '2026-12-25T00:00:00.000Z', value: 3_000_000_000_000 }, { at, value: 3_210_000_000_000 }] },
+            { key: 'dom', label: 'BTC 市占率', valueText: '55.4%', changeText: '+0.4pp', tone: 'up', state: 'available', points: [{ at: '2026-12-25T00:00:00.000Z', value: 55 }, { at, value: 55.4 }] }
+          ]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const cards = [...dom.querySelectorAll('.rooster-analysis .tape .tape-card')]
+    expect(cards).toHaveLength(2)
+    expect(cards[0]?.textContent).toContain('加密总市值')
+    expect(cards[0]?.textContent).toContain('$3.21T')
+    expect(cards[0]?.textContent).toContain('+7%')
+    expect(cards[0]?.textContent).not.toContain('这一版没接这个数据')
+    expect(cards[0]?.querySelector('svg')).not.toBeNull()
+    expect(cards[1]?.textContent).toContain('BTC 市占率')
+    expect(cards[1]?.textContent).toContain('55.4%')
+    expect(cards[1]?.textContent).toContain('+0.4pp')
+    expect(cards[1]?.textContent).not.toContain('这一版没接这个数据')
+    expect(cards[1]?.querySelector('svg')).not.toBeNull()
+  })
+
   it('价格与关键位：两张价格卡结构、价位签贴线端、无重复说明行与起止时刻', async () => {
     const chart = (instrument: 'btc' | 'eth', symbol: string) => ({
       instrument, symbol,

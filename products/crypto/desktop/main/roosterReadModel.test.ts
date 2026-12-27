@@ -953,4 +953,61 @@ describe('酉鸡产品读模型', () => {
       expect(view.charts.domains.some((domain) => domain.domain === 'sol')).toBe(false)
     }
   })
+
+  it('行情带加密总市值 / BTC 市占率：值、24h 变化（% / pp 由覆盖 ≥24h 的序列算）、来源真实、不进跨资产域名', async () => {
+    const port: MarketOpenReadPortShape = {
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [
+        { key: 'total-24h', state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: at, points: [
+          { at: '2026-12-25T00:00:00.000Z', value: 3_000_000_000_000 }, { at, value: 3_210_000_000_000 }
+        ] },
+        { key: 'dom-24h', state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: at, points: [
+          { at: '2026-12-25T00:00:00.000Z', value: 55.0 }, { at, value: 55.4 }
+        ] }
+      ] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }
+    const view = await readRoosterRevision(depsOf(port), { recordId: 'rec-1', version: 1 })
+    expect(view?.tape.state).toBe('available')
+    if (view?.tape.state === 'available') {
+      const total = view.tape.tiles.find((entry) => entry.key === 'total')
+      expect(total).toMatchObject({ label: '加密总市值', valueText: '$3.21T', changeText: '+7%', tone: 'up', state: 'available' })
+      expect(total?.points).toHaveLength(2)
+      expect(total?.tag).toBeUndefined()
+      const dom = view.tape.tiles.find((entry) => entry.key === 'dom')
+      expect(dom).toMatchObject({ label: 'BTC 市占率', valueText: '55.4%', changeText: '+0.4pp', tone: 'up', state: 'available' })
+      expect(dom?.points).toHaveLength(2)
+      expect(dom?.tag).toBeUndefined()
+      expect(view.tape.sourceLabel).toContain('子鼠 · 行情 · 截至 08:00')
+    }
+    if (view?.charts.state === 'available') {
+      expect(view.charts.domains.some((domain) => domain.domain === 'total' || domain.domain === 'dom')).toBe(false)
+    }
+  })
+
+  it('总市值 / 市占率序列覆盖不足 24h：值照显示，24h 变化写 —（不拿短窗首尾差充）', async () => {
+    const port: MarketOpenReadPortShape = {
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision(), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [
+        { key: 'total-24h', state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: at, points: [
+          { at: '2026-12-25T12:00:00.000Z', value: 3_000_000_000_000 }, { at, value: 3_210_000_000_000 }
+        ] },
+        { key: 'dom-24h', state: 'available', owner: 'market-watch', sourceId: 'coingecko-market', resolution: '10m', observedAt: at, points: [
+          { at: '2026-12-25T12:00:00.000Z', value: 55.0 }, { at, value: 55.4 }
+        ] }
+      ] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }
+    const view = await readRoosterRevision(depsOf(port), { recordId: 'rec-1', version: 1 })
+    if (view?.tape.state !== 'available') throw new Error('expected available')
+    expect(view.tape.tiles.find((entry) => entry.key === 'total')).toMatchObject({ valueText: '$3.21T', changeText: '—', tone: 'neutral' })
+    expect(view.tape.tiles.find((entry) => entry.key === 'dom')).toMatchObject({ valueText: '55.4%', changeText: '—', tone: 'neutral' })
+  })
+
 })
