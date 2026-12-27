@@ -276,7 +276,8 @@ function dispatchCandidateHighScoreNotice(
     console.warn(JSON.stringify({ marker: 'candidate-high-score-skipped', candidateId, reason: 'candidate-unavailable' }))
     return
   }
-  const gateAccept = [...detail.decisions].reverse().find((decision) => decision.kind === 'gate' && decision.outcome === 'accept')
+  const decisions = Array.isArray(detail.decisions) ? detail.decisions : []
+  const gateAccept = [...decisions].reverse().find((decision) => decision.kind === 'gate' && decision.outcome === 'accept')
   const score = detail.scoreFresh === false
     ? undefined
     : (typeof gateAccept?.scoreTotal === 'number' ? gateAccept.scoreTotal : detail.score?.total)
@@ -286,7 +287,7 @@ function dispatchCandidateHighScoreNotice(
     pool: detail.pool,
     ...(score === undefined ? {} : { score }),
     ...(detail.title === undefined ? {} : { title: detail.title }),
-    text: detail.text,
+    text: detail.text ?? '',
     ...(detail.sourceLabel === undefined ? {} : { sourceLabel: detail.sourceLabel }),
     providerLabel: detail.providerLabel,
     ...(why === '' ? {} : { why }),
