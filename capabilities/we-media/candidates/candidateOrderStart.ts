@@ -20,6 +20,7 @@ import { analysisEvidenceUnavailableOf } from '../evidence/postAnalysisEvidenceR
 import {
   SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf, startSourceTextOf
 } from './streamLines'
+import { analysisRunRefsOfSeriesRef } from './internalAnalysisFamily'
 
 export type CandidateOrderStartInput = Readonly<{
   port: CandidateToolPort
@@ -129,18 +130,22 @@ export async function startCandidateOrder(input: CandidateOrderStartInput): Prom
   for (const candidate of candidates) {
     if (candidate.sourceKind !== 'analysis' || !isInternalAnalysisSourceRef(candidate.sourceRef)) continue
     const sourceRef = candidate.sourceRef!
-    if (evidenceByRef.has(sourceRef)) continue
-    let evidence: PostAnalysisEvidence
-    if (evidenceReader === undefined) {
-      evidence = analysisEvidenceUnavailableOf(sourceRef)
-    } else {
-      try {
-        evidence = await evidenceReader(sourceRef)
-      } catch {
-        evidence = analysisEvidenceUnavailableOf(sourceRef)
+    const seriesRefs = analysisRunRefsOfSeriesRef(sourceRef)
+    const refs = seriesRefs.length > 0 ? seriesRefs : [sourceRef]
+    for (const ref of refs) {
+      if (evidenceByRef.has(ref)) continue
+      let evidence: PostAnalysisEvidence
+      if (evidenceReader === undefined) {
+        evidence = analysisEvidenceUnavailableOf(ref)
+      } else {
+        try {
+          evidence = await evidenceReader(ref)
+        } catch {
+          evidence = analysisEvidenceUnavailableOf(ref)
+        }
       }
+      evidenceByRef.set(ref, evidence)
     }
-    evidenceByRef.set(sourceRef, evidence)
   }
   const frozenAnalysisEvidence = Object.freeze([...evidenceByRef.values()])
   const gateOf = (candidateId: string): PostGenerationGateConclusion | undefined => {

@@ -272,8 +272,12 @@ describe('§9.45 四来源写候选 → 初读 → 入池（端到端 we-media �
     if (again.ok) expect(again.candidate.id).toBe(viewIds[0]!.id)
     expect(Number((database.prepare('select count(*) as n from we_media_candidate').get() as { n: number }).n)).toBe(7)
 
+    // §9.56：戌狗不同分析类型（open-interest / funding-rate）同属 all family，先过初读的戌狗候选入池时同一事务把旧 pending_gate 戌狗候选作废；
+    // 其余三来源照常入池（酉鸡两个运行 trigger 不在本用例的档位识别范围内，family 取不到不猜、不清理；辰龙 ust-rates 单条不互相作废）。
+    const dogOpenId = viewIds.find((entry) => entry.sourceRef === 'analysis-run:mi-ar-dog-open')!.id
+    const dogFundingId = viewIds.find((entry) => entry.sourceRef === 'analysis-run:mi-ar-dog-funding')!.id
     const viewExpect: Array<{ id: string; sourceRef: string; snapshotHash?: string }> = [
-      ...ANALYSES.map((analysis) => ({ id: viewIds.find((entry) => entry.sourceRef === `analysis-run:${analysis.runId}`)!.id, sourceRef: `analysis-run:${analysis.runId}`, snapshotHash: `hash-${analysis.runId}` })),
+      ...ANALYSES.filter((analysis) => analysis.runId !== 'mi-ar-dog-funding').map((analysis) => ({ id: viewIds.find((entry) => entry.sourceRef === `analysis-run:${analysis.runId}`)!.id, sourceRef: `analysis-run:${analysis.runId}`, snapshotHash: `hash-${analysis.runId}` })),
       { id: oxViewId, sourceRef: OX_REF }
     ]
     for (const [index, target] of viewExpect.entries()) {
@@ -306,6 +310,19 @@ describe('§9.45 四来源写候选 → 初读 → 入池（端到端 we-media �
       expect(row.source_label).toBe(role?.title)
       expect(row.provider_id).toBe(role?.agentId)
     }
+    expect(rowOf(database, dogFundingId)).toMatchObject({
+      pool: 'view', status: 'discarded', superseded_by_candidate_id: dogOpenId,
+      status_reason: '同类型只保留最新', status_by: 'internal-analysis-family-supersede'
+    })
+    const dogDiscard = database.prepare(
+      `select kind, from_status, to_status, outcome, reason, decided_by, relation, related_candidate_id
+         from we_media_candidate_decision where candidate_id = ? and kind = 'discard' order by id desc limit 1`
+    ).get(dogFundingId) as Record<string, unknown>
+    expect(dogDiscard).toMatchObject({
+      kind: 'discard', from_status: 'pending_gate', to_status: 'discarded', outcome: 'superseded',
+      reason: '同类型只保留最新', decided_by: 'internal-analysis-family-supersede',
+      relation: 'superseded-by', related_candidate_id: dogOpenId
+    })
     const broadcastSession = 'sess-e2e-broadcast'
     expect(claimNextPendingGate(database, broadcastSession, clock.now)?.id).toBe(broadcastId)
     const broadcastRead = await handleReadPostCandidate({ candidateId: broadcastId, gateSessionId: broadcastSession }) as Record<string, unknown>
@@ -322,9 +339,10 @@ describe('§9.45 四来源写候选 → 初读 → 入池（端到端 we-media �
       source_label: oxTitle, provider_label: oxTitle, provider_id: 'zodiac-ox', idempotency_key: OX_BROADCAST_REF
     })
     const counts = database.prepare("select pool, count(*) as n from we_media_candidate where status='pooled' group by pool order by pool").all() as Array<{ pool: string; n: number }>
-    expect(counts).toEqual([{ pool: 'material', n: 1 }, { pool: 'view', n: 6 }])
-    expect(getSummaryForRun).toHaveBeenCalledTimes(ANALYSES.length)
-    expect(getSummaryForRun.mock.calls.map((entry) => entry[0]).sort()).toEqual(ANALYSES.map((analysis) => analysis.runId).sort())
+    expect(counts).toEqual([{ pool: 'material', n: 1 }, { pool: 'view', n: 5 }])
+    const readRunIds = ANALYSES.filter((analysis) => analysis.runId !== 'mi-ar-dog-funding').map((analysis) => analysis.runId).sort()
+    expect(getSummaryForRun).toHaveBeenCalledTimes(readRunIds.length)
+    expect(getSummaryForRun.mock.calls.map((entry) => String(entry[0])).sort()).toEqual(readRunIds)
   })
 
   it('§9.46.2 真实 claimNextPendingGates：内部分析先领、普通至少留 1 席；无内部分析按旧 FIFO', () => {

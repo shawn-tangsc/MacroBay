@@ -16,6 +16,7 @@ import { currentCandidateMediaPort } from './candidateMedia'
 import { currentCandidateToolPort } from './candidateToolPorts'
 import { readHotBoardForCandidates } from './candidateHotBoard'
 import { logUnresolvedCandidateProvider, resolveCandidateProvider } from './providerIdentity'
+import { analysisRunRefsOfSeriesRef } from './internalAnalysisFamily'
 
 export type CandidateToolContext = Readonly<{ agentId?: string; agentSessionId?: string }>
 
@@ -290,26 +291,36 @@ export async function handleReadPostCandidate(raw: unknown): Promise<unknown> {
 async function analysisEvidenceOf(
   sourceKind: string,
   sourceRef: string | undefined
-): Promise<Readonly<{ analysisEvidence?: PostAnalysisEvidence }>> {
+): Promise<Readonly<{ analysisEvidence?: PostAnalysisEvidence; analysisEvidenceSeries?: readonly PostAnalysisEvidence[] }>> {
   if (sourceKind !== 'analysis' || !isInternalAnalysisSourceRef(sourceRef) || sourceRef === undefined) return {}
   const reader = currentPostAnalysisEvidenceReader()
-  if (reader === undefined) {
-    return {
-      analysisEvidence: Object.freeze({
-        sourceRef, status: 'unavailable' as const, reason: 'archive-unavailable' as const,
-        title: null, publishedAt: null, fetchedAt: new Date().toISOString(), content: null, data: null
-      })
+  const unavailable = (ref: string): PostAnalysisEvidence => Object.freeze({
+    sourceRef: ref, status: 'unavailable' as const, reason: 'archive-unavailable' as const,
+    title: null, publishedAt: null, fetchedAt: new Date().toISOString(), content: null, data: null
+  })
+  const seriesRefs = analysisRunRefsOfSeriesRef(sourceRef)
+  if (seriesRefs.length > 0) {
+    const items: PostAnalysisEvidence[] = []
+    for (const ref of seriesRefs) {
+      if (reader === undefined) { items.push(unavailable(ref)); continue }
+      try {
+        items.push(await reader(ref))
+      } catch {
+        items.push(unavailable(ref))
+      }
     }
+    return Object.freeze({
+      analysisEvidence: items[items.length - 1] ?? unavailable(sourceRef),
+      analysisEvidenceSeries: Object.freeze(items)
+    })
+  }
+  if (reader === undefined) {
+    return { analysisEvidence: unavailable(sourceRef) }
   }
   try {
     return { analysisEvidence: await reader(sourceRef) }
   } catch {
-    return {
-      analysisEvidence: Object.freeze({
-        sourceRef, status: 'unavailable' as const, reason: 'archive-unavailable' as const,
-        title: null, publishedAt: null, fetchedAt: new Date().toISOString(), content: null, data: null
-      })
-    }
+    return { analysisEvidence: unavailable(sourceRef) }
   }
 }
 

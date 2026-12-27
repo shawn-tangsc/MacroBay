@@ -213,3 +213,66 @@ function idOf(database: DatabaseSync, sourceRef: string): string {
   if (row === undefined) throw new Error(`candidate not found: ${sourceRef}`)
   return row.id
 }
+
+describe('§9.56 系列候选开单：冻结证据逐 run 展开、sourcePack 多个 analysis-evidence 项', () => {
+  it('analysis-series 候选开单 → frozenAnalysisEvidence 含每个 run（不截断），每项折成 kind=analysis-evidence、ref=analysis-run:<runId>', async () => {
+    const { setInternalAnalysisSeriesRepository } = await import('./internalAnalysisFamily')
+    const database = new DatabaseSync(':memory:')
+    const store = createPublishBoardStore(database, () => NOW)
+    setCandidateToolPort(createCandidateToolPort(store))
+    const runs = new Map<string, Record<string, unknown>>([
+      ['r1', { id: 'r1', status: 'succeeded', moduleId: 'open-interest', snapshotId: 'mi-es-r1', snapshotHash: 'hash-r1' }],
+      ['r2', { id: 'r2', status: 'succeeded', moduleId: 'funding-rate', snapshotId: 'mi-es-r2', snapshotHash: 'hash-r2' }]
+    ])
+    const snapshots = new Map<string, Record<string, unknown>>([
+      ['mi-es-r1', snapshotOf('r1', 'hash-r1', '48,801')],
+      ['mi-es-r2', snapshotOf('r2', 'hash-r2', '-0.018%')]
+    ])
+    const summaries = new Map<string, Record<string, unknown>>([
+      ['r1', summaryOf('r1', '下方强平带 48,801')],
+      ['r2', summaryOf('r2', '资金费率转负')]
+    ])
+    setInternalAnalysisSeriesRepository({
+      getRun: (id) => runs.get(id), listRuns: () => [...runs.values()], getSummaryForRun: (id) => summaries.get(id)
+    })
+    setPostAnalysisEvidenceReader(createPostAnalysisEvidenceReader({
+      analysisRepository: {
+        getRun: (id) => runs.get(id), getSnapshot: (id) => snapshots.get(id), getSummaryForRun: (id) => summaries.get(id)
+      },
+      workLog: { detail: () => ({ items: [] }) },
+      now: () => FETCHED
+    }))
+    try {
+      const submitted = submitInternalCandidate({
+        pool: 'view', text: '狗卡片历史+最新拼接文本', sourceRef: 'analysis-series:zodiac-dog:all:r1:r2',
+        sourceLabel: '戌狗 · 合约赌坊', providerId: 'zodiac-dog', providerLabel: '戌狗 · 合约赌坊',
+        sourcePublishedAt: Date.parse(AT), eventAt: Date.parse(AT)
+      })
+      if (!submitted.ok) throw new Error('submit failed')
+      const id = submitted.candidate.id
+      claim(database, id, 'sess-series-order')
+      const decided = await handleDecidePostCandidate({
+        candidateId: id, gateSessionId: 'sess-series-order', outcome: 'accept', canWrite: 'writable',
+        validityKind: 'none', score: SCORE, reason: '可写'
+      })
+      expect(decided).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
+      const requests: PostGenerationRequestWithFrozenEvidence[] = []
+      setPostGenerationRunner((request) => {
+        requests.push(request as PostGenerationRequestWithFrozenEvidence)
+        request?.onStart?.('postgen:series-evidence@2026-12-26T08:00:00.000Z')
+        return new Promise(() => {})
+      })
+      const started = await createCandidateDirectStart({ now: () => NOW })(id)
+      expect(started).toEqual({ ok: true, code: 'started' })
+      const evidence = requests[0]?.frozenAnalysisEvidence ?? []
+      expect(evidence.map((item) => item.sourceRef)).toEqual(['analysis-run:r1', 'analysis-run:r2'])
+      expect(evidence.map((item) => item.status)).toEqual(['ok', 'ok'])
+      expect(evidence.every((item) => (item.content ?? '').length > 0)).toBe(true)
+      const packItems = evidence.map((item) => sourcePackItemOfAnalysisEvidence(item))
+      expect(packItems.map((item) => item.kind)).toEqual(['analysis-evidence', 'analysis-evidence'])
+      expect(packItems.map((item) => item.ref)).toEqual(['analysis-run:r1', 'analysis-run:r2'])
+    } finally {
+      setInternalAnalysisSeriesRepository(undefined)
+    }
+  })
+})

@@ -6,6 +6,7 @@ import {
   requeueCandidateForValidityPolicy,
   validityPolicyOfCleanupRow
 } from './candidateValidityCleanup'
+import { releasePickedAsFamilySupersededIfNewer } from './internalAnalysisFamilySupersede'
 
 export type CandidatePickRole = 'primary' | 'supplementary' | 'view'
 
@@ -100,7 +101,7 @@ export function releasePickedCandidatesByPost(database: DatabaseSync, postId: st
   database.exec('begin immediate')
   try {
     const rows = database.prepare(
-      `select id, valid_until, validity_kind, validity_hours, pool, provider_id, source_ref,
+      `select id, valid_until, validity_kind, validity_hours, pool, provider_id, source_ref, entered_at,
               event_at, source_published_at, timeliness_kind
          from we_media_candidate where status = 'picked' and picked_post_id = ?`
     ).all(postId) as unknown as ReadonlyArray<{
@@ -111,6 +112,7 @@ export function releasePickedCandidatesByPost(database: DatabaseSync, postId: st
       pool: string
       provider_id: string
       source_ref: string | null
+      entered_at: number
       event_at: number | null
       source_published_at: number | null
       timeliness_kind: string | null
@@ -138,6 +140,7 @@ export function releasePickedCandidatesByPost(database: DatabaseSync, postId: st
     )
     let changed = 0
     for (const row of rows) {
+      if (releasePickedAsFamilySupersededIfNewer(database, row, nowMs)) { changed += 1; continue }
       const policy = validityPolicyOfCleanupRow(row, nowMs)
       if (policy.exceeds) {
         const done = policy.beyondAnyCap
@@ -180,7 +183,7 @@ export function rollbackPick(database: DatabaseSync, input: Readonly<{ candidate
       ) values (?, 'unassign', 'picked', 'pooled', 'unassign', 'system', 'start-failed', ?)`
     )
     const rowsStmt = database.prepare(
-      `select id, valid_until, validity_kind, validity_hours, pool, provider_id, source_ref,
+      `select id, valid_until, validity_kind, validity_hours, pool, provider_id, source_ref, entered_at,
               event_at, source_published_at, timeliness_kind
          from we_media_candidate where id = ? and status = 'picked' and picked_post_id is null`
     )
@@ -194,11 +197,13 @@ export function rollbackPick(database: DatabaseSync, input: Readonly<{ candidate
         pool: string
         provider_id: string
         source_ref: string | null
+        entered_at: number
         event_at: number | null
         source_published_at: number | null
         timeliness_kind: string | null
       }> | undefined
       if (row === undefined) continue
+      if (releasePickedAsFamilySupersededIfNewer(database, row, nowMs)) { changed += 1; continue }
       const policy = validityPolicyOfCleanupRow(row, nowMs)
       if (policy.exceeds) {
         const done = policy.beyondAnyCap

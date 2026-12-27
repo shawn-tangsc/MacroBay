@@ -28,6 +28,7 @@ import {
   RELEASED_ACTUAL_WINDOW_MS
 } from '../contracts/candidateValidityPolicy'
 import { readDecisionRow, type DecisionRow } from './candidateDecisionRow'
+import { applyInternalAnalysisFamilySupersede } from './internalAnalysisFamilySupersede'
 
 export { readDecisionRow, type DecisionRow }
 
@@ -419,6 +420,13 @@ export function decideCandidate(
            session_id, decided_at
          ) values (?, 'discard', 'pending_gate', 'discarded', 'pool-cap-dropped', ?, 'system', ?, ?, ?)`
       ).run(input.candidateId, POOL_CAP_DROP_REASON, POOL_CAP_DECIDED_BY, sessionId, nowMs)
+    }
+    // §9.56/#119：accept 且真实入池（admitted/evicted，非 dropped）后，同事务清理同 family 旧 pooled/pending_gate。
+    if (input.outcome === 'accept' && target === 'pooled' && poolAdmission !== undefined && poolAdmission !== 'dropped') {
+      applyInternalAnalysisFamilySupersede(database, {
+        newId: input.candidateId, pool: row.pool, providerId: row.provider_id,
+        sourceRef: row.source_ref, nowMs
+      })
     }
     database.exec('commit')
     return Object.freeze({

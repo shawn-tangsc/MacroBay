@@ -138,3 +138,33 @@ describe('§9.45.4 read_post_candidate 只读 analysisEvidence', () => {
     expect(reader).not.toHaveBeenCalled()
   })
 })
+
+describe('§9.56 系列候选 read_post_candidate 证据：逐 run 展开 + analysisEvidenceSeries additive', () => {
+  it('analysis-series 候选按 runId 逐个读证据；analysisEvidence 为最新 run，analysisEvidenceSeries 为全部 run（顺序同 ref）', async () => {
+    const { database } = seeded()
+    const submitted = submitInternalCandidate({
+      pool: 'view', text: '打包后的观点全文', sourceRef: 'analysis-series:zodiac-dog:all:r1:r2',
+      sourceLabel: '戌狗 · 合约赌坊', providerId: 'zodiac-dog'
+    })
+    if (!submitted.ok) throw new Error('submit failed')
+    const id = submitted.candidate.id
+    // submitInternalCandidate 只收 analysis-run 来源做打包；series ref 原样存、不经 analysis-run 改装。
+    const row = database.prepare('select source_ref from we_media_candidate where id = ?').get(id) as { source_ref: string }
+    expect(row.source_ref).toBe('analysis-series:zodiac-dog:all:r1:r2')
+    claim(database, id, 'sess-series')
+    const seen: string[] = []
+    setPostAnalysisEvidenceReader((sourceRef) => {
+      seen.push(sourceRef)
+      return { ...okEvidence(sourceRef), content: `证据 ${sourceRef}` }
+    })
+    const read = await handleReadPostCandidate({ candidateId: id, gateSessionId: 'sess-series' }) as Record<string, unknown>
+    expect(seen).toEqual(['analysis-run:r1', 'analysis-run:r2'])
+    expect(read).toMatchObject({
+      ok: true,
+      analysisEvidence: { sourceRef: 'analysis-run:r2', status: 'ok', content: '证据 analysis-run:r2' }
+    })
+    const series = read.analysisEvidenceSeries as Array<{ sourceRef: string; content: string }>
+    expect(series.map((item) => item.sourceRef)).toEqual(['analysis-run:r1', 'analysis-run:r2'])
+    expect(series.map((item) => item.content)).toEqual(['证据 analysis-run:r1', '证据 analysis-run:r2'])
+  })
+})

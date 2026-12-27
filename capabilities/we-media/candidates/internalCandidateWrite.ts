@@ -1,6 +1,7 @@
 import type { CandidatePool } from '../contracts/candidate'
 import type { CandidateSubmitResult } from '../contracts/candidateWrite'
 import { currentCandidateToolPort } from './candidateToolPorts'
+import { packInternalAnalysisSeriesOf } from './internalAnalysisFamily'
 
 /**
  * 内部候选写口（§9.45.2）：辰龙/戌狗/酉鸡/丑牛的候选只从这一处进来。
@@ -53,19 +54,26 @@ export function submitInternalCandidate(input: InternalCandidateWriteInput): Int
   const eventAt = optionalNumber(input.eventAt)
   const port = currentCandidateToolPort()
   if (port === undefined) return Object.freeze({ ok: false, reason: 'candidates-not-wired' } as const)
+  // §9.56：戌狗观点自动打包成系列候选（最新 postCard 原文在前 + 最近 24h 历史原文）；单条/取不到元数据时原样单 run。
+  const packed = packInternalAnalysisSeriesOf({
+    providerId, pool: input.pool, sourceRef, text: input.text, sourceLabel,
+    ...(sourcePublishedAt === undefined ? {} : { sourcePublishedAt })
+  })
+  const finalSourceRef = packed?.sourceRef ?? sourceRef
+  const finalText = packed?.text ?? input.text
   return port.submitCandidate({
     pool: input.pool,
     contentKind: 'text',
-    text: input.text,
+    text: finalText,
     ...(nonEmpty(input.title) === undefined ? {} : { title: nonEmpty(input.title)! }),
     sourceKind: 'analysis',
-    sourceRef,
+    sourceRef: finalSourceRef,
     sourceLabel,
     ...(sourcePublishedAt === undefined ? {} : { sourcePublishedAt }),
     providerKind: 'agent',
     providerId,
     providerLabel,
     ...(eventAt === undefined ? {} : { eventAt }),
-    idempotencyKey: sourceRef
+    idempotencyKey: finalSourceRef
   })
 }

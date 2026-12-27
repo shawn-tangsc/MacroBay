@@ -37,6 +37,10 @@ import { setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
 import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
 import { createCandidatePoolDelete } from '../candidates/candidatePoolDelete'
+import {
+  setInternalAnalysisSeriesRepository,
+  type InternalAnalysisRepositoryLike
+} from '../candidates/internalAnalysisFamily'
 import { setCandidatePoolTrimScheduleSync } from '../candidates/candidateJobPorts'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
@@ -79,6 +83,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     setPostCandidateDirectStart(undefined)
     setPostCandidatePoolDelete(undefined)
     setCandidatePoolTrimScheduleSync(undefined)
+    setInternalAnalysisSeriesRepository(undefined)
     setPostAnalysisEvidenceReader(undefined)
     return
   }
@@ -89,6 +94,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     ...(ports.now === undefined ? {} : { now: ports.now })
   }))
   const withLog = ports.log === undefined ? {} : { log: ports.log }
+  setInternalAnalysisSeriesRepository(ports.analysisRepository as unknown as InternalAnalysisRepositoryLike)
   // §9.37 manual 定义常驻注册要先于候选写口/启动入队，否则 enqueueManual 找不到定义。
   applyCandidateJobSchedules(ports.jobRuntime)
   wirePostGenerationStack({ workLog: ports.workLog, jobRuntime: ports.jobRuntime, ...withLog })
