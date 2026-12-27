@@ -8,6 +8,7 @@ export type {
   PostGenerationProgress,
   PostGenerationRequest,
   PostGenerationRunner,
+  PostgenFlow,
   PostGenerationSeedCandidate,
   PostGenerationGateConclusion,
   PostGenerationHotTopicSnapshot,

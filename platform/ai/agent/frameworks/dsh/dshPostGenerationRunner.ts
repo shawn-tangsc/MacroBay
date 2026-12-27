@@ -64,9 +64,14 @@ export type PostGenerationHotTopicSnapshot = Readonly<{
   capturedAt?: string
 }>
 
+/** §9.60.1：发帖流程版本；缺省走业务默认（legacy-8），三棒 A/B 试跑显式传 three-step。 */
+export type PostgenFlow = 'legacy-8' | 'three-step'
+
 export type PostGenerationRequest = Readonly<{
   title: string
   body: string
+  /** §9.60.1 additive：流程版本；缺省不动旧行为。 */
+  flowVersion?: PostgenFlow
   /**
    * 读者引用那条的**素材 id**（2026-12-14 真机：id 一直在推送正文最末一行，之前没人解析，
    * 于是判读那一步永远「没有 item id」）。频道那条路从素材文本里取，取不到才空着；

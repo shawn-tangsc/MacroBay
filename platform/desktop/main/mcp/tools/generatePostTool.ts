@@ -93,7 +93,8 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         readerMessage: { type: 'string', description: '读者这一轮的原话/附加要求，原样逐字；没说不传（不筛素材、不改写）' },
         sourceLabel: { type: 'string', description: '来源显示名（可选；不传记推送来源角色名或新闻标题）' },
         submittedBy: { type: 'string', description: '提交方角色名或 agentId（必填；如实声明你自己，平台不猜）' },
-        submittedByLabel: { type: 'string', description: '提交方显示名（可选）' }
+        submittedByLabel: { type: 'string', description: '提交方显示名（可选）' },
+        trialControlWorkKey: { type: 'string', description: '内部 A/B 试跑专用：对照记录单号（可选、临时）；正常起单不要传' }
       },
       required: ['submittedBy']
     },
@@ -171,7 +172,8 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
           : {}),
         ...(rawText(input.viewpointTitle).trim() !== '' ? { viewpointTitle: rawText(input.viewpointTitle) } : {}),
         ...(rawText(input.viewpointBody).trim() !== '' ? { viewpointBody: rawText(input.viewpointBody) } : {}),
-        ...(textOf(input.viewpointUrl) !== '' ? { viewpointUrl: textOf(input.viewpointUrl) } : {})
+        ...(textOf(input.viewpointUrl) !== '' ? { viewpointUrl: textOf(input.viewpointUrl) } : {}),
+        ...(textOf(input.trialControlWorkKey) === '' ? {} : { trialControlWorkKey: textOf(input.trialControlWorkKey) })
       }
       log?.('generate-post-tool-order', {
         mode: materialPresent || rawText(input.viewpointTitle) !== '' || rawText(input.viewpointBody) !== '' || textOf(input.viewpointUrl) !== '' ? 'A' : 'B',

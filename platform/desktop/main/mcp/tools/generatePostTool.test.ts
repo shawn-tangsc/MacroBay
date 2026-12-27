@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ChannelTurnMaterial } from '../../../../channels/currentChannelTurn'
-import { forgetPostLookupForTest, setPostLookup } from '@platform/ai/agent/capabilities/postGeneration'
+import { forgetPostLookupForTest, setPostLookup, type PostGenerationRequest } from '@platform/ai/agent/capabilities/postGeneration'
 import {
   createGeneratePostTool,
   latestPostWorkKey,
@@ -287,5 +287,37 @@ describe('重启后按记录找单（lookupPostWorkKey）', () => {
     withLookup([], () => {
       expect(lookupPostWorkKey('postgen:直接给的@x').workKey).toBe('postgen:直接给的@x')
     })
+  })
+})
+
+
+describe('generate_post：§9.60 A/B 试跑参数（additive，默认不传）', () => {
+  it('trialControlWorkKey 可选：传入（trim）才转发给频道端口，默认/空白不出现该字段', async () => {
+    const normal = harness()
+    await normal.tool.call!({ materialTitle: '标题', materialBody: '正文' })
+    expect(normal.calls[0]).not.toHaveProperty('trialControlWorkKey')
+
+    const trial = harness()
+    await trial.tool.call!({ materialTitle: '标题', materialBody: '正文', trialControlWorkKey: '  postgen:对照@2026-12-27T02:25:35.092Z  ' })
+    expect(trial.calls[0]).toMatchObject({ trialControlWorkKey: 'postgen:对照@2026-12-27T02:25:35.092Z' })
+    expect(trial.calls[0]).toMatchObject({ materialTitle: '标题', materialBody: '正文' })
+
+    const blank = harness()
+    await blank.tool.call!({ materialTitle: '标题', materialBody: '正文', trialControlWorkKey: '   ' })
+    expect(blank.calls[0]).not.toHaveProperty('trialControlWorkKey')
+  })
+
+  it('schema 里 trialControlWorkKey 是可选属性，required 仍只有 submittedBy', () => {
+    const tool = createGeneratePostTool()
+    const schema = tool.inputSchema as { properties?: Record<string, unknown>; required?: readonly string[] }
+    expect(schema.properties).toHaveProperty('trialControlWorkKey')
+    expect(schema.required).toEqual(['submittedBy'])
+  })
+
+  it('PostGenerationRequest.flowVersion additive：省略为旧行为，three-step 可传', () => {
+    const legacy: PostGenerationRequest = { title: '标题', body: '正文' }
+    const threeStep: PostGenerationRequest = { title: '标题', body: '正文', flowVersion: 'three-step' }
+    expect(legacy.flowVersion).toBeUndefined()
+    expect(threeStep.flowVersion).toBe('three-step')
   })
 })
