@@ -266,6 +266,11 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
        * 尽力而为（用户 2026-12-14「这个工具不能限制那么多啊」）：能定位就收口，缺东西只如实标注，不整只拒。
        * 只有两处仍拒：①一个定位信息都没有（且没有任何显式成品）；②已经收口过。
        */
+      // §9.42 原契约优先保留：failed 未声明报告人，先回 reporter-missing（即使也没给定位）。
+      // 有定位且 redoPending 成立时，下面的 redo-pending 仍优先（§9.50 同轮误报拦截）。
+      if (status === 'failed' && reportedBy === '' && roomText === '' && roomIdText === '' && orderText === '' && !hasExplicit) {
+        return fail(REPORT_FINISHED_REPORTER_REQUIRED, 'reporter-missing')
+      }
       if (roomText === '' && roomIdText === '' && orderText === '' && !hasExplicit) {
         return fail(REPORT_FINISHED_NO_LOCATOR, 'no-locator')
       }
