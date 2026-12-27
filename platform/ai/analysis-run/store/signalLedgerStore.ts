@@ -129,7 +129,7 @@ export function createSignalLedgerWrites<TEvidence>(
       id: string; eventGroupId: string; triggerKey: string; changeHash: string
       reasonCode: string; evidence: TEvidence | null; createdAt: string
       object?: string | null; summary?: string | null
-    }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string; analysisRunId?: string | null; values?: Readonly<Record<string, number>> }> | null }> {
+    }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string; analysisRunId?: string | null; values?: Readonly<Record<string, number>>; severity?: string }> | null }> {
       return withWorkLogTransaction(database, () => {
         const evidenceJson = codec.json('queued', value.evidence)
         const inserted = database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do nothing`)

@@ -4,7 +4,7 @@ type Row = Record<string, unknown>
 
 /** 证据的形状（语言无关）：解析由调用方注入，平台只读结构与值。 */
 export type NormalizedSignalEvidence =
-  | Readonly<{ kind: 'queued'; signals: readonly Readonly<{ dedupeKey?: string; values: Readonly<Record<string, number>> }>[] }>
+  | Readonly<{ kind: 'queued'; signals: readonly Readonly<{ dedupeKey?: string; severity?: string; values: Readonly<Record<string, number>> }>[] }>
   | Readonly<{ kind: 'skipped'; dedupeKeys?: readonly string[] }>
   | Readonly<{ kind: 'recorded' }>
 
@@ -131,12 +131,16 @@ export function latestQueuedReadingScenarioIndex(
 export function previousValuesOf(
   evidenceJson: unknown,
   adapter: SignalEvidenceAdapter
-): Readonly<{ values?: Readonly<Record<string, number>> }> {
+): Readonly<{ values?: Readonly<Record<string, number>>; severity?: string }> {
   if (typeof evidenceJson !== 'string' || evidenceJson === '') return {}
   const parsed = adapter.parse('queued', evidenceJson)
   if (parsed === null || parsed.kind !== 'queued') return {}
   const first = parsed.signals[0]
-  return first === undefined ? {} : { values: { ...first.values } }
+  if (first === undefined) return {}
+  return {
+    values: { ...first.values },
+    ...(typeof first.severity === 'string' && first.severity !== '' ? { severity: first.severity } : {})
+  }
 }
 
 export type LedgerClaimPrevious = Readonly<{
@@ -144,6 +148,7 @@ export type LedgerClaimPrevious = Readonly<{
   reasonCode: string
   analysisRunId: string | null
   values?: Readonly<Record<string, number>>
+  severity?: string
 }>
 
 export function ledgerClaimPreviousOf(

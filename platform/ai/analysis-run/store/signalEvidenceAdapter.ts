@@ -9,7 +9,7 @@ import type { NormalizedSignalEvidence, SignalEvidenceAdapter } from './signalLe
 export type ParsedSignalEvidence =
   | Readonly<{
       signalCount: number
-      signals: readonly Readonly<{ dedupeKey?: string; values: Readonly<Record<string, number>> }>[]
+      signals: readonly Readonly<{ dedupeKey?: string; severity?: string; values: Readonly<Record<string, number>> }>[]
     }>
   | Readonly<{ dedupeKeys?: readonly string[] }>
 
@@ -25,6 +25,7 @@ export function createSignalEvidenceAdapter(
           kind: 'queued',
           signals: evidence.signals.map(entry => ({
             ...(typeof entry.dedupeKey === 'string' && entry.dedupeKey.length > 0 ? { dedupeKey: entry.dedupeKey } : {}),
+            ...(typeof entry.severity === 'string' && entry.severity !== '' ? { severity: entry.severity } : {}),
             values: entry.values
           }))
         }

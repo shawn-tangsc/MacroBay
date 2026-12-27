@@ -79,6 +79,7 @@ export type SignalAnalysisTriggerClaim = Readonly<{
     reasonCode?: string
     analysisRunId?: string | null
     values?: Readonly<Record<string, number>>
+    severity?: string
   }> | null
 }>
 
@@ -216,7 +217,7 @@ export function createSignalAnalysisRequest<
 
     const ledgerRows = deps.repository.listTriggerLedger?.(group.id) ?? []
     const sameTriggerAlreadyLedgered = ledgerRows.some(row => row.changeHash === primary.signal.dedupeKey)
-    if (!sameTriggerAlreadyLedgered && !deps.isStateMachineWakeTriggerKey(triggerKey)) {
+    if (!sameTriggerAlreadyLedgered && !deps.isStateMachineWakeTriggerKey(triggerKey) && !isStateChangedSignal(primary.signal)) {
       const decided = decideSignalWake({
         triggerKey,
         now: deps.now(),
@@ -289,7 +290,29 @@ export function createSignalAnalysisRequest<
             previousValues: claimed.previous?.values,
             currentValues: primary.signal.values
           }, deps.signalRevisionPolicy)
-          if (!revision.revision) return { state: 'duplicate', groupId: group.id, attemptLedgerId: claimed.id }
+          const severityUpgraded = isSeverityUpgrade(claimed.previous?.severity, primary.signal.severity)
+          const stateFlag = primary.signal.values.stateChanged
+          const stateChanged = stateFlag === 1 ? true : stateFlag === 0 ? false : undefined
+          // 显式声明过 stateChanged 的档（永续）：同桶修订只有在状态实质变化或 severity 升级时才重跑；
+          // 未声明的旧档（news/capital 等）保持原来的数值修订判据。
+          const revisionAllowed = stateChanged === true || severityUpgraded || (stateChanged === undefined && revision.revision)
+          if (!revisionAllowed) {
+            if (revision.revision) {
+              console.log(JSON.stringify({
+                marker: 'MI_ANALYSIS_SIGNAL_REVISION_SKIPPED',
+                groupId: group.id,
+                triggerKey,
+                dedupeKey: primary.signal.dedupeKey,
+                previousSeverity: claimed.previous?.severity ?? null,
+                currentSeverity: primary.signal.severity,
+                stateChanged: stateChanged ?? null,
+                severityUpgraded,
+                previousValues: claimed.previous?.values ?? null,
+                currentValues: primary.signal.values
+              }))
+            }
+            return { state: 'duplicate', groupId: group.id, attemptLedgerId: claimed.id }
+          }
           const revised = deps.repository.appendSignalTrigger({
             id: `mi-ledger-${deps.idFactory()}`,
             eventGroupId: group.id,
@@ -381,6 +404,20 @@ function assertSignalRequest<TEntry extends SignalAnalysisEntryLike, TGroupType 
     if (entry.signal.readiness !== 'available') throw new Error('analysis-invalid-request')
     if (entry.signal.triggerOwner !== 'module-signal') throw new Error('analysis-invalid-request')
   }
+}
+
+const SEVERITY_RANK: Readonly<Record<string, number>> = Object.freeze({ low: 0, medium: 1, high: 2 })
+
+/** 永续持仓/资金费率 producer 的持续状态变化标记：values.stateChanged === 1。其它模块没有这个键。 */
+function isStateChangedSignal(signal: SignalAnalysisSignal): boolean {
+  return signal.values.stateChanged === 1
+}
+
+/** severity 只允许升级（medium → high）放行修订；降级、同级、旧行缺 severity 都不算。 */
+function isSeverityUpgrade(previous: string | undefined, current: string): boolean {
+  const before = previous === undefined ? undefined : SEVERITY_RANK[previous]
+  const after = SEVERITY_RANK[current]
+  return before !== undefined && after !== undefined && after > before
 }
 
 function primarySignal<TEntry extends SignalAnalysisEntryLike>(signals: readonly TEntry[]): TEntry {
