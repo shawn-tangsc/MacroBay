@@ -1,4 +1,88 @@
-/* 酉鸡 · 完整分析 / 往期定调。颜色只用平台 token；间距只用 4/6/8/10/12/16。 */
+/* 酉鸡 · 完整分析 / 往期定调。顶栏用平台 token；标题栏以下内容区用 .rooster-page 作用域设计 token。 */
+/* 酉鸡 · 完整分析「标题栏以下」用户设计稿原值的作用域 token；不改全局 tokens。 */
+.rooster-page {
+  --rooster-bg: #06040f;
+  --rooster-panel: rgba(10, 8, 22, .88);
+  --rooster-panel-2: rgba(16, 12, 34, .62);
+  --rooster-text: #eef2ff;
+  --rooster-muted: #9aa3c7;
+  --rooster-strong: #ffffff;
+  --rooster-cyan: #3dfff0;
+  --rooster-vio: #b48cff;
+  --rooster-lime: #7CFF6B;
+  --rooster-gold: #ffd36b;
+  --rooster-bear: #ff6b7a;
+  --rooster-bull: #5dff9a;
+  --rooster-line: rgba(140, 120, 255, .22);
+  --rooster-line-soft: rgba(140, 160, 255, .12);
+  --rooster-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+  --rooster-font: "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --rooster-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --rooster-fs-10: 10px;
+  --rooster-fs-9-5: 9.5px;
+  --rooster-fs-10-5: 10.5px;
+  --rooster-fs-11: 11px;
+  --rooster-fs-11-5: 11.5px;
+  --rooster-fs-12: 12px;
+  --rooster-fs-12-5: 12.5px;
+  --rooster-fs-13: 13px;
+  --rooster-fs-13-5: 13.5px;
+  --rooster-fs-14: 14px;
+  --rooster-fs-14-5: 14.5px;
+  --rooster-fs-15: 15px;
+  --rooster-fs-16: 16px;
+  --rooster-fw-400: 400;
+  --rooster-fw-500: 500;
+  --rooster-fw-600: 600;
+  --rooster-fw-650: 650;
+  --rooster-fw-700: 700;
+  --rooster-white: #ffffff;
+  --rooster-id-sub: #c9cdea;
+  --rooster-kpi-sub: #9aa3c7;
+  --rooster-wlog-text: #b7c0e0;
+  --rooster-wlog-muted: #5c6288;
+  --rooster-wlog-light-text: #3b3f66;
+  --rooster-mask: rgba(4, 2, 12, .55);
+  --rooster-sheet-bg: rgba(10, 8, 22, .98);
+  --rooster-sheet-border: rgba(61, 255, 240, .28);
+  --rooster-sheet-shadow: -16px 0 48px rgba(0, 0, 0, .45);
+  --rooster-pill-text: #c9cdea;
+  --rooster-pill-border: rgba(160, 170, 255, .25);
+  --rooster-pill-bg: rgba(120, 130, 255, .07);
+  --rooster-pill-ok-border: rgba(93, 255, 154, .4);
+  --rooster-pill-ok-bg: rgba(93, 255, 154, .07);
+  --rooster-pill-bad-border: rgba(255, 107, 122, .45);
+  --rooster-pill-bad-bg: rgba(255, 107, 122, .07);
+  --rooster-pill-warn-border: rgba(255, 211, 107, .4);
+  --rooster-pill-warn-bg: rgba(255, 211, 107, .06);
+  --rooster-pill-info-border: rgba(61, 255, 240, .35);
+  --rooster-pill-info-bg: rgba(61, 255, 240, .06);
+  --rooster-pill-muted-border: rgba(140, 120, 255, .22);
+  --rooster-pill-muted-bg: rgba(120, 130, 255, .05);
+  --rooster-pill-vio-border: rgba(180, 140, 255, .4);
+  --rooster-pill-vio-bg: rgba(180, 140, 255, .08);
+}
+
+html[data-theme="light"] .rooster-page {
+  --rooster-bg: #f3f0fa;
+  --rooster-panel: rgba(255, 255, 255, .92);
+  --rooster-panel-2: rgba(246, 243, 255, .95);
+  --rooster-text: #1c1730;
+  --rooster-muted: #5d5878;
+  --rooster-strong: #120e22;
+  --rooster-cyan: #0b8f86;
+  --rooster-vio: #6d4ad6;
+  --rooster-lime: #1f8a3a;
+  --rooster-gold: #9a6b00;
+  --rooster-bear: #c4334a;
+  --rooster-bull: #178a45;
+  --rooster-line: rgba(109, 74, 214, .22);
+  --rooster-line-soft: rgba(109, 74, 214, .12);
+  --rooster-shadow: 0 8px 24px rgba(40, 24, 80, .08);
+  --rooster-sheet-bg: #fbfaff;
+  --rooster-pill-text: #3d3a58;
+}
+
 .rooster-page {
   display: flex;
   flex-direction: column;

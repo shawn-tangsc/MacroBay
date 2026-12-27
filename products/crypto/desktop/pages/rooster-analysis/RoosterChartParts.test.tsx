@@ -38,6 +38,7 @@ describe('酉鸡图表部件', () => {
     const svg = dom.querySelector('svg.chart')
     expect(svg?.getAttribute('role')).toBe('img')
     expect(svg?.getAttribute('aria-label')).toBe('BTC 24 小时 价格与关键位')
+    expect(svg?.getAttribute('data-instrument')).toBe('btc')
     expect(svg?.hasAttribute('aria-hidden')).toBe(false)
     expect(svg?.querySelector('path.price')).not.toBeNull()
     expect(svg?.querySelector('line.lv-upper')).not.toBeNull()

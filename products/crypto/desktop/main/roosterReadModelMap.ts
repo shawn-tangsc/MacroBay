@@ -154,13 +154,33 @@ export function mapCharts(
         sourceLabel: chartSourceLabelOf(series, language, timeZone) ?? sourceMissing,
         ...(series.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
       }
+    const levelsOf = (chartSeries: ChartSeriesShape | undefined): Readonly<{
+      upper: { price: number; basis: string; observedAt: string } | null
+      lower: { price: number; basis: string; observedAt: string } | null
+    }> => {
+      if (chartSeries === undefined || chartSeries.state !== 'available') return { upper: null, lower: null }
+      const points = toPoints(chartSeries.points)
+      if (points.length === 0) return { upper: null, lower: null }
+      const range = chartSeries.key.endsWith('-7d') ? '7d' : '24h'
+      let high = points[0]!
+      let low = points[0]!
+      for (const point of points) {
+        if (point.value > high.value) high = point
+        if (point.value < low.value) low = point
+      }
+      return {
+        upper: { price: high.value, basis: range === '7d' ? '7d-high' : '24h-high', observedAt: high.at },
+        lower: { price: low.value, basis: range === '7d' ? '7d-low' : '24h-low', observedAt: low.at }
+      }
+    }
+    const series24 = find('24h')
+    const series7 = find('7d')
     return {
       instrument: instrument.instrument,
       symbol: instrument.priceBasis.symbol,
-      upper: instrument.keyLevels.above === null ? null : { price: instrument.keyLevels.above.price, basis: instrument.keyLevels.above.basis, observedAt: instrument.keyLevels.above.observedAt },
-      lower: instrument.keyLevels.below === null ? null : { price: instrument.keyLevels.below.price, basis: instrument.keyLevels.below.basis, observedAt: instrument.keyLevels.below.observedAt },
+      levels: { '24h': levelsOf(series24), '7d': levelsOf(series7) },
       startPrice: instrument.startPrice ?? null,
-      ranges: { '24h': mapRange(find('24h')), '7d': mapRange(find('7d')) }
+      ranges: { '24h': mapRange(series24), '7d': mapRange(series7) }
     }
   })
   const domainMap = new Map<string, RoosterDomainChartView['series'][number][]>()

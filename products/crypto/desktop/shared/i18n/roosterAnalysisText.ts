@@ -31,7 +31,7 @@ export const roosterAnalysisText = {
       runningAfter: '已过 08:00，完成后会发布',
       retrying: '正在自动再试（第 {attempt} 次，共 2 次）。',
       missedReason: '今天没有自动开始',
-      previousTitle: '上一次判断', previousAt: '上一次发布 {time}', previousCall: '{asset} · 24 小时 {direction}', previousNone: '还没有上一次判断',
+      previousTitle: '上一次判断', previousAt: '上一次发布 {time}', previousCallItem: '{asset} {direction}', previousCallJoin: '{first} · {second}', previousNone: '还没有上一次判断',
       reasons: {
         modelNoResponse: '模型没回应',
         marketDataUnavailable: '行情数据读不到',
@@ -136,8 +136,10 @@ export const roosterAnalysisText = {
     chart: {
       title: '价格与关键位', sub: '只画已经发生的价格和高低 · 数据到 {time}', '24h': '24 小时', '7d': '7 天',
       subWithSource: '只画已经发生的价格和高低 · {source} · 数据到 {time}',
-      start: '起点 {time}', end: '截至 {time}', upper: '上方价位 {value}', lower: '下方价位 {value}',
-      upperMissing: '上方价位：缺', lowerMissing: '下方价位：缺',
+      start: '起点 {time}', end: '截至 {time}', upper: '上方价位 {value}（24 小时最高）', lower: '下方价位 {value}（24 小时最低）',
+      upperMissing: '上方价位（24 小时最高）：缺', lowerMissing: '下方价位（24 小时最低）：缺',
+      high7: '7 日高 {value}', low7: '7 日低 {value}',
+      high7Missing: '7 日高：缺', low7Missing: '7 日低：缺',
       missing: '{asset} 7 日高 / 7 日低：缺',
       aria: '{asset} {range} 价格与关键位',
       note: '图上的价位只取快照里已经发生的，不画未来，也不写目标价。',
@@ -156,7 +158,7 @@ export const roosterAnalysisText = {
     },
     mainline: {
       title: '今天的主线', sub: '从宏观到 BTC / ETH 是怎么传过来的 · 完整链带出处',
-      dominant: '主导今天的那一个', impact: '落到 {asset}：{text}', source: '出处：{source}',
+      dominant: '主导今天的那一个', dominantTag: ' · 主导', impact: '落到 {asset}：{text}', source: '出处：{source}',
       unavailable: '这一版的主线没读到'
     },
     watch: { title: '接下来盯什么', sub: '事先写清盯哪几个数、在哪个窗口内', '24h': '24 小时', '7d': '1 周', '30d': '1 月', until: '到 {time}', none: '这一版没有观察点', windowEmpty: '这一窗口没有写观察点', noVersion: '今天还没有定调，暂时没有可盯的内容。' },
@@ -308,7 +310,7 @@ export const roosterAnalysisText = {
       runningAfter: 'Past 08:00; it will be published when finished',
       retrying: 'Retrying automatically (attempt {attempt} of 2).',
       missedReason: 'today’s run never started',
-      previousTitle: 'Previous call', previousAt: 'Last published {time}', previousCall: '{asset} · 24h {direction}', previousNone: 'No previous call yet',
+      previousTitle: 'Previous call', previousAt: 'Last published {time}', previousCallItem: '{asset} {direction}', previousCallJoin: '{first} · {second}', previousNone: 'No previous call yet',
       reasons: {
         modelNoResponse: 'the model did not respond',
         marketDataUnavailable: 'market data could not be read',
@@ -413,8 +415,10 @@ export const roosterAnalysisText = {
     chart: {
       title: 'Price and levels', sub: 'Only prices and highs/lows already seen · data as of {time}', '24h': '24h', '7d': '7d',
       subWithSource: 'Only prices and highs/lows already seen · {source} · data as of {time}',
-      start: 'From {time}', end: 'As of {time}', upper: 'Upper level {value}', lower: 'Lower level {value}',
-      upperMissing: 'Upper level: missing', lowerMissing: 'Lower level: missing',
+      start: 'From {time}', end: 'As of {time}', upper: 'Upper level {value} (24h high)', lower: 'Lower level {value} (24h low)',
+      upperMissing: 'Upper level (24h high): missing', lowerMissing: 'Lower level (24h low): missing',
+      high7: '7-day high {value}', low7: '7-day low {value}',
+      high7Missing: '7-day high: missing', low7Missing: '7-day low: missing',
       missing: '{asset} 7-day high / low: missing',
       aria: '{asset} {range} price and levels',
       note: 'Levels only use prices already in the snapshot; nothing ahead is drawn and no target is given.',
@@ -433,7 +437,7 @@ export const roosterAnalysisText = {
     },
     mainline: {
       title: 'Today’s main line', sub: 'How it transmits from macro to BTC / ETH · full chain with sources',
-      dominant: 'What drives today', impact: 'On {asset}: {text}', source: 'Source: {source}',
+      dominant: 'What drives today', dominantTag: ' · Driver', impact: 'On {asset}: {text}', source: 'Source: {source}',
       unavailable: 'The main line could not be read for this version'
     },
     watch: { title: 'What to watch next', sub: 'Which readings, and within which window', '24h': '24 hours', '7d': '1 week', '30d': '1 month', until: 'Until {time}', none: 'No watchpoints in this version', windowEmpty: 'No watchpoint was written for this window', noVersion: 'No call has been published today, so there is nothing to watch yet.' },

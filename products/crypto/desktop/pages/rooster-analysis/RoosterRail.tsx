@@ -2,7 +2,6 @@ import { Button } from 'antd'
 import { useState, type ReactElement } from 'react'
 
 import { helpTrigger } from '@platform/ui/components/popover'
-import { StatusPill } from '@platform/ui/components/status-pill'
 
 import type {
   RoosterHorizon,
@@ -12,6 +11,7 @@ import type {
 } from '../../shared/rooster/roosterAnalysis'
 import { useRoosterTime } from '../../shared/rooster/roosterFormat'
 import { RoosterPortraitCard } from './RoosterPortraitCard'
+import { RoosterPill } from './RoosterPill'
 
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
@@ -118,7 +118,7 @@ function Hit({ summary, resolveText }: Readonly<{ summary: RoosterReviewSummaryV
           {resolveText(`${BASE}.hit.title`)}
           {helpTrigger({ lines: [resolveText(`${BASE}.hit.note`), resolveText(`${BASE}.hit.rule`), resolveText(`${BASE}.hit.groupRule`)] })}
         </h2>
-        {illustrative ? <span className="h-right"><StatusPill tone="warn" labelKey={`${BASE}.hit.badge`} resolveText={resolveText} /></span> : null}
+        {illustrative ? <span className="h-right"><RoosterPill tone="warn" labelKey={`${BASE}.hit.badge`} resolveText={resolveText} /></span> : null}
       </div>
       <div className="panel-b">
         {summary.state === 'unavailable' ? (
@@ -171,6 +171,7 @@ function Hit({ summary, resolveText }: Readonly<{ summary: RoosterReviewSummaryV
 
 function Meeting({ meeting, resolveText }: Readonly<{ meeting: RoosterMeetingView; resolveText: ResolveText }>): ReactElement {
   const time = useRoosterTime()
+  const emptyText = resolveText(`${BASE}.meeting.empty`)
   return (
     <section className="panel">
       <div className="panel-h">
@@ -187,16 +188,20 @@ function Meeting({ meeting, resolveText }: Readonly<{ meeting: RoosterMeetingVie
           <div className="wlog">
             <div className="wl-head" aria-hidden="true">{resolveText(`${BASE}.meeting.head`)}</div>
             {meeting.state === 'available' ? (
-              meeting.steps.map((step, index) => (
-                <div className="wl-row" key={index}>
-                  <span className="wl-t">{time.time(step.at)}</span>{' '}
-                  <span className="wl-ok">{resolveText(`${BASE}.meeting.done`)}</span>{' '}
-                  <span className="wl-e">{step.label}</span>
-                  <span className="wl-d"> · {step.detail}</span>
-                </div>
-              ))
+              meeting.steps.map((step, index) => {
+                const at = time.time(step.at)
+                const done = resolveText(`${BASE}.meeting.done`)
+                return (
+                  <div className="wl-row" key={index} title={`${at} ${done} ${step.label} · ${step.detail}`}>
+                    <span className="wl-t">{at}</span>{' '}
+                    <span className="wl-ok">{done}</span>{' '}
+                    <span className="wl-e">{step.label}</span>
+                    <span className="wl-d"> · {step.detail}</span>
+                  </div>
+                )
+              })
             ) : (
-              <div className="wl-row">{resolveText(`${BASE}.meeting.empty`)}</div>
+              <div className="wl-row wl-row--empty" title={emptyText}>{emptyText}</div>
             )}
           </div>
         )}

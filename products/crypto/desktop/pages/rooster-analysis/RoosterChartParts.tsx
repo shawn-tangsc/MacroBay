@@ -39,7 +39,7 @@ export function RoosterSparkline({ points, tone }: Readonly<{ points: readonly R
 }
 
 /** 价格图：真实收盘序列 + 已经发生的上方/下方关键位（虚线）。DOM/类按用户设计稿 chartCard。 */
-export function RoosterPriceLine({ points, upper, lower, ariaLabel }: Readonly<{
+export function RoosterPriceLine({ points, upper, lower, instrument, ariaLabel }: Readonly<{
   points: readonly RoosterChartPoint[]
   upper: number | null
   lower: number | null
@@ -58,7 +58,7 @@ export function RoosterPriceLine({ points, upper, lower, ariaLabel }: Readonly<{
   const xOf = (index: number): number => 16 + (index / (points.length - 1)) * (CHART_W - 32)
   const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${xOf(index).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(' ')
   return (
-    <svg className="chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" role="img" aria-label={ariaLabel}>
+    <svg className="chart" data-instrument={instrument} viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" role="img" aria-label={ariaLabel}>
       {upper === null ? null : <line className="lv-upper" vectorEffect="non-scaling-stroke" x1="16" y1={yOf(upper).toFixed(1)} x2={CHART_W - 16} y2={yOf(upper).toFixed(1)} />}
       {lower === null ? null : <line className="lv-lower" vectorEffect="non-scaling-stroke" x1="16" y1={yOf(lower).toFixed(1)} x2={CHART_W - 16} y2={yOf(lower).toFixed(1)} />}
       <path className="price" vectorEffect="non-scaling-stroke" d={path} />

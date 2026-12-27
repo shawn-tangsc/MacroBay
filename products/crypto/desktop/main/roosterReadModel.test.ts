@@ -348,7 +348,64 @@ describe('酉鸡产品读模型', () => {
       queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
     }), { recordId: 'rec-1', version: 1 })
     expect(view?.mainline.links[0]?.sources).toEqual(['辰龙 · 利率 · 截至 08:00'])
+    expect(view?.mainline.links[0]?.domain).toBe('利率')
     expect(view?.calls[0]?.counterEvidence?.sources).toEqual(['戌狗 · 衍生品 · 截至 08:00'])
+  })
+
+  it('主线节点域标签从真实 readingRefs 的 facts group 派生；解析不到事实不编阶段名', async () => {
+    const withLinks = revision({
+      transmission: {
+        links: [
+          { text: '利率上行 → 美元走强', readingRefs: ['f1'] },
+          { text: '没有冻结事实的一环', readingRefs: ['f-missing'] }
+        ],
+        dominantDriver: { text: '利率上行 → 美元走强', readingRefs: ['f1'] }
+      }
+    })
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: withLinks, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'available', readings: { asOf: at, domains: [], facts: [
+        { factRef: 'f1', group: 'rates', metric: 'us-10y-yield', subject: 'us-treasury', owner: 'macro-research', sourceId: 'fred', observedAt: at }
+      ] } }),
+      queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.mainline.links.map((link) => link.domain)).toEqual(['利率', null])
+  })
+
+  it('价格图高低按各窗口冻结序列算：7d 高/低不拿 24h 关键位', async () => {
+    const base = revision()
+    const btc = base.instruments[0]!
+    const eth = { ...btc, instrument: 'eth' as const }
+    const view = await readRoosterRevision(depsOf({
+      queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+      queryMarketOpenRevision: async () => ({ state: 'available', revision: revision({ instruments: [btc, eth] }), invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+      queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+      queryMarketOpenReadings: async () => ({ state: 'missing' }),
+      queryMarketOpenChartSeries: async () => ({ state: 'available', charts: { asOf: at, series: [
+        { key: 'btc-24h', state: 'available', points: [{ at: '2026-12-25T01:00:00.000Z', value: 100 }, { at: '2026-12-25T02:00:00.000Z', value: 120 }, { at: '2026-12-25T03:00:00.000Z', value: 80 }] },
+        { key: 'btc-7d', state: 'available', points: [{ at: '2026-12-24T00:00:00.000Z', value: 90 }, { at: '2026-12-25T00:00:00.000Z', value: 150 }, { at: '2026-12-26T00:00:00.000Z', value: 110 }] },
+        { key: 'eth-24h', state: 'available', points: [{ at: '2026-12-25T01:00:00.000Z', value: 10 }, { at: '2026-12-25T02:00:00.000Z', value: 11 }] },
+        { key: 'eth-7d', state: 'missing', reasonCode: 'series-empty', points: [] }
+      ] } }),
+      queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+    }), { recordId: 'rec-1', version: 1 })
+    expect(view?.charts.state).toBe('available')
+    if (view?.charts.state !== 'available') return
+    const btcChart = view.charts.price.find((entry) => entry.instrument === 'btc')
+    const ethChart = view.charts.price.find((entry) => entry.instrument === 'eth')
+    expect(btcChart?.levels['24h']).toMatchObject({
+      upper: { price: 120, basis: '24h-high', observedAt: '2026-12-25T02:00:00.000Z' },
+      lower: { price: 80, basis: '24h-low', observedAt: '2026-12-25T03:00:00.000Z' }
+    })
+    expect(btcChart?.levels['7d']).toMatchObject({
+      upper: { price: 150, basis: '7d-high', observedAt: '2026-12-25T00:00:00.000Z' },
+      lower: { price: 90, basis: '7d-low', observedAt: '2026-12-24T00:00:00.000Z' }
+    })
+    expect(btcChart?.levels['7d'].upper?.price).not.toBe(btcChart?.levels['24h'].upper?.price)
+    expect(ethChart?.levels['7d']).toEqual({ upper: null, lower: null })
   })
 
   it('新读数块：7 张卡直接按域分组，跨资产事实只进来源索引', async () => {

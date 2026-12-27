@@ -22,6 +22,19 @@ import type { RoosterHeroBanner } from './RoosterCallsSection'
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
 type Target = Readonly<{ recordId: string; version: number }>
+type PreviousCall = Readonly<{ asset: string; direction: RoosterDirection }>
+type PreviousSnapshot = Readonly<{ publishedAt: string; calls: readonly PreviousCall[] }>
+
+function previousLineOf(previous: PreviousSnapshot, resolveText: ResolveText): string {
+  const items = previous.calls.map((call) => resolveText(`${BASE}.state.previousCallItem`, {
+    asset: call.asset,
+    direction: resolveText(`${BASE}.dir.${call.direction}`)
+  }))
+  return items.slice(1).reduce(
+    (text, item) => resolveText(`${BASE}.state.previousCallJoin`, { first: text, second: item }),
+    items[0] ?? ''
+  )
+}
 
 export type RoosterAnalysisPageProps = Readonly<{
   resolveText: ResolveText
@@ -89,7 +102,7 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
   const [refreshRunning, setRefreshRunning] = useState(false)
   const [refreshNote, setRefreshNote] = useState<'idle' | 'failed'>('idle')
   const [refreshFailureCode, setRefreshFailureCode] = useState<string>('unknown')
-  const [previous, setPrevious] = useState<Readonly<{ asset: string; direction: RoosterDirection; publishedAt: string }> | null | undefined>(undefined)
+  const [previous, setPrevious] = useState<PreviousSnapshot | null | undefined>(undefined)
   const refreshStartedAtRef = useRef<number | null>(null)
   const todayRequestRef = useRef(0)
   const revisionRequestRef = useRef(0)
@@ -116,10 +129,20 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
   useEffect(() => {
     if (!active || view !== 'analysis' || today === null || today.state !== 'failed') return
     let cancelled = false
-    void client.records({ limit: 1 }).then((result) => {
+    void client.records({ limit: 20 }).then((result) => {
       if (cancelled) return
-      const row = result.state === 'available' ? result.rows[0] : undefined
-      setPrevious(row === undefined ? null : { asset: row.instrument.toUpperCase(), direction: row.direction24h, publishedAt: row.publishedAt })
+      const rows = result.state === 'available' ? result.rows : []
+      const first = rows[0]
+      if (first === undefined) {
+        setPrevious(null)
+        return
+      }
+      const sameRecord = rows.filter((row) => row.recordId === first.recordId && row.version === first.version)
+      const calls = (['btc', 'eth'] as const).flatMap((instrument) => {
+        const row = sameRecord.find((entry) => entry.instrument === instrument)
+        return row === undefined ? [] : [{ asset: instrument.toUpperCase(), direction: row.direction24h }]
+      })
+      setPrevious(calls.length === 0 ? null : { publishedAt: first.publishedAt, calls })
     }).catch(() => { if (!cancelled) setPrevious(null) })
     return () => { cancelled = true }
   }, [active, view, today, client])
@@ -383,10 +406,7 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
                       ) : (
                         <>
                           <div className="meta"><span>{resolveText(`${BASE}.state.previousAt`, { time: time.compact(previous.publishedAt) })}</span></div>
-                          <div className="line">{resolveText(`${BASE}.state.previousCall`, {
-                            asset: previous.asset,
-                            direction: resolveText(`${BASE}.dir.${previous.direction}`)
-                          })}</div>
+                          <div className="line">{previousLineOf(previous, resolveText)}</div>
                         </>
                       )}
                     </div>

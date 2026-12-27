@@ -1,15 +1,16 @@
 import { Button } from 'antd'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 
 import { helpTrigger } from '@platform/ui/components/popover'
-import { Drawer } from '@platform/ui/components/drawer'
-import { StatusPill } from '@platform/ui/components/status-pill'
+import { IconButton } from '@platform/ui/components/icon-button'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { RoosterCallView, RoosterDataState, RoosterMissingDataView, RoosterReadingsView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
 import { formatRoosterPrice, useRoosterTime } from '../../shared/rooster/roosterFormat'
 import { directionTone } from '../../shared/rooster/roosterTone'
 import { RoosterIntradaySection } from './RoosterIntradaySection'
+import { RoosterPill } from './RoosterPill'
 
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
@@ -174,7 +175,7 @@ function FlipSection({ calls, resolveText }: Readonly<{ calls: readonly RoosterC
                     {condition.text}{' '}
                     {resolveText(`${BASE}.more.flip.to`, { direction: resolveText(`${BASE}.dir.${condition.toDirection}`) })}
                     {' '}
-                    <StatusPill tone={directionTone(condition.toDirection)} labelKey={`${BASE}.dir.${condition.toDirection}`} resolveText={resolveText} />
+                    <RoosterPill tone={directionTone(condition.toDirection)} labelKey={`${BASE}.dir.${condition.toDirection}`} resolveText={resolveText} />
                   </div>
                   {condition.sources.length === 0 ? null : <div className="src">{condition.sources.join(separator)}</div>}
                 </div>
@@ -200,7 +201,7 @@ function VersionsSection({ revision, resolveText }: Readonly<{ revision: Rooster
             {entry.manualRefresh ? ` · ${resolveText(`${BASE}.more.record.manual`)}` : ''}
           </span>
           {entry.version === revision.version ? (
-            <StatusPill tone="info" labelKey={`${BASE}.more.versions.current`} resolveText={resolveText} />
+            <RoosterPill tone="info" labelKey={`${BASE}.more.versions.current`} resolveText={resolveText} />
           ) : null}
         </div>
       ))}
@@ -279,42 +280,99 @@ function GapsSection({ revision, resolveText }: Readonly<{ revision: RoosterRevi
   )
 }
 
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 export function RoosterMoreDrawer({ open, onClose, revision, resolveText }: Readonly<{
   open: boolean
   onClose: () => void
   revision: RoosterRevisionView
   resolveText: ResolveText
 }>): ReactElement {
+  const titleId = useId()
+  const sheetRef = useRef<HTMLElement | null>(null)
+  const closeRef = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return undefined
+    const previousActive = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const root = sheetRef.current
+      if (root === null) return
+      const focusables = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.getAttribute('aria-hidden') !== 'true')
+      if (focusables.length === 0) {
+        event.preventDefault()
+        return
+      }
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      const index = active === null ? -1 : focusables.indexOf(active)
+      if (event.shiftKey) {
+        if (index <= 0) {
+          event.preventDefault()
+          focusables[focusables.length - 1]?.focus()
+        }
+      } else if (index === -1 || index === focusables.length - 1) {
+        event.preventDefault()
+        focusables[0]?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      if (previousActive !== null && previousActive.isConnected) previousActive.focus()
+    }
+  }, [open])
+
+  if (!open) return <></>
   const hasIntraday = revision.intraday.state === 'available' && revision.intraday.reviews.length > 0
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      mode="modal"
-      size="large"
-      contentPadding="flush"
-      titleKey={`${BASE}.more.drawerTitle`}
-      resolveText={resolveText}
-    >
-      <div className="rooster-more rooster-analysis">
-        <div className="sheet-body">
-          <EvidenceSection readings={revision.readings} resolveText={resolveText} />
-          <CompareSection calls={revision.calls} resolveText={resolveText} />
-          <CounterSection calls={revision.calls} resolveText={resolveText} />
-          <FlipSection calls={revision.calls} resolveText={resolveText} />
-          <VersionsSection revision={revision} resolveText={resolveText} />
-          <RecordSection revision={revision} resolveText={resolveText} />
-          <GapsSection revision={revision} resolveText={resolveText} />
-          {hasIntraday ? (
-            <div className="sheet-sec">
-              <RoosterIntradaySection intraday={revision.intraday} resolveText={resolveText} />
-            </div>
-          ) : null}
-          <Section title={resolveText(`${BASE}.more.boundary.title`)}>
-            <div className="line">{resolveText(`${BASE}.more.boundary.text`)}</div>
-          </Section>
+    <>
+      <div className="sheet-mask" onClick={onClose} aria-hidden="true" />
+      {/* 组件表达不了登记：平台 Drawer 宽度闭集 420/640/860/1280，设计 .sheet 为 560px；按用户设计稿保留 .sheet 外壳并补齐对话框 a11y 合同。 */}
+      <aside className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={sheetRef}>
+        <div className="sheet-head">
+          <h2 className="sheet-title" id={titleId}>{resolveText(`${BASE}.more.drawerTitle`)}</h2>
+          <IconButton
+            className="sheet-close"
+            icon={X}
+            size="md"
+            ariaLabelKey={`${BASE}.common.close`}
+            resolveText={resolveText}
+            onSelect={onClose}
+            ref={closeRef}
+          />
         </div>
-      </div>
-    </Drawer>
+        <div className="rooster-more rooster-analysis">
+          <div className="sheet-body">
+            <EvidenceSection readings={revision.readings} resolveText={resolveText} />
+            <CompareSection calls={revision.calls} resolveText={resolveText} />
+            <CounterSection calls={revision.calls} resolveText={resolveText} />
+            <FlipSection calls={revision.calls} resolveText={resolveText} />
+            <VersionsSection revision={revision} resolveText={resolveText} />
+            <RecordSection revision={revision} resolveText={resolveText} />
+            <GapsSection revision={revision} resolveText={resolveText} />
+            {hasIntraday ? (
+              <div className="sheet-sec">
+                <RoosterIntradaySection intraday={revision.intraday} resolveText={resolveText} />
+              </div>
+            ) : null}
+            <Section title={resolveText(`${BASE}.more.boundary.title`)}>
+              <div className="line">{resolveText(`${BASE}.more.boundary.text`)}</div>
+            </Section>
+          </div>
+        </div>
+      </aside>
+    </>
   )
 }

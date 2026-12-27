@@ -37,6 +37,18 @@ export function readableSources(
   return missing === '' ? [] : [missing]
 }
 
+/** 主线节点域标签：从该环真实 readingRefs 对应的冻结事实 group 派生；认不出返回 null，不编阶段名。 */
+export function mainlineDomainLabel(group: string, language: ConditionSentenceLanguage): string | null {
+  if (group === 'other') {
+    const other = textOf(language, 'pages.roosterAnalysis.common.sourceGroup.other', '')
+    return other === '' ? null : other
+  }
+  const domain = resolveProductTextKey(language, `pages.roosterAnalysis.more.evidence.domains.${group}`)
+  if (domain !== '') return domain
+  const sourceGroup = textOf(language, `pages.roosterAnalysis.common.sourceGroup.${GROUP_CARD[group] ?? group}`, '')
+  return sourceGroup === '' ? null : sourceGroup
+}
+
 export const OWNER_ZODIAC: Readonly<Record<string, string>> = {
   'macro-research': 'ust-rates',
   'market-watch': 'market-state',

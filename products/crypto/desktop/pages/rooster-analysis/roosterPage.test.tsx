@@ -98,7 +98,7 @@ function revision(overrides: Partial<RoosterRevisionView> = {}): RoosterRevision
     generating: false,
     snapshot: { id: 'snap-1', sha256: 'a'.repeat(64) },
     calls: [call()],
-    mainline: { state: 'available', links: [{ text: '利率上行 → 美元走强', sources: ['辰龙'] }], dominantDriver: { text: '实际利率', sources: ['辰龙'] }, impacts: [{ instrument: 'btc', text: '承压' }] },
+    mainline: { state: 'available', links: [{ text: '利率上行 → 美元走强', sources: ['辰龙'], domain: '利率' }], dominantDriver: { text: '实际利率', sources: ['辰龙'] }, impacts: [{ instrument: 'btc', text: '承压' }] },
     tape: { state: 'available', asOf: at, sourceLabel: '子鼠', tiles: [] },
     meeting: { state: 'empty' },
     readings: { state: 'available', asOf: at, domains: [], cards: [] },
@@ -236,6 +236,8 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.querySelectorAll('.rooster-analysis .rail .portrait .kpi')).toHaveLength(2)
     expect(dom.querySelector('.rooster-analysis .rail .portrait .kpis')?.textContent).toContain('BTC 看跌')
     expect(dom.querySelectorAll('.rooster-analysis .rail .w-item')).toHaveLength(3)
+    expect(dom.querySelector('.rooster-analysis .call-head .pill')).not.toBeNull()
+    expect(dom.querySelector('.rooster-analysis .status-pill')).toBeNull()
     expect(dom.querySelectorAll('.rooster-analysis .rail .per-item')).toHaveLength(2)
     expect(dom.querySelector('.rooster-analysis .rail .per-cap')?.textContent).toBe('怎么看（BTC / ETH）')
     expect(dom.querySelector('.rooster-analysis .rail .wlog')?.textContent).toContain('这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。')
@@ -454,6 +456,50 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.textContent).toContain('上一次判断')
     expect(dom.textContent).toContain('还没有上一次判断')
     expect(dom.textContent).not.toContain('立即定调')
+    const emptyWorkRow = dom.querySelector('.rooster-analysis .wl-row--empty')
+    expect(emptyWorkRow?.getAttribute('title')).toBe('这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。')
+    expect(emptyWorkRow?.textContent).toBe('这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。')
+  })
+
+  it('今天没出来：上一次判断一行显示 BTC 与 ETH 两只方向', async () => {
+    const client = fakeClient({
+      today: { state: 'failed', scheduledFor: at, failureCode: 'model-no-response' },
+      records: {
+        state: 'available',
+        rows: [
+          { recordId: 'rec-0', version: 1, latestVersion: 1, scheduledFor: at, publishedAt: at, manualRefresh: false, instrument: 'btc', direction24h: 'bearish', allocation24h: 'normal', status: 'pending-review' },
+          { recordId: 'rec-0', version: 1, latestVersion: 1, scheduledFor: at, publishedAt: at, manualRefresh: false, instrument: 'eth', direction24h: 'range', allocation24h: 'normal', status: 'pending-review' }
+        ],
+        nextCursor: null
+      }
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const previousPanel = [...dom.querySelectorAll('.rooster-analysis .panel')]
+      .find((panel) => panel.querySelector('.panel-h h2')?.textContent === '上一次判断')
+    expect(previousPanel?.querySelector('.line')?.textContent).toBe('BTC 看跌 · ETH 震荡')
+    expect(client.records).toHaveBeenCalledWith({ limit: 20 })
+  })
+
+  it('主线节点显示真实域标签，主导节点标「· 主导」', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        mainline: {
+          state: 'available',
+          links: [
+            { text: '实际利率上行', sources: ['辰龙'], domain: '利率' },
+            { text: '美元走强', sources: ['子鼠'], domain: '美元' }
+          ],
+          dominantDriver: { text: '实际利率上行', sources: ['辰龙'] },
+          impacts: []
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect([...dom.querySelectorAll('.rooster-analysis .chain .domn')].map((node) => node.textContent)).toEqual(['利率 · 主导', '美元'])
+    expect(dom.querySelectorAll('.rooster-analysis .chain li.node.dom')).toHaveLength(1)
   })
 
   it('行情带 9 格缺读口保留格位并标未接，有序列的格画真实 sparkline', async () => {
@@ -481,12 +527,20 @@ describe('酉鸡 · 完整分析页', () => {
   it('价格与关键位：两张价格卡结构、关键位图例与起止时刻', async () => {
     const chart = (instrument: 'btc' | 'eth', symbol: string) => ({
       instrument, symbol,
-      upper: { price: 92400, basis: '24h-high', observedAt: at },
-      lower: { price: 88900, basis: '24h-low', observedAt: at },
+      levels: {
+        '24h': {
+          upper: { price: 92400, basis: '24h-high', observedAt: at },
+          lower: { price: 88900, basis: '24h-low', observedAt: at }
+        },
+        '7d': {
+          upper: { price: 94100, basis: '7d-high', observedAt: at },
+          lower: null
+        }
+      },
       startPrice: 90200,
       ranges: {
-        '24h': { state: 'available' as const, sourceLabel: '子鼠 · 行情 · 截至 08:00', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at, value: 2 }] },
-        '7d': { state: 'available' as const, sourceLabel: '子鼠 · 行情 · 截至 08:00', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at, value: 2 }] }
+        '24h': { state: 'available' as const, sourceLabel: '子鼠 · 行情 · 截至 08:00', points: [{ at: '2026-12-25T00:00:00.000Z', value: 90000 }, { at, value: 90200 }] },
+        '7d': { state: 'available' as const, sourceLabel: '子鼠 · 行情 · 截至 08:00', points: [{ at: '2026-12-20T00:00:00.000Z', value: 88000 }, { at, value: 90200 }] }
       }
     })
     const client = fakeClient({
@@ -498,8 +552,19 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.querySelectorAll('.rooster-analysis .charts .chart-card')).toHaveLength(2)
     expect(dom.querySelectorAll('.rooster-analysis .charts svg.chart')).toHaveLength(2)
     expect(dom.querySelector('.rooster-analysis .chart-axis')?.textContent).toContain('起点')
-    expect(dom.querySelector('.rooster-analysis .legend .u')?.textContent).toContain('上方价位')
-    expect(dom.querySelector('.rooster-analysis .legend .d')?.textContent).toContain('下方价位')
+    expect(dom.querySelector('.rooster-analysis .legend .u')?.textContent).toContain('上方价位 92,400（24 小时最高）')
+    expect(dom.querySelector('.rooster-analysis .legend .d')?.textContent).toContain('下方价位 88,900（24 小时最低）')
+    const upper24 = dom.querySelector('.rooster-analysis .charts .chart-card line.lv-upper')?.getAttribute('y1')
+    expect(upper24).toBeTruthy()
+    const seven = [...dom.querySelectorAll<HTMLButtonElement>('.rooster-analysis .segmented button')].find((button) => button.textContent === '7 天')
+    act(() => { seven?.click() })
+    await flush()
+    expect(dom.querySelector('.rooster-analysis .legend')?.textContent).toContain('7 日高 94,100')
+    expect(dom.querySelector('.rooster-analysis .legend')?.textContent).toContain('7 日低：缺')
+    const upper7 = dom.querySelector('.rooster-analysis .charts .chart-card line.lv-upper')?.getAttribute('y1')
+    expect(upper7).toBeTruthy()
+    expect(dom.querySelector('.rooster-analysis .charts .chart-card line.lv-lower')).toBeNull()
+    expect(dom.querySelector('.rooster-analysis .charts .chart-card line.lv-lower')).toBeNull()
     expect(dom.querySelector('.rooster-analysis .chart-stack .panel-h h2')?.textContent).toContain('价格与关键位')
   })
 })

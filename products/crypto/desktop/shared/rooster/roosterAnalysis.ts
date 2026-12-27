@@ -93,7 +93,7 @@ export type RoosterCallView = Readonly<{
 
 export type RoosterMainlineView = Readonly<{
   state: 'available' | 'unavailable'
-  links: readonly Readonly<{ text: string; sources: readonly string[] }>[]
+  links: readonly Readonly<{ text: string; sources: readonly string[]; domain: string | null }>[]
   dominantDriver: Readonly<{ text: string; sources: readonly string[] }> | null
   impacts: readonly Readonly<{ instrument: RoosterInstrument; text: string }>[]
   reasonCode?: string
@@ -170,8 +170,10 @@ export type RoosterPriceSeriesView = Readonly<{
 export type RoosterPriceChartView = Readonly<{
   instrument: RoosterInstrument
   symbol: string
-  upper: RoosterLevelView | null
-  lower: RoosterLevelView | null
+  levels: Readonly<Record<'24h' | '7d', Readonly<{
+    upper: RoosterLevelView | null
+    lower: RoosterLevelView | null
+  }>>>
   startPrice: number | null
   ranges: Readonly<Record<'24h' | '7d', RoosterPriceSeriesView>>
 }>

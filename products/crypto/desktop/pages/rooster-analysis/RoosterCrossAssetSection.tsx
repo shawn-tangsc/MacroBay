@@ -47,13 +47,15 @@ function DomainSpark({ points, bars }: Readonly<{ points: readonly RoosterChartP
     const gap = w / values.length
     const bw = gap * 0.62
     return (
-      <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-        <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={mid} x2={w} y2={mid} />
-        {values.map((value, index) => {
-          const bh = (Math.abs(value) / max) * (mid - 3)
-          return <rect key={index} className={value >= 0 ? 'dom-bar-up' : 'dom-bar-down'} x={index * gap + (gap - bw) / 2} width={bw} y={value >= 0 ? mid - bh : mid} height={bh} opacity="0.85" />
-        })}
-      </svg>
+      <div className="mi-crypto-dashboard rooster-chart-tokens">
+        <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+          <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={mid} x2={w} y2={mid} />
+          {values.map((value, index) => {
+            const bh = (Math.abs(value) / max) * (mid - 3)
+            return <rect key={index} className={value >= 0 ? 'dom-bar-up' : 'dom-bar-down'} x={index * gap + (gap - bw) / 2} width={bw} y={value >= 0 ? mid - bh : mid} height={bh} opacity="0.85" />
+          })}
+        </svg>
+      </div>
     )
   }
   const step = w / (points.length - 1)
@@ -64,10 +66,12 @@ function DomainSpark({ points, bars }: Readonly<{ points: readonly RoosterChartP
   const last = values[values.length - 1] ?? 0
   const tone = last > first ? 'up' : last < first ? 'down' : 'flat'
   return (
-    <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      {zero === null ? null : <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={zero.toFixed(1)} x2={w} y2={zero.toFixed(1)} />}
-      <polyline className={`dom-line-path ${tone}`} fill="none" strokeWidth="1.6" vectorEffect="non-scaling-stroke" points={scaled} />
-    </svg>
+    <div className="mi-crypto-dashboard rooster-chart-tokens">
+      <svg className="dom-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        {zero === null ? null : <line className="dom-zero" vectorEffect="non-scaling-stroke" x1="0" y1={zero.toFixed(1)} x2={w} y2={zero.toFixed(1)} />}
+        <polyline className={`dom-line-path ${tone}`} fill="none" strokeWidth="1.6" vectorEffect="non-scaling-stroke" points={scaled} />
+      </svg>
+    </div>
   )
 }
 

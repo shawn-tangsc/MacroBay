@@ -1,10 +1,9 @@
 import type { ReactElement } from 'react'
 
-import { StatusPill } from '@platform/ui/components/status-pill'
-
 import type { RoosterIntradayReviewView, RoosterIntradayView } from '../../shared/rooster/roosterAnalysis'
 import { useRoosterTime } from '../../shared/rooster/roosterFormat'
 import { standingTone } from '../../shared/rooster/roosterTone'
+import { RoosterPill } from './RoosterPill'
 
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
@@ -55,7 +54,7 @@ function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntraday
         {review.standing.map((entry) => (
           <span key={entry.instrument}>
             <b>{entry.instrument.toUpperCase()}</b>{' '}
-            <StatusPill tone={standingTone(entry.verdict)} labelKey={`${BASE}.intraday.${entry.verdict}`} resolveText={resolveText} />
+            <RoosterPill tone={standingTone(entry.verdict)} labelKey={`${BASE}.intraday.${entry.verdict}`} resolveText={resolveText} />
           </span>
         ))}
       </div>

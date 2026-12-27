@@ -57,6 +57,7 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
           <div className="charts">
             {charts.price.map((chart) => {
               const series = chart.ranges[range]
+              const levels = chart.levels[range]
               const missing = series.state !== 'available' || series.points.length < 2
               const first = series.points[0]
               const last = series.points[series.points.length - 1]
@@ -71,11 +72,11 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
                   {missing ? (
                     <div className="miss">{resolveText(`${BASE}.chart.noSeries`)}</div>
                   ) : (
-                    <>
+                    <div className="mi-crypto-dashboard rooster-chart-tokens">
                       <RoosterPriceLine
                         points={series.points}
-                        upper={chart.upper?.price ?? null}
-                        lower={chart.lower?.price ?? null}
+                        upper={levels.upper?.price ?? null}
+                        lower={levels.lower?.price ?? null}
                         instrument={chart.instrument}
                         ariaLabel={resolveText(`${BASE}.chart.aria`, {
                           asset: chart.symbol,
@@ -87,14 +88,29 @@ export function RoosterChartsSection({ charts, resolveText }: Readonly<{
                         <span>{last === undefined ? '' : resolveText(`${BASE}.chart.end`, { time: time.compact(last.at) })}</span>
                       </div>
                       <div className="legend">
-                        {chart.upper === null
-                          ? <span>{resolveText(`${BASE}.chart.upperMissing`)}</span>
-                          : <span className="u"><span className="sw" />{resolveText(`${BASE}.chart.upper`, { value: formatRoosterPrice(chart.upper.price, locale) })}</span>}
-                        {chart.lower === null
-                          ? <span>{resolveText(`${BASE}.chart.lowerMissing`)}</span>
-                          : <span className="d"><span className="sw" />{resolveText(`${BASE}.chart.lower`, { value: formatRoosterPrice(chart.lower.price, locale) })}</span>}
+                        {range === '24h' ? (
+                          <>
+                            {levels.upper === null
+                              ? <span>{resolveText(`${BASE}.chart.upperMissing`)}</span>
+                              : <span className="u"><span className="sw" />{resolveText(`${BASE}.chart.upper`, { value: formatRoosterPrice(levels.upper.price, locale) })}</span>}
+                            {levels.lower === null
+                              ? <span>{resolveText(`${BASE}.chart.lowerMissing`)}</span>
+                              : <span className="d"><span className="sw" />{resolveText(`${BASE}.chart.lower`, { value: formatRoosterPrice(levels.lower.price, locale) })}</span>}
+                          </>
+                        ) : (
+                          <>
+                            {levels.upper !== null
+                              ? <span className="u"><span className="sw" />{resolveText(`${BASE}.chart.high7`, { value: formatRoosterPrice(levels.upper.price, locale) })}</span>
+                              : levels.lower === null
+                                ? <span>{resolveText(`${BASE}.chart.missing`, { asset: chart.instrument.toUpperCase() })}</span>
+                                : <span>{resolveText(`${BASE}.chart.high7Missing`)}</span>}
+                            {levels.lower !== null
+                              ? <span className="d"><span className="sw" />{resolveText(`${BASE}.chart.low7`, { value: formatRoosterPrice(levels.lower.price, locale) })}</span>
+                              : levels.upper === null ? null : <span>{resolveText(`${BASE}.chart.low7Missing`)}</span>}
+                          </>
+                        )}
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               )

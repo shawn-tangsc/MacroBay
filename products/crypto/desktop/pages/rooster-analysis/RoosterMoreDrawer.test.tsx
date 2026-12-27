@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { RoosterCallView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
 import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
@@ -138,5 +138,44 @@ describe('酉鸡版本与记录抽屉', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     const titles = [...document.querySelectorAll('.sheet-body .sheet-sec > .panel > .panel-h h2')].map((node) => node.textContent ?? '')
     expect(titles).toEqual(['依据', '和上次比', '最有力的反证 + 为什么仍然这么看', '反过来会怎样', '版本与差异', '判断记录', '缺的数据', '盘中异动', '边界与免责'])
+  })
+
+  it('抽屉外壳是设计 .sheet：对话框 a11y 合同、焦点陷阱、Esc/遮罩/关闭钮与滚动锁', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = '更多内容'
+    document.body.append(trigger)
+    trigger.focus()
+    expect(document.activeElement).toBe(trigger)
+    const onClose = vi.fn()
+    mount(createElement(RoosterMoreDrawer, { open: true, onClose, revision: revision(), resolveText: zh }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.classList.contains('sheet')).toBe(true)
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('版本与记录')
+    expect(document.querySelector('.ant-drawer')).toBeNull()
+    expect(document.querySelector('.sheet .sheet-close')?.classList.contains('icon-button')).toBe(true)
+    expect(document.querySelector('.sheet .pill.info')?.textContent).toContain('当前查看')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(document.querySelector('.sheet .sheet-close'))
+
+    const focusables = [...document.querySelectorAll('.sheet button')]
+    expect(focusables.length).toBeGreaterThanOrEqual(2)
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })) })
+    expect(document.activeElement).toBe(focusables[focusables.length - 1])
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })) })
+    expect(document.activeElement).toBe(focusables[0])
+
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    act(() => { document.querySelector('.sheet-mask')?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(onClose).toHaveBeenCalledTimes(2)
+    act(() => { (focusables[0] as HTMLButtonElement).click() })
+    expect(onClose).toHaveBeenCalledTimes(3)
+
+    act(() => { root?.unmount() })
+    root = undefined
+    expect(document.body.style.overflow).toBe('')
+    expect(document.activeElement).toBe(trigger)
   })
 })

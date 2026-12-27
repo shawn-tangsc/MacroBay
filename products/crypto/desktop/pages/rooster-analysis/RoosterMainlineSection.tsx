@@ -30,6 +30,14 @@ export function RoosterMainlineSection({ mainline, resolveText }: Readonly<{
                 <Fragment key={index}>
                   {index === 0 ? null : <li className="arr" aria-hidden="true">→</li>}
                   <li className={`node${mainline.dominantDriver !== null && mainline.dominantDriver.text === link.text ? ' dom' : ''}`}>
+                    {link.domain === null ? null : (
+                      <span className="domn">
+                        {link.domain}
+                        {mainline.dominantDriver !== null && mainline.dominantDriver.text === link.text
+                          ? resolveText(`${BASE}.mainline.dominantTag`)
+                          : ''}
+                      </span>
+                    )}
                     <span className="txt">{link.text}</span>
                     {link.sources.length === 0 ? null : <span className="src">{link.sources.join(separator)}</span>}
                   </li>

@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 
-import { StatusPill } from '@platform/ui/components/status-pill'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { RoosterCallView, RoosterDirection, RoosterMissingDataView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
 import { formatRoosterPrice, useRoosterTime } from '../../shared/rooster/roosterFormat'
 import { confidenceReasonKeys, directionTone, verdictStatusTone } from '../../shared/rooster/roosterTone'
+import { RoosterPill } from './RoosterPill'
 
 const BASE = 'pages.roosterAnalysis'
 
@@ -84,7 +84,7 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
       <article className="call nocall">
         <div className="call-head">
           <span className="sym">{call.symbol}</span>
-          <StatusPill tone={directionTone(call.direction24h)} labelKey={`${BASE}.dir.${call.direction24h}`} resolveText={resolveText} />
+          <RoosterPill tone={directionTone(call.direction24h)} labelKey={`${BASE}.dir.${call.direction24h}`} resolveText={resolveText} />
         </div>
         <div className="line">{noCallReason}</div>
         <div className="levels">
@@ -98,8 +98,8 @@ function CallCard({ call, resolveText }: Readonly<{ call: RoosterCallView; resol
     <article className={`call ${directionClass(call.direction24h)}${call.status === 'invalidated' ? ' is-invalid' : ''}`}>
       <div className="call-head">
         <span className="sym">{call.symbol}</span>
-        <StatusPill tone={directionTone(call.direction24h)} labelKey={`${BASE}.dir.${call.direction24h}`} resolveText={resolveText} />
-        <StatusPill tone={verdictStatusTone(call.status)} labelKey={`${BASE}.status.${call.status}`} resolveText={resolveText} />
+        <RoosterPill tone={directionTone(call.direction24h)} labelKey={`${BASE}.dir.${call.direction24h}`} resolveText={resolveText} />
+        <RoosterPill tone={verdictStatusTone(call.status)} labelKey={`${BASE}.status.${call.status}`} resolveText={resolveText} />
         <span className="size">{resolveText(`${BASE}.call.allocLabel`, { value: allocation })}</span>
       </div>
       <div className="levels">
@@ -166,7 +166,7 @@ export function RoosterCallsSection({ revision, resolveText, banners = [] }: Rea
           <span>{resolveText(`${BASE}.hero.assets`)}</span>
           <span>·</span>
           <span>{resolveText(`${BASE}.hero.basis`)}</span>
-          <StatusPill tone="ok" labelKey={`${BASE}.hero.publishedPill`} resolveText={resolveText} />
+          <RoosterPill tone="ok" labelKey={`${BASE}.hero.publishedPill`} resolveText={resolveText} />
         </div>
         {[...missingBanners, ...banners].map((banner, index) => (
           <div className={`banner${banner.tone === 'info' ? ' info' : banner.tone === 'bad' ? ' bad' : ''}`} key={index}>{banner.text}</div>

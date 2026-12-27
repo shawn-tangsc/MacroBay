@@ -16,7 +16,7 @@ import type {
   RoosterTodayView
 } from '../shared/rooster/roosterAnalysis'
 import { mapCalls } from './roosterReadModelCalls'
-import { readableSources, readingSourceLabelOf } from './roosterReadModelLabels'
+import { mainlineDomainLabel, readableSources, readingSourceLabelOf } from './roosterReadModelLabels'
 import { mapCharts, mapIntraday, mapReadings } from './roosterReadModelMap'
 import { revisionDiffLinesOf } from './roosterRevisionDiff'
 import {
@@ -148,6 +148,7 @@ export async function readRoosterRevision(
   const now = deps.now()
   const readingFacts = readingsOutcome.state === 'available' ? (readingsOutcome.readings.facts ?? []) : []
   const sourceByRef = new Map(readingFacts.map((fact) => [fact.factRef, readingSourceLabelOf(fact, language, deps.timeZone)]))
+  const factGroupByRef = new Map(readingFacts.map((fact) => [fact.factRef, fact.group]))
   const calls = mapCalls(revision, previous, previousOutcome.state === 'unreadable', revisionOutcome.invalidations, revisionOutcome.invalidationChecks, language, now, sourceByRef)
   const readings = mapReadings(
     readingsOutcome.state === 'available' ? readingsOutcome.readings : null,
@@ -188,7 +189,14 @@ export async function readRoosterRevision(
     ? { state: 'unavailable', links: [], dominantDriver: null, impacts: [], reasonCode: 'no-transmission' }
     : {
       state: 'available',
-      links: revision.transmission.links.map((link) => ({ text: link.text, sources: readableSources(link.readingRefs, language, sourceByRef) })),
+      links: revision.transmission.links.map((link) => {
+        const domain = link.readingRefs
+          .map((ref) => factGroupByRef.get(ref))
+          .filter((group): group is string => group !== undefined)
+          .map((group) => mainlineDomainLabel(group, language))
+          .find((label): label is string => label !== null)
+        return { text: link.text, sources: readableSources(link.readingRefs, language, sourceByRef), domain: domain ?? null }
+      }),
       dominantDriver: { text: revision.transmission.dominantDriver.text, sources: readableSources(revision.transmission.dominantDriver.readingRefs, language, sourceByRef) },
       impacts: revision.instruments.flatMap((instrument) =>
         instrument.impactOnInstrument === undefined
