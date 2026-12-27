@@ -21,7 +21,7 @@ import { postgenRuleBundleOf, postgenStepRuleOf, POSTGEN_NEVER_SKILL_READ } from
 import { RECEIPT_NAMES, receiptSnapshotOfStep } from './postGenerationTraceFields'
 import { briefHandoffTextOf, normalizeBrief, type PostGenerationBrief } from '../contracts/postGenerationBrief'
 import type { PostSourcePack } from '../contracts/postSourcePack'
-import type { PostgenFlow } from './postgenFlow'
+import type { PostgenFlow, PostgenFrozenInitialConclusion } from './postgenFlow'
 import type { RecentPublishedPromptPost } from '../store/recentPublished'
 
 export type PostStepHandoffContext = Readonly<{
@@ -40,6 +40,8 @@ export type PostStepHandoffContext = Readonly<{
   flow?: PostgenFlow
   /** §9.60.4 A/B 试跑冻结的 sourcePack：初判原样写入，正文/终审交接直接用它。 */
   trialSourcePack?: PostSourcePack
+  /** §9.60.4 trial-only：对照单缺 gate 结论时沿用旧单初判结论 + plan（不补造分数/有效期）。 */
+  frozenInitialConclusion?: PostgenFrozenInitialConclusion
 }>
 
 export type PostStepHandoffSection = Readonly<{ key: string; text: string }>
@@ -138,10 +140,33 @@ function frozenEvidenceSection(context: PostStepHandoffContext, flow: PostgenFlo
 
 function gateSection(context: PostStepHandoffContext): PostStepHandoffSection {
   const gate = gateConclusionBlockOf(context.seedCandidates).join('\n')
+  if (gate === '' && context.frozenInitialConclusion !== undefined) {
+    return sectionOf(
+      'gate',
+      '巳蛇初读结论（已落库，原样，不重判）',
+      'null（本单无初读 gate 结论；试跑沿用旧单初判结论，见下一段「旧单初判结论（试跑冻结）」，按接旧结论处理、不重判）'
+    )
+  }
   return sectionOf(
     'gate',
     '巳蛇初读结论（已落库，原样，不重判）',
     gate === '' ? 'null（未走过初读 gate，本棒按规则做唯一一次完整初判）' : gate
+  )
+}
+
+function frozenInitialSection(context: PostStepHandoffContext): PostStepHandoffSection | undefined {
+  const frozen = context.frozenInitialConclusion
+  if (frozen === undefined) return undefined
+  return sectionOf(
+    'frozenInitial',
+    '旧单初判结论（试跑冻结，接结论不重判；原文与 plan 原样）',
+    [
+      `旧单初判原文：\n${frozen.text}`,
+      `旧单初判 verdict：${frozen.verdict ?? 'null'} · reason：${frozen.reason ?? 'null'}`,
+      `旧单 plan：form=${frozen.plan.form} · writer=${frozen.plan.writer ?? 'null'} · defaulted=${frozen.plan.defaulted === null ? 'null' : String(frozen.plan.defaulted)}`,
+      `来源：revision=${frozen.revision === null ? 'null' : String(frozen.revision)} · seq=${frozen.seq === null ? 'null' : String(frozen.seq)} · at=${frozen.at ?? 'null'}`,
+      '本棒按旧单初判结论处理：不再重判能不能写/时效/评分，不写「不写：…」；只交 fields.brief（四样）+ fields.sourcePack。'
+    ].join('\n')
   )
 }
 
@@ -248,8 +273,10 @@ function requiredSections(
     switch (stepIndex) {
       case 0: {
         const frozen = frozenEvidenceSection(context, flow)
+        const frozenInitial = frozenInitialSection(context)
         return [
           material(), reader(), seeds(), judgement(), gate(),
+          ...(frozenInitial === undefined ? [] : [frozenInitial]),
           ...(frozen === undefined ? [] : [frozen]),
           ...(context.trialSourcePack === undefined ? [] : [sourcePack()])
         ]

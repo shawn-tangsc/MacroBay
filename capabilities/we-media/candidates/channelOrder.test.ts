@@ -139,6 +139,84 @@ describe('§9.60.4 A/B 试跑入口（trialControlWorkKey）', () => {
     expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled' })
     expect(countOf(database, 'publish_post')).toBe(0)
   })
+
+  const NO_GATE_PAYLOAD = {
+    schema: 3,
+    news: {
+      itemId: 'item-old', title: '对照素材标题', body: '对照素材正文原文',
+      publishedAt: '2026-12-26T10:00:00.000Z', url: 'https://example.com/old', source: 'news'
+    },
+    reader: { message: '读者原话' },
+    seedCandidates: [{ candidateId: 'cand-old', pool: 'material', role: 'primary', title: '对照素材标题', text: '对照素材正文原文' }],
+    plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false },
+    steps: [
+      {
+        index: 0, name: '初判', at: '2026-12-26T10:50:59.691Z',
+        data: '【初判】能写：ETH 永续多头正在平仓离场', fields: { verdict: '能写', reason: null, aspects: null, form: null }
+      },
+      { index: 7, name: '正文', at: '2026-12-26T11:00:00.000Z', data: '正文' }
+    ],
+    sourcePack: CONTROL_PAYLOAD.sourcePack
+  }
+
+  it('对照记录缺 gate 结论：只读最新 succeeded 版旧初判与 plan 构造 frozenInitialConclusion，不改 seed、不伪造 gate', async () => {
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    setPostgenTrialControlReader(() => ({
+      items: [
+        {
+          status: 'succeeded', revision: 17, seq: 100,
+          payload: { ...NO_GATE_PAYLOAD, steps: [{ ...NO_GATE_PAYLOAD.steps[0], data: '【初判】能写：更早的成功版' }] }
+        },
+        {
+          status: 'running', revision: 19, seq: 102,
+          payload: { ...NO_GATE_PAYLOAD, steps: [{ ...NO_GATE_PAYLOAD.steps[0], data: '【初判】能写：更晚的运行中版' }] }
+        },
+        { status: 'succeeded', revision: 18, seq: 101, payload: NO_GATE_PAYLOAD }
+      ]
+    }))
+    const result = await runChannelOrder({ submittedBy: 'test-bot', trialControlWorkKey: CONTROL_KEY })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.seedCandidates).toEqual(NO_GATE_PAYLOAD.seedCandidates)
+    expect((requests[0] as unknown as Readonly<{ trial?: unknown }>).trial).toEqual({
+      controlWorkKey: CONTROL_KEY,
+      frozenInitialConclusion: {
+        text: '【初判】能写：ETH 永续多头正在平仓离场',
+        at: '2026-12-26T10:50:59.691Z',
+        revision: 18,
+        seq: 101,
+        verdict: '能写',
+        reason: null,
+        plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false }
+      }
+    })
+  })
+
+  it('缺 gate 结论但旧初判不正向 / plan 不可读 / 无 succeeded 版：failed，不建单、不代造', async () => {
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    const expectFail = async (items: ReadonlyArray<Readonly<Record<string, unknown>>>, fragment: string): Promise<void> => {
+      setPostgenTrialControlReader(() => ({ items }))
+      const result = await runChannelOrder({ submittedBy: 'test-bot', trialControlWorkKey: CONTROL_KEY })
+      expect(result).toMatchObject({ ok: false, code: 'failed' })
+      expect(result.detail ?? '').toContain(fragment)
+    }
+    await expectFail([{
+      status: 'succeeded', revision: 1, seq: 1,
+      payload: {
+        ...NO_GATE_PAYLOAD,
+        steps: [{
+          ...NO_GATE_PAYLOAD.steps[0],
+          data: '【初判】不能：旧素材已过时效',
+          fields: { verdict: '不能', reason: '旧素材已过时效', aspects: null, form: null }
+        }]
+      }
+    }], '正向结论')
+    await expectFail([{ status: 'succeeded', revision: 1, seq: 1, payload: { ...NO_GATE_PAYLOAD, plan: undefined } }], 'plan')
+    await expectFail([{ status: 'failed', revision: 1, seq: 1, payload: NO_GATE_PAYLOAD }], 'succeeded')
+    expect(requests).toHaveLength(0)
+  })
 })
 
 describe('§9.14 频道 A：带素材/观点直起单', () => {

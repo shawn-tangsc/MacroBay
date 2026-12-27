@@ -15,7 +15,27 @@ export type { PostgenFlow }
 /** 默认流程：A/B 通过且用户/Chief 点头后另提交切 `three-step`；这里保持旧 8 棒。 */
 export const POSTGEN_DEFAULT_FLOW: PostgenFlow = 'legacy-8'
 
-export type PostgenTrial = Readonly<{ controlWorkKey: string }>
+/** §9.60.4 trial-only：对照单旧初判结论 + plan（只读冻结，不补造 score/validity/评分维度）。 */
+export type PostgenFrozenInitialPlan = Readonly<{
+  form: string
+  writer: string | null
+  defaulted: boolean | null
+}>
+
+export type PostgenFrozenInitialConclusion = Readonly<{
+  text: string
+  at: string | null
+  revision: number | null
+  seq: number | null
+  verdict: string | null
+  reason: string | null
+  plan: PostgenFrozenInitialPlan
+}>
+
+export type PostgenTrial = Readonly<{
+  controlWorkKey: string
+  frozenInitialConclusion?: PostgenFrozenInitialConclusion
+}>
 
 /** 请求上的 additive 试跑字段（Agent 框架/平台请求字段后续可并入平台类型）。 */
 export type PostgenRequestAdditions = Readonly<{
@@ -32,6 +52,37 @@ function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined
     : undefined
 }
 
+function textOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** 解析 trial-only frozenInitialConclusion：text 与 plan.form 必须非空，其余缺键归 null。 */
+export function frozenInitialConclusionOf(raw: unknown): PostgenFrozenInitialConclusion | undefined {
+  const source = recordOf(raw)
+  if (source === undefined) return undefined
+  const text = textOrNull(source.text)
+  const planRaw = recordOf(source.plan)
+  const form = textOrNull(planRaw?.form)
+  if (text === null || planRaw === undefined || form === null) return undefined
+  return Object.freeze({
+    text,
+    at: textOrNull(source.at),
+    revision: numberOrNull(source.revision),
+    seq: numberOrNull(source.seq),
+    verdict: textOrNull(source.verdict),
+    reason: textOrNull(source.reason),
+    plan: Object.freeze({
+      form,
+      writer: textOrNull(planRaw.writer),
+      defaulted: typeof planRaw.defaulted === 'boolean' ? planRaw.defaulted : null
+    })
+  })
+}
+
 /** 请求的流程版本：只认两个合法值，缺省/非法回落默认常量。 */
 export function flowVersionOfRequest(request: unknown): PostgenFlow {
   const raw = recordOf(request)?.flowVersion
@@ -43,7 +94,12 @@ export function flowVersionOfRequest(request: unknown): PostgenFlow {
 export function trialOfRequest(request: unknown): PostgenTrial | undefined {
   const raw = recordOf(recordOf(request)?.trial)
   const key = typeof raw?.controlWorkKey === 'string' ? raw.controlWorkKey.trim() : ''
-  return key === '' ? undefined : Object.freeze({ controlWorkKey: key })
+  if (key === '') return undefined
+  const frozen = frozenInitialConclusionOf(raw?.frozenInitialConclusion)
+  return Object.freeze({
+    controlWorkKey: key,
+    ...(frozen === undefined ? {} : { frozenInitialConclusion: frozen })
+  })
 }
 
 /** 试跑冻结的原素材包（结构归一；不是合法包返回 undefined）。 */

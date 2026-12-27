@@ -109,6 +109,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const flow = flowVersionOfRequest(request)
     const threeStep = flow === 'three-step'
     const trial = trialOfRequest(request)
+    const frozenInitial = trial?.frozenInitialConclusion
     const trialSourcePack = trial === undefined ? undefined : trialSourcePackOfRequest(request)
     // 时效闸（2026-12-14）：跟频道入口共用同一处判据；超时直接 refused、零建群。
     // 时钟走 `input.now`（用例注入的那个）：时效判据与建群名上的时刻必须用同一个「现在」。
@@ -143,7 +144,8 @@ export function createPostGenerationRunner(input: Readonly<{
     }
     /** 第 ⓪ 步：取申猴已落库的判读；观点主内容走固定来源说明，不调 readJudgementOf。 */
     const origin = originSetupOf(request, input.dataDir, material)
-    const { originPool, gatedOrigin, judgement, initialDeliverable, topicDeliverable, prepDeliverable, materialDeliverable } = origin
+    const { originPool, gatedOrigin: gateOriginated, judgement, initialDeliverable, topicDeliverable, prepDeliverable, materialDeliverable } = origin
+    const gatedOrigin = gateOriginated || frozenInitial !== undefined
     if (!origin.isViewOrigin && judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
@@ -166,7 +168,8 @@ export function createPostGenerationRunner(input: Readonly<{
       ...(request?.seedCandidates === undefined ? {} : { seedCandidates: request.seedCandidates }),
       frozenAnalysisEvidence: frozenAnalysisEvidenceOfRequest(request),
       ...(threeStep ? { flow: 'three-step' as const } : {}),
-      ...(trialSourcePack === undefined ? {} : { trialSourcePack })
+      ...(trialSourcePack === undefined ? {} : { trialSourcePack }),
+      ...(frozenInitial === undefined ? {} : { frozenInitialConclusion: frozenInitial })
     }
     const cardSteps = threeStep
       ? [
@@ -199,7 +202,8 @@ export function createPostGenerationRunner(input: Readonly<{
             originPool,
             recentPosts,
             frozenAnalysisEvidence: frozenAnalysisEvidenceOfRequest(request),
-            ...(trialSourcePack === undefined ? {} : { trialSourcePack })
+            ...(trialSourcePack === undefined ? {} : { trialSourcePack }),
+            ...(frozenInitial === undefined ? {} : { frozenInitialConclusion: frozenInitial })
           })
         ].filter((line) => line !== '').join('\n')
       : [
@@ -290,7 +294,10 @@ export function createPostGenerationRunner(input: Readonly<{
       current,
       extra: {
         ...(trial === undefined ? {} : {
-          trial: Object.freeze({ controlWorkKey: trial.controlWorkKey }),
+          trial: Object.freeze({
+            controlWorkKey: trial.controlWorkKey,
+            ...(frozenInitial === undefined ? {} : { frozenInitialConclusion: frozenInitial })
+          }),
           trialControlWorkKey: trial.controlWorkKey
         }),
         ...extra

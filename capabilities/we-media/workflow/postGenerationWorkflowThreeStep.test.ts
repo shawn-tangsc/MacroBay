@@ -341,4 +341,51 @@ describe('§9.60.4 A/B 试跑：冻结 sourcePack、副作用关闭（不写 boa
     // 不发布：成功收口 delivery 记 awaiting-send。
     expect(payload.delivery).toMatchObject({ state: 'none', reason: 'awaiting-send' })
   })
+
+  it('trial + frozenInitialConclusion（无 gate 结论种子）：沿用旧单初判不重判；记录保留冻结初判，副作用关闭', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(() => ({ brief: BRIEF }))
+    setGroupTaskRooms(rooms.client)
+    const readyWrites: unknown[] = []
+    setPostReadyWriter((input) => { readyWrites.push({ ...input }); return 'ready' })
+    const sent: unknown[] = []
+    const runner = createPostGenerationRunner({
+      workLog: store,
+      dataDir: '/tmp/never-read',
+      material: MATERIAL,
+      recentPublished: () => [],
+      submitNotification: async (draft) => { sent.push(draft); return undefined }
+    })
+    const frozenInitialConclusion = {
+      text: '【初判】能写：旧单结论原文', at: '2026-12-26T10:50:59.691Z', revision: 18, seq: 19346,
+      verdict: '能写', reason: null, plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false }
+    }
+    const controlWorkKey = 'postgen:对照戌狗@2026-12-26T10:50:59.691Z'
+    const request: PostGenerationRequestWithFlow = {
+      title: MATERIAL.title,
+      body: MATERIAL.body,
+      itemId: MATERIAL.itemId,
+      publishedAt: MATERIAL.publishedAt,
+      url: MATERIAL.url,
+      source: 'news',
+      flowVersion: 'three-step',
+      trial: { controlWorkKey, frozenInitialConclusion },
+      trialSourcePack: FROZEN_PACK,
+      seedCandidates: [{
+        candidateId: 'cand-old', role: 'primary', pool: 'material', title: MATERIAL.title, text: MATERIAL.body
+      }]
+    }
+    const result = await runner(request)
+    expect(result.ok, result.detail).toBe(true)
+    expect(readyWrites).toHaveLength(0)
+    expect(sent).toHaveLength(0)
+    expect(rooms.posts[0]).toContain(frozenInitialConclusion.text)
+    expect(rooms.posts[0]).toContain('opinion-comment')
+    const payload = latestPayloadOf(db)
+    expect(payload.schema).toBe(5)
+    expect(payload.trial).toEqual({ controlWorkKey, frozenInitialConclusion })
+    expect(payload.brief).toEqual(BRIEF)
+    expect(payload.post).toMatchObject({ title: TITLE, body: BODY })
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.name)).toEqual(['初判', '正文', '终审'])
+  })
 })

@@ -43,6 +43,24 @@ describe('§9.60.1 流程版本与试跑请求字段：默认旧 8 棒，三棒�
     expect(trialSourcePackOfRequest({ trialSourcePack: pack })).toMatchObject({ version: 1, items: [{ ref: 'news:n1' }] })
     expect(trialSourcePackOfRequest({ trialSourcePack: { version: 1 } })).toBeUndefined()
   })
+
+  it('trial 解析并保留 trial-only frozenInitialConclusion；不合法形状丢弃、不编', () => {
+    const frozen = {
+      text: '【初判】能写：ETH 永续多头正在平仓离场',
+      at: '2026-12-26T10:50:59.691Z',
+      revision: 18,
+      seq: 19346,
+      verdict: '能写',
+      reason: null,
+      plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false }
+    }
+    expect(trialOfRequest({ trial: { controlWorkKey: 'postgen:a@b', frozenInitialConclusion: frozen } }))
+      .toEqual({ controlWorkKey: 'postgen:a@b', frozenInitialConclusion: frozen })
+    expect(trialOfRequest({ trial: { controlWorkKey: 'postgen:a@b', frozenInitialConclusion: { text: 'x', plan: { form: '' } } } }))
+      .toEqual({ controlWorkKey: 'postgen:a@b' })
+    expect(trialOfRequest({ trial: { controlWorkKey: 'postgen:a@b', frozenInitialConclusion: { text: '  ', plan: { form: 'opinion-comment' } } } }))
+      .toEqual({ controlWorkKey: 'postgen:a@b' })
+  })
 })
 
 describe('§9.60.1 三棒标记沿用旧 8 子集、不新增【初读】', () => {

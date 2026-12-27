@@ -40,6 +40,7 @@ import { recentPostsBlockOf, type RecentPublishedPromptPost } from './postGenera
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
 import { seedCandidatesContainInternalAnalysis } from '../contracts/postGenerationSeedSource'
 import { postgenRuleEmbedTextOf, postgenRulesHintOf, postgenRulesReadLineOf, postgenToolUseLineOf } from './postgenStepRules'
+import type { PostgenFrozenInitialConclusion } from './postgenFlow'
 
 export const THREE_STEP_MEMBER_AGENT_IDS = [
   'zodiac-snake',
@@ -147,6 +148,17 @@ function frozenSectionTextOf(input: Readonly<{
     : `【初判专属冻结证据（内部分析，原样写进 fields.sourcePack）】\n${frozenEvidenceHandoffTextOf(evidence, { threeStep: true })}`
 }
 
+/** §9.60.4 trial-only：对照单缺 gate 结论时沿用旧单初判结论 + plan（原文原样，不补造分数/有效期）。 */
+function frozenInitialTextOf(frozen: PostgenFrozenInitialConclusion): string {
+  return [
+    '【本单试跑冻结旧单初判结论（接旧结论不重判；只按旧初判与 plan 出 brief + sourcePack，不因旧素材超时拒写、不写「不写：…」）】',
+    `旧单初判原文：\n${frozen.text}`,
+    `旧单初判 verdict：${frozen.verdict ?? 'null'} · reason：${frozen.reason ?? 'null'}`,
+    `旧单 plan：form=${frozen.plan.form} · writer=${frozen.plan.writer ?? 'null'} · defaulted=${frozen.plan.defaulted === null ? 'null' : String(frozen.plan.defaulted)}`,
+    `来源：revision=${frozen.revision === null ? 'null' : String(frozen.revision)} · seq=${frozen.seq === null ? 'null' : String(frozen.seq)} · at=${frozen.at ?? 'null'}`
+  ].join('\n')
+}
+
 /** 三棒开场词（第 1 棒初判的完整上下文；规则全文直接嵌入）。 */
 export function threeStepGoalOf(input: Readonly<{
   material: PostGenerationMaterial
@@ -159,9 +171,13 @@ export function threeStepGoalOf(input: Readonly<{
   recentPosts?: readonly RecentPublishedPromptPost[]
   frozenAnalysisEvidence?: readonly PostAnalysisEvidence[]
   trialSourcePack?: PostSourcePack
+  frozenInitialConclusion?: PostgenFrozenInitialConclusion
 }>): string {
   const { snake, writer } = input.names
   const frozen = frozenSectionTextOf(input)
+  const frozenInitial = input.frozenInitialConclusion === undefined
+    ? undefined
+    : frozenInitialTextOf(input.frozenInitialConclusion)
   const trialPackText = input.trialSourcePack === undefined
     ? undefined
     : [
@@ -181,6 +197,7 @@ export function threeStepGoalOf(input: Readonly<{
       ...(input.trialSourcePack === undefined ? {} : { trialSourcePack: input.trialSourcePack })
     }),
     ...(frozen === undefined ? [] : [frozen]),
+    ...(frozenInitial === undefined ? [] : [frozenInitial]),
     ...(trialPackText === undefined ? [] : [trialPackText]),
     postgenRulesReadLineOf(),
     postgenRuleEmbedTextOf(0, 'three-step'),

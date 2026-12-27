@@ -143,6 +143,25 @@ describe('§9.60.2 三棒交接：正文含 brief+sourcePack，终审含 brief+s
     expect(internal.sections.map((section) => section.key)).toContain('frozenEvidence')
     expect(internal.text).toContain('冻结证据原文')
     expect(internal.text).toContain('初判棒（巳蛇）')
+
+    const frozen = {
+      text: '【初判】能写：旧单结论原文', at: '2026-12-26T10:50:59.691Z', revision: 18, seq: 19346,
+      verdict: '能写', reason: null, plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false }
+    }
+    const seeded = postStepHandoffOf({
+      stepIndex: 0,
+      run: runBefore(0),
+      context: context({
+        seedCandidates: [{ ...SEEDS[0]!, gateConclusion: undefined } as PostGenerationSeedCandidate],
+        frozenInitialConclusion: frozen
+      })
+    })
+    expect(seeded.sections.map((section) => section.key)).toContain('frozenInitial')
+    const frozenSection = seeded.sections.find((section) => section.key === 'frozenInitial')!
+    expect(frozenSection.text).toContain(frozen.text)
+    expect(frozenSection.text).toContain('opinion-comment')
+    expect(seeded.text).toContain('旧单初判结论')
+    expect(seeded.sections.find((section) => section.key === 'gate')?.text).not.toContain('本棒按规则做唯一一次完整初判')
   })
 
   it('正文/终审交接优先用试跑冻结的 trialSourcePack（不重取、不被模型改写）', () => {
