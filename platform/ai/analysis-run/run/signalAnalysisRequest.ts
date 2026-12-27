@@ -293,9 +293,10 @@ export function createSignalAnalysisRequest<
           const severityUpgraded = isSeverityUpgrade(claimed.previous?.severity, primary.signal.severity)
           const stateFlag = primary.signal.values.stateChanged
           const stateChanged = stateFlag === 1 ? true : stateFlag === 0 ? false : undefined
-          // 显式声明过 stateChanged 的档（永续）：同桶修订只有在状态实质变化或 severity 升级时才重跑；
+          // 显式声明过 stateChanged 的档（永续）：同桶修订只有 severity 升级才重跑；
+          // stateChanged 只旁路 1 小时冷却，不再让同桶 5 分钟重推，桶内 0/1 抖动也不产生新 run。
           // 未声明的旧档（news/capital 等）保持原来的数值修订判据。
-          const revisionAllowed = stateChanged === true || severityUpgraded || (stateChanged === undefined && revision.revision)
+          const revisionAllowed = severityUpgraded || (stateChanged === undefined && revision.revision)
           if (!revisionAllowed) {
             if (revision.revision) {
               console.log(JSON.stringify({

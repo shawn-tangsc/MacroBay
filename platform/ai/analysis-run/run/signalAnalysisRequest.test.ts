@@ -160,7 +160,7 @@ describe('信号唤醒冷却：状态变化旁路，旧行为不变', () => {
   })
 })
 
-describe('同桶修订：只有实质变化或 severity 升级才重跑', () => {
+describe('同桶修订：显式 stateChanged 档只有 severity 升级才重跑', () => {
   it('同桶数值修订但 stateChanged=false：不产生新 run、不写 :rev1 行', async () => {
     const h = harness()
     await h.service(requestOf({ values: { distancePct: 2.4, thicknessShare: 30, stateChanged: 0 } }))
@@ -171,14 +171,26 @@ describe('同桶修订：只有实质变化或 severity 升级才重跑', () => 
     expect([...h.triggers.keys()].some(key => key.endsWith(':rev1'))).toBe(false)
   })
 
-  it('同桶 stateChanged=true：允许 :rev1 修订重跑（即使数值未过 20%）', async () => {
+  it('同桶 stateChanged=true 但无 severity 升级：不产生新 run、不写 :rev1 行', async () => {
     const h = harness()
     await h.service(requestOf({ values: { distancePct: 2.4, stateChanged: 0 } }))
     h.setNow('2026-12-27T00:05:00.000Z')
     const second = await h.service(requestOf({ values: { distancePct: 2.45, stateChanged: 1 } }))
-    expect(second.state).toBe('queued')
-    expect(h.enqueued).toHaveLength(2)
-    expect([...h.triggers.keys()].some(key => key.endsWith(':rev1'))).toBe(true)
+    expect(second.state).toBe('duplicate')
+    expect(h.enqueued).toHaveLength(1)
+    expect([...h.triggers.keys()].some(key => key.endsWith(':rev1'))).toBe(false)
+  })
+
+  it('同桶 stateChanged 反复 0/1 抖动：只推一次，不产生新 run 或 :rev1', async () => {
+    const h = harness()
+    await h.service(requestOf({ values: { distancePct: 2.4, stateChanged: 1 } }))
+    for (const [offset, flag] of [['00:05:00.000Z', 0], ['00:10:00.000Z', 1], ['00:15:00.000Z', 0], ['00:20:00.000Z', 1]] as const) {
+      h.setNow(`2026-12-27T${offset}`)
+      const again = await h.service(requestOf({ values: { distancePct: 2.45, stateChanged: flag } }))
+      expect(again.state).toBe('duplicate')
+    }
+    expect(h.enqueued).toHaveLength(1)
+    expect([...h.triggers.keys()].some(key => key.endsWith(':rev1'))).toBe(false)
   })
 
   it('stateChanged=false 但 severity medium→high 升级：允许 :rev1 重跑', async () => {
