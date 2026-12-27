@@ -13,13 +13,17 @@ describe('辰龙宏观解读五问（ust-rates 档）', () => {
   it('五问是 conclusion / why / pricing / invalidation / plan，无 chip/direction，读数含丑牛日历事实', () => {
     expect(ustRatesProfile.id).toBe('ust-rates')
     expect(ustRatesProfile.questions.map(question => question.id)).toEqual([
-      'conclusion', 'why', 'pricing', 'invalidation', 'plan'
+      'conclusion', 'why', 'pricing', 'invalidation', 'plan', 'postCard'
     ])
-    for (const question of ustRatesProfile.questions) {
+    for (const question of ustRatesProfile.questions.filter(question => question.id !== 'postCard')) {
       expect(question.metrics.length).toBeGreaterThan(0)
       expect(question.family).toBeUndefined()
       expect(question.recentEvents).toBeUndefined()
     }
+    const postCard = ustRatesProfile.questions.find(question => question.id === 'postCard')!
+    expect(postCard).toMatchObject({ shape: 'prose', fatal: false, metrics: [] })
+    expect(postCard.family).toBeUndefined()
+    expect(postCard.recentEvents).toBeUndefined()
     const metricsOf = (id: string): readonly string[] => ustRatesProfile.questions.find(question => question.id === id)?.metrics ?? []
     // 丑牛日历事实：为什么与接下来看什么都要拿到实际/预期/前值/发布时刻。
     for (const id of ['why', 'plan']) {
@@ -64,6 +68,36 @@ describe('辰龙宏观解读五问（ust-rates 档）', () => {
     expect(byId.plan!.zh).not.toContain('缺口：')
     expect(byId.plan!.zh).toContain('数据截至：')
     expect(byId.chip).toBeUndefined()
+    const postCard = byId.postCard!
+    expect(postCard.zh).toContain('存在＝决定送')
+    expect(postCard.zh).toContain('写「不送」＝不送')
+    expect(postCard.zh).toContain('六条同时满足才送')
+    expect(postCard.zh).toContain('宁缺毋滥')
+    expect(postCard.zh).toContain('缺一条就不送')
+    for (const piece of [
+      '有明确判断（方向 / 风险 / 动作）并说清管到什么时候',
+      '2–4 个可核读数带截至时刻与出处',
+      '写明失效条件 / 什么算看错',
+      '影响面至少到 BTC / ETH 或美股 / 宏观级',
+      '或正在发生具体大风险 / 大机会',
+      '与上次比有变化 / 新催化 / 反常识',
+      '读者今天可能因此动钱 / 防亏 / 改判断'
+    ]) {
+      expect(postCard.zh, piece).toContain(piece)
+    }
+    for (const piece of [
+      '例行「震荡 / 轻仓等确认」',
+      '没有方向或没有失效条件',
+      '只复述读数 / 刚公布数据 / 日报式更新',
+      '单币种小币 / 小众事件',
+      '与上次同判断且无变化'
+    ]) {
+      expect(postCard.zh, piece).toContain(piece)
+    }
+    expect(postCard.zh).toContain('约 300 字')
+    expect(postCard.zh).toContain('辰龙 · 观潮利率观察')
+    expect(postCard.zh).toContain('不设字数 / 措辞门禁')
+    expect(postCard.zh).toContain('巳蛇初读')
     for (const question of ustRatesProfile.questions) {
       expect(question.zh).not.toContain('这场发布')
       expect(question.zh).not.toContain('只用这些')
@@ -96,13 +130,55 @@ describe('辰龙宏观解读五问（ust-rates 档）', () => {
     })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(calls).toEqual(['conclusion', 'why', 'pricing', 'invalidation', 'plan'])
+    expect(calls).toEqual(['conclusion', 'why', 'pricing', 'invalidation', 'plan', 'postCard'])
+    expect(Object.hasOwn(result.answers, 'postCard')).toBe(false)
     expect(result.gaps).toEqual([])
     expect(result.missingReadings).toEqual([])
     expect(result.answers.conclusion).toBe(texts.conclusion)
     expect(result.sessionPlan).toEqual({ suggested: '控制久期风险资产敞口。', avoid: '追高长久期资产。' })
     expect('direction' in result.narrative).toBe(false)
     expect('confidence' in result.narrative).toBe(false)
+  })
+
+  it('postCard 问在五问之后：回答正文=送、写「不送」=不送、空/失败都不影响分析成功且不落缺口', async () => {
+    const texts: Record<string, string> = {
+      conclusion: '对风险资产偏空，置信度中，管到下次 FOMC 前。',
+      why: '实际利率仍在高位，下次会议加息定价升到八成。',
+      pricing: '政策定价已走到八成，利率仍在一年高位。',
+      invalidation: '若 10 年期收益率再上一个台阶则推翻。',
+      plan: '先看下一个 CPI。\n建议：控制久期风险资产敞口。\n避免：追高长久期资产。\n数据截至：2026-12-24 16:37 UTC'
+    }
+    const card = '实际利率高位、政策路径偏紧，对 BTC/ETH 与美股偏空，管到下次 FOMC。'
+    const cases = [
+      { reply: { ok: true as const, text: card }, expected: card },
+      { reply: { ok: true as const, text: '不送' }, expected: '不送' },
+      { reply: { ok: true as const, text: '   ' }, expected: undefined },
+      { reply: { ok: false as const, errorCode: 'provider-error' }, expected: undefined }
+    ]
+    for (const entry of cases) {
+      const calls: string[] = []
+      const result = await runSessionDialogue({
+        questions: { id: 'ust-rates', questions: ustRatesProfile.questions },
+        fatalIds: ['conclusion'],
+        directionTerms: ANALYSIS_DIRECTION_TERMS,
+        planQuestionId: 'plan',
+        slices: [],
+        language: 'zh-CN',
+        snapshotNumbers: [],
+        now: () => 0,
+        invoke: async ({ questionId }) => {
+          calls.push(questionId)
+          if (questionId === 'postCard') return entry.reply
+          return { ok: true, text: texts[questionId] ?? '' }
+        }
+      })
+      expect(result.kind).toBe('ok')
+      if (result.kind !== 'ok') continue
+      expect(calls).toEqual(['conclusion', 'why', 'pricing', 'invalidation', 'plan', 'postCard'])
+      expect(result.gaps).toEqual([])
+      if (entry.expected === undefined) expect(Object.hasOwn(result.answers, 'postCard')).toBe(false)
+      else expect(result.answers.postCard).toBe(entry.expected)
+    }
   })
 
   it('账本触发证据只作 system 背景、进 why，不进问题正文', async () => {

@@ -1,5 +1,8 @@
 /**
- * 辰龙「宏观解读」（`ust-rates` 档）自己的五问。
+ * 辰龙「宏观解读」（`ust-rates` 档）自己的五问 + 可选 `postCard` 问。
+ *
+ * 五问之后接可选观点卡问（平台 `postCard` 约定）：回答观点卡正文＝决定送、只写「不送」＝不送；
+ * 不进入读者正文、非 fatal、metrics 为空；送不送由模型自判，收不收由巳蛇初读判。
  *
  * 用户 2026-12-25 定：辰龙的宏观解读单独成档，不再套用丑牛发布解读（`calendarEventQuestions`）
  * 的题与外壳；宏观本身没有多空方向，偏多/偏空只是对某类资产（BTC/ETH/美股）的判断，且可
@@ -39,6 +42,12 @@ const macroReadQuestions: readonly SessionOpenQuestion[] = Object.freeze([
     zh: '接下来看什么、怎么做：先用一句说下一个要看的发布 / 会议 / 读数；另起两行『建议：…』『避免：…』（只写动作、不写数字或价位）；最后一行写『数据截至：…』；不要写别的。不要写缺口句，缺口由系统按缺失读数单独展示。',
     outputContract: '',
     en: 'What to watch next and what to do: first one sentence naming the next release / meeting / reading; then two separate lines "Suggested: ..." and "Avoid: ..." (actions only, no numbers or price levels); end with one line "Data as of: ..."; nothing else. Do not write a gap sentence; gaps are shown separately by the system from missing readings.'
+  }),
+  Object.freeze({
+    id: 'postCard',
+    shape: 'prose',
+    zh: '可选观点卡（postCard）：这一问不进入给读者看的五段正文，而是另写给观点池的一张观点卡。写观点卡正文＝存在＝决定送；写「不送」＝不送；不写、留空或失败也按不送处理。只有以下六条同时满足才送，宁缺毋滥，缺一条就不送：① 有明确判断（方向 / 风险 / 动作）并说清管到什么时候（期限、催化或关键位）；② 2–4 个可核读数带截至时刻与出处（工具 / 来源名），照原精度；③ 写明失效条件 / 什么算看错（哪个读数越过哪条线、或哪件事发生）；④ 影响面至少到 BTC / ETH 或美股 / 宏观级，或正在发生具体大风险 / 大机会；⑤ 与上次比有变化 / 新催化 / 反常识（利率 / 政策 / 通胀的判断变了、驱动变了）；⑥ 读者今天可能因此动钱 / 防亏 / 改判断。不送：例行「震荡 / 轻仓等确认」、没有方向或没有失效条件、只复述读数 / 刚公布数据 / 日报式更新、单币种小币 / 小众事件、与上次同判断且无变化。决定送时直接写观点卡正文（约 300 字，五件：一句判断 + 管到什么时候；2–4 个关键读数带截至时刻与出处；失效条件 / 关键位；接下来盯什么验证；来源，署名「辰龙 · 观潮利率观察」），不要写成 JSON 或加字段名，不要复述整篇宏观解读。不写研报套话、不堆表格、不冒充分析师本人持仓 / 身份、不把预测写成事实、不露内部 runId、记录 id、快照哈希、模型名。只查形状，不设字数 / 措辞门禁；收不收由巳蛇初读判（不豁免、不直通、不自动发）。',
+    en: 'Optional view card (postCard): this question is not part of the five reader-facing sections; it is a separate card written for the view pool. Writing the card body = the field is present = you decide to send; writing only "不送" = not sending; omitting it, leaving it empty, or a failed answer also means not sending. Send only when all six conditions hold; prefer nothing over a weak card; if any one is missing, do not send: (1) a clear call (direction / risk / action) with how long it holds (horizon, catalyst, or key level); (2) 2–4 verifiable readings with as-of time and source (tool / source name), at original precision; (3) an invalidation condition / what would prove it wrong (which reading crosses which line, or what happens); (4) scope at least BTC / ETH or US equities / macro level, or a specific major risk / opportunity unfolding; (5) a change from last time / new catalyst / counter-intuitive point (the rates / policy / inflation call or driver changed); (6) a reader may act with money / avoid a loss / change their view today because of it. Do not send: routine range-bound / light position and wait for confirmation, no direction or no invalidation, merely repeating readings / just-released data / daily-style updates, a single small-cap coin / niche event, or the same call as last time with no change. If sending, write the card body directly (about 300 Chinese characters; five parts: one call + how long it holds; 2–4 key readings with as-of time and source; invalidation / key level; what to watch next; source, signed "辰龙 · 观潮利率观察"), do not write JSON or add field names, and do not repeat the whole macro reading. Do not write research-report boilerplate, do not dump tables, do not impersonate the analyst or claim personal positions, do not present a forecast as fact, and do not expose internal runId, record id, snapshot hash, or model name. Only shape is checked; there is no word-count or wording gate; the news editor initial review decides whether to accept (no exemption, no direct pass, no auto-publish).'
   })
 ])
 
