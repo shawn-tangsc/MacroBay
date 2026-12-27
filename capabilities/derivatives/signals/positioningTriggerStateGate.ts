@@ -1,21 +1,20 @@
 import type { ModuleSignal } from '@capabilities/shared-contracts'
 
-import {
-  positioningGateAssets,
-  type PositioningTierSnapshot,
-  type PositioningTriggerHit
-} from '../analysis/positioningTriggerEvaluation'
+import type { PositioningTierReading, PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { liquidationHintPolicy } from '../contracts/openInterestPositioning'
 
 /**
- * 戌狗触发的「持续状态签名」闸门（用户 2026-12-27）。
+ * 戌狗触发的「持续状态签名」闸门（用户 2026-12-27，10:38 粗化）。
  *
- * 同一条规则在同一资产上，只有当这次的状态签名与上次已发不同才再产信号：
- * - 仓位档组合（BTC/ETH 的 positionState 五档）始终进入签名；
- * - 规则特有：强平带看方向、距离档（<=1.5 / <=3 / >3 离开）、带厚档与 5 个百分点步长；
- *   结算前费率看距结算窗口档、预估/上次符号、预估费率档；拥挤看多空边和强度；
- *   象限类看强度与仓位档；背离看两边符号；确认规则看仓位档组合 + 规则方向/翻转符号/强度；
- * - 条件离开（不再命中）时把该 rule+asset 的签名清掉，下一次重新进入会再发。
+ * 同一条规则在同一资产上，只有这次的状态签名与上次已发不同才再产信号：
+ * - 强平带只看自身规则状态：资产 + 距离档（<=1.5 / <=3 / >3 离开）+ 带厚粗档
+ *   （10-25 / 25-40 / >=40）+ 强度；**不含**仓位档组合、5pp 步长与单独的带方向翻转——
+ *   回放 12-27 08:40–10:40 实测方向（最近带在上/下）每 15 分钟翻一次（4/4 次变化都来自它），
+ *   方向单独翻转不构成新的风险状态；仓位档变化由 new-long/new-short/short-covering 与跨档规则各自负责；
+ * - 结算前费率只看自身规则状态：符号（预估/上次）+ 预估费率档 + 强度（窗口推进本身不再触发）；
+ * - 拥挤看多空边 + 强度；象限类看强度；背离看两边符号 + 强度；
+ * - 确认规则看规则方向/drop 档/翻转符号 + 强度；跨档按 crossed 组合 + 结果档位签名；
+ * - 条件离开（不再命中）时清掉该 rule+asset 签名，下一次重新进入会再发。
  *
  * 持久化只有两个字段：`emitted`（producer 真正产的信号）与 `seen`（zsh 流水已记的命中），
  * 互不覆盖；写入经同一个串行队列，测试/无文件时用内存实现。
@@ -37,8 +36,6 @@ export type PositioningTriggerSignatureStore = Readonly<{
 
 export type PositioningTriggerStateGate = Readonly<{
   store: PositioningTriggerSignatureStore
-  /** 确认规则（oi-flush/funding-sign-flip）的仓位档组合；读不到回 undefined。 */
-  readPositionStateCombo?: (asOf: string) => Promise<string | undefined>
 }>
 
 let configured: PositioningTriggerStateGate | undefined
@@ -83,7 +80,8 @@ export const POSITIONING_LEADING_TRIGGER_RULE_IDS = Object.freeze([
   'new-long',
   'new-short',
   'short-covering',
-  'divergence'
+  'divergence',
+  'positioning-reading-cross'
 ] as const)
 
 export const POSITIONING_OI_CONFIRM_RULE_IDS = Object.freeze([
@@ -97,19 +95,6 @@ export const POSITIONING_FUNDING_CONFIRM_RULE_IDS = Object.freeze([
 
 export function positioningTriggerSignatureKey(ruleId: string, asset: 'BTC' | 'ETH'): string {
   return `${ruleId}|${asset}`
-}
-
-export function positioningPositionStateComboOf(tiers: PositioningTierSnapshot): string {
-  return positioningGateAssets
-    .map(asset => `${asset}:${tiers[asset].positionState.state}`)
-    .join('|')
-}
-
-export function positioningConfirmPositionStateComboOf(
-  states: Readonly<Record<'BTC' | 'ETH', string>> | undefined
-): string {
-  if (states === undefined) return 'unknown'
-  return positioningGateAssets.map(asset => `${asset}:${states[asset]}`).join('|')
 }
 
 function signOf(value: number | undefined): string {
@@ -132,10 +117,6 @@ function thicknessTierOf(share: number | undefined): string {
   return '40+'
 }
 
-function thicknessStepOf(share: number | undefined): string {
-  return share === undefined || !Number.isFinite(share) ? 'na' : String(Math.floor(share / 5))
-}
-
 function estimateRateTierOf(estimatedPct: number | undefined): string {
   if (estimatedPct === undefined || !Number.isFinite(estimatedPct)) return 'unknown'
   const abs = Math.abs(estimatedPct)
@@ -144,90 +125,75 @@ function estimateRateTierOf(estimatedPct: number | undefined): string {
   return 'small'
 }
 
-function leadWindowTierOf(minutesToSettlement: number | undefined): string {
-  if (minutesToSettlement === undefined || !Number.isFinite(minutesToSettlement)) return 'unknown'
-  if (minutesToSettlement <= 15) return '<=15m'
-  if (minutesToSettlement <= 30) return '15-30m'
-  return '30-60m'
-}
-
 /** 一条先行命中的完整状态签名（不含 observedAt/bucket：持续状态跨桶应相同）。 */
-export function positioningTriggerSignatureOf(
-  hit: PositioningTriggerHit,
-  tiers: PositioningTierSnapshot
-): string {
-  const positionStates = positioningPositionStateComboOf(tiers)
+export function positioningTriggerSignatureOf(hit: PositioningTriggerHit): string {
   switch (hit.triggerType) {
     case 'liq-band-near':
       return [
         'liq-band-near', `asset=${hit.asset}`,
-        `dir=${hit.side ?? 'none'}`,
         `dist=${distanceTierOf(hit.values.distancePct)}`,
         `thick=${thicknessTierOf(hit.values.thicknessShare)}`,
-        `step=${thicknessStepOf(hit.values.thicknessShare)}`,
-        `strength=${hit.strength}`,
-        `pos=${positionStates}`
+        `strength=${hit.strength}`
       ].join('|')
     case 'funding-pre-settlement':
       return [
         'funding-pre-settlement', `asset=${hit.asset}`,
-        `win=${leadWindowTierOf(hit.values.minutesToSettlement)}`,
         `sign=${signOf(hit.values.estimatedFundingRatePct)}/${signOf(hit.values.previousFundingRatePct)}`,
         `rate=${estimateRateTierOf(hit.values.estimatedFundingRatePct)}`,
-        `strength=${hit.strength}`,
-        `pos=${positionStates}`
+        `strength=${hit.strength}`
       ].join('|')
     case 'crowd-buildup':
       return [
         'crowd-buildup', `asset=${hit.asset}`,
         `side=${hit.side ?? 'none'}`,
-        `strength=${hit.strength}`,
-        `pos=${positionStates}`
+        `strength=${hit.strength}`
       ].join('|')
     case 'divergence':
       return [
         'divergence', `asset=${hit.asset}`,
         `top=${signOf(hit.values.topPositionsChangePct)}`,
         `all=${signOf(hit.values.allAccountsChangePct)}`,
-        `strength=${hit.strength}`,
-        `pos=${positionStates}`
+        `strength=${hit.strength}`
       ].join('|')
     default:
-      return [
-        hit.triggerType, `asset=${hit.asset}`,
-        `strength=${hit.strength}`,
-        `pos=${positionStates}`
-      ].join('|')
+      return [hit.triggerType, `asset=${hit.asset}`, `strength=${hit.strength}`].join('|')
   }
 }
 
-/** 确认规则（oi-flush/funding-sign-flip）的状态签名：仓位档组合 + 方向/翻转符号 + 强度。 */
-export function positioningConfirmSignalSignatureOf(
-  signal: ModuleSignal,
-  positionStates: string
+/** 跨档信号签名：crossed 组合 + 结果档位；同组合同结果只发一次，不因每桶重算就重发。 */
+export function positioningCrossSignatureOf(
+  asset: 'BTC' | 'ETH',
+  crossed: readonly string[],
+  tier: PositioningTierReading
 ): string {
+  return [
+    'positioning-reading-cross', `asset=${asset}`,
+    `cross=${[...new Set(crossed)].sort().join(',')}`,
+    `state=${tier.positionState.state}`,
+    `funding=${tier.fundingTier}`,
+    `distance=${tier.distanceTier}`,
+    `oi=${tier.openInterestPercentileTier}`,
+    `ratio=${tier.ratioPercentileTier}`
+  ].join('|')
+}
+
+/** 确认规则（oi-flush/funding-sign-flip）的状态签名：方向/翻转符号 + drop 档 + 强度（不跟仓位档抖动）。 */
+export function positioningConfirmSignalSignatureOf(signal: ModuleSignal): string {
   const asset = signal.asset === null ? 'market' : signal.asset.toUpperCase()
   if (signal.ruleId === 'funding-sign-flip') {
     return [
       signal.ruleId, `asset=${asset}`,
       `turned=${signOf(signal.values.turnedSign)}`,
-      `strength=${signal.severity}`,
-      `pos=${positionStates}`
+      `strength=${signal.severity}`
     ].join('|')
   }
-  // oi-flush 两条规则方向由 ruleId 带；这里补上强度（强/普通）与仓位档组合。
   const dropAbs = Math.abs(signal.values.dropPct ?? Number.NaN)
   const dropTier = Number.isFinite(dropAbs) && dropAbs >= Math.abs(liquidationHintPolicy.strongDropPct)
     ? 'strong'
     : Number.isFinite(dropAbs) && dropAbs >= Math.abs(liquidationHintPolicy.dropPct)
       ? 'normal'
       : 'below'
-  return [
-    signal.ruleId, `asset=${asset}`,
-    `drop=${dropTier}`,
-    `strength=${signal.severity}`,
-    `pos=${positionStates}`
-  ].join('|')
+  return [signal.ruleId, `asset=${asset}`, `drop=${dropTier}`, `strength=${signal.severity}`].join('|')
 }
 
 /**
@@ -278,18 +244,11 @@ export function withPositioningStateChanged<T extends ModuleSignal>(signal: T): 
   })
 }
 
-
-export type PositioningConfirmGateDeps = Readonly<{
-  signatureStore?: PositioningTriggerSignatureStore
-  readPositionStateCombo?: (asOf: string) => Promise<string | undefined>
-}>
-
 /** 确认规则（oi-flush / funding-sign-flip）的同一状态签名闸门；读不到的信号原样转出。 */
 export async function filterPositioningConfirmSignals<ModuleId extends string>(input: Readonly<{
   signals: readonly ModuleSignal<ModuleId>[]
   ruleIds: readonly string[]
   store: PositioningTriggerSignatureStore
-  positionStates: string
 }>): Promise<readonly ModuleSignal<ModuleId>[]> {
   const available = input.signals.filter(signal => signal.readiness === 'available' && signal.asset !== null)
   if (available.length === 0) {
@@ -305,7 +264,7 @@ export async function filterPositioningConfirmSignals<ModuleId extends string>(i
     const asset = signal.asset === 'btc' ? 'BTC' : 'ETH'
     entries.set(positioningTriggerSignatureKey(signal.ruleId, asset), {
       key: positioningTriggerSignatureKey(signal.ruleId, asset),
-      signature: positioningConfirmSignalSignatureOf(signal, input.positionStates),
+      signature: positioningConfirmSignalSignatureOf(signal),
       value: withPositioningStateChanged(signal)
     })
   }

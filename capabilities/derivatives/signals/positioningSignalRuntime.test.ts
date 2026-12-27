@@ -17,7 +17,7 @@ import {
   renderPositioningTrigger,
   type PositioningWorkRecord
 } from './positioningSignalRuntime'
-import { evaluateDailyTiers, evaluateLeadingTriggers, type PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
+import { evaluateDailyTiers, evaluateLeadingTriggers, type PositioningTierSnapshot, type PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { readPositioningGateState, type PositioningSignalReads } from './positioningGateState'
 import { createMemoryPositioningTriggerSignatureStore } from './positioningTriggerStateGate'
 
@@ -181,7 +181,7 @@ describe('positioning trigger state and signals', () => {
     currentFacts = liqFacts(1.2, 26)
     expect((await producer.query({ asOf: currentNow })).map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
 
-    // 舱位档变化（BTC 24h 持仓/价格从缺/判不出变成新多）也让签名变化，立即再发。
+    // 仓位档翻动不由强平带重复承担：只加 24h 仓位事实（pos 档变化）不产新信号。
     currentNow = '2026-12-24T03:15:00.000Z'
     currentFacts = [
       ...liqFacts(1.2, 26),
@@ -190,9 +190,59 @@ describe('positioning trigger state and signals', () => {
       fact('open-interest-change-24h-pct', 'ETH', 2.99),
       fact('price-return-24h', 'ETH', 2.3)
     ]
-    const positionsChanged = await producer.query({ asOf: currentNow })
-    expect(positionsChanged.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
-    expect(positionsChanged[0]!.signal.values.stateChanged).toBe(1)
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+
+    // 小幅数据抖动（距离 0.05→0.02、带厚 42.92→43.53，同档同强度）不产新信号、不 stateChanged。
+    currentNow = '2026-12-24T03:30:00.000Z'
+    currentFacts = [...liqFacts(0.05, 42.92)]
+    const thickUpgrade = await producer.query({ asOf: currentNow })
+    expect(thickUpgrade.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(thickUpgrade[0]!.signal.values.stateChanged).toBe(1)
+    currentNow = '2026-12-24T03:45:00.000Z'
+    currentFacts = [...liqFacts(0.02, 43.53)]
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    // 带厚从 40+ 掉到 25-40（粗档变化）再发。
+    currentNow = '2026-12-24T04:00:00.000Z'
+    currentFacts = [...liqFacts(0.02, 30)]
+    expect((await producer.query({ asOf: currentNow })).map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+  })
+
+  it('跨档信号按 crossed 组合+结果档位签名去重：同签名不重发、不再无条件发 stateChanged；组合变化/无跨档后重入再发', async () => {
+    const store = createMemoryPositioningTriggerSignatureStore()
+    const { state } = await readPositioningGateState(readsOf(), asOf)
+    const current = evaluateDailyTiers(state)
+    const firstPrevious: PositioningTierSnapshot = {
+      BTC: { ...current.BTC, positionState: { state: 'short-covering' as const, missing: [], inputs: {} } },
+      ETH: { ...current.ETH }
+    }
+    let previous = firstPrevious
+    const producer = createPositioningSignalProducer({
+      reads: readsOf(), now: () => asOf, readPreviousTiers: async () => previous, signatureStore: store
+    })
+    const first = await producer.query({ asOf })
+    const firstCross = first.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
+    expect(firstCross.map(entry => entry.signal.asset)).toEqual(['btc'])
+    expect(firstCross[0]!.signal.values.stateChanged).toBe(1)
+
+    // 同 crossed 组合、同结果档位重算：不再发（也不带 stateChanged）。
+    expect(await producer.query({ asOf })).toEqual([])
+
+    // crossed 组合变了（再加一个费率档变化）：签名变化，重发并带 stateChanged。
+    previous = {
+      ...firstPrevious,
+      BTC: { ...firstPrevious.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const }
+    }
+    const comboChanged = await producer.query({ asOf })
+    const comboCross = comboChanged.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
+    expect(comboCross).toHaveLength(1)
+    expect(comboCross[0]!.signal.values.stateChanged).toBe(1)
+
+    // 无跨档（previous == current）：清掉 cross 签名；再进入同一组合可再发。
+    previous = current
+    expect(await producer.query({ asOf })).toEqual([])
+    previous = firstPrevious
+    const reentered = await producer.query({ asOf })
+    expect(reentered.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toHaveLength(1)
   })
 
   it('producer 输出经 queryModuleSignals 聚合后与 planSignalScan 兼容：每条有 signal.moduleId，不抛错、能分批', async () => {
@@ -368,8 +418,12 @@ describe('positioning trigger runner', () => {
     const store = createMemoryPositioningTriggerSignatureStore()
     const records: PositioningWorkRecord[] = []
     let currentFacts = facts
+    let currentPrice4h = 2.1
     const runner = createPositioningTriggerRunner({
-      reads: readsOf({ buildFacts: async () => currentFacts }), now: () => asOf,
+      reads: readsOf({
+        buildFacts: async () => currentFacts,
+        readPrice4hPct: async () => ({ BTC: currentPrice4h })
+      }), now: () => asOf,
       signatureStore: store,
       writeRecord: record => { records.push(record) },
       readPreviousTiers: async () => undefined,
@@ -389,14 +443,13 @@ describe('positioning trigger runner', () => {
     expect(secondLines.every(line => line.text.includes('日常读数'))).toBe(true)
     expect(records).toHaveLength(0)
 
-    // 状态改变（BTC 24h 持仓转负 → 仓位档换档）后，命中的 zsh 行再记一次。
-    currentFacts = facts.map(entry => entry.metric === 'open-interest-change-24h-pct' && entry.subject === 'BTC'
-      ? { ...entry, value: -3.1 }
-      : entry)
+    // 规则状态改变（BTC 4h 价格由正转负 → 新多变新空）后，命中的 zsh 行再记一次。
+    currentPrice4h = -2.1
     const beforeThird = readHallLines().length
     const third = await runner.run()
     expect(third.hits).toBeGreaterThan(0)
-    expect(readHallLines().slice(beforeThird).some(line => !line.text.includes('日常读数'))).toBe(true)
+    const thirdTriggerLines = readHallLines().slice(beforeThird).filter(line => !line.text.includes('日常读数'))
+    expect(thirdTriggerLines.some(line => line.text.includes('新空在堆'))).toBe(true)
   })
 
   it('结算点窗口内请求一份定期快评（一结算点一次）；窗口外或无 nextFundingTime 不请求', async () => {

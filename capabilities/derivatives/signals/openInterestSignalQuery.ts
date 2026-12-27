@@ -19,7 +19,6 @@ import {
 export function createOpenInterestSignalQuery(deps: Readonly<{
   readHistory: (input: Readonly<{ asOf: string; window: OpenInterestWindow }>) => Promise<OpenInterestHistoryResult>
   signatureStore?: PositioningTriggerSignatureStore
-  readPositionStateCombo?: (asOf: string) => Promise<string | undefined>
 }>): ModuleSignalQuery<'open-interest'> {
   const fallbackStore = createMemoryPositioningTriggerSignatureStore()
   return {
@@ -29,11 +28,9 @@ export function createOpenInterestSignalQuery(deps: Readonly<{
         const store = deps.signatureStore ?? configured?.store
         // 判定窗口固定 24 小时，不跟卡片页签：历史在图上，现状在标题旁。
         const reading = await deps.readHistory({ asOf: input.asOf, window: '24h' })
-        const combo = await (deps.readPositionStateCombo ?? configured?.readPositionStateCombo)?.(input.asOf).catch(() => undefined)
         const signals = openInterestSignalsFromHistory(reading, input.asOf)
         const filtered = await filterPositioningConfirmSignals({
-          signals, ruleIds: POSITIONING_OI_CONFIRM_RULE_IDS, store: store ?? fallbackStore,
-          positionStates: combo ?? 'unknown'
+          signals, ruleIds: POSITIONING_OI_CONFIRM_RULE_IDS, store: store ?? fallbackStore
         })
         return withRuleWindow(filtered, 1)
       } catch {

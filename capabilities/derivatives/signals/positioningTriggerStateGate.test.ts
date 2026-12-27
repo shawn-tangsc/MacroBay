@@ -1,19 +1,56 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMemoryPositioningTriggerSignatureStore } from './positioningTriggerStateGate'
+import { createMemoryPositioningTriggerSignatureStore, positioningTriggerSignatureOf } from './positioningTriggerStateGate'
+import type { PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { createOpenInterestSignalQuery } from './openInterestSignalQuery'
 import { createFundingSignFlipSignalQuery } from './fundingSignFlipSignalQuery'
 
 const asOf = '2026-10-31T14:45:00.000Z'
 
+describe('先行触发签名粗化（同桶小抖动/仓位档翻动不敏感）', () => {
+  const hit = (triggerType: PositioningTriggerHit['triggerType'], overrides: Partial<PositioningTriggerHit> = {}): PositioningTriggerHit => ({
+    triggerType, asset: 'BTC', strength: 'high', observedAt: '2026-12-27T01:45:00.000Z',
+    bucketMs: 15 * 60_000, moduleId: 'open-interest', values: {}, ...overrides
+  })
+
+  it('强平带：距离/带厚小幅抖动（同档）与方向单独翻转不改变签名；距离档/带厚粗档/强度改变才改变', () => {
+    const base = hit('liq-band-near', { side: 'below', values: { distancePct: 0.05, thicknessShare: 42.92 } })
+    expect(positioningTriggerSignatureOf(hit('liq-band-near', { side: 'below', values: { distancePct: 0.02, thicknessShare: 43.53 } })))
+      .toBe(positioningTriggerSignatureOf(base))
+    // 方向单独翻转（同一距离档/带厚档/强度）不重发；命中内容仍保留方向。
+    expect(positioningTriggerSignatureOf(hit('liq-band-near', { side: 'above', values: { distancePct: 0.02, thicknessShare: 43.53 } })))
+      .toBe(positioningTriggerSignatureOf(base))
+    expect(positioningTriggerSignatureOf(hit('liq-band-near', { side: 'above', strength: 'medium', values: { distancePct: 2.0, thicknessShare: 43.53 } })))
+      .not.toBe(positioningTriggerSignatureOf(base))
+    expect(positioningTriggerSignatureOf(hit('liq-band-near', { side: 'below', values: { distancePct: 0.02, thicknessShare: 30 } })))
+      .not.toBe(positioningTriggerSignatureOf(base))
+  })
+
+  it('结算前费率：窗口从 45m 推进到 15m 不改变签名；符号/费率档/强度改变才改变', () => {
+    const facts = { estimatedFundingRatePct: -0.01, previousFundingRatePct: 0.02 }
+    const a = hit('funding-pre-settlement', { moduleId: 'funding-rate', bucketMs: 8 * 60 * 60_000, values: { ...facts, minutesToSettlement: 45 } })
+    const b = hit('funding-pre-settlement', { moduleId: 'funding-rate', bucketMs: 8 * 60 * 60_000, values: { ...facts, minutesToSettlement: 15 } })
+    expect(positioningTriggerSignatureOf(a)).toBe(positioningTriggerSignatureOf(b))
+    const signChanged = hit('funding-pre-settlement', { moduleId: 'funding-rate', bucketMs: 8 * 60 * 60_000, values: { estimatedFundingRatePct: 0.01, previousFundingRatePct: 0.02, minutesToSettlement: 15 } })
+    expect(positioningTriggerSignatureOf(signChanged)).not.toBe(positioningTriggerSignatureOf(a))
+    const crowded = hit('funding-pre-settlement', { moduleId: 'funding-rate', bucketMs: 8 * 60 * 60_000, values: { estimatedFundingRatePct: -0.035, previousFundingRatePct: 0.02, minutesToSettlement: 15 } })
+    expect(positioningTriggerSignatureOf(crowded)).not.toBe(positioningTriggerSignatureOf(a))
+  })
+
+  it('仓位档翻动不影响强平带/拥挤/背离签名（各自规则状态不变时）', () => {
+    // 签名函数已不接收 tiers；同规则状态在不同仓位档组合下得到同一签名。
+    const base = hit('crowd-buildup', { side: 'long', strength: 'high', values: { openInterestChange4hPct: 2.4 } })
+    expect(positioningTriggerSignatureOf({ ...base, values: { openInterestChange4hPct: 2.5 } }))
+      .toBe(positioningTriggerSignatureOf(base))
+  })
+})
+
 describe('确认规则的状态签名闸门', () => {
-  it('oi-flush：同仓位档同强度只发一次；仓位档或强度变化再发；同一信号带 stateChanged 标记', async () => {
+  it('oi-flush：同方向同强度只发一次；数值小抖不重发；强度升级/降级再发；带 stateChanged 标记', async () => {
     const store = createMemoryPositioningTriggerSignatureStore()
-    let combo: string | undefined = 'BTC:new-long|ETH:new-long'
     let dropPct = -2.0
     const query = createOpenInterestSignalQuery({
       signatureStore: store,
-      readPositionStateCombo: async () => combo,
       readHistory: async () => ({
         state: 'available' as const, asOf, window: '24h' as const, btc: [], eth: [],
         liquidationHints: [{ observedAt: '2026-10-31T14:30:00.000Z', asset: 'btc' as const, direction: 'long' as const, dropPct, volumeMultiple: 3.2, notionalUsd: 7.4e9 }],
@@ -25,7 +62,7 @@ describe('确认规则的状态签名闸门', () => {
     expect(first[0]!.signal.values.stateChanged).toBe(1)
 
     expect(await query.query({ asOf })).toEqual([])
-    // 同一仓位档的数值修订（drop 由 -2.0 到 -2.1 仍是普通档）不重发。
+    // 数值小抖（drop 由 -2.0 到 -2.1 仍是普通档）不重发。
     dropPct = -2.1
     expect(await query.query({ asOf })).toEqual([])
     // 强度升级（普通 → 强）重发。
@@ -34,8 +71,7 @@ describe('确认规则的状态签名闸门', () => {
     expect(upgraded.map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
     expect(upgraded[0]!.signal.severity).toBe('high')
     expect(upgraded[0]!.signal.values.stateChanged).toBe(1)
-    // 仓位档变化也重发。
-    combo = 'BTC:new-long|ETH:short-covering'
+    // 强度降级（强 → 普通）也是状态变化。
     dropPct = -2.0
     expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
   })
@@ -45,7 +81,6 @@ describe('确认规则的状态签名闸门', () => {
     let hasHint = true
     const query = createOpenInterestSignalQuery({
       signatureStore: store,
-      readPositionStateCombo: async () => 'BTC:new-long|ETH:new-long',
       readHistory: async () => ({
         state: 'available' as const, asOf, window: '24h' as const, btc: [], eth: [],
         ...(hasHint
@@ -62,13 +97,11 @@ describe('确认规则的状态签名闸门', () => {
     expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
   })
 
-  it('funding-sign-flip：同仓位档同翻转方向同强度只发一次；翻转方向变化再发；读不到原样转出不参与签名', async () => {
+  it('funding-sign-flip：同翻转方向同强度只发一次；翻转方向变化再发；读不到原样转出不参与签名', async () => {
     const store = createMemoryPositioningTriggerSignatureStore()
-    let combo: string | undefined = 'BTC:new-long|ETH:new-long'
     let rates: readonly [number, number] = [0.012, -0.021]
     const query = createFundingSignFlipSignalQuery({
       signatureStore: store,
-      readPositionStateCombo: async () => combo,
       readHistory: async () => ({
         state: 'available' as const, asOf,
         btc: [
@@ -90,8 +123,7 @@ describe('确认规则的状态签名闸门', () => {
     const flipped = await query.query({ asOf })
     expect(flipped.map(entry => entry.signal.ruleId)).toEqual(['funding-sign-flip'])
     expect(flipped[0]!.signal.values.stateChanged).toBe(1)
-    // 仓位档变化再发。
-    combo = 'BTC:long-flushed|ETH:long-flushed'
+    // 翻转方向再次变化（负 → 正 回到 正 → 负）也再发。
     rates = [0.012, -0.021]
     expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['funding-sign-flip'])
   })
@@ -100,7 +132,6 @@ describe('确认规则的状态签名闸门', () => {
     const store = createMemoryPositioningTriggerSignatureStore()
     const query = createFundingSignFlipSignalQuery({
       signatureStore: store,
-      readPositionStateCombo: async () => 'BTC:new-long|ETH:new-long',
       readHistory: async () => { throw new Error('store down') }
     })
     const out = await query.query({ asOf })

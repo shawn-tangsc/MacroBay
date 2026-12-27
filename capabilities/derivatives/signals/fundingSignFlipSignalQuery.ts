@@ -19,7 +19,6 @@ import {
 export function createFundingSignFlipSignalQuery(deps: Readonly<{
   readHistory: (input: Readonly<{ asOf: string }>) => Promise<FundingRateHistoryResult>
   signatureStore?: PositioningTriggerSignatureStore
-  readPositionStateCombo?: (asOf: string) => Promise<string | undefined>
 }>): ModuleSignalQuery<'funding-rate'> {
   const fallbackStore = createMemoryPositioningTriggerSignatureStore()
   return {
@@ -27,12 +26,10 @@ export function createFundingSignFlipSignalQuery(deps: Readonly<{
       try {
         const configured = currentPositioningTriggerStateGate()
         const store = deps.signatureStore ?? configured?.store
-        const combo = await (deps.readPositionStateCombo ?? configured?.readPositionStateCombo)?.(input.asOf).catch(() => undefined)
         const reading = await deps.readHistory({ asOf: input.asOf })
         const signals = fundingSignFlipSignalsFromHistory(reading, input.asOf)
         const filtered = await filterPositioningConfirmSignals({
-          signals, ruleIds: POSITIONING_FUNDING_CONFIRM_RULE_IDS, store: store ?? fallbackStore,
-          positionStates: combo ?? 'unknown'
+          signals, ruleIds: POSITIONING_FUNDING_CONFIRM_RULE_IDS, store: store ?? fallbackStore
         })
         return withRuleWindow(filtered, 2)
       } catch {

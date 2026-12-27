@@ -33,10 +33,7 @@ import {
   createPositioningTriggerRunner
 } from '../signals/positioningSignalRuntime'
 import { enqueuePositioningSettlementAnalysis } from '../signals/positioningSettlementTrigger'
-import {
-  positioningPositionStateComboOf,
-  type PositioningTriggerStateGate
-} from '../signals/positioningTriggerStateGate'
+import type { PositioningTriggerStateGate } from '../signals/positioningTriggerStateGate'
 import { createPositioningTriggerStateStore } from './positioningTriggerStateStore'
 import type { PositioningSignalReads } from '../signals/positioningGateState'
 import type { PositioningTierSnapshot } from '../analysis/positioningTriggerEvaluation'
@@ -447,10 +444,6 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     readPreviousTiers,
     signatureStore: positioningTriggerStore
   })
-  const readPositionStateCombo = async (): Promise<string | undefined> => {
-    const tiers = await readPreviousTiers()
-    return tiers === undefined ? undefined : positioningPositionStateComboOf(tiers)
-  }
   const positioningSignalSchedule = ports.jobRuntime === undefined
     ? undefined
     : createPositioningSignalSchedule({
@@ -474,7 +467,7 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     queryAnalysisExtras,
     ...(futuresCrowdingCollector === undefined ? {} : { syncFuturesCrowdingSchedules: () => futuresCrowdingCollector.sync() }),
     positioningSignals: positioningSignalProducer,
-    positioningTriggerStateGate: { store: positioningTriggerStore, readPositionStateCombo },
+    positioningTriggerStateGate: { store: positioningTriggerStore },
     ...(positioningSignalSchedule === undefined ? {} : { syncPositioningSignalSchedules: () => positioningSignalSchedule.sync() }),
     sourceRefresh: {
       fundingRateHistory: fundingRateHistoryWithSignals,

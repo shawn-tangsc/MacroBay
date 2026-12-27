@@ -50,6 +50,7 @@ import {
   createMemoryPositioningTriggerSignatureStore,
   currentPositioningTriggerStateGate,
   gatePositioningTriggerSignatures,
+  positioningCrossSignatureOf,
   positioningTriggerSignatureKey,
   positioningTriggerSignatureOf,
   withPositioningStateChanged,
@@ -276,26 +277,30 @@ export function createPositioningSignalProducer(deps: Readonly<{
         if (signal === undefined) continue
         active.push({
           key: positioningTriggerSignatureKey(hit.triggerType, hit.asset),
-          signature: positioningTriggerSignatureOf(hit, current),
+          signature: positioningTriggerSignatureOf(hit),
+          value: withPositioningStateChanged(signal)
+        })
+      }
+      const previous = await deps.readPreviousTiers().catch(() => undefined)
+      const crossed = crossedTiers(previous, current)
+      for (const asset of ['BTC', 'ETH'] as const) {
+        const assetCrosses = crossed.filter(entry => entry.asset === asset)
+        if (assetCrosses.length === 0) continue
+        const signal = crossSignalOf(asset, assetCrosses.length, asOf)
+        if (signal === undefined) continue
+        active.push({
+          key: positioningTriggerSignatureKey(positioningSignalPolicy.crossRuleId, asset),
+          signature: positioningCrossSignatureOf(asset, assetCrosses.map(entry => entry.cross), current[asset]),
           value: withPositioningStateChanged(signal)
         })
       }
       // 持续状态签名闸门：同 rule+asset 签名没变不再产 ModuleSignal（不调模型、不推）；
       // 离开规则条件时清掉签名，下一次重新进入立即再发。首条/状态变化信号带 stateChanged 标记，
       // 让平台冷却放行（AI分析按该标记旁路，默认其它模块 1h 冷却不变）。
-      const emitted = await gatePositioningTriggerSignatures({
+      const signals: ModuleSignal[] = [...await gatePositioningTriggerSignatures({
         store: store ?? fallbackStore, field: 'emitted', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
         entries: active
-      })
-      const signals: ModuleSignal[] = [...emitted]
-      const previous = await deps.readPreviousTiers().catch(() => undefined)
-      const crossed = crossedTiers(previous, current)
-      for (const asset of ['BTC', 'ETH'] as const) {
-        const count = crossed.filter(entry => entry.asset === asset).length
-        if (count === 0) continue
-        const signal = crossSignalOf(asset, count, asOf)
-        if (signal !== undefined) signals.push(withPositioningStateChanged(signal))
-      }
+      })]
       // 每条信号都按自己的 cadence/规则窗口包成 `{ signal, window }`（与旧两条 producer 同形）。
       return Object.freeze(signals.flatMap((signal) =>
         withRuleWindow([signal], positioningSignalRuleWindowBuckets(signal.ruleId))))
@@ -364,7 +369,7 @@ export function createPositioningTriggerRunner(deps: Readonly<{
         store: store ?? fallbackStore, field: 'seen', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
         entries: hits.map(hit => ({
           key: positioningTriggerSignatureKey(hit.triggerType, hit.asset),
-          signature: positioningTriggerSignatureOf(hit, tiers),
+          signature: positioningTriggerSignatureOf(hit),
           value: hit
         }))
       })
