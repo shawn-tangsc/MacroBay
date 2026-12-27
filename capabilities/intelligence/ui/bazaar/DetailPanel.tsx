@@ -11,7 +11,7 @@ import {
   type BazaarResolveText,
   type BazaarSelection
 } from './bazaarModel'
-import { bazaarLatestPatrolEntry, type BazaarLiveDetail, type BazaarLivePatrol } from './bazaarLiveData'
+import type { BazaarLiveDetail, BazaarLivePatrol } from './bazaarLiveData'
 import { BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { NewsDetail } from './NewsDetail'
 import { BloggerDetail } from './BloggerDetail'
@@ -41,8 +41,8 @@ export type DetailPanelProps = Readonly<{
 /** 右栏：热点详情 / 新闻详情 / 初始空态 / 加载/失败/缺失态。 */
 export function DetailPanel(props: DetailPanelProps): ReactElement {
   const {
-    selection, hotTopics, hotCapturedAt, patrol, newsDetail, hasSelectable, listsLoading, nothingReadable,
-    onRetryPatrol, onRetryNewsDetail, patrolFailureReason, detailFailureReason, bloggerPost, resolveText: t, time
+    selection, hotTopics, hotCapturedAt, newsDetail, hasSelectable, listsLoading, nothingReadable,
+    onRetryNewsDetail, detailFailureReason, bloggerPost, resolveText: t, time
   } = props
   if (selection.kind === 'hot') {
     const hot = hotTopics.find((item) => bazaarHotTopicKey(item) === selection.hotKey)
@@ -50,11 +50,10 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
       return <section className="panel detail"><div className="detail-empty">{t(bazaarKey('detail.empty'))}</div></section>
     }
     const kind = bazaarHotKindText(hot.eventKind, t)
-    const patrolLatest = bazaarLatestPatrolEntry(patrol.rounds)
+    // 只显示该话题自己的解读；巡榜文本是整榜的，不能当单话题解读。
     // 解读首行的「话题 · 原帖 URL」身份行只在库里，详情只显示三段正文（下面「来源」已有可点话题页）。
-    const interpretation = stripHotInterpretationIdentityLine(hot.interpretation || patrolLatest?.interpretation || '')
+    const interpretation = stripHotInterpretationIdentityLine(hot.interpretation ?? '')
     const dash = t(bazaarKey('common.dash'))
-    const reason = patrolFailureReason ?? resolveStateViewText(time.language, 'ui.state.error.reason.unreadable')
     return (
       <section className="panel detail">
         <div className="detail-body">
@@ -74,19 +73,7 @@ export function DetailPanel(props: DetailPanelProps): ReactElement {
           </div>
           <div className="section">
             <h4>{t(bazaarKey('hot.interpretation'))}</h4>
-            {hot.interpretation || patrol.state === 'available' ? (
-              <pre>{interpretation === '' ? t(bazaarKey('hot.noInterpretation')) : interpretation}</pre>
-            ) : patrol.state === 'loading' ? (
-              <BazaarLoading minHeight={80} />
-            ) : (
-              <BazaarErrorState
-                reasonKey={bazaarKey('state.patrolUnavailable')}
-                reasonParams={{ reason }}
-                resolveText={t}
-                onRetry={onRetryPatrol}
-                reasonCode="unreadable"
-              />
-            )}
+            <pre>{interpretation === '' ? t(bazaarKey('hot.noInterpretation')) : interpretation}</pre>
           </div>
           {hot.url ? (
             <div className="section">

@@ -1266,7 +1266,7 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
     expect(hot.querySelector('.hot-grid')?.textContent).toContain(resolveStateViewText('zh-CN', 'ui.state.error.reason.unreadable'))
   })
 
-  it('读失败把脱敏后的实际原因传进 {reason}（列表/热点/详情/分析/巡榜）', async () => {
+  it('读失败把脱敏后的实际原因传进 {reason}（列表/热点/详情/分析）；热点无自身解读时不回退巡榜读取或错误', async () => {
     const fixture = createBazaarFixtureClients()
     const listFailed = await renderElement(createElement(BazaarPage, {
       client: { ...fixture.client, query: async () => { throw new Error('news database locked') } },
@@ -1313,7 +1313,9 @@ describe('申猴 · 情报黑市真实阶段状态位', () => {
       resolveText: resolveZh, time: timeUtc
     }))
     await click(patrolFailed.querySelector('.hot-card'))
-    expect(patrolFailed.querySelector('.detail-body')?.textContent).toContain('patrol read failed')
+    const detailText = patrolFailed.querySelector('.detail-body')?.textContent ?? ''
+    expect(detailText).toContain('（本条暂无解读）')
+    expect(detailText).not.toContain('patrol read failed')
   })
 
   it('两列都无可选项：读失败用 nothingReadable，读成功确实为空才用 noSelectable；只剩博主帖时用 detail.empty', async () => {

@@ -244,7 +244,7 @@ describe('申猴 · 情报黑市复核修改', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('热点解读为空串时回退最新巡榜（不是只认 null）', async () => {
+  it('热点自身解读为空（空串或 null）时不回退巡榜整榜文本，显示暂无解读', async () => {
     const snapshot = {
       ...bazaarFixtureSnapshot,
       hotTopics: bazaarFixtureSnapshot.hotTopics.map((hot, index) => index === 0 ? { ...hot, interpretation: '' } : hot),
@@ -269,15 +269,17 @@ describe('申猴 · 情报黑市复核修改', () => {
       ...base,
       patrol: { state: 'available', rounds: [{ ...snapshot.patrol[0]!, interpretation: '巡榜兜底解读' }], message: null }
     }))
-    expect(el.textContent).toContain('巡榜兜底解读')
-    expect(el.textContent).not.toContain('（本条暂无解读）')
+    expect(el.textContent).not.toContain('巡榜兜底解读')
+    expect(el.querySelector('.detail-body pre')?.textContent).toBe('（本条暂无解读）')
     act(() => {
       root?.render(createElement(DetailPanel, {
         ...base,
+        hotTopics: bazaarFixtureSnapshot.hotTopics.map((hot, index) => index === 0 ? { ...hot, interpretation: null } : hot),
         patrol: { state: 'available', rounds: [{ ...snapshot.patrol[0]!, interpretation: '' }], message: null }
       }))
     })
-    expect(el.textContent).toContain('（本条暂无解读）')
+    expect(el.textContent).not.toContain('巡榜兜底解读')
+    expect(el.querySelector('.detail-body pre')?.textContent).toBe('（本条暂无解读）')
   })
 
   it('热点详情的解读不显示首行「话题 · URL」身份行；只有身份行时显示暂无解读', async () => {
