@@ -15,6 +15,7 @@ type PositioningTriggerStateFile = Readonly<{
   emitted?: Readonly<Record<string, string>>
   seen?: Readonly<Record<string, string>>
   attention?: Readonly<Record<string, string>>
+  liquidation?: Readonly<Record<string, string>>
 }>
 
 function signatureMapOf(value: unknown): Record<string, string> {
@@ -32,6 +33,7 @@ export function createPositioningTriggerStateStore(path: string): PositioningTri
     emitted: Record<string, string>
     seen: Record<string, string>
     attention: Record<string, string>
+    liquidation: Record<string, string>
   }>> => {
     try {
       const raw = await readFile(path, 'utf8')
@@ -40,16 +42,17 @@ export function createPositioningTriggerStateStore(path: string): PositioningTri
         ...(typeof parsed.asOf === 'string' ? { asOf: parsed.asOf } : {}),
         emitted: signatureMapOf(parsed.emitted),
         seen: signatureMapOf(parsed.seen),
-        attention: signatureMapOf(parsed.attention)
+        attention: signatureMapOf(parsed.attention),
+        liquidation: signatureMapOf(parsed.liquidation)
       }
     } catch {
-      return { emitted: {}, seen: {}, attention: {} }
+      return { emitted: {}, seen: {}, attention: {}, liquidation: {} }
     }
   }
 
   let queue: Promise<void> = Promise.resolve()
   const update = <T>(
-    field: 'emitted' | 'seen' | 'attention',
+    field: 'emitted' | 'seen' | 'attention' | 'liquidation',
     updater: (current: Readonly<Record<string, string>>) => Readonly<{
       next: Readonly<Record<string, string>>
       result: T
@@ -69,6 +72,7 @@ export function createPositioningTriggerStateStore(path: string): PositioningTri
   return {
     updateEmitted: updater => update('emitted', updater),
     updateSeen: updater => update('seen', updater),
-    updateAttention: updater => update('attention', updater)
+    updateAttention: updater => update('attention', updater),
+    updateLiquidation: updater => update('liquidation', updater)
   }
 }

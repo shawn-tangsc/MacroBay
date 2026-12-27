@@ -3,60 +3,20 @@ import type { ModuleSignal } from '@capabilities/shared-contracts'
 import type { PositioningTierReading, PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { liquidationHintPolicy } from '../contracts/openInterestPositioning'
 
-/**
- * 真实危险度「必达 / 高关注」档（用户 2026-12-27 11:05）：
- * 这一档不受状态签名闸门压、不受 1h 冷却拦——只要每次 15 分钟重算仍成立就每次都发。
- * 一般持续状态才走下面的粗粒度签名去重。
- * - 强平带：距最近强平带 <=0.50% 或 带厚占当轮清算档 >=40%（价格就在带上 / 极易连锁）；
- * - 结算前预估费率、多头/空头拥挤、新多/新空：各自规则强档 high；
- * - 确认规则 oi-flush、funding-sign-flip：各自强档 high（severity）；
- * - 短空回补、背离、跨档不是「必达」：继续走签名去重（它们不是最危险档）。
- */
-export const positioningHighAttentionPolicy = Object.freeze({
-  liqBandNear: Object.freeze({
-    /** 距最近强平带 ≤0.50%（回放会给出 0.1/0.2/0.3/0.5 的阈值表）。 */
-    distancePct: 0.5,
-    /** 带厚占当轮清算档 ≥40%（回放会给出 25/30/40 的阈值表）。 */
-    thicknessSharePct: 40
-  })
-})
+import {
+  isPositioningHighAttentionExitHit,
+  isPositioningHighAttentionHit,
+  isPositioningHighAttentionSignal,
+  positioningLiquidationGeneralPolicy
+} from './positioningHighAttention'
 
-export function isPositioningHighAttentionHit(hit: PositioningTriggerHit): boolean {
-  switch (hit.triggerType) {
-    case 'liq-band-near': {
-      const distance = hit.values.distancePct
-      const thickness = hit.values.thicknessShare
-      return (distance !== undefined && Number.isFinite(distance) && Math.abs(distance) <= positioningHighAttentionPolicy.liqBandNear.distancePct)
-        || (thickness !== undefined && Number.isFinite(thickness) && thickness >= positioningHighAttentionPolicy.liqBandNear.thicknessSharePct)
-    }
-    case 'funding-pre-settlement':
-    case 'crowd-buildup':
-    case 'new-long':
-    case 'new-short':
-      return hit.strength === 'high'
-    default:
-      return false
-  }
-}
-
-/** 必达档退出（更宽）门槛：强平带要真正离开（距带 > 进入阈值+0.3 且 带厚 < 进入阈值-10）；
- * 其它规则只有规则不再命中/信号消失时才退出（由调用方对不在活跃集合的 key 清 attention）。 */
-export function isPositioningHighAttentionExitHit(hit: PositioningTriggerHit): boolean {
-  if (hit.triggerType !== 'liq-band-near') return false
-  const distance = hit.values.distancePct
-  const thickness = hit.values.thicknessShare
-  if (distance === undefined || !Number.isFinite(distance) || thickness === undefined || !Number.isFinite(thickness)) return false
-  const policy = positioningHighAttentionPolicy.liqBandNear
-  return Math.abs(distance) > policy.distancePct + 0.3 && thickness < policy.thicknessSharePct - 10
-}
-
-export function isPositioningHighAttentionSignal(signal: ModuleSignal): boolean {
-  if (signal.ruleId === 'oi-liquidation-proxy' || signal.ruleId === 'oi-short-liquidation-proxy'
-    || signal.ruleId === 'funding-sign-flip') {
-    return signal.severity === 'high'
-  }
-  return false
-}
+export {
+  isPositioningHighAttentionExitHit,
+  isPositioningHighAttentionHit,
+  isPositioningHighAttentionSignal,
+  positioningHighAttentionPolicy,
+  positioningLiquidationGeneralPolicy
+} from './positioningHighAttention'
 
 /**
  * 戌狗触发的「持续状态签名」闸门（用户 2026-12-27，10:38 粗化；11:05/11:18 加必达档与滞回）。
@@ -98,6 +58,13 @@ export type PositioningTriggerSignatureStore = Readonly<{
       result: T
     }>
   ) => Promise<T>
+  /** 非必达强平带的上一桶档位与最短间隔状态。 */
+  updateLiquidation: <T>(
+    update: (current: Readonly<Record<string, string>>) => Readonly<{
+      next: Readonly<Record<string, string>>
+      result: T
+    }>
+  ) => Promise<T>
 }>
 
 export type PositioningTriggerStateGate = Readonly<{
@@ -121,10 +88,11 @@ export function createMemoryPositioningTriggerSignatureStore(
   const state = {
     emitted: { ...(initial.emitted ?? {}) } as Record<string, string>,
     seen: { ...(initial.seen ?? {}) } as Record<string, string>,
-    attention: {} as Record<string, string>
+    attention: {} as Record<string, string>,
+    liquidation: {} as Record<string, string>
   }
   const update = <T>(
-    field: 'emitted' | 'seen' | 'attention',
+    field: 'emitted' | 'seen' | 'attention' | 'liquidation',
     updater: (current: Readonly<Record<string, string>>) => Readonly<{
       next: Readonly<Record<string, string>>
       result: T
@@ -137,7 +105,8 @@ export function createMemoryPositioningTriggerSignatureStore(
   return {
     updateEmitted: updater => update('emitted', updater),
     updateSeen: updater => update('seen', updater),
-    updateAttention: updater => update('attention', updater)
+    updateAttention: updater => update('attention', updater),
+    updateLiquidation: updater => update('liquidation', updater)
   }
 }
 
@@ -442,6 +411,52 @@ export async function classifyPositioningLeadingAttention<T extends Readonly<{ k
         next[candidate.key] = 'band'
         result.push({ candidate, decision: 'suppress' })
       }
+    }
+    return { next, result }
+  })
+}
+
+export type PositioningLiquidationTier = 'high' | 'medium' | 'none'
+
+type PositioningLiquidationState = Readonly<{ bucketMs: number; tier: PositioningLiquidationTier; lastPushAt: number }>
+
+function parseLiquidationState(raw: string | undefined): PositioningLiquidationState | undefined {
+  if (raw === undefined) return undefined
+  try {
+    const value = JSON.parse(raw) as Partial<PositioningLiquidationState>
+    if (typeof value.bucketMs !== 'number' || typeof value.lastPushAt !== 'number') return undefined
+    const tier = value.tier === 'high' || value.tier === 'medium' || value.tier === 'none' ? value.tier : undefined
+    return tier === undefined ? undefined : { bucketMs: value.bucketMs, tier, lastPushAt: value.lastPushAt }
+  } catch {
+    return undefined
+  }
+}
+
+/** 非必达强平带：转 1.5% 距离档或从 ≤1.5% 离开到 1.5–3% 时发；同资产 12h 间隔；同桶修订不算新桶。 */
+export async function classifyPositioningLiquidationGeneral(input: Readonly<{
+  store: PositioningTriggerSignatureStore
+  bucketMs: number
+  entries: Readonly<Record<'BTC' | 'ETH', Readonly<{ tier: PositioningLiquidationTier; eligible: boolean }>>>
+}>): Promise<Readonly<Record<'BTC' | 'ETH', boolean>>> {
+  const interval = positioningLiquidationGeneralPolicy.minimumIntervalMs
+  return input.store.updateLiquidation(current => {
+    const next: Record<string, string> = { ...current }
+    const result: Record<'BTC' | 'ETH', boolean> = { BTC: false, ETH: false }
+    for (const asset of ['BTC', 'ETH'] as const) {
+      const key = positioningTriggerSignatureKey('liq-band-near', asset)
+      const entry = input.entries[asset]
+      const previous = parseLiquidationState(next[key])
+      let emit = false
+      if (entry.eligible && (previous === undefined || previous.bucketMs !== input.bucketMs)) {
+        const trigger = entry.tier === 'high'
+          ? (previous === undefined || previous.tier !== 'high')
+          : entry.tier === 'medium' && previous !== undefined && previous.tier === 'high'
+        const lastPushAt = previous?.lastPushAt ?? 0
+        if (trigger && input.bucketMs - lastPushAt >= interval) emit = true
+      }
+      const lastPushAt = emit ? input.bucketMs : (previous?.lastPushAt ?? 0)
+      next[key] = JSON.stringify({ bucketMs: input.bucketMs, tier: entry.tier, lastPushAt })
+      result[asset] = emit
     }
     return { next, result }
   })

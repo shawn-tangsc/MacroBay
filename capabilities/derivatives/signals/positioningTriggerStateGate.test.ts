@@ -58,15 +58,19 @@ describe('必达/高关注档门槛与滞回退出', () => {
     bucketMs: 15 * 60_000, moduleId: 'open-interest', values: {}, ...overrides
   })
 
-  it('强平带：距带≤0.50% 或 带厚≥40% 进必达；方向不参与；退出需距带>0.80% 且 带厚<30%', () => {
-    expect(positioningHighAttentionPolicy.liqBandNear).toEqual({ distancePct: 0.5, thicknessSharePct: 40 })
-    expect(isPositioningHighAttentionHit(hit('liq-band-near', { side: 'below', values: { distancePct: 0.5, thicknessShare: 12 } }))).toBe(true)
-    expect(isPositioningHighAttentionHit(hit('liq-band-near', { side: 'above', values: { distancePct: 0.5, thicknessShare: 12 } }))).toBe(true)
-    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 2.0, thicknessShare: 40 } }))).toBe(true)
-    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 0.51, thicknessShare: 39.9 } }))).toBe(false)
-    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.8, thicknessShare: 20 } }))).toBe(false)
-    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.81, thicknessShare: 29.9 } }))).toBe(true)
-    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.81, thicknessShare: 30 } }))).toBe(false)
+  it('强平带：距带≤0.05% 且 带厚≥30% 进必达；方向不参与；退出需距带>0.35% 或 带厚<20%', () => {
+    expect(positioningHighAttentionPolicy.liqBandNear).toEqual({
+      distancePct: 0.05, thicknessSharePct: 30, exitDistancePct: 0.35, exitThicknessSharePct: 20
+    })
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { side: 'below', values: { distancePct: 0.05, thicknessShare: 30 } }))).toBe(true)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { side: 'above', values: { distancePct: 0.05, thicknessShare: 30 } }))).toBe(true)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 0.05, thicknessShare: 29.9 } }))).toBe(false)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 0.051, thicknessShare: 30 } }))).toBe(false)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 2.0, thicknessShare: 40 } }))).toBe(false)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.35, thicknessShare: 20 } }))).toBe(false)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.351, thicknessShare: 20 } }))).toBe(true)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.2, thicknessShare: 19.9 } }))).toBe(true)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.2, thicknessShare: 20 } }))).toBe(false)
   })
 
   it('确认规则只有强档（severity high）进必达；普通档不进', () => {
