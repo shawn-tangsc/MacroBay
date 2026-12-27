@@ -171,7 +171,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 高分素材/观点候选（用户 2026-12-27 07:5x「发现了高分素材或者观点，请推送到我手机上」；
     // PRD v75 §2.55/A136、架构 §9.48.3）：两条正文变体写明池别，参数 {score}/{headline}/{source}/{why}
     // 都由提交方取自真实记录，缺任一则不推、不编造；不露内部 id、不写完整长文。
-    [TITLE(IDS.candidateHighScore)]: '高分候选',
+    [TITLE(IDS.candidateHighScore)]: '🐍 巳蛇 · 高分候选',
     [notificationEventVariantKey(IDS.candidateHighScore, 'material')]: '候选素材，总分 {score} 分。\n{headline}\n来源：{source}\n为什么：{why}',
     [notificationEventVariantKey(IDS.candidateHighScore, 'view')]: '候选观点，总分 {score} 分。\n{headline}\n来源：{source}\n为什么：{why}',
     [REASON(IDS.candidateHighScore)]: '巳蛇初评收下并达到高分线的候选。',
@@ -306,7 +306,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.postGenerationResult)]: postGenerationResultCopy['en-US'].reason,
 
     // High-score candidate accepted by the first review (PRD v75 §2.55/A136, §9.48.3).
-    [TITLE(IDS.candidateHighScore)]: 'High-score candidate',
+    [TITLE(IDS.candidateHighScore)]: '🐍 Snake · High-score candidate',
     [notificationEventVariantKey(IDS.candidateHighScore, 'material')]: 'Material candidate, {score} pts.\n{headline}\nSource: {source}\nWhy: {why}',
     [notificationEventVariantKey(IDS.candidateHighScore, 'view')]: 'View candidate, {score} pts.\n{headline}\nSource: {source}\nWhy: {why}',
     [REASON(IDS.candidateHighScore)]: 'A candidate accepted by the first review and above the high-score line.',
