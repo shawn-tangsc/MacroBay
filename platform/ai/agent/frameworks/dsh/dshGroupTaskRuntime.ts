@@ -200,6 +200,7 @@ export async function runGroupTask(input: Readonly<{
   const slots: (GroupTaskStep | undefined)[] = new Array<GroupTaskStep | undefined>(specs.length).fill(undefined)
   /** 当前等第几步；推进到 `specs.length` 即「步骤都交齐了」，交给业务判结算。 */
   let cursor = 0
+  let lastSeenAt = now()
   const seedTexts = new Set<string>()
   let supervisorAdded = false
   /** 最近一次已经叫过的下一棒序号（普通推进只叫一次；redo 显式叫目标步）。 */
@@ -301,6 +302,9 @@ export async function runGroupTask(input: Readonly<{
   /** 收口前回读整个房间重建 steps（证据在群里；规则与回落见 `dshGroupTaskReplay`）。 */
   const replaySteps = (roomId: string) =>
     replayStepsOf({ rooms: deps.rooms, roomId, specs: actors.specs, started, speakerOf, ...(workflow.markerStepOf === undefined ? {} : { markerStepOf: workflow.markerStepOf }) })
+  /** 收口/结算判定前先落位已到的显式交付：同轮「终审提交 → 立即上报」快照也必须含终审。 */
+  const applyPendingDeliveries = (): number => {
+    const patch = applyGroupTaskDeliveries({ workKey, specs: actors.specs, slots, cursor, lastSeenAt, log: deps.log, ...(workflow.canReplaceStepOf === undefined ? {} : { canReplaceStepOf: workflow.canReplaceStepOf }) }); cursor = patch.cursor; if (patch.applied > 0) { progressAtMs = now(); lastActivityAt = progressAtMs }; return patch.applied }
   /** 收口：回读重建 steps → 写终态那条版本。失败也照样写，不装作没发生。 */
   const complete = async (partial: Readonly<{
     ok: boolean
@@ -309,6 +313,7 @@ export async function runGroupTask(input: Readonly<{
     stuckAt: GroupTaskRun['stuckAt']
     msFrom: number
   }>): Promise<GroupTaskRun> => {
+    applyPendingDeliveries()
     if (partial.roomId !== '') {
       const replayed = await replaySteps(partial.roomId)
       if (replayed === null) {
@@ -390,7 +395,6 @@ export async function runGroupTask(input: Readonly<{
     ...(withCursor && cursor < specs.length ? { cursor } : {}),
     stuckAt: null
   })
-  let lastSeenAt = now()
   const pendingRunNow = (): GroupTaskRun => pendingGroupTaskRunOf({ workKey, workflow, roomId, roomName, specs: actors.specs, slots, cursor, lastSeenAt, elapsedSeconds: elapsed(), nudges, redos, redoSteps })
   const redoPendingNow = (): GroupTaskRedoPending | undefined => {
     if (ledger.redoPending === undefined) return undefined
@@ -451,15 +455,16 @@ export async function runGroupTask(input: Readonly<{
   let lastSpeakingKey = ''
   /** 第几轮：末步（审稿）第二次以后开口就进下一轮。 */
   let round = 1
-  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (unregisterGroupTaskRedoPending(workKey), endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中', false, false), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
+  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (applyPendingDeliveries(), unregisterGroupTaskRedoPending(workKey), endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中', false, false), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
   for (;;) {
-    const businessFinish = ledger.finish?.(snapshotOf('进行中'))
+    let pendingApplied = applyPendingDeliveries(); const businessFinish = ledger.finish?.(snapshotOf('进行中'))
     if (businessFinish !== undefined) { const finished = await finishOrKeepRedo(businessFinish); if (finished !== undefined) return finished }
     const waitEnd = now() + deadlineMs
     let progressed = false
     while (now() < waitEnd) {
       await sleep(pollMs)
       // 轮询窗口中间也看一次上报（2026-12-14 真机：19:27:43 已受理，却等到 19:30:43 窗口走完才收口）。
+      pendingApplied += applyPendingDeliveries()
       const reportedFinish = ledger.finish?.(snapshotOf('进行中'))
       if (reportedFinish !== undefined) { const finished = await finishOrKeepRedo(reportedFinish); if (finished !== undefined) return finished }
       const progress = await deps.rooms.progress(roomId)
@@ -475,13 +480,8 @@ export async function runGroupTask(input: Readonly<{
       // 占位写手：每轮先按当前进度解析一次（第 0 步交了就换真名；解析一条冻结一条，不许中途换人）。
       actors.resolve(snapshotOf('进行中'))
       // 显式提交优先：这一轮有人调了 submit_delivery，就直接落位推进，不等群里那句话。
-      const patch = applyGroupTaskDeliveries({
-        workKey, specs: actors.specs, slots, cursor, lastSeenAt, log: deps.log,
-        ...(workflow.canReplaceStepOf === undefined ? {} : { canReplaceStepOf: workflow.canReplaceStepOf })
-      })
-      cursor = patch.cursor
-      const submitted = patch.applied
-      if (submitted > 0) { progressAtMs = now(); lastActivityAt = progressAtMs }
+      pendingApplied += applyPendingDeliveries()
+      const submitted = pendingApplied; pendingApplied = 0
       await maybeWake()
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
       if (speakingNow.length > 0) { lastActivityAt = now()
@@ -586,6 +586,7 @@ export async function runGroupTask(input: Readonly<{
        * 走完一轮**不等于**做完（2026-12-13 真机：审稿打回三处、写手正在改，平台却判失败并推了手机）。
        * 先问业务「结算了吗」；没结算就继续等下一版——不收口、不推、不写终态。
        */
+      applyPendingDeliveries()
       const snapshot: GroupTaskRun = snapshotOf('进行中')
       const settlement = settlementOf(ledger, snapshot)
       // 业务让「回第 N 步重来」：清空那步及之后、把光标拨回去（复核不过 / 审稿打回都走这条）。
@@ -638,7 +639,7 @@ export async function runGroupTask(input: Readonly<{
     const who = waitingSpec?.actor.name ?? ''
     const stepCn = waitingSpec === undefined ? '收尾' : stepNameOf(waitingSpec)
     const quietMs = now() - lastSaidAt
-    deps.log?.('group-task-waiting', { workKey, who, step: stepCn, quietMs, nudges, lastSpeaker, recent: recentSaid })
+    deps.log?.('group-task-waiting', { workKey, who, step: stepCn, quietMs, nudges, lastSpeaker, recent: recentSaid }); applyPendingDeliveries()
     const verdict = settlementOf(ledger, snapshotOf('进行中'))
     // §9.23 redo 在等待轮询里就要及时生效（缺项/审卡不过不必等下一棒交稿才退回）。
     if (verdict.redo !== undefined && verdict.redo >= 0 && verdict.redo < cursor) {

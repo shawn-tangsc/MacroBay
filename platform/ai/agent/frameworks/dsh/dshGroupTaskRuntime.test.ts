@@ -2313,3 +2313,101 @@ describe('§9.50 终审不过待改稿：redoPending 拦截误报与运行时优
     expect(result.steps.at(-1)?.data).toBe('过')
   })
 })
+
+describe('收口前先落位未处理的显式交付（同轮终审提交 → 立即上报）', () => {
+  const raceWorkflow = (): GroupTaskWorkflow => ({
+    ...workflow,
+    each: undefined,
+    steps: [
+      { actor: lead, deliverable: '初判：能不能发', minChars: 1 },
+      { actor: second, deliverable: '正文：整篇', minChars: 1 },
+      { actor: lead, deliverable: '终审：过不过', minChars: 1 }
+    ]
+  })
+  const raceLedger = (): GroupTaskLedger => {
+    const reviewOf = (run: GroupTaskRun): string => run.steps.find((step) => step.name === '终审')?.data ?? ''
+    return {
+      ...ledger,
+      finalOf: (run) => reviewOf(run).includes('过')
+        ? { status: 'succeeded' as const, summary: '完成' }
+        : { status: 'failed' as const, summary: '上报成功但没有成稿（缺终审）' },
+      settled: (run) => reviewOf(run).includes('过') ? { settled: true } : { settled: false, reason: '还没交齐' },
+      finish: (run) => reportedFinishOf(run.workKey)?.status === 'succeeded'
+        ? { status: 'succeeded' as const, detail: '做完了' }
+        : undefined
+    }
+  }
+
+  it('内层 reportedFinish：终审提交后、下一次 poll 前成功上报，收口快照含终审且业务成稿可读', async () => {
+    forgetReportedFinishesForTest(); forgetGroupTaskSubmissionsForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    const reportTool = createReportFinishedTool({})
+    let reportResult: Awaited<ReturnType<typeof reportTool.call>> | undefined
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '正文', content: '完整正文' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    let sleepCalls = 0
+    const sleep = async (ms: number) => {
+      sleepCalls += 1
+      if (sleepCalls === 4) {
+        expect(submitGroupTaskDelivery({ workKey, step: '终审', content: '过' }).ok).toBe(true)
+        reportResult = await reportTool.call({ status: 'succeeded', detail: '做完了', order: workKey })
+      }
+      await time.sleep(ms)
+    }
+    const result = await runGroupTask({
+      workflow: raceWorkflow(),
+      ledger: raceLedger(),
+      deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep, pollMs: 100 }
+    })
+    expect(reportResult?.isError).not.toBe(true)
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.name)).toEqual(['初判', '正文', '终审'])
+    expect(result.steps.at(-1)?.data).toBe('过')
+  })
+
+  it('外层 businessFinish：等待轮里到达的终审提交与成功上报不被收口丢掉', async () => {
+    forgetReportedFinishesForTest(); forgetGroupTaskSubmissionsForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    let injected = false
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '正文', content: '完整正文' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: raceWorkflow(),
+      ledger: raceLedger(),
+      deps: {
+        rooms: client,
+        onWorkKey: (key) => { workKey = key },
+        log: (event) => {
+          if (event !== 'group-task-waiting' || injected) return
+          injected = true
+          expect(submitGroupTaskDelivery({ workKey, step: '终审', content: '过' }).ok).toBe(true)
+          expect(reportGroupTaskFinished(workKey, { status: 'succeeded', detail: '做完了' })).toBe(true)
+        },
+        now: time.now, sleep: time.sleep, pollMs: 100
+      }
+    })
+    expect(injected).toBe(true)
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.name)).toEqual(['初判', '正文', '终审'])
+  })
+})
