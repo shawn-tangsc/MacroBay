@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   CandlestickSeries,
   LineSeries,
-  LineStyle,
   createChart,
-  createSeriesMarkers,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -55,13 +53,11 @@ import type { KlineLibraryComputation } from './klineLibraryIndicators'
 import {
   hitOverlayBand,
   hitOverlayMarker,
-  overlayPriceLineOf,
-  type KlineOverlayLineStyle,
   type KlineOverlayMarker,
-  type KlineOverlays,
-  type KlineOverlayPriceLine
+  type KlineOverlays
 } from './klineOverlays'
 import { KlineOverlayBandPrimitive } from './klineOverlayBandPrimitive'
+import { useKlineOverlayDrawing } from './useKlineOverlayDrawing'
 
 type AttachableLineSeries = ISeriesApi<'Line'> & {
   attachPrimitive?: (primitive: KlineBandFillPrimitive) => void
@@ -300,105 +296,14 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     chart.timeScale().applyOptions({ visible: props.showTimeAxis })
   }, [props.showTimeAxis])
 
-  // 调用方叠加层：区间带上下沿、失效线与事件 markers；清旧再画新，不改 K 线与指标。
-  useEffect(() => {
-    const candles = candleRef.current
-    if (candles === undefined) return
-    for (const line of overlayLinesRef.current) {
-      try { candles.removePriceLine(line) } catch { /* chart may be gone */ }
-    }
-    overlayLinesRef.current = []
-    const overlays = props.overlays
-    if (overlays === undefined) {
-      markersRef.current?.setMarkers([])
-      bandPrimitiveRef.current?.primitive.setData(null, null, '')
-      return
-    }
-    const palette = readKlineChartPalette(containerRef.current)
-    const bandColor = overlays.dir === 'resistance'
-      ? palette.indicator[1] || palette.text
-      : palette.indicator[2] || palette.text
-    const lineStyleOf = (style: KlineOverlayLineStyle | undefined): LineStyle =>
-      style === 'solid' ? LineStyle.Solid : style === 'dotted' ? LineStyle.Dotted : LineStyle.Dashed
-    const pushPriceLine = (
-      line: KlineOverlayPriceLine,
-      defaultColor: string,
-      defaultTitle: string
-    ): void => {
-      const created = candles.createPriceLine({
-        price: line.price,
-        color: line.color || defaultColor,
-        lineWidth: 1,
-        lineStyle: lineStyleOf(line.lineStyle),
-        axisLabelVisible: line.axisLabelVisible ?? true,
-        title: line.title || defaultTitle
-      })
-      overlayLinesRef.current.push(created)
-    }
-    if (overlays.band !== undefined && overlays.band !== null) {
-      const [low, high] = overlays.band
-      const bandFromMs = overlays.bandFromMs ?? null
-      const existing = bandPrimitiveRef.current
-      if (existing === undefined) {
-        if (typeof candles.attachPrimitive === 'function') {
-          const primitive = new KlineOverlayBandPrimitive()
-          candles.attachPrimitive(primitive)
-          bandPrimitiveRef.current = { primitive, series: candles }
-        }
-      }
-      bandPrimitiveRef.current?.primitive.setData([low, high], bandFromMs, bandColor)
-      const label = props.resolveText(
-        overlays.dir === 'support' ? 'overlayBandSupport' : 'overlayBandResistance',
-        { low: formatKlinePrice(low, props.language), high: formatKlinePrice(high, props.language) }
-      )
-      // 上下沿保留细线；只在带的上沿显示一条带名称 + 区间价格的标签。
-      pushPriceLine({ price: low, axisLabelVisible: false }, bandColor, '')
-      pushPriceLine({ price: high, title: label, axisLabelVisible: true }, bandColor, '')
-    } else {
-      bandPrimitiveRef.current?.primitive.setData(null, null, '')
-    }
-    const invalidation = overlayPriceLineOf(overlays.invalidation)
-    if (invalidation !== null && overlays.status !== 'retired') {
-      pushPriceLine(invalidation, palette.down || palette.text, props.resolveText('overlayInvalidation'))
-    }
-    if (overlays.status !== 'retired') {
-      const planEntry = overlayPriceLineOf(overlays.plan?.entry)
-      const legacyEntry = overlayPriceLineOf(overlays.entry)
-      if (planEntry !== null || legacyEntry !== null) {
-        pushPriceLine(
-          planEntry ?? legacyEntry!,
-          palette.indicator[0] || palette.text,
-          props.resolveText('overlayEntry')
-        )
-      }
-      const planTp1 = overlayPriceLineOf(overlays.plan?.tp1)
-      const legacyTp = overlayPriceLineOf(overlays.takeProfit)
-      if (planTp1 !== null) {
-        pushPriceLine(planTp1, palette.up || palette.text, props.resolveText('overlayTp1'))
-      } else if (legacyTp !== null) {
-        pushPriceLine(legacyTp, palette.up || palette.text, props.resolveText('overlayTakeProfit'))
-      }
-      const planTp2 = overlayPriceLineOf(overlays.plan?.tp2)
-      if (planTp2 !== null) {
-        pushPriceLine(planTp2, palette.up || palette.text, props.resolveText('overlayTp2'))
-      }
-    }
-    if (overlays.markers !== undefined && overlays.markers.length > 0) {
-      if (markersRef.current === undefined) markersRef.current = createSeriesMarkers(candles, [])
-      markersRef.current.setMarkers(overlays.markers.map(marker => ({
-        time: timeOf(marker.time) as Time,
-        position: marker.position,
-        shape: marker.shape,
-        color: marker.color,
-        ...(marker.text === undefined ? {} : { text: marker.text })
-      })))
-    } else {
-      markersRef.current?.setMarkers([])
-    }
-  }, [
-    props.overlays, props.chartBars, props.language, props.timeZone,
-    props.symbol, props.interval, props.resolveText
-  ])
+  // 调用方叠加层（区间带、失效线、入场/止盈线与事件 markers）：绘制细节抽在 useKlineOverlayDrawing，
+  // 清旧再画新的行为不变（纯等价拆分，不改布局 / 样式 / 导出）。
+  useKlineOverlayDrawing({
+    containerRef, candleRef, overlayLinesRef, markersRef, bandPrimitiveRef,
+    overlays: props.overlays, chartBars: props.chartBars, language: props.language,
+    timeZone: props.timeZone, symbol: props.symbol, interval: props.interval,
+    resolveText: props.resolveText
+  })
 
   // 主图叠加指标：同一 key 复用 series 只换数据；关掉的指标移除 series。
   useEffect(() => {
