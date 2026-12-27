@@ -72,7 +72,44 @@ export * from './agentAvatar'
 export * from './kline/MarketKlinePage'
 
 /* 行情 K 线公开件：产品页面（如交易厅）复用图组件与挂载契约；均为能力层内部件，不含产品代码。 */
-export { MarketKlineChart, type MarketKlineChartHandle } from './kline/MarketKlineChart'
+export {
+  MarketKlineChart,
+  type MarketKlineChartHandle,
+  type MarketKlineChartProps
+} from './kline/MarketKlineChart'
+export { MarketKlinePanel, type MarketKlinePanelProps } from './kline/MarketKlinePanel'
+export { KlineToolbar, type KlineToolbarProps } from './kline/KlineToolbar'
+export {
+  KlineIndicatorPicker,
+  uniqueStandardIndicators,
+  type KlineIndicatorPickerProps
+} from './kline/KlineIndicatorPicker'
+export { KlineDrawingPicker, type KlineDrawingPickerProps } from './kline/KlineDrawingPicker'
+export {
+  KlineIndicatorSettingsPanel,
+  type KlineIndicatorSettingsPanelProps
+} from './kline/KlineIndicatorSettingsPanel'
+export {
+  KlineFavoriteSettingsPanel,
+  type KlineFavoriteSettingsPanelProps
+} from './kline/KlineFavoriteSettingsPanel'
+export {
+  KlineDrawingSettingsPanel,
+  type KlineDrawingSettingsPanelProps
+} from './kline/KlineDrawingSettingsPanel'
+export {
+  useKlineSettings,
+  useKlineDrawings,
+  type KlineSettingsController,
+  type KlineDrawingsController
+} from './kline/useKlineSettings'
+export {
+  KLINE_SETTINGS_STORAGE_KEY,
+  klineSettingsStorage,
+  loadKlineStoredSettings,
+  saveKlineStoredSettings,
+  type KlineStoredSettings
+} from './kline/klinePersistentState'
 export type {
   KlineOverlayLineStyle,
   KlineOverlayMarker,

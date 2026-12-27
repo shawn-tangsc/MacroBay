@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState } from './klineModel'
+import { KLINE_DEFAULT_INDICATORS, type KlineIndicatorState, type KlineUserDrawing } from './klineModel'
 import type { KlineOverlayMarker, KlineOverlays } from './klineOverlays'
 
 const chartCalls = vi.hoisted(() => ({
@@ -17,7 +17,8 @@ const chartCalls = vi.hoisted(() => ({
   autoRangeFired: false,
   priceLines: [] as Array<{ price: number; color: string; title: string; lineStyle: unknown }>,
   markers: [] as unknown[],
-  clickHandlers: [] as Array<(param: { point?: { x: number; y: number } }) => void>
+  clickHandlers: [] as Array<(param: { point?: { x: number; y: number } }) => void>,
+  drawingJson: ''
 }))
 const libraryRenderCalls = vi.hoisted(() => ({ items: [] as Array<{ entryId: string; overlay: boolean; options: unknown }> }))
 
@@ -93,7 +94,7 @@ vi.mock('lightweight-charts-drawing', () => ({
     selection() { return [] }
     setTool() { return undefined }
     tool() { return null }
-    importJSON() { return undefined }
+    importJSON(json: string) { chartCalls.drawingJson = json }
     remove() { return undefined }
     destroy() { return undefined }
   },
@@ -145,6 +146,7 @@ afterEach(async () => {
   chartCalls.priceLines.length = 0
   chartCalls.markers.length = 0
   chartCalls.clickHandlers.length = 0
+  chartCalls.drawingJson = ''
   libraryRenderCalls.items.length = 0
 })
 
@@ -152,7 +154,8 @@ async function mount(
   indicators: KlineIndicatorState,
   standardIndicators: readonly string[] = [],
   overlays?: KlineOverlays,
-  onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
+  onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void,
+  options?: Readonly<{ drawings?: readonly KlineUserDrawing[]; tool?: string | null }>
 ): Promise<void> {
   const host = document.createElement('div')
   document.body.append(host)
@@ -165,7 +168,7 @@ async function mount(
         timeZone: 'UTC',
         children: createElement(MarketKlineChart, {
           bars, symbol: 'BTCUSDT', interval: '5m', language: 'zh-CN', timeZone: 'UTC',
-          indicators, standardIndicators, drawings: [], tool: null,
+          indicators, standardIndicators, drawings: options?.drawings ?? [], tool: options?.tool ?? null,
           ...(overlays === undefined ? {} : { overlays }),
           ...(onOverlayMarkerClick === undefined ? {} : { onOverlayMarkerClick }),
           onToolChange: () => undefined, onDrawingsChange: () => undefined
@@ -285,5 +288,22 @@ describe('K 线图表组件接线', () => {
     await act(async () => { handler!({ point: { x, y: anchorY } }) })
     expect(clicked).toHaveLength(1)
     expect(clicked[0]).toMatchObject({ id: 'rule-1', text: '信号' })
+  })
+
+  it('指标、画图工具与 overlays 同时存在：三者各自生效、互不影响', async () => {
+    const drawings: readonly KlineUserDrawing[] = [{
+      id: 'd1', origin: 'user', symbol: 'BTCUSDT', kind: 'trend-line',
+      anchors: [{ timeMs: bars[5]!.openMs, price: '105' }, { timeMs: bars[8]!.openMs, price: '108' }],
+      createdAtMs: 1, updatedAtMs: 1
+    }]
+    await mount(KLINE_DEFAULT_INDICATORS, ['rsi'], {
+      band: [100, 120],
+      invalidation: 90,
+      markers: [{ time: bars[10]!.openMs, position: 'aboveBar', shape: 'arrowUp', color: 'red', text: '信号' }]
+    }, undefined, { drawings, tool: 'trend-line' })
+    expect(chartCalls.drawingJson).toContain('trend-line')
+    expect(libraryRenderCalls.items.map(item => item.entryId)).toContain('rsi')
+    expect(chartCalls.priceLines.map(line => line.price)).toEqual([100, 120, 90])
+    expect(chartCalls.markers).toHaveLength(1)
   })
 })

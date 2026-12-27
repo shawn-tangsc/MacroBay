@@ -45,7 +45,7 @@ const NO_STANDARD_INDICATORS: readonly string[] = Object.freeze([])
 const NO_STANDARD_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Object.freeze({})
 const NO_STANDARD_COLORS: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.freeze({})
 
-type Props = Readonly<{
+export type MarketKlineChartProps = Readonly<{
   bars: readonly KlineBarValues[]
   forming?: KlineFormingBar
   symbol: MarketKlineSymbol
@@ -67,7 +67,7 @@ type Props = Readonly<{
   onSelectionChange?: (count: number) => void
 }>
 
-const MainCharts = forwardRef<MarketKlineChartHandle, Props>(function MarketKlineChart(props, ref) {
+const MainCharts = forwardRef<MarketKlineChartHandle, MarketKlineChartProps>(function MarketKlineChart(props, ref) {
   const resolveText = useMarketKlineTextKey()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const managerRef = useRef<DrawingManager | undefined>(undefined)
