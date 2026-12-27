@@ -21,11 +21,18 @@
  * 不写日志、不落盘、不进任何返回值；失败时把当时看到的供应商清单交回去（不含 key 与 preview）。
  */
 
-export type DshProviderSummary = {
-  id: string
-  enabled: boolean
-  apiKeyAvailability?: 'unverified' | 'available' | 'unavailable' | undefined
-}
+import {
+  resolveDeepSeekActivation,
+  type DeepSeekActivationDiagnostics,
+  type DeepSeekProviderSummary
+} from '@platform/ai/providers/deepseekActivation'
+
+export {
+  DEEPSEEK_PROVIDER_ID,
+  isDeepSeekProviderId
+} from '@platform/ai/providers/deepseekActivation'
+
+export type DshProviderSummary = DeepSeekProviderSummary
 
 /** 失败时交给调用方记日志的现场（不含任何密钥材料）。 */
 export type DshCredentialSnapshot = {
@@ -48,12 +55,6 @@ export type DshCredentialSource = {
 export const DEEPSEEK_API_KEY_ENV = 'DEEPSEEK_API_KEY'
 
 /** DeepSeek 官方预设的 providerId；只认它，别的路由不冒充。 */
-export const DEEPSEEK_PROVIDER_ID = 'deepseek'
-
-export function isDeepSeekProviderId(providerId: string): boolean {
-  return providerId === DEEPSEEK_PROVIDER_ID
-}
-
 const toSnapshotProviders = (providers: readonly DshProviderSummary[]) =>
   providers.map((provider) => ({
     id: provider.id,
@@ -67,47 +68,23 @@ export function createDshCredentialSource(input: {
 }): DshCredentialSource {
   return {
     async resolve() {
-      let providers: readonly DshProviderSummary[]
-      try {
-        providers = (await input.getProviderState()).providers
-      } catch (error) {
-        return {
-          ok: false,
-          snapshot: {
-            kind: 'state-error',
-            providers: [],
-            detail: error instanceof Error ? error.message : String(error)
-          }
+      let diagnostics: DeepSeekActivationDiagnostics = { providers: [] }
+      const activation = await resolveDeepSeekActivation({
+        getProviderState: input.getProviderState,
+        revealApiKey: input.revealApiKey,
+        onDiagnostic: (next) => { diagnostics = next }
+      })
+      if (activation.active) {
+        return { ok: true, env: { [DEEPSEEK_API_KEY_ENV]: activation.apiKey } }
+      }
+      return {
+        ok: false,
+        snapshot: {
+          kind: activation.reason,
+          providers: toSnapshotProviders(diagnostics.providers),
+          ...(diagnostics.detail === undefined ? {} : { detail: diagnostics.detail })
         }
       }
-      const snapshotProviders = toSnapshotProviders(providers)
-      const candidate = providers.find((provider) => isDeepSeekProviderId(provider.id))
-      if (candidate === undefined) {
-        return { ok: false, snapshot: { kind: 'no-provider', providers: snapshotProviders } }
-      }
-      if (!candidate.enabled) {
-        return { ok: false, snapshot: { kind: 'disabled', providers: snapshotProviders } }
-      }
-      // `unverified` 是正常状态（vault 里有密文、本进程还没读过）：直接去读。
-      // `unavailable` 也试一次——它可能是上一次读失败留下的缓存，真正答案以这次为准。
-      let apiKey: string | null
-      try {
-        apiKey = await input.revealApiKey(candidate.id)
-      } catch (error) {
-        return {
-          ok: false,
-          snapshot: {
-            kind: 'key-unreadable',
-            providers: snapshotProviders,
-            detail: error instanceof Error ? error.message : String(error)
-          }
-        }
-      }
-      const trimmed = apiKey?.trim() ?? ''
-      if (trimmed.length === 0) {
-        return { ok: false, snapshot: { kind: 'key-unreadable', providers: snapshotProviders } }
-      }
-      return { ok: true, env: { [DEEPSEEK_API_KEY_ENV]: trimmed } }
     }
   }
 }
