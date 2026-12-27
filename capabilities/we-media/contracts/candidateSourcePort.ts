@@ -107,6 +107,10 @@ export type PostCandidateSourceBloggerPost = Readonly<{
   id: string
   handle: string
   displayName?: string
+  /** §9.54 白名单显示名（可取/可缺；旧 feed/旧测试不带仍合法）。 */
+  label?: string
+  /** §9.54 白名单备注/简介（可选；无则省略，不编造）。 */
+  description?: string
   postedAt: string
   url: string
   /** 原帖文本；textState='unreadable' 时为空串，不是「没有文字」。 */

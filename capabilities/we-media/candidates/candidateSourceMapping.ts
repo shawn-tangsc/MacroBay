@@ -10,6 +10,7 @@ import type {
   PostCandidateSourceNewsMaterial,
   PostCandidateSourceWorthyItem
 } from '../contracts/candidateSourcePort'
+import { xBloggerSourceLabelOf } from './bloggerSourceLabel'
 
 type HotTopicProofComposition = Readonly<{
   factLine: string
@@ -131,7 +132,9 @@ export function bloggerCandidateOf(post: PostCandidateSourceBloggerPost): Record
     url,
     sourceKind: 'external',
     sourceRef: `x-post:${id}`,
-    sourceLabel: atHandle,
+    sourceLabel: xBloggerSourceLabelOf({
+      label: post.label, displayName: post.displayName, handle, description: post.description
+    }),
     ...(Number.isFinite(published) ? { sourcePublishedAt: published } : {}),
     submittedBy: 'zodiac-monkey',
     providerKind: 'agent',

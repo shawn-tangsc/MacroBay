@@ -22,6 +22,7 @@ import {
   type NewsroomResolveText
 } from './newsroomModel'
 import type { NewsroomTime } from './newsroomTime'
+import { httpUrlOf, linkSegmentsOf } from './candidateLinkText'
 
 export type CandidateDetailRealBodyProps = Readonly<{
   state: CandidateDetailState
@@ -116,6 +117,8 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
     : time.instant(isoOf(candidate.judgedAt))
   const title = candidate.text.trim() !== '' ? candidate.text : (candidate.title ?? candidate.url ?? '')
   const userRequest = candidate.userRequest !== undefined && candidate.userRequest.trim() !== '' ? candidate.userRequest : undefined
+  const linkShown = candidate.url ?? candidate.title ?? t(newsroomKey('pool.linkMissing'))
+  const linkHref = httpUrlOf(linkShown)
   return (
     <div className={`detail-body cand-detail${isMaterial ? '' : ' is-view'}`}>
       {state.refreshStale === true ? <RefreshStaleLine resolveText={t} onRetry={onRetry} /> : null}
@@ -129,7 +132,11 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
           </div>
           <div className="section">
             <h4>{t(newsroomKey(isMaterial ? 'pool.detail.textTitleMaterial' : 'pool.detail.textTitleView'))}</h4>
-            <p className="cd-text">{title}</p>
+            <p className="cd-text">
+              {linkSegmentsOf(title).map((segment, index) => segment.kind === 'link'
+                ? <a key={`${String(index)}-link`} href={segment.href} target="_blank" rel="noreferrer">{segment.text}</a>
+                : <span key={`${String(index)}-text`}>{segment.text}</span>)}
+            </p>
           </div>
           {candidate.contentKind === 'image' ? (
             <div className="section">
@@ -154,7 +161,9 @@ export function CandidateDetailRealBody(props: CandidateDetailRealBodyProps): Re
                 <span className="ph-ico">↗</span>
                 <div>
                   <b>{t(newsroomKey('pool.detail.mediaLinkLabel'))}</b>
-                  <span>{candidate.url ?? candidate.title ?? t(newsroomKey('pool.linkMissing'))}</span>
+                  {linkHref === undefined
+                    ? <span>{linkShown}</span>
+                    : <a href={linkHref} target="_blank" rel="noreferrer">{linkShown}</a>}
                 </div>
               </div>
             </div>
