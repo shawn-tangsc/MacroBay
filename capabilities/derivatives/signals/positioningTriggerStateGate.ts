@@ -292,7 +292,14 @@ export async function filterPositioningConfirmSignals<ModuleId extends string>(i
   positionStates: string
 }>): Promise<readonly ModuleSignal<ModuleId>[]> {
   const available = input.signals.filter(signal => signal.readiness === 'available' && signal.asset !== null)
-  if (available.length === 0) return input.signals
+  if (available.length === 0) {
+    // 读成功但规则没命中（signals 为空）：清掉本规则签名，下一次重新命中的状态才不会被旧签名压住；
+    // 读不到（signals 只有 unavailable）时保留上次签名，等读数恢复。
+    if (input.signals.length === 0) {
+      await gatePositioningTriggerSignatures({ store: input.store, field: 'emitted', ruleIds: input.ruleIds, entries: [] })
+    }
+    return input.signals
+  }
   const entries = new Map<string, Readonly<{ key: string; signature: string; value: ModuleSignal<ModuleId> }>>()
   for (const signal of available) {
     const asset = signal.asset === 'btc' ? 'BTC' : 'ETH'

@@ -40,6 +40,28 @@ describe('确认规则的状态签名闸门', () => {
     expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
   })
 
+  it('规则不再命中（读成功、空信号）时清签名；重新命中的同一状态可以再发', async () => {
+    const store = createMemoryPositioningTriggerSignatureStore()
+    let hasHint = true
+    const query = createOpenInterestSignalQuery({
+      signatureStore: store,
+      readPositionStateCombo: async () => 'BTC:new-long|ETH:new-long',
+      readHistory: async () => ({
+        state: 'available' as const, asOf, window: '24h' as const, btc: [], eth: [],
+        ...(hasHint
+          ? { liquidationHints: [{ observedAt: '2026-10-31T14:30:00.000Z', asset: 'btc' as const, direction: 'long' as const, dropPct: -2.0, volumeMultiple: 3.2, notionalUsd: 7.4e9 }] }
+          : {}),
+        liquidationHintsState: 'available' as const
+      })
+    })
+    expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
+    expect(await query.query({ asOf })).toEqual([])
+    hasHint = false
+    expect(await query.query({ asOf })).toEqual([])
+    hasHint = true
+    expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
+  })
+
   it('funding-sign-flip：同仓位档同翻转方向同强度只发一次；翻转方向变化再发；读不到原样转出不参与签名', async () => {
     const store = createMemoryPositioningTriggerSignatureStore()
     let combo: string | undefined = 'BTC:new-long|ETH:new-long'
