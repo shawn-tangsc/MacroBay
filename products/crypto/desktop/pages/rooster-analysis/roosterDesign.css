@@ -275,7 +275,7 @@ html[data-theme="light"] .rooster-analysis .wlog { background: rgba(255, 255, 25
 .rooster-analysis svg.chart .price { fill: none; stroke: var(--mi-dashboard-chart-cyan); stroke-width: 1.8; }
 .rooster-analysis svg.chart .lv-upper { stroke: var(--mi-dashboard-chart-bear); stroke-dasharray: 4 4; stroke-width: 1; }
 .rooster-analysis svg.chart .lv-lower { stroke: var(--mi-dashboard-chart-bull); stroke-dasharray: 4 4; stroke-width: 1; }
-.rooster-analysis .chart-tag { position: absolute; transform: translateY(-50%); z-index: 2; font-size: var(--rooster-fs-10-5); line-height: 1.4; font-weight: var(--rooster-fw-650); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 1px 6px; border-radius: 999px; border: 1px solid; border-color: color-mix(in srgb, currentColor 55%, transparent); background: var(--rooster-tag-bg); }
+.rooster-analysis .chart-tag { position: absolute; transform: translateY(-50%); z-index: 2; font-size: var(--rooster-fs-10-5); line-height: 1.4; font-weight: var(--rooster-fw-650); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 1px 6px; border-radius: 99px; border: 1px solid; border-color: color-mix(in srgb, currentColor 55%, transparent); background: var(--rooster-tag-bg); }
 .rooster-analysis .chart-tag--upper { right: 2.857%; color: var(--mi-dashboard-chart-bear); }
 .rooster-analysis .chart-tag--lower { right: 2.857%; color: var(--mi-dashboard-chart-bull); }
 .rooster-analysis .chart-tag--left { left: 2.857%; right: auto; }

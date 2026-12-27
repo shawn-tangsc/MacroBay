@@ -666,6 +666,9 @@ describe('酉鸡 · 完整分析页', () => {
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .dom-tag { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .pill.warn { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
     expect(css).not.toContain('.rooster-analysis .legend')
+    const chartTag = css.match(/\.rooster-analysis \.chart-tag \{[^}]*\}/u)?.[0] ?? ''
+    expect(chartTag).toContain('border-radius: 99px;')
+    expect(chartTag).not.toContain('border-radius: 999px')
   })
 
   it('利率卡：实际利率/期限利差有 30 天序列时画真实迷你图，旧版无序列仍回退读数+走势缺', async () => {
