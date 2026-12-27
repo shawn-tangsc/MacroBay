@@ -35,13 +35,19 @@ import { dailyOpenInstantFor } from '../jobs/dailyOpenSlot'
 import { slotDedupeDay } from '../jobs/sessionSlotCoverage'
 import { marketOpenSchedulePolicy } from '../jobs/sessionSlotSchedule'
 
-export type DerivationSnapshot = Pick<EvidenceSnapshot, 'id' | 'snapshotHash' | 'asOf' | 'facts'> & Readonly<{
+export type DerivationSnapshot = Pick<EvidenceSnapshot, 'id' | 'snapshotHash' | 'asOf' | 'facts' | 'createdAt'> & Readonly<{
   missingDomains?: readonly string[]
   evidenceRefs?: readonly AgentEvidenceRef[]
   caveats?: readonly string[]
 }>
 
-export type DailyStrategyRunIdentity = Readonly<{ id: string; triggerKey: string; queuedAt: string }>
+export type DailyStrategyRunIdentity = Readonly<{
+  id: string
+  triggerKey: string
+  queuedAt: string
+  startedAt?: string | null
+  completedAt?: string | null
+}>
 
 const INSTRUMENTS: readonly VerdictInstrument[] = Object.freeze(['btc', 'eth'])
 const EVIDENCE_DOMAINS = ['cross-asset', 'rates', 'derivatives', 'capital', 'sentiment', 'calendar'] as const
@@ -418,7 +424,16 @@ export function deriveDailyStrategyRevision(input: Readonly<{
     snapshot: { id: snapshot.id, sha256: snapshot.snapshotHash },
     instruments,
     ...(manualRefresh ? { manualRefresh: true } : {}),
-    transmission: strategyCall.transmission
+    transmission: strategyCall.transmission,
+    timeline: {
+      schemaVersion: 1,
+      queuedAt: run.queuedAt,
+      startedAt: run.startedAt ?? null,
+      snapshotFrozenAt: snapshot.createdAt,
+      validatedAt: publishedAt,
+      publishedAt,
+      ...(run.completedAt === undefined ? {} : { completedAt: run.completedAt })
+    }
   }
   const readings = readingsBlockOf(snapshot)
   const charts: ChartSeriesBlock = {

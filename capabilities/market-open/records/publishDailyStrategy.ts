@@ -20,7 +20,10 @@ import { lateMinutesOf } from '../contracts/verdictRecord'
 import { notifyMarketOpenVerdictReady } from '../notifications/verdictReadyNotifier'
 
 export type PublishDailyStrategyInput = Readonly<{
-  run: Pick<AnalysisRun, 'id' | 'triggerKey' | 'queuedAt'>
+  run: Pick<AnalysisRun, 'id' | 'triggerKey' | 'queuedAt'> & Readonly<{
+    startedAt?: string | null
+    completedAt?: string | null
+  }>
   output: unknown
   snapshot: DerivationSnapshot
   now: string

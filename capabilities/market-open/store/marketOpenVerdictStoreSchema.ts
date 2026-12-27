@@ -51,6 +51,14 @@ export function revisionProblem(value: unknown): string | undefined {
       return 'startPrice'
     }
   }
+  if (r.timeline !== undefined) {
+    const t = r.timeline as Partial<RecordRevision['timeline']>
+    if (t === null || typeof t !== 'object' || t.schemaVersion !== 1) return 'timeline'
+    if (!isCanonicalUtc(t.queuedAt) || !isCanonicalUtc(t.snapshotFrozenAt)
+      || !isCanonicalUtc(t.validatedAt) || !isCanonicalUtc(t.publishedAt)) return 'timeline'
+    if (t.startedAt !== null && !isCanonicalUtc(t.startedAt)) return 'timeline'
+    if (t.completedAt !== undefined && t.completedAt !== null && !isCanonicalUtc(t.completedAt)) return 'timeline'
+  }
   return undefined
 }
 

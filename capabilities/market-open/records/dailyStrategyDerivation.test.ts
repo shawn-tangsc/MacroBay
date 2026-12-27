@@ -223,4 +223,39 @@ describe('08:00 新档发布派生：strategyCall + 冻结快照 → RecordRevis
     })
     expect(index.size).toBe(facts.length)
   })
+
+  it('run timeline：冻结真实时刻（快照 frozenAt / startedAt / validatedAt=publishedAt / completedAt），不造 07:40–07:55', () => {
+    const frozenAt = '2026-12-26T00:00:05.250Z'
+    const snapshot = { ...snapshotOf(baseFacts()), createdAt: frozenAt }
+    const { revision } = deriveDailyStrategyRevision({
+      run: {
+        id: 'run-t', triggerKey: 'schedule.daily.open', queuedAt: '2026-12-26T00:00:05.000Z',
+        startedAt: '2026-12-26T00:00:05.500Z', completedAt: '2026-12-26T00:01:25.000Z'
+      },
+      strategyCall: strategyCall(), snapshot, now: NOW, timeZone: 'Asia/Shanghai', version: 1
+    })
+    expect(revision.timeline).toEqual({
+      schemaVersion: 1,
+      queuedAt: '2026-12-26T00:00:05.000Z',
+      startedAt: '2026-12-26T00:00:05.500Z',
+      snapshotFrozenAt: frozenAt,
+      validatedAt: NOW,
+      publishedAt: revision.publishedAt,
+      completedAt: '2026-12-26T00:01:25.000Z'
+    })
+    expect(revision.timeline?.validatedAt).toBe(revision.publishedAt)
+    expect(Date.parse(revision.timeline!.snapshotFrozenAt))
+      .toBeLessThanOrEqual(Date.parse(revision.timeline!.startedAt!))
+    expect(Date.parse(revision.timeline!.startedAt!))
+      .toBeLessThanOrEqual(Date.parse(revision.timeline!.validatedAt))
+    expect(Date.parse(revision.timeline!.validatedAt))
+      .toBeLessThanOrEqual(Date.parse(revision.timeline!.publishedAt))
+    expect(JSON.stringify(revision.timeline)).not.toMatch(/07:40|07:45|07:50|07:55|完成/u)
+
+    const noStart = deriveDailyStrategyRevision({
+      run: { ...run, startedAt: null }, strategyCall: strategyCall(),
+      snapshot, now: NOW, timeZone: 'Asia/Shanghai', version: 1
+    }).revision
+    expect(noStart.timeline).toMatchObject({ startedAt: null, snapshotFrozenAt: frozenAt, validatedAt: NOW })
+  })
 })

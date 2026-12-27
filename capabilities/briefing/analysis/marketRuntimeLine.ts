@@ -161,7 +161,10 @@ export const marketRuntimeLine: AnalysisLine = Object.freeze({
     // 落 market-open 自己的库（页面读口读它）；运行仓仍记一份由已冻结版本派生的摘要/时间轴。
     if (isStrategyCallOutput(output)) {
       const published = await publishDailyStrategyVerdict({
-        run: { id: run.id, triggerKey: run.triggerKey, queuedAt: run.queuedAt },
+        run: {
+          id: run.id, triggerKey: run.triggerKey, queuedAt: run.queuedAt,
+          startedAt: run.startedAt, completedAt: run.completedAt
+        },
         output,
         snapshot: deps.snapshot as never,
         now: deps.now,

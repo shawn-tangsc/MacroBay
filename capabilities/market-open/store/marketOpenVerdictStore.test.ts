@@ -238,4 +238,29 @@ describe('market-open 判断记录 store', () => {
       state: 'available', status: { checkedAt: '2026-12-26T01:00:00.000Z' }
     })
   })
+
+  it('旧 revision 没有 timeline 照读；带 timeline 的 revision 通过校验并保存', () => {
+    store = createMarketOpenVerdictStore(join(dir, 'verdict-timeline.sqlite'))
+    const recordId = 'zodiac-rooster:open08:2026-12-26'
+    expect(store.appendRevision(revision(recordId, 1))).toBe('inserted')
+    expect(store.readRevision(recordId, 1)?.timeline).toBeUndefined()
+    const withTimeline = {
+      ...revision(recordId, 2),
+      timeline: {
+        schemaVersion: 1 as const,
+        queuedAt: '2026-12-26T00:00:05.000Z',
+        startedAt: '2026-12-26T00:00:06.000Z',
+        snapshotFrozenAt: '2026-12-26T00:00:05.500Z',
+        validatedAt: '2026-12-26T00:01:30.000Z',
+        publishedAt: '2026-12-26T00:01:30.000Z',
+        completedAt: null
+      }
+    }
+    expect(store.appendRevision(withTimeline)).toBe('inserted')
+    expect(store.readRevision(recordId, 2)?.timeline).toEqual(withTimeline.timeline)
+    expect(store.appendRevision({
+      ...revision(recordId, 3),
+      timeline: { ...withTimeline.timeline, validatedAt: 'not-a-time' }
+    })).toBe('unavailable')
+  })
 })

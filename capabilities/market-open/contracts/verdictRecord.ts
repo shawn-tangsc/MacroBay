@@ -75,6 +75,19 @@ export type PriceBasis = Readonly<{
   quoteCurrency: 'USDT'
 }>
 
+/** 这一版判断的冻结运行时间线（真实时刻；旧版可缺）。 */
+export type RunTimeline = Readonly<{
+  schemaVersion: 1
+  queuedAt: string
+  startedAt: string | null
+  /** 冻结快照的构建时刻（EvidenceSnapshot.createdAt，不是 asOf/dataCutoff）。 */
+  snapshotFrozenAt: string
+  /** 模型返回且形状校验通过、写库入口的时刻（与 publishedAt 同一值）。 */
+  validatedAt: string
+  publishedAt: string
+  completedAt?: string | null
+}>
+
 export const PRICE_LEVEL_REFS = Object.freeze([
   'start-price', '24h-high', '24h-low', '7d-high', '7d-low', 'prior-high', 'prior-low'
 ] as const)
@@ -222,6 +235,8 @@ export type RecordRevision = Readonly<{
   manualRefresh?: boolean
   /** 当天的主线（跨资产传导，模型写、只挂一条，代码冻结）。 */
   transmission?: VerdictTransmission
+  /** 这一版发布时的真实运行时间线（可选；旧版记录没有，读侧保持现行空态）。 */
+  timeline?: RunTimeline
 }>
 
 /** 失效事件（只追加；`recordId+version+instrument+horizon` 至多一条 → 最早命中先赢）。 */
