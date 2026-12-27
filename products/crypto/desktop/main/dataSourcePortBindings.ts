@@ -6,7 +6,7 @@
  *
  * 只在产品主进程启动时由 `analysisRuntimeEntry.ts` 调用一次；不在测试 setup 里冒充生产接线。
  */
-import { registerMetricWindowSink, type MetricWindowSinkInput } from '@capabilities/data-sources'
+import { registerMetricWindowSink, type MetricWindowSinkInput } from '@capabilities/data-sources/browser'
 import { installDerivativesDataSourcePorts } from '@capabilities/derivatives'
 import { installLegacyCalendarPorts } from '@capabilities/event-watch'
 import { installFundsLedgerDataSourcePorts } from '@capabilities/funds-ledger'

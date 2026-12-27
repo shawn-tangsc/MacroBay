@@ -8,6 +8,22 @@ export * from './contracts/syncRunRecords'
 export * from './contracts/intelligenceDataChangedEvent'
 export * from './contracts/ipcMethods'
 export * from './contracts/sourceConnection'
+export {
+  registerMetricSourceParser,
+  registeredMetricSourceParserOf,
+  resetMetricSourceParserRegistryForTests,
+  type MetricSourceParser,
+  type MetricSourceParserPayloadMeta
+} from './adapters/metricSourceParserRegistry'
+export {
+  registerMetricWindowSink,
+  unregisterMetricWindowSink,
+  dispatchMetricWindowSink,
+  metricWindowSinkKeys,
+  resetMetricWindowSinksForTests,
+  type MetricWindowSink,
+  type MetricWindowSinkInput
+} from './application/metricWindowSinkRegistry'
 export type { CellEnabledClient } from './contracts/cellEnabled'
 export { intelligenceSourcesText } from './i18n/intelligenceSources'
 export { sourceNotificationCopy } from './i18n/sourceNotificationCopy'

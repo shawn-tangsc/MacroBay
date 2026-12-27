@@ -85,6 +85,7 @@ import {
 } from '@capabilities/data-sources/browser'
 
 export { EMPTY_SOURCE_COLLECTION_COUNTS, createDefaultProfileForDefinition } from '@capabilities/data-sources'
+export { createRawRecordStore } from '@capabilities/data-sources'
 export type { IntelligencePipelineHealth } from '@capabilities/data-sources'
 export type { SourceCollectionCounts, SourceCollectionResult } from '@capabilities/data-sources'
 

@@ -4,14 +4,16 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  createRawRecordStore,
   metricWindowSinkKeys,
   registerMetricWindowSink,
   registeredMetricSourceParserOf,
   resetMetricSourceParserRegistryForTests,
   resetMetricWindowSinksForTests
-} from '@capabilities/data-sources'
-import { createIntelligencePipeline } from '../../../../tools/test-setup/intelligencePipelineTestSupport'
+} from '@capabilities/data-sources/browser'
+import {
+  createIntelligencePipeline,
+  createRawRecordStore
+} from '../../../../tools/test-setup/intelligencePipelineTestSupport'
 import {
   installDataSourcePortBindings,
   resetDataSourcePortBindingsInstalledForTests

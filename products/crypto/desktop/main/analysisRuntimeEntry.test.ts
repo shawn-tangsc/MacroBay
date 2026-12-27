@@ -68,6 +68,7 @@ vi.mock('@capabilities/we-media', async (importOriginal) => {
 })
 
 vi.mock('@capabilities/event-watch', () => ({
+  installLegacyCalendarPorts: vi.fn(),
   configureCalendarInternalCandidateWriter: (writer: (candidate: Record<string, unknown>) => unknown) => {
     mocks.calendarWriter = writer
     mocks.configureCalendarInternalCandidateWriter(writer)
