@@ -28,6 +28,10 @@ import type {
 } from '../store/candidateHotTopicBackfill'
 import { scoreTotalOf, validateScoreDims } from '../store/candidateScore'
 import {
+  candidateHighScoreNoticeOf,
+  type CandidateHighScoreNotificationDraft
+} from '../notifications/candidateHighScoreNotice'
+import {
   SNAKE_STREAM_ACTOR, appendWeMediaStreamLine, shortTitleOf, streamDashOf
 } from './streamLines'
 
@@ -70,6 +74,8 @@ export type CandidateToolPort = Readonly<{
   pruneBloggerGrowthAlerts: (nowMs: number) => number
   listHotTopicProofBackfillTargets: () => readonly HotTopicProofBackfillTarget[]
   snapshotHotTopicProofBackfill: (candidateIds: readonly string[]) => HotTopicProofBackfillSnapshot
+  /** §9.48.3 高分候选推送端口（由 wirePostAskBotWorkflow 经 wirePostBoard 注入；未接线/失败只日志）。 */
+  notifyCandidateHighScore?: (draft: CandidateHighScoreNotificationDraft) => Promise<unknown> | void
 }>
 
 let currentPort: CandidateToolPort | undefined
@@ -143,6 +149,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
           })
         }
       }
+      if (result.ok) dispatchCandidateHighScoreNotice(port, input.candidateId, result, input)
       return result
     },
     retryCandidate: (input) => {
@@ -242,6 +249,66 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     , discardCandidate: (input) => port.discardCandidate(input)
     , listHotTopicProofBackfillTargets: () => port.listHotTopicProofBackfillTargets()
     , snapshotHotTopicProofBackfill: (candidateIds) => port.snapshotHotTopicProofBackfill(candidateIds)
+    , ...(port.notifyCandidateHighScore === undefined ? {} : { notifyCandidateHighScore: port.notifyCandidateHighScore })
+  })
+}
+
+/** §9.48.3：仅首次 gate accept 且实际入池、fresh 总分 ≥85、why/headline/source 齐全才异步推一次。 */
+function dispatchCandidateHighScoreNotice(
+  port: CandidateToolPort,
+  candidateId: string,
+  result: Extract<CandidateDecideResult, { ok: true }>,
+  input: CandidateDecideInput
+): void {
+  if (input.outcome !== 'accept' || result.idempotent === true || result.firstGateDecision !== true
+    || result.status !== 'pooled' || result.poolAdmission === 'dropped') return
+  let detail
+  try {
+    detail = port.candidateDetail(candidateId)
+  } catch (error) {
+    console.warn(JSON.stringify({
+      marker: 'candidate-high-score-skipped', candidateId, reason: 'candidate-unavailable',
+      message: error instanceof Error ? error.message : String(error)
+    }))
+    return
+  }
+  if (detail === null) {
+    console.warn(JSON.stringify({ marker: 'candidate-high-score-skipped', candidateId, reason: 'candidate-unavailable' }))
+    return
+  }
+  const gateAccept = [...detail.decisions].reverse().find((decision) => decision.kind === 'gate' && decision.outcome === 'accept')
+  const score = detail.scoreFresh === false
+    ? undefined
+    : (typeof gateAccept?.scoreTotal === 'number' ? gateAccept.scoreTotal : detail.score?.total)
+  const why = (detail.validityReason ?? gateAccept?.reason ?? '').trim()
+  const notice = candidateHighScoreNoticeOf({
+    candidateId,
+    pool: detail.pool,
+    ...(score === undefined ? {} : { score }),
+    ...(detail.title === undefined ? {} : { title: detail.title }),
+    text: detail.text,
+    ...(detail.sourceLabel === undefined ? {} : { sourceLabel: detail.sourceLabel }),
+    providerLabel: detail.providerLabel,
+    ...(why === '' ? {} : { why }),
+    occurredAt: new Date(detail.judgedAt ?? Date.now()).toISOString()
+  })
+  if (!notice.ok) {
+    if (notice.reason === 'below-threshold') return
+    console.warn(JSON.stringify({ marker: 'candidate-high-score-skipped', candidateId, reason: notice.reason }))
+    return
+  }
+  const notify = port.notifyCandidateHighScore
+  if (notify === undefined) {
+    console.warn(JSON.stringify({ marker: 'candidate-high-score-skipped', candidateId, reason: 'not-wired' }))
+    return
+  }
+  // 异步 fire-and-forget：不阻断 decide 返回、不改候选状态/分数；失败只记具名日志、不重试不轮询。
+  void Promise.resolve().then(() => notify(notice.draft)).catch((error: unknown) => {
+    console.warn(JSON.stringify({
+      marker: 'candidate-high-score-submit-failed',
+      candidateId,
+      message: error instanceof Error ? error.message : String(error)
+    }))
   })
 }
 

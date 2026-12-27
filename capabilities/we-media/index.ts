@@ -148,6 +148,7 @@ export {
 } from './contracts/postBoardListReader'
 export { createCandidateBoardIpcHandler, createCandidateDetailIpcHandler, registerCandidateIpc } from './ipc/candidateIpc'
 export * from './contracts/candidate'
+export * from './contracts/candidateValidityPolicy'
 export * from './contracts/candidateIpcMethods'
 export {
   createCandidateReader,
@@ -156,6 +157,8 @@ export {
   type CandidateReader
 } from './contracts/candidateReader'
 export * from './contracts/candidateWrite'
+export * from './store/candidateValidityCleanup'
+export * from './notifications/candidateHighScoreNotice'
 export {
   createCandidateToolPort,
   currentCandidateToolPort,

@@ -32,6 +32,7 @@ import { registerPostSendIpc } from '../ipc/postSendIpc'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { applyCandidateJobSchedules } from '../candidates/candidateJobSchedule'
 import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
+import { setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
 import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
 import { setCandidatePoolTrimScheduleSync } from '../candidates/candidateJobPorts'
@@ -71,6 +72,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   wirePostSourcePackReadGate(ports !== undefined)
   if (ports === undefined) {
     setPostCandidateToolPorts(null)
+    setCandidateToolPort(undefined)
     setPostCandidatePickRequest(undefined)
     setPostCandidateDirectStart(undefined)
     setCandidatePoolTrimScheduleSync(undefined)

@@ -13,5 +13,14 @@ export const weMediaNotificationEvents: readonly NotificationEventDeclaration[] 
     dedupeKeyTemplate: 'post-generation:{runAt}',
     dedupeUnit: 'occurrence',
     requestedBypassQuietHours: false
+  }),
+  notificationEvent(IDS.candidateHighScore, {
+    category: 'completed',
+    bodyVariants: ['material', 'view'],
+    requiresUserAction: false,
+    requestedDisruptionLevels: ['channel'],
+    dedupeKeyTemplate: 'candidate-high-score:{candidateId}',
+    dedupeUnit: 'occurrence',
+    requestedBypassQuietHours: false
   })
 ])

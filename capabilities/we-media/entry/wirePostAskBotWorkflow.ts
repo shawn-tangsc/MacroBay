@@ -20,6 +20,7 @@ import {
   wakeRevisionOf
 } from '../workflow/postGenerationRevisionWake'
 import { WE_MEDIA_NOTIFICATION_EVENT_IDS, WE_MEDIA_PRODUCT_ID } from '../contracts/weMediaIdentity'
+import type { CandidateHighScoreNotificationDraft } from '../notifications/candidateHighScoreNotice'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -51,6 +52,13 @@ export function wirePostAskBotWorkflow(input: Readonly<{
         eventTypeId: WE_MEDIA_NOTIFICATION_EVENT_IDS.postGenerationResult,
         producerId: WE_MEDIA_PRODUCT_ID
       })
+  const submitCandidateHighScore = submitRaw === undefined
+    ? undefined
+    : (draft: CandidateHighScoreNotificationDraft) => submitRaw({
+        ...draft,
+        eventTypeId: WE_MEDIA_NOTIFICATION_EVENT_IDS.candidateHighScore,
+        producerId: WE_MEDIA_PRODUCT_ID
+      })
   /**
    * 发帖台那台机器（帖子库、发布记账、死账只读口、写终态端口、殿详情只读口）照旧接上。
    * **旧发帖工作流（`workflow=post`）已在 2026-12-15 按用户要求删除**：那条路已被
@@ -61,7 +69,8 @@ export function wirePostAskBotWorkflow(input: Readonly<{
     dataDir: input.dataDir,
     ...(input.jobRuntime === undefined ? {} : { jobRuntime: input.jobRuntime }),
     ...(input.log === undefined ? {} : { log: input.log }),
-    ...(input.askOtherBot === undefined ? {} : { askOtherBot: input.askOtherBot })
+    ...(input.askOtherBot === undefined ? {} : { askOtherBot: input.askOtherBot }),
+    ...(submitCandidateHighScore === undefined ? {} : { notifyCandidateHighScore: submitCandidateHighScore })
   })
   /**
    * 进度口（2026-12-13 用户：祖师爷要能查「这单怎么样了」）：只读——按 workKey 取最新一版，

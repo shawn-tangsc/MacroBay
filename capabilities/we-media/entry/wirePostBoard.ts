@@ -45,6 +45,7 @@ import { groupNameOfPostId } from '../contracts/postGroupName'
 import {
   SNAKE_STREAM_ACTOR, appendSendStreamLineOf, appendWeMediaStreamLine
 } from '../candidates/streamLines'
+import type { CandidateHighScoreNotificationDraft } from '../notifications/candidateHighScoreNotice'
 
 /**
  * 发帖台这台机器的**接线部分**（2026-12-15 从 `wirePostWorkflow.ts` 拆出来）。
@@ -85,6 +86,8 @@ export function wirePostBoard(input: Readonly<{
   jobRuntime?: JobRuntime
   log?: LogFn
   askOtherBot?: (goal: { botName: string; goal: string }) => Promise<AskOtherResult>
+  /** §9.48.3 高分候选推手机（事件 id/producerId 由 wirePostAskBotWorkflow 包装补上；未传只日志不假报）。 */
+  notifyCandidateHighScore?: (draft: CandidateHighScoreNotificationDraft) => Promise<unknown> | void
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
   // 启动对账（2026-12-24）：收口上一进程遗留的空壳在编稿；只做这一次，不加定时扫描、不叫醒任何 bot。
@@ -286,7 +289,10 @@ export function wirePostBoard(input: Readonly<{
   // 候选两池只读（S2）：同样以帖子库能打开为前提，没开＝读不到。
   setCandidateReader(board === undefined ? undefined : createCandidateReader(board))
   // S3 候选工具的唯一写口/读口（供平台 MCP/agent 工具调用）；库打不开＝工具报未接线。
-  setCandidateToolPort(board === undefined ? undefined : createCandidateToolPort(board))
+  setCandidateToolPort(board === undefined ? undefined : createCandidateToolPort({
+    ...board,
+    ...(input.notifyCandidateHighScore === undefined ? {} : { notifyCandidateHighScore: input.notifyCandidateHighScore })
+  }))
   // 候选初读/到期作业端口（@platform/jobs）：写/判定/重试成功后 enqueueManual；不另造定时器。
   const poolTrimScheduleSync = board === undefined || input.jobRuntime === undefined
     ? undefined

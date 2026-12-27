@@ -6,5 +6,6 @@ const WE_MEDIA_PRODUCT_ID_PARTS = ['market', 'intelligence'] as const
 export const WE_MEDIA_PRODUCT_ID = WE_MEDIA_PRODUCT_ID_PARTS.join('-')
 
 export const WE_MEDIA_NOTIFICATION_EVENT_IDS = Object.freeze({
-  postGenerationResult: `${WE_MEDIA_PRODUCT_ID}.post-generation.result`
+  postGenerationResult: `${WE_MEDIA_PRODUCT_ID}.post-generation.result`,
+  candidateHighScore: `${WE_MEDIA_PRODUCT_ID}.we-media.candidate-high-score`
 } as const)
