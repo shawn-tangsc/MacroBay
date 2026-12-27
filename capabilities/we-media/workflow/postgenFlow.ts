@@ -1,8 +1,8 @@
 /**
- * §9.60.1 发帖流程版本（三棒 A/B 试跑）：
+ * §9.60.1 发帖流程版本（三棒为默认，旧 8 棒兼容显式传 legacy-8）：
  *
- * - `PostgenFlow = 'legacy-8' | 'three-step'`；默认常量 `legacy-8`（单一常量，无 UI/设置/表）。
- * - 请求带 `flowVersion?: PostgenFlow`（additive；缺省走默认）。A/B 试跑请求显式传 `three-step`。
+ * - `PostgenFlow = 'legacy-8' | 'three-step'`；默认由单一常量给出（无 UI/设置/表）。
+ * - 请求带 `flowVersion?: PostgenFlow`（additive；缺省走默认）；旧 8 棒显式传 `legacy-8`。
  * - 试跑请求带 `trial?: { controlWorkKey }` 与 `trialSourcePack?: PostSourcePack`（初判冻结包）。
  * - 三棒与旧 8 棒的第 0 步同名「初判」，只按 flow/记录 schema 区分语义，不按步名判断。
  */
