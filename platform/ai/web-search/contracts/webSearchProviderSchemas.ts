@@ -13,6 +13,7 @@ const phaseZeroCapabilities: Record<WebSearchProviderId, WebSearchCapability[]> 
   exa: ['searchKeywords'],
   'exa-mcp': ['searchKeywords'],
   bocha: ['searchKeywords'],
+  deepseek: ['searchKeywords'],
   zhipu: ['searchKeywords'],
   querit: ['searchKeywords'],
   'local-google': ['searchKeywords'],

@@ -1,6 +1,6 @@
 import type { WebSearchProviderPreset } from '../contracts/webSearchContracts'
 
-export const implementedWebSearchProviderIds = ['tavily', 'searxng', 'jina', 'fetch'] as const
+export const implementedWebSearchProviderIds = ['tavily', 'searxng', 'jina', 'fetch', 'exa', 'bocha', 'deepseek'] as const
 
 export const webSearchProviderPresets: WebSearchProviderPreset[] = [
   {
@@ -8,6 +8,8 @@ export const webSearchProviderPresets: WebSearchProviderPreset[] = [
     name: 'Tavily',
     type: 'api',
     phase: 0,
+    requiresApiKey: true,
+    quotaResetSchedule: 'monthly',
     capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.tavily.com' }],
     websites: {
       apiKey: 'https://app.tavily.com/home',
@@ -20,6 +22,7 @@ export const webSearchProviderPresets: WebSearchProviderPreset[] = [
     name: 'Searxng',
     type: 'api',
     phase: 0,
+    requiresApiKey: false,
     capabilities: [{ feature: 'searchKeywords', apiHost: 'http://localhost:8080' }],
     websites: {
       docs: 'https://docs.searxng.org'
@@ -30,6 +33,7 @@ export const webSearchProviderPresets: WebSearchProviderPreset[] = [
     name: 'Jina',
     type: 'api',
     phase: 0,
+    requiresApiKey: true,
     capabilities: [
       { feature: 'searchKeywords', apiHost: 'https://s.jina.ai' },
       { feature: 'fetchUrls', apiHost: 'https://r.jina.ai' }
@@ -46,13 +50,16 @@ export const webSearchProviderPresets: WebSearchProviderPreset[] = [
     type: 'api',
     phase: 0,
     enabledByDefault: true,
+    requiresApiKey: false,
     capabilities: [{ feature: 'fetchUrls' }]
   },
   {
     id: 'exa',
     name: 'Exa',
     type: 'api',
-    phase: 1,
+    phase: 0,
+    requiresApiKey: true,
+    quotaResetSchedule: 'monthly',
     capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.exa.ai' }]
   },
   {
@@ -66,8 +73,18 @@ export const webSearchProviderPresets: WebSearchProviderPreset[] = [
     id: 'bocha',
     name: 'Bocha',
     type: 'api',
-    phase: 1,
-    capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.bochaai.com' }]
+    phase: 0,
+    requiresApiKey: true,
+    capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.bocha.cn' }]
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    type: 'api',
+    phase: 0,
+    requiresApiKey: true,
+    autoManagedByModelProvider: 'deepseek',
+    capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.deepseek.com' }]
   },
   {
     id: 'zhipu',

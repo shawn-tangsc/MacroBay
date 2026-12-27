@@ -131,6 +131,29 @@ describe('web search provider resolver', () => {
     ).toMatchObject({ ok: true })
   })
 
+  it('uses preset requiresApiKey for exa, bocha and deepseek', () => {
+    const resolver = createWebSearchProviderResolver()
+    for (const providerId of ['exa', 'bocha', 'deepseek'] as const) {
+      const settings = {
+        ...createDefaultWebSearchSettings(),
+        providerOverrides: { [providerId]: { enabled: true } }
+      }
+      expect(
+        resolver.resolve({ providerId, capability: 'searchKeywords', settings, secrets: {} }),
+        providerId
+      ).toMatchObject({ ok: false, errorCode: 'missing_api_key' })
+      expect(
+        resolver.resolve({
+          providerId,
+          capability: 'searchKeywords',
+          settings,
+          secrets: { apiKeys: [`${providerId}-key`] }
+        }),
+        providerId
+      ).toMatchObject({ ok: true, provider: { providerId } })
+    }
+  })
+
   it('rejects disabled, missing key, and unsupported capability cases', () => {
     const resolver = createWebSearchProviderResolver()
     const settings = {

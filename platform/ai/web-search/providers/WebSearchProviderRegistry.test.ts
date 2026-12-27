@@ -24,8 +24,40 @@ describe('web search provider registry', () => {
     expect(registry.createDriver({ providerId: 'fetch', capability: 'fetchUrls', apiHost: '', secrets: {} })).toMatchObject({
       providerId: 'fetch'
     })
+    for (const providerId of ['exa', 'bocha', 'deepseek'] as const) {
+      expect(
+        registry.createDriver({ providerId, capability: 'searchKeywords', apiHost: 'https://example.test', secrets: {} }),
+        providerId
+      ).toMatchObject({ providerId })
+    }
     expect(() =>
-      registry.createDriver({ providerId: 'exa', capability: 'searchKeywords', apiHost: 'https://api.exa.ai', secrets: {} })
+      registry.createDriver({ providerId: 'zhipu', capability: 'searchKeywords', apiHost: 'https://open.bigmodel.cn', secrets: {} })
     ).toThrow(/unsupported_provider/)
+  })
+
+  it('exposes new provider metadata and implemented phases', () => {
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'exa')).toMatchObject({
+      phase: 0,
+      requiresApiKey: true,
+      quotaResetSchedule: 'monthly',
+      capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.exa.ai' }]
+    })
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'bocha')).toMatchObject({
+      phase: 0,
+      requiresApiKey: true,
+      capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.bocha.cn' }]
+    })
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'deepseek')).toMatchObject({
+      phase: 0,
+      autoManagedByModelProvider: 'deepseek',
+      capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.deepseek.com' }]
+    })
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'searxng')).toMatchObject({ requiresApiKey: false })
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'fetch')).toMatchObject({ requiresApiKey: false })
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'tavily')).toMatchObject({
+      requiresApiKey: true,
+      quotaResetSchedule: 'monthly'
+    })
+    expect(webSearchProviderPresets.find((provider) => provider.id === 'jina')).toMatchObject({ requiresApiKey: true })
   })
 })

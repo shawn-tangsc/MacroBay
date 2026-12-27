@@ -23,8 +23,6 @@ export type WebSearchProviderResolver = {
   resolve: (input: WebSearchProviderResolverInput) => WebSearchProviderResolverResult
 }
 
-const providersRequiringApiKey = new Set<WebSearchProviderId>(['tavily', 'jina'])
-
 export function createWebSearchProviderResolver(): WebSearchProviderResolver {
   return {
     resolve(input) {
@@ -52,7 +50,7 @@ export function createWebSearchProviderResolver(): WebSearchProviderResolver {
         return error('provider_disabled', 'Web Search provider is disabled.')
       }
 
-      if (providersRequiringApiKey.has(providerId) && !input.secrets.apiKeys?.some((key) => key.trim())) {
+      if (preset.requiresApiKey === true && !input.secrets.apiKeys?.some((key) => key.trim())) {
         return error('missing_api_key', 'Web Search provider is missing an API key.')
       }
 

@@ -12,6 +12,7 @@ export const webSearchProviderIds = [
   'exa',
   'exa-mcp',
   'bocha',
+  'deepseek',
   'zhipu',
   'querit',
   'local-google',
@@ -41,6 +42,12 @@ export type WebSearchProviderPreset = {
     console?: string
   }
   phase: WebSearchProviderPhase
+  /** 是否必须有 API Key 才能调用；由 resolver 读取，不在调用点另写名单。 */
+  requiresApiKey?: boolean
+  /** 由模型供应商激活状态管理的搜索提供方（DeepSeek）。 */
+  autoManagedByModelProvider?: 'deepseek'
+  /** 公开的免费额度重置周期；用于计算已知 resetAt（不在恢复时刻凭空编造）。 */
+  quotaResetSchedule?: 'monthly'
 }
 
 export type WebSearchProviderCapabilityOverride = {
