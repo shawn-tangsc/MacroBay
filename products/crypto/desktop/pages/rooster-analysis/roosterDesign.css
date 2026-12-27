@@ -206,6 +206,8 @@ html[data-theme="light"] .rooster-analysis .wlog { background: rgba(255, 255, 25
 .rooster-analysis .wl-t { color: var(--rooster-wlog-muted); }
 .rooster-analysis .wl-ok { color: var(--rooster-lime); }
 .rooster-analysis .wl-ok--notRecorded { color: var(--rooster-wlog-muted); }
+html[data-theme="dark"] .rooster-analysis .wl-t, html[data-theme="dark"] .rooster-analysis .wl-head, html[data-theme="dark"] .rooster-analysis .wl-ok--notRecorded { color: color-mix(in srgb, var(--rooster-wlog-muted) 85%, white); }
+html[data-theme="light"] .rooster-analysis .wl-ok:not(.wl-ok--notRecorded) { color: color-mix(in srgb, var(--rooster-lime) 90%, black); }
 .rooster-analysis .wl-e { color: var(--rooster-text); }
 .rooster-analysis .wl-d { color: var(--rooster-muted); }
 

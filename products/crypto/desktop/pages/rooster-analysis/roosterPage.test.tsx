@@ -639,7 +639,7 @@ describe('酉鸡 · 完整分析页', () => {
             { at: '2026-12-26T23:30:00.000Z', label: '隔夜盘面', detail: '取自本版冻结快照', status: 'snapshot' },
             { at: '2026-12-26T23:30:00.000Z', label: '今日日程', detail: '取自本版冻结快照', status: 'snapshot' },
             { at: '2026-12-26T23:30:00.000Z', label: '各腿证据', detail: '取自本版冻结快照', status: 'snapshot' },
-            { at: null, label: '定调', detail: '模型运行开始', status: 'notRecorded' },
+            { at: null, label: '定调', detail: '没有这条真实记录', status: 'notRecorded' },
             { at: '2026-12-27T00:02:09.000Z', label: '发布留档', detail: '实际发布时刻', status: 'published' }
           ]
         }
@@ -651,8 +651,11 @@ describe('酉鸡 · 完整分析页', () => {
     expect(rows).toHaveLength(5)
     expect(rows[3]?.textContent).toContain('—')
     expect(rows[3]?.textContent).toContain('未记录')
+    expect(rows[3]?.textContent).toContain('没有这条真实记录')
     expect(rows[3]?.textContent).not.toContain('完成')
     expect(rows[4]?.textContent).toContain('已发布')
+    expect(resolveProductTextKey('en-US', 'pages.roosterAnalysis.meeting.status.snapshot')).toBe('From snapshot')
+    expect(resolveProductTextKey('en-US', 'pages.roosterAnalysis.meeting.detail.notRecorded')).toBe('No real record for this step')
   })
 
   it('工作记录时间线读不到：显示「工作记录没读到：原因」，不显示为空态', async () => {
@@ -795,6 +798,9 @@ describe('酉鸡 · 完整分析页', () => {
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .portrait { background: radial-gradient(280px 220px at 50% 24%, rgba(120, 80, 220, .18), transparent 62%), linear-gradient(180deg, #2a2340, #15102a); }')
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .dom-tag { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
     expect(css).toContain('html[data-theme="light"] .rooster-analysis .pill.warn { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
+    expect(css).toContain('html[data-theme="dark"] .rooster-analysis .wl-t, html[data-theme="dark"] .rooster-analysis .wl-head, html[data-theme="dark"] .rooster-analysis .wl-ok--notRecorded { color: color-mix(in srgb, var(--rooster-wlog-muted) 85%, white); }')
+    expect(css).toContain('html[data-theme="light"] .rooster-analysis .wl-ok:not(.wl-ok--notRecorded) { color: color-mix(in srgb, var(--rooster-lime) 90%, black); }')
+    expect(css).not.toContain('html[data-theme="light"] .rooster-analysis .wl-ok {')
     expect(css).not.toContain('.rooster-analysis .legend')
     const chartTag = css.match(/\.rooster-analysis \.chart-tag \{[^}]*\}/u)?.[0] ?? ''
     expect(chartTag).toContain('border-radius: 99px;')

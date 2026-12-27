@@ -1063,7 +1063,7 @@ describe('酉鸡产品读模型', () => {
       }
     }))), { recordId: 'rec-1', version: 1 })
     if (view?.meeting.state !== 'available') throw new Error('expected available')
-    expect(view.meeting.steps[3]).toMatchObject({ at: null, status: 'notRecorded', label: '定调', detail: '模型运行开始' })
+    expect(view.meeting.steps[3]).toMatchObject({ at: null, status: 'notRecorded', label: '定调', detail: '没有这条真实记录' })
     expect(view.meeting.steps[0]?.status).toBe('snapshot')
     expect(view.meeting.steps[4]).toMatchObject({ at: '2026-12-26T00:02:09.000Z', status: 'published' })
   })
@@ -1083,10 +1083,10 @@ describe('酉鸡产品读模型', () => {
     }))), { recordId: 'rec-1', version: 1 })
     if (view?.meeting.state !== 'available') throw new Error('expected available')
     for (const index of [0, 1, 2]) {
-      expect(view.meeting.steps[index]).toMatchObject({ at: null, status: 'notRecorded' })
+      expect(view.meeting.steps[index]).toMatchObject({ at: null, status: 'notRecorded', detail: '没有这条真实记录' })
     }
-    expect(view.meeting.steps[3]?.status).toBe('runStart')
-    expect(view.meeting.steps[4]?.status).toBe('published')
+    expect(view.meeting.steps[3]).toMatchObject({ status: 'runStart', detail: '模型运行开始' })
+    expect(view.meeting.steps[4]).toMatchObject({ status: 'published', detail: '实际发布时刻' })
   })
 
   it('工作记录时间线：旧版冻结记录无 timeline → 保持空态，不编时间线', async () => {
@@ -1120,5 +1120,26 @@ describe('酉鸡产品读模型', () => {
     expect(view.meeting.steps.map((step) => step.label)).toEqual(['Overnight tape', 'Today’s calendar', 'Evidence by leg', 'The call', 'Publish & record'])
     expect(view.meeting.steps[0]?.detail).toBe('taken from this version’s frozen snapshot')
     expect(view.meeting.steps.map((step) => step.status)).toEqual(['snapshot', 'snapshot', 'snapshot', 'runStart', 'published'])
+
+    const missing = await readRoosterRevision({
+      ...depsOf(revisionPortOf(revision({
+        dataCutoff: 'not-a-time',
+        timeline: {
+          schemaVersion: 1 as const,
+          queuedAt: '2026-12-25T23:59:50.000Z',
+          startedAt: null,
+          snapshotFrozenAt: '2026-12-25T23:59:55.000Z',
+          validatedAt: '2026-12-26T00:02:09.000Z',
+          publishedAt: '',
+          completedAt: '2026-12-26T00:02:09.000Z'
+        }
+      }))),
+      getLanguage: async () => 'en-US'
+    }, { recordId: 'rec-1', version: 1 })
+    if (missing?.meeting.state !== 'available') throw new Error('expected available')
+    expect(missing.meeting.steps.map((step) => step.detail)).toEqual([
+      'No real record for this step', 'No real record for this step', 'No real record for this step',
+      'No real record for this step', 'No real record for this step'
+    ])
   })
 })

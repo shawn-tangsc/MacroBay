@@ -29,12 +29,12 @@ export function mapMeeting(revision: RecordRevision, language: ConditionSentence
   const startedAt = validInstant(timeline.startedAt)
   const publishedAt = validInstant(timeline.publishedAt)
   const label = (note: 1 | 2 | 3 | 4 | 5): string => textOf(language, `pages.roosterAnalysis.meeting.step${note}`, '')
-  const detail = (key: 'snapshot' | 'runStart' | 'published'): string =>
+  const detail = (key: 'snapshot' | 'runStart' | 'published' | 'notRecorded'): string =>
     textOf(language, `pages.roosterAnalysis.meeting.detail.${key}`, '')
   const snapshotStep = (note: 1 | 2 | 3): RoosterMeetingStepView => ({
     at: dataCutoff,
     label: label(note),
-    detail: detail('snapshot'),
+    detail: dataCutoff === null ? detail('notRecorded') : detail('snapshot'),
     status: dataCutoff === null ? 'notRecorded' : 'snapshot'
   })
   return {
@@ -46,13 +46,13 @@ export function mapMeeting(revision: RecordRevision, language: ConditionSentence
       {
         at: startedAt,
         label: label(4),
-        detail: detail('runStart'),
+        detail: startedAt === null ? detail('notRecorded') : detail('runStart'),
         status: startedAt === null ? 'notRecorded' : 'runStart'
       },
       {
         at: publishedAt,
         label: label(5),
-        detail: detail('published'),
+        detail: publishedAt === null ? detail('notRecorded') : detail('published'),
         status: publishedAt === null ? 'notRecorded' : 'published'
       }
     ]

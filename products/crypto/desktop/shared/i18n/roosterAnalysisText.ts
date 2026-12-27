@@ -199,7 +199,7 @@ export const roosterAnalysisText = {
       unavailable: '工作记录没读到：{reason}',
       step1: '隔夜盘面', step2: '今日日程', step3: '各腿证据', step4: '定调', step5: '发布留档',
       status: { snapshot: '随快照', runStart: '运行开始', published: '已发布', notRecorded: '未记录' },
-      detail: { snapshot: '取自本版冻结快照', runStart: '模型运行开始', published: '实际发布时刻' }
+      detail: { snapshot: '取自本版冻结快照', runStart: '模型运行开始', published: '实际发布时刻', notRecorded: '没有这条真实记录' }
     },
     more: {
       title: '更多内容',
@@ -495,8 +495,8 @@ export const roosterAnalysisText = {
       empty: 'No verifiable five-step record for this version; real run times will be listed here once the timeline is connected.',
       unavailable: 'Work log could not be read: {reason}',
       step1: 'Overnight tape', step2: 'Today’s calendar', step3: 'Evidence by leg', step4: 'The call', step5: 'Publish & record',
-      status: { snapshot: 'With snapshot', runStart: 'Run started', published: 'Published', notRecorded: 'Not recorded' },
-      detail: { snapshot: 'taken from this version’s frozen snapshot', runStart: 'model run started', published: 'actual publish time' }
+      status: { snapshot: 'From snapshot', runStart: 'Run started', published: 'Published', notRecorded: 'Not recorded' },
+      detail: { snapshot: 'taken from this version’s frozen snapshot', runStart: 'model run started', published: 'actual publish time', notRecorded: 'No real record for this step' }
     },
     more: {
       title: 'More',
