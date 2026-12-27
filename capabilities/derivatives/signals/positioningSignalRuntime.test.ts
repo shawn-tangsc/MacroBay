@@ -31,7 +31,7 @@ const facts = [
   fact('open-interest-change-24h-pct', 'BTC', 1.66),
   fact('price-return-24h', 'BTC', 3.7),
   fact('open-interest-change-4h-pct', 'BTC', 2.4),
-  fact('open-interest-change-4h-percentile', 'BTC', 96),
+  fact('open-interest-change-4h-percentile', 'BTC', 92),
   fact('funding-rate-percent', 'BTC', 0.032),
   fact('funding-rate-percentile', 'BTC', 97),
   fact('long-short-ratio-top-position-percentile', 'BTC', 93),
@@ -56,7 +56,7 @@ describe('positioning trigger state and signals', () => {
     const { state } = await readPositioningGateState(readsOf(), asOf)
     expect(state.assets.BTC).toMatchObject({
       openInterestChange24hPct: 1.66, priceReturn24hPct: 3.7,
-      openInterestChange4hPct: 2.4, openInterestChange4hPercentile: 96,
+      openInterestChange4hPct: 2.4, openInterestChange4hPercentile: 92,
       fundingRatePct: 0.032, fundingRatePercentile: 97,
       ratioTopPositions: 1.48, ratioTopPositionsPercentile: 93, priceReturn4hPct: 2.1
     })
@@ -192,19 +192,66 @@ describe('positioning trigger state and signals', () => {
     ]
     expect(await producer.query({ asOf: currentNow })).toEqual([])
 
-    // 小幅数据抖动（距离 0.05→0.02、带厚 42.92→43.53，同档同强度）不产新信号、不 stateChanged。
+    // 非必达档小幅数据抖动（距离 2.40→2.41、带厚 26→27，同档同强度）不产新信号、不 stateChanged。
     currentNow = '2026-12-24T03:30:00.000Z'
-    currentFacts = [...liqFacts(0.05, 42.92)]
-    const thickUpgrade = await producer.query({ asOf: currentNow })
-    expect(thickUpgrade.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
-    expect(thickUpgrade[0]!.signal.values.stateChanged).toBe(1)
+    currentFacts = [...liqFacts(2.4, 26)]
+    const jitterFirst = await producer.query({ asOf: currentNow })
+    expect(jitterFirst.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
     currentNow = '2026-12-24T03:45:00.000Z'
-    currentFacts = [...liqFacts(0.02, 43.53)]
+    currentFacts = [...liqFacts(2.41, 27)]
     expect(await producer.query({ asOf: currentNow })).toEqual([])
-    // 带厚从 40+ 掉到 25-40（粗档变化）再发。
-    currentNow = '2026-12-24T04:00:00.000Z'
-    currentFacts = [...liqFacts(0.02, 30)]
+  })
+
+  it('必达档滞回：严格门槛连续多桶每次发；阈值间来回抖不新发；真正退出后再进入才再发', async () => {
+    const store = createMemoryPositioningTriggerSignatureStore()
+    let currentNow = '2026-12-24T05:00:00.000Z'
+    const liqFacts = (distancePct: number, sharePct: number) => [
+      fact('liquidation-map-total-notional-usd', 'BTC', 1_000_000_000, 'USD'),
+      fact('liquidation-band-below-distance-pct', 'BTC', distancePct, 'percent'),
+      fact('liquidation-band-below-notional-usd', 'BTC', 1_000_000_000 * sharePct / 100, 'USD')
+    ]
+    let currentFacts = liqFacts(0.4, 20)
+    const producer = createPositioningSignalProducer({
+      reads: readsOf({
+        buildFacts: async () => currentFacts,
+        readPrice4hPct: async () => ({}),
+        readOpenInterestChange15mPct: async () => ({}),
+        readRatios: async () => ({})
+      }),
+      now: () => currentNow,
+      readPreviousTiers: async () => undefined,
+      signatureStore: store
+    })
+    const first = await producer.query({ asOf: currentNow })
+    expect(first.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(first[0]!.signal.values.stateChanged).toBe(1)
+
+    // 必达档持续到下一个 15 分钟桶：同状态照发（不设次数上限）。
+    currentNow = '2026-12-24T05:15:00.000Z'
+    const sustained = await producer.query({ asOf: currentNow })
+    expect(sustained.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(sustained[0]!.signal.values.stateChanged).toBe(1)
+
+    // 0.4→0.6→0.4：0.6 在滞回带（未真正退出），0.4 回跳这一桶不新发。
+    currentNow = '2026-12-24T05:30:00.000Z'
+    currentFacts = liqFacts(0.6, 20)
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    currentNow = '2026-12-24T05:45:00.000Z'
+    currentFacts = liqFacts(0.4, 20)
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    // 连续保持必达：下一桶再发。
+    currentNow = '2026-12-24T06:00:00.000Z'
     expect((await producer.query({ asOf: currentNow })).map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+
+    // 真正退出（距带 >0.8 且 带厚 <30）：退出这一桶不补一般推送；重新满足进入门槛再发。
+    currentNow = '2026-12-24T06:15:00.000Z'
+    currentFacts = liqFacts(0.9, 20)
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    currentNow = '2026-12-24T06:30:00.000Z'
+    currentFacts = liqFacts(0.4, 20)
+    const reentered = await producer.query({ asOf: currentNow })
+    expect(reentered.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(reentered[0]!.signal.values.stateChanged).toBe(1)
   })
 
   it('跨档信号按 crossed 组合+结果档位签名去重：同签名不重发、不再无条件发 stateChanged；组合变化/无跨档后重入再发', async () => {

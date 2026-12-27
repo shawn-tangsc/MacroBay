@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMemoryPositioningTriggerSignatureStore, positioningTriggerSignatureOf } from './positioningTriggerStateGate'
+import {
+  createMemoryPositioningTriggerSignatureStore,
+  isPositioningHighAttentionExitHit,
+  isPositioningHighAttentionHit,
+  isPositioningHighAttentionSignal,
+  positioningHighAttentionPolicy,
+  positioningTriggerSignatureOf
+} from './positioningTriggerStateGate'
 import type { PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { createOpenInterestSignalQuery } from './openInterestSignalQuery'
 import { createFundingSignFlipSignalQuery } from './fundingSignFlipSignalQuery'
@@ -45,8 +52,50 @@ describe('先行触发签名粗化（同桶小抖动/仓位档翻动不敏感）
   })
 })
 
+describe('必达/高关注档门槛与滞回退出', () => {
+  const hit = (triggerType: PositioningTriggerHit['triggerType'], overrides: Partial<PositioningTriggerHit> = {}): PositioningTriggerHit => ({
+    triggerType, asset: 'BTC', strength: 'high', observedAt: '2026-12-27T01:45:00.000Z',
+    bucketMs: 15 * 60_000, moduleId: 'open-interest', values: {}, ...overrides
+  })
+
+  it('强平带：距带≤0.50% 或 带厚≥40% 进必达；方向不参与；退出需距带>0.80% 且 带厚<30%', () => {
+    expect(positioningHighAttentionPolicy.liqBandNear).toEqual({ distancePct: 0.5, thicknessSharePct: 40 })
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { side: 'below', values: { distancePct: 0.5, thicknessShare: 12 } }))).toBe(true)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { side: 'above', values: { distancePct: 0.5, thicknessShare: 12 } }))).toBe(true)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 2.0, thicknessShare: 40 } }))).toBe(true)
+    expect(isPositioningHighAttentionHit(hit('liq-band-near', { values: { distancePct: 0.51, thicknessShare: 39.9 } }))).toBe(false)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.8, thicknessShare: 20 } }))).toBe(false)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.81, thicknessShare: 29.9 } }))).toBe(true)
+    expect(isPositioningHighAttentionExitHit(hit('liq-band-near', { values: { distancePct: 0.81, thicknessShare: 30 } }))).toBe(false)
+  })
+
+  it('确认规则只有强档（severity high）进必达；普通档不进', () => {
+    const signal = (ruleId: string, severity: 'high' | 'medium') => ({
+      version: '1', moduleId: ruleId === 'funding-sign-flip' ? 'funding-rate' as const : 'open-interest' as const,
+      ruleId, asset: 'btc' as const, severity, observedAt: '2026-12-27T01:45:00.000Z',
+      cadence: { kind: 'intraday' as const, bucketMs: 900_000 }, values: {}, dedupeKey: 'k',
+      readiness: 'available' as const, triggerOwner: 'module-signal' as const
+    })
+    expect(isPositioningHighAttentionSignal(signal('oi-liquidation-proxy', 'high'))).toBe(true)
+    expect(isPositioningHighAttentionSignal(signal('oi-liquidation-proxy', 'medium'))).toBe(false)
+    expect(isPositioningHighAttentionSignal(signal('oi-short-liquidation-proxy', 'high'))).toBe(true)
+    expect(isPositioningHighAttentionSignal(signal('funding-sign-flip', 'high'))).toBe(true)
+    expect(isPositioningHighAttentionSignal(signal('funding-sign-flip', 'medium'))).toBe(false)
+  })
+
+  it('其它规则只有各自最强档进必达；短空回补/背离/跨档不进必达', () => {
+    for (const type of ['crowd-buildup', 'funding-pre-settlement', 'new-long', 'new-short'] as const) {
+      expect(isPositioningHighAttentionHit(hit(type, { strength: 'high' })), type).toBe(true)
+      expect(isPositioningHighAttentionHit(hit(type, { strength: 'medium' })), type).toBe(false)
+    }
+    for (const type of ['short-covering', 'divergence'] as const) {
+      expect(isPositioningHighAttentionHit(hit(type, { strength: 'high' })), type).toBe(false)
+    }
+  })
+})
+
 describe('确认规则的状态签名闸门', () => {
-  it('oi-flush：同方向同强度只发一次；数值小抖不重发；强度升级/降级再发；带 stateChanged 标记', async () => {
+  it('oi-flush：一般档同状态只发一次；强档每次发；强↔普通抖动走滞回不反复发；带 stateChanged 标记', async () => {
     const store = createMemoryPositioningTriggerSignatureStore()
     let dropPct = -2.0
     const query = createOpenInterestSignalQuery({
@@ -62,17 +111,23 @@ describe('确认规则的状态签名闸门', () => {
     expect(first[0]!.signal.values.stateChanged).toBe(1)
 
     expect(await query.query({ asOf })).toEqual([])
-    // 数值小抖（drop 由 -2.0 到 -2.1 仍是普通档）不重发。
+    // 普通档数值小抖（-2.0 → -2.1 仍普通档）不重发。
     dropPct = -2.1
     expect(await query.query({ asOf })).toEqual([])
-    // 强度升级（普通 → 强）重发。
+    // 强度升级进必达档（普通 → 强）重发。
     dropPct = -3.0
     const upgraded = await query.query({ asOf })
     expect(upgraded.map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
     expect(upgraded[0]!.signal.severity).toBe('high')
     expect(upgraded[0]!.signal.values.stateChanged).toBe(1)
-    // 强度降级（强 → 普通）也是状态变化。
+    // 强档持续：同一状态再查仍每次发。
+    expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
+    // 强→普通进入滞回带：不补一般推送；普通→强回跳（没真正退出）也不再发。
     dropPct = -2.0
+    expect(await query.query({ asOf })).toEqual([])
+    dropPct = -3.0
+    expect(await query.query({ asOf })).toEqual([])
+    // 回到强档且连续保持：继续每次发。
     expect((await query.query({ asOf })).map(entry => entry.signal.ruleId)).toEqual(['oi-liquidation-proxy'])
   })
 

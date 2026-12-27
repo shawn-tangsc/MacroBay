@@ -4,9 +4,68 @@ import type { PositioningTierReading, PositioningTriggerHit } from '../analysis/
 import { liquidationHintPolicy } from '../contracts/openInterestPositioning'
 
 /**
- * 戌狗触发的「持续状态签名」闸门（用户 2026-12-27，10:38 粗化）。
+ * 真实危险度「必达 / 高关注」档（用户 2026-12-27 11:05）：
+ * 这一档不受状态签名闸门压、不受 1h 冷却拦——只要每次 15 分钟重算仍成立就每次都发。
+ * 一般持续状态才走下面的粗粒度签名去重。
+ * - 强平带：距最近强平带 <=0.50% 或 带厚占当轮清算档 >=40%（价格就在带上 / 极易连锁）；
+ * - 结算前预估费率、多头/空头拥挤、新多/新空：各自规则强档 high；
+ * - 确认规则 oi-flush、funding-sign-flip：各自强档 high（severity）；
+ * - 短空回补、背离、跨档不是「必达」：继续走签名去重（它们不是最危险档）。
+ */
+export const positioningHighAttentionPolicy = Object.freeze({
+  liqBandNear: Object.freeze({
+    /** 距最近强平带 ≤0.50%（回放会给出 0.1/0.2/0.3/0.5 的阈值表）。 */
+    distancePct: 0.5,
+    /** 带厚占当轮清算档 ≥40%（回放会给出 25/30/40 的阈值表）。 */
+    thicknessSharePct: 40
+  })
+})
+
+export function isPositioningHighAttentionHit(hit: PositioningTriggerHit): boolean {
+  switch (hit.triggerType) {
+    case 'liq-band-near': {
+      const distance = hit.values.distancePct
+      const thickness = hit.values.thicknessShare
+      return (distance !== undefined && Number.isFinite(distance) && Math.abs(distance) <= positioningHighAttentionPolicy.liqBandNear.distancePct)
+        || (thickness !== undefined && Number.isFinite(thickness) && thickness >= positioningHighAttentionPolicy.liqBandNear.thicknessSharePct)
+    }
+    case 'funding-pre-settlement':
+    case 'crowd-buildup':
+    case 'new-long':
+    case 'new-short':
+      return hit.strength === 'high'
+    default:
+      return false
+  }
+}
+
+/** 必达档退出（更宽）门槛：强平带要真正离开（距带 > 进入阈值+0.3 且 带厚 < 进入阈值-10）；
+ * 其它规则只有规则不再命中/信号消失时才退出（由调用方对不在活跃集合的 key 清 attention）。 */
+export function isPositioningHighAttentionExitHit(hit: PositioningTriggerHit): boolean {
+  if (hit.triggerType !== 'liq-band-near') return false
+  const distance = hit.values.distancePct
+  const thickness = hit.values.thicknessShare
+  if (distance === undefined || !Number.isFinite(distance) || thickness === undefined || !Number.isFinite(thickness)) return false
+  const policy = positioningHighAttentionPolicy.liqBandNear
+  return Math.abs(distance) > policy.distancePct + 0.3 && thickness < policy.thicknessSharePct - 10
+}
+
+export function isPositioningHighAttentionSignal(signal: ModuleSignal): boolean {
+  if (signal.ruleId === 'oi-liquidation-proxy' || signal.ruleId === 'oi-short-liquidation-proxy'
+    || signal.ruleId === 'funding-sign-flip') {
+    return signal.severity === 'high'
+  }
+  return false
+}
+
+/**
+ * 戌狗触发的「持续状态签名」闸门（用户 2026-12-27，10:38 粗化；11:05/11:18 加必达档与滞回）。
  *
- * 同一条规则在同一资产上，只有这次的状态签名与上次已发不同才再产信号：
+ * 真实危险度「必达」档（isPositioningHighAttentionHit）不受签名闸门压、不受 1h 冷却拦：
+ * 强平带距带 <=0.50% 或带厚 >=40%；结算前预估/拥挤/新多/新空各自 high；oi-flush/
+ * funding-sign-flip 各自 severity high。必达档进入用严格门槛，退出用更宽门槛（liq：距带
+ * >0.80% 且带厚 <30%），只有连续严格桶才每桶重复发；阈值间来回抖的桶不发、不退出。
+ * 非必达档才走下面的粗粒度状态签名去重，同 rule+asset 签名没变不再产信号：
  * - 强平带只看自身规则状态：资产 + 距离档（<=1.5 / <=3 / >3 离开）+ 带厚粗档
  *   （10-25 / 25-40 / >=40）+ 强度；**不含**仓位档组合、5pp 步长与单独的带方向翻转——
  *   回放 12-27 08:40–10:40 实测方向（最近带在上/下）每 15 分钟翻一次（4/4 次变化都来自它），
@@ -27,6 +86,13 @@ export type PositioningTriggerSignatureStore = Readonly<{
     }>
   ) => Promise<T>
   updateSeen: <T>(
+    update: (current: Readonly<Record<string, string>>) => Readonly<{
+      next: Readonly<Record<string, string>>
+      result: T
+    }>
+  ) => Promise<T>
+  /** 必达档滞回状态：rule|asset -> 'strict'（连续严格达标）/ 'band'（阈值间等待退出）。 */
+  updateAttention: <T>(
     update: (current: Readonly<Record<string, string>>) => Readonly<{
       next: Readonly<Record<string, string>>
       result: T
@@ -54,10 +120,11 @@ export function createMemoryPositioningTriggerSignatureStore(
 ): PositioningTriggerSignatureStore {
   const state = {
     emitted: { ...(initial.emitted ?? {}) } as Record<string, string>,
-    seen: { ...(initial.seen ?? {}) } as Record<string, string>
+    seen: { ...(initial.seen ?? {}) } as Record<string, string>,
+    attention: {} as Record<string, string>
   }
   const update = <T>(
-    field: 'emitted' | 'seen',
+    field: 'emitted' | 'seen' | 'attention',
     updater: (current: Readonly<Record<string, string>>) => Readonly<{
       next: Readonly<Record<string, string>>
       result: T
@@ -69,7 +136,8 @@ export function createMemoryPositioningTriggerSignatureStore(
   }
   return {
     updateEmitted: updater => update('emitted', updater),
-    updateSeen: updater => update('seen', updater)
+    updateSeen: updater => update('seen', updater),
+    updateAttention: updater => update('attention', updater)
   }
 }
 
@@ -205,7 +273,7 @@ export async function gatePositioningTriggerSignatures<T>(input: Readonly<{
   store: PositioningTriggerSignatureStore
   field: 'emitted' | 'seen'
   ruleIds: readonly string[]
-  entries: readonly Readonly<{ key: string; signature: string; value: T }>[]
+  entries: readonly Readonly<{ key: string; signature: string; value: T; suppress?: boolean }>[]
 }>): Promise<readonly T[]> {
   const owned = new Set(input.ruleIds)
   const entriesByKey = new Map(input.entries.map(entry => [entry.key, entry]))
@@ -222,7 +290,7 @@ export async function gatePositioningTriggerSignatures<T>(input: Readonly<{
     for (const entry of entriesByKey.values()) {
       if (next[entry.key] !== entry.signature) {
         next[entry.key] = entry.signature
-        emitted.push(entry.value)
+        if (entry.suppress !== true) emitted.push(entry.value)
       }
     }
     return { next, result: emitted }
@@ -244,7 +312,11 @@ export function withPositioningStateChanged<T extends ModuleSignal>(signal: T): 
   })
 }
 
-/** 确认规则（oi-flush / funding-sign-flip）的同一状态签名闸门；读不到的信号原样转出。 */
+/**
+ * 确认规则（oi-flush / funding-sign-flip）的同一状态签名闸门；读不到的信号原样转出。
+ * 强档（severity high）走必达档：同状态每个桶都发、不写 emitted；高↔中抖动走滞回，
+ * 只有连续严格强档才每次发；规则不再命中（读成功但信号为空/该键缺失）才清 attention。
+ */
 export async function filterPositioningConfirmSignals<ModuleId extends string>(input: Readonly<{
   signals: readonly ModuleSignal<ModuleId>[]
   ruleIds: readonly string[]
@@ -252,21 +324,65 @@ export async function filterPositioningConfirmSignals<ModuleId extends string>(i
 }>): Promise<readonly ModuleSignal<ModuleId>[]> {
   const available = input.signals.filter(signal => signal.readiness === 'available' && signal.asset !== null)
   if (available.length === 0) {
-    // 读成功但规则没命中（signals 为空）：清掉本规则签名，下一次重新命中的状态才不会被旧签名压住；
-    // 读不到（signals 只有 unavailable）时保留上次签名，等读数恢复。
+    // 读成功但规则没命中（signals 为空）：清掉本规则签名/必达档，下一次重新命中的状态才不会被旧签名压住；
+    // 读不到（signals 只有 unavailable）时保留上次状态，等读数恢复。
     if (input.signals.length === 0) {
+      await input.store.updateAttention(current => {
+        const next: Record<string, string> = { ...current }
+        const owned = new Set(input.ruleIds)
+        for (const key of Object.keys(next)) {
+          const ruleId = key.slice(0, key.indexOf('|'))
+          if (owned.has(ruleId)) delete next[key]
+        }
+        return { next, result: undefined }
+      })
       await gatePositioningTriggerSignatures({ store: input.store, field: 'emitted', ruleIds: input.ruleIds, entries: [] })
     }
     return input.signals
   }
-  const entries = new Map<string, Readonly<{ key: string; signature: string; value: ModuleSignal<ModuleId> }>>()
+  const byKey = new Map<string, { signal: ModuleSignal<ModuleId>; marked: ModuleSignal<ModuleId>; key: string }>()
   for (const signal of available) {
     const asset = signal.asset === 'btc' ? 'BTC' : 'ETH'
-    entries.set(positioningTriggerSignatureKey(signal.ruleId, asset), {
-      key: positioningTriggerSignatureKey(signal.ruleId, asset),
-      signature: positioningConfirmSignalSignatureOf(signal),
-      value: withPositioningStateChanged(signal)
-    })
+    const key = positioningTriggerSignatureKey(signal.ruleId, asset)
+    byKey.set(key, { signal, marked: withPositioningStateChanged(signal), key })
+  }
+  const decisions = await input.store.updateAttention(current => {
+    const next: Record<string, string> = { ...current }
+    const owned = new Set(input.ruleIds)
+    for (const key of Object.keys(next)) {
+      const ruleId = key.slice(0, key.indexOf('|'))
+      if (owned.has(ruleId) && !byKey.has(key)) delete next[key]
+    }
+    const result: Array<Readonly<{ key: string; decision: 'critical' | 'normal' | 'suppress' }>> = []
+    for (const [key, entry] of byKey) {
+      const previous = next[key]
+      const enter = isPositioningHighAttentionSignal(entry.signal)
+      if (previous === undefined) {
+        if (enter) {
+          next[key] = 'strict'
+          result.push({ key, decision: 'critical' })
+        } else {
+          result.push({ key, decision: 'normal' })
+        }
+      } else if (enter) {
+        next[key] = 'strict'
+        result.push({ key, decision: previous === 'strict' ? 'critical' : 'suppress' })
+      } else {
+        next[key] = 'band'
+        result.push({ key, decision: 'suppress' })
+      }
+    }
+    return { next, result }
+  })
+  const criticalByKey = new Map<string, ModuleSignal<ModuleId>>()
+  const entries = new Map<string, Readonly<{ key: string; signature: string; value: ModuleSignal<ModuleId> }>>()
+  for (const { key, decision } of decisions) {
+    const entry = byKey.get(key)!
+    if (decision === 'critical') {
+      criticalByKey.set(key, entry.marked)
+    } else if (decision === 'normal') {
+      entries.set(key, { key, signature: positioningConfirmSignalSignatureOf(entry.signal), value: entry.marked })
+    }
   }
   const emitted = await gatePositioningTriggerSignatures({
     store: input.store, field: 'emitted', ruleIds: input.ruleIds, entries: [...entries.values()]
@@ -280,9 +396,53 @@ export async function filterPositioningConfirmSignals<ModuleId extends string>(i
   return Object.freeze(input.signals.flatMap(signal => {
     if (signal.readiness !== 'available' || signal.asset === null) return [signal]
     const key = positioningTriggerSignatureKey(signal.ruleId, signal.asset === 'btc' ? 'BTC' : 'ETH')
-    const marked = emittedByKey.get(key)
+    const marked = criticalByKey.get(key) ?? emittedByKey.get(key)
     if (marked === undefined || returnedKeys.has(key)) return []
     returnedKeys.add(key)
     return [marked]
   }))
+}
+
+export type PositioningAttentionDecision = 'critical' | 'normal' | 'suppress' | 'exit'
+
+/** 先行触发必达档滞回：把当前候选与持久 attention 比一比，返回每个候选的处置。 */
+export async function classifyPositioningLeadingAttention<T extends Readonly<{ key: string; hit: PositioningTriggerHit }>>(input: Readonly<{
+  store: PositioningTriggerSignatureStore
+  ruleIds: readonly string[]
+  candidates: readonly T[]
+}>): Promise<readonly Readonly<{ candidate: T; decision: PositioningAttentionDecision }>[]> {
+  const candidateKeys = new Set(input.candidates.map(candidate => candidate.key))
+  const owned = new Set(input.ruleIds)
+  return input.store.updateAttention(current => {
+    const next: Record<string, string> = { ...current }
+    for (const key of Object.keys(next)) {
+      const separator = key.indexOf('|')
+      const ruleId = separator < 0 ? key : key.slice(0, separator)
+      if (owned.has(ruleId) && !candidateKeys.has(key)) delete next[key]
+    }
+    const result: Array<Readonly<{ candidate: T; decision: PositioningAttentionDecision }>> = []
+    for (const candidate of input.candidates) {
+      const previous = next[candidate.key]
+      const enter = isPositioningHighAttentionHit(candidate.hit)
+      const exit = isPositioningHighAttentionExitHit(candidate.hit)
+      if (previous === undefined) {
+        if (enter) {
+          next[candidate.key] = 'strict'
+          result.push({ candidate, decision: 'critical' })
+        } else {
+          result.push({ candidate, decision: 'normal' })
+        }
+      } else if (exit) {
+        delete next[candidate.key]
+        result.push({ candidate, decision: 'exit' })
+      } else if (enter) {
+        next[candidate.key] = 'strict'
+        result.push({ candidate, decision: previous === 'strict' ? 'critical' : 'suppress' })
+      } else {
+        next[candidate.key] = 'band'
+        result.push({ candidate, decision: 'suppress' })
+      }
+    }
+    return { next, result }
+  })
 }

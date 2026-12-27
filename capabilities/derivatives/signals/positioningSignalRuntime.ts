@@ -47,9 +47,11 @@ import {
 } from './positioningSettlementTrigger'
 import {
   POSITIONING_LEADING_TRIGGER_RULE_IDS,
+  classifyPositioningLeadingAttention,
   createMemoryPositioningTriggerSignatureStore,
   currentPositioningTriggerStateGate,
   gatePositioningTriggerSignatures,
+  isPositioningHighAttentionHit,
   positioningCrossSignatureOf,
   positioningTriggerSignatureKey,
   positioningTriggerSignatureOf,
@@ -265,7 +267,8 @@ export function createPositioningSignalProducer(deps: Readonly<{
       const { hits } = evaluateLeadingTriggers(state)
       const current = evaluateDailyTiers(state)
       const nowMs = Date.parse(deps.now())
-      const active: Array<Readonly<{ key: string; signature: string; value: ModuleSignal }>> = []
+      type Candidate = Readonly<{ hit: PositioningTriggerHit; key: string; signal: ModuleSignal }>
+      const candidates: Candidate[] = []
       for (const hit of hits) {
         const observedMs = Date.parse(hit.observedAt)
         if (!Number.isFinite(observedMs)) continue
@@ -275,11 +278,38 @@ export function createPositioningSignalProducer(deps: Readonly<{
         if (Number.isFinite(nowMs) && nowMs - observedMs > maxAgeMs) continue
         const signal = moduleSignalOf(hit)
         if (signal === undefined) continue
-        active.push({
+        candidates.push({
+          hit,
           key: positioningTriggerSignatureKey(hit.triggerType, hit.asset),
-          signature: positioningTriggerSignatureOf(hit),
-          value: withPositioningStateChanged(signal)
+          signal: withPositioningStateChanged(signal)
         })
+      }
+      const effectiveStore = store ?? fallbackStore
+      // 必达档滞回（用户 2026-12-27 11:18）：进入用严格门槛，退出用更宽门槛；只有连续严格桶
+      // 才每次发必达；从滞回带回到严格档的那一桶压一次，避免阈值上下抖动反复横跳。
+      const decisions = await classifyPositioningLeadingAttention({
+        store: effectiveStore, ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS, candidates
+      })
+      const criticalSignals: ModuleSignal[] = []
+      const gateEntries: Array<Readonly<{ key: string; signature: string; value: ModuleSignal; suppress?: boolean }>> = []
+      for (const { candidate, decision } of decisions) {
+        if (decision === 'critical') {
+          // 必达档：不写 emitted 签名，下一次仍严格达标继续发；退出档位结束后自然清掉。
+          criticalSignals.push(candidate.signal)
+        } else if (decision === 'normal') {
+          gateEntries.push({
+            key: candidate.key,
+            signature: positioningTriggerSignatureOf(candidate.hit),
+            value: candidate.signal
+          })
+        } else if (decision === 'exit') {
+          // 真正离开必达区的那一桶不补推一般档；记下当前一般签名，避免退出瞬间变成一条新推送。
+          gateEntries.push({
+            key: candidate.key,
+            signature: positioningTriggerSignatureOf(candidate.hit),
+            value: candidate.signal, suppress: true
+          })
+        }
       }
       const previous = await deps.readPreviousTiers().catch(() => undefined)
       const crossed = crossedTiers(previous, current)
@@ -288,19 +318,17 @@ export function createPositioningSignalProducer(deps: Readonly<{
         if (assetCrosses.length === 0) continue
         const signal = crossSignalOf(asset, assetCrosses.length, asOf)
         if (signal === undefined) continue
-        active.push({
+        gateEntries.push({
           key: positioningTriggerSignatureKey(positioningSignalPolicy.crossRuleId, asset),
           signature: positioningCrossSignatureOf(asset, assetCrosses.map(entry => entry.cross), current[asset]),
           value: withPositioningStateChanged(signal)
         })
       }
-      // 持续状态签名闸门：同 rule+asset 签名没变不再产 ModuleSignal（不调模型、不推）；
-      // 离开规则条件时清掉签名，下一次重新进入立即再发。首条/状态变化信号带 stateChanged 标记，
-      // 让平台冷却放行（AI分析按该标记旁路，默认其它模块 1h 冷却不变）。
-      const signals: ModuleSignal[] = [...await gatePositioningTriggerSignatures({
-        store: store ?? fallbackStore, field: 'emitted', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
-        entries: active
-      })]
+      const gated = await gatePositioningTriggerSignatures({
+        store: effectiveStore, field: 'emitted', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
+        entries: gateEntries
+      })
+      const signals: ModuleSignal[] = [...criticalSignals, ...gated]
       // 每条信号都按自己的 cadence/规则窗口包成 `{ signal, window }`（与旧两条 producer 同形）。
       return Object.freeze(signals.flatMap((signal) =>
         withRuleWindow([signal], positioningSignalRuleWindowBuckets(signal.ruleId))))
@@ -365,15 +393,17 @@ export function createPositioningTriggerRunner(deps: Readonly<{
       // 规则命中只进 zsh 例行流水；交给 AI 的 ModuleSignal 走 producer（单一推送 = AI 结论），
       // runner 不再另发 signal.triggered 规则通知（用户 2026-12-27：一个命中只推一条）。
       // zsh 也按状态签名去重：同状态连续桶只记一次，别刷屏；离开条件清掉签名、再进入再记。
+      const criticalHits = hits.filter(isPositioningHighAttentionHit)
+      const nonCriticalHits = hits.filter(hit => !isPositioningHighAttentionHit(hit))
       const changedHits = await gatePositioningTriggerSignatures({
         store: store ?? fallbackStore, field: 'seen', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
-        entries: hits.map(hit => ({
+        entries: nonCriticalHits.map(hit => ({
           key: positioningTriggerSignatureKey(hit.triggerType, hit.asset),
           signature: positioningTriggerSignatureOf(hit),
           value: hit
         }))
       })
-      for (const hit of changedHits) {
+      for (const hit of [...criticalHits, ...changedHits]) {
         appendPositioningTriggerStreamLine({
           asset: hit.asset,
           triggerLabel: (language) => triggerTitleOf(hit, language)
@@ -405,8 +435,9 @@ export function createPositioningTriggerRunner(deps: Readonly<{
           })
         }
       }
-      deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: changedHits.length, gaps: gaps.length, records: 0, notified })
-      return Object.freeze({ hits: changedHits.length, gaps: gaps.length, records: 0, notified })
+      const newHits = criticalHits.length + changedHits.length
+      deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: newHits, gaps: gaps.length, records: 0, notified })
+      return Object.freeze({ hits: newHits, gaps: gaps.length, records: 0, notified })
     }
   })
 }
