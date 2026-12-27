@@ -31,54 +31,37 @@ function ReviewBlock({ review, resolveText }: Readonly<{ review: RoosterIntraday
   const time = useRoosterTime()
   if (review.status === 'failed') {
     return (
-      <div className="rooster-intraday__review rooster-intraday__review--failed">
-        <div className="rooster-intraday__trigger">
+      <div>
+        <div className="line">
           {resolveText(`${BASE}.intraday.failedLine`, {
             time: time.compact(review.triggeredAt),
             reason: resolveText(`${BASE}.intraday.failure.${reviewFailureKey(review.failureCode)}`)
           })}
         </div>
-        <div className="rooster-panel__note">{resolveText(`${BASE}.intraday.unchanged`)}</div>
+        <div className="small">{resolveText(`${BASE}.intraday.unchanged`)}</div>
       </div>
     )
   }
   return (
-    <div className="rooster-intraday__review">
-      <div className="rooster-intraday__trigger">
-        {resolveText(`${BASE}.intraday.triggered`, { time: time.compact(review.triggeredAt) })}
-        {review.anomalies.length === 0 ? null : (
-          <span className="rooster-intraday__anomalies">
-            {review.anomalies.map((anomaly, index) => (
-              <span key={index} className="rooster-intraday__anomaly">
-                {anomaly}
-              </span>
-            ))}
-          </span>
-        )}
+    <div>
+      <div className="line">
+        <b>{resolveText(`${BASE}.intraday.triggered`, { time: time.compact(review.triggeredAt) })}</b>
+        {review.anomalies.map((anomaly, index) => <span key={index}> · {anomaly}</span>)}
       </div>
-      <dl className="rooster-intraday__sections">
-        <dt>{resolveText(`${BASE}.intraday.happened`)}</dt>
-        <dd>{review.happened}</dd>
-        <dt>{resolveText(`${BASE}.intraday.implication`)}</dt>
-        <dd>{review.implication}</dd>
-        <dt>{resolveText(`${BASE}.intraday.standing`)}</dt>
-        <dd className="rooster-intraday__standing">
-          {review.standing.map((entry) => (
-            <span key={entry.instrument} className="rooster-intraday__standing-row">
-              <b>{entry.instrument.toUpperCase()}</b>
-              <StatusPill
-                tone={standingTone(entry.verdict)}
-                labelKey={`${BASE}.intraday.${entry.verdict}`}
-                resolveText={resolveText}
-              />
-            </span>
-          ))}
-        </dd>
-        <dt>{resolveText(`${BASE}.intraday.watchNext`)}</dt>
-        <dd>{review.watchNext}</dd>
-      </dl>
-      <div className="rooster-panel__note">{resolveText(`${BASE}.intraday.unchanged`)}</div>
-      <div className="rooster-panel__source">{resolveText(`${BASE}.intraday.dataCutoff`, { time: time.time(review.dataCutoff) })}</div>
+      <div className="inv"><span className="lbl">{resolveText(`${BASE}.intraday.happened`)}</span>{review.happened}</div>
+      <div className="inv"><span className="lbl">{resolveText(`${BASE}.intraday.implication`)}</span>{review.implication}</div>
+      <div className="inv">
+        <span className="lbl">{resolveText(`${BASE}.intraday.standing`)}</span>
+        {review.standing.map((entry) => (
+          <span key={entry.instrument}>
+            <b>{entry.instrument.toUpperCase()}</b>{' '}
+            <StatusPill tone={standingTone(entry.verdict)} labelKey={`${BASE}.intraday.${entry.verdict}`} resolveText={resolveText} />
+          </span>
+        ))}
+      </div>
+      <div className="inv"><span className="lbl">{resolveText(`${BASE}.intraday.watchNext`)}</span>{review.watchNext}</div>
+      <div className="small">{resolveText(`${BASE}.intraday.unchanged`)}</div>
+      <div className="src">{resolveText(`${BASE}.intraday.dataCutoff`, { time: time.time(review.dataCutoff) })}</div>
     </div>
   )
 }
@@ -103,29 +86,21 @@ export function RoosterIntradaySection({ intraday, resolveText }: Readonly<{
     })()
     : ''
   return (
-    <section className="rooster-panel rooster-intraday">
-      <div className="rooster-panel__head">
-        <div>
-          <h2>{resolveText(`${BASE}.intraday.title`)}</h2>
-          {reviews.length === 0 ? null : (
-            <span className="rooster-panel__meta">{resolveText(`${BASE}.intraday.blockSentence`)}</span>
-          )}
-        </div>
+    <section className="panel">
+      <div className="panel-h"><h2>{resolveText(`${BASE}.intraday.title`)}</h2></div>
+      <div className="panel-b">
+        {reviews.length === 0 ? null : <div className="small">{resolveText(`${BASE}.intraday.blockSentence`)}</div>}
+        {intraday.state === 'unavailable' ? (
+          <div className="miss">
+            <div>{resolveText(`${BASE}.intraday.unavailable`)}</div>
+            <div>{resolveText(`${BASE}.intraday.unavailableBody`)}</div>
+          </div>
+        ) : reviews.length === 0 ? (
+          <div className="miss">{emptyText}</div>
+        ) : (
+          reviews.map((review) => <ReviewBlock key={review.reviewId} review={review} resolveText={resolveText} />)
+        )}
       </div>
-      {intraday.state === 'unavailable' ? (
-        <div className="rooster-panel__missing">
-          <div>{resolveText(`${BASE}.intraday.unavailable`)}</div>
-          <div>{resolveText(`${BASE}.intraday.unavailableBody`)}</div>
-        </div>
-      ) : reviews.length === 0 ? (
-        <div className="rooster-panel__missing">{emptyText}</div>
-      ) : (
-        <div className="rooster-intraday__reviews">
-          {reviews.map((review) => (
-            <ReviewBlock key={review.reviewId} review={review} resolveText={resolveText} />
-          ))}
-        </div>
-      )}
     </section>
   )
 }

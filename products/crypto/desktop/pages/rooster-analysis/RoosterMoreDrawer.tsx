@@ -1,13 +1,15 @@
 import { Button } from 'antd'
-import { useState, type ReactElement } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
 import { Drawer } from '@platform/ui/components/drawer'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { RoosterCallView, RoosterDataState, RoosterReadingsView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
+import type { RoosterCallView, RoosterDataState, RoosterMissingDataView, RoosterReadingsView, RoosterRevisionView } from '../../shared/rooster/roosterAnalysis'
 import { formatRoosterPrice, useRoosterTime } from '../../shared/rooster/roosterFormat'
 import { directionTone } from '../../shared/rooster/roosterTone'
+import { RoosterIntradaySection } from './RoosterIntradaySection'
 
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
@@ -23,46 +25,54 @@ function stateMessage(state: Exclude<RoosterDataState, 'available'>, reasonText:
   return resolveText(`${BASE}.more.evidence.disabled`)
 }
 
+function Section({ title, help, children }: Readonly<{ title: string; help?: ReactElement; children: ReactNode }>): ReactElement {
+  return (
+    <div className="sheet-sec">
+      <section className="panel">
+        <div className="panel-h"><h2>{title}{help}</h2></div>
+        <div className="panel-b">{children}</div>
+      </section>
+    </div>
+  )
+}
+
 function EvidenceSection({ readings, resolveText }: Readonly<{ readings: RoosterReadingsView; resolveText: ResolveText }>): ReactElement {
   const time = useRoosterTime()
+  const separator = resolveText(`${BASE}.common.separator`)
+  const colon = resolveText(`${BASE}.common.colon`)
+  const lines = [resolveText(`${BASE}.more.evidence.sub`)]
+  if (readings.state === 'available' && readings.asOf !== null) {
+    lines.push(resolveText(`${BASE}.more.evidence.asOf`, { time: time.time(readings.asOf) }))
+  }
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.evidence.title`)}</h3>
-      <p className="rooster-more__sub">{resolveText(`${BASE}.more.evidence.sub`)}</p>
+    <Section title={resolveText(`${BASE}.more.evidence.title`)} help={helpTrigger({ lines })}>
       {/* state-ternary: reviewed — 读不到与有读数都只画同一块冻结读数，读不到时不画列表、不补 0 */}
       {readings.state === 'unavailable' ? (
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.more.evidence.unavailable`)}</div>
+        <div className="miss">{resolveText(`${BASE}.more.evidence.unavailable`)}</div>
       ) : (
-        <>
-          {readings.asOf === null ? null : (
-            <div className="rooster-more__meta">{resolveText(`${BASE}.more.evidence.asOf`, { time: time.time(readings.asOf) })}</div>
-          )}
-          {readings.cards.map((card) => (
-            <div className="rooster-more__domain" key={card.key}>
-              <h4>{card.label}</h4>
-              {/* state-ternary: reviewed — 按读数卡状态分别画读数列表或缺失说明，缺失原因来自读模型 */}
-              {card.state === 'available' ? (
-                card.items.length === 0 ? (
-                  <div className="rooster-panel__missing">{resolveText(`${BASE}.more.evidence.empty`)}</div>
+        <div className="evidence">
+          {readings.cards.map((card) => {
+            const sources = [...new Set(card.items.map((item) => item.sourceLabel).filter((label): label is string => label !== null && label !== ''))]
+            return (
+              <div className="ev" key={card.key}>
+                <div className="ev-h"><b>{card.label}</b></div>
+                {/* state-ternary: reviewed — 按读数卡状态分别画读数句或缺失说明，缺失原因来自读模型 */}
+                {card.state === 'available' ? (
+                  card.items.length === 0 ? (
+                    <div className="miss">{resolveText(`${BASE}.more.evidence.empty`)}</div>
+                  ) : (
+                    <p>{card.items.map((item) => `${item.label}${colon}${item.value}`).join(separator)}</p>
+                  )
                 ) : (
-                  <ul className="rooster-more__readings">
-                    {card.items.map((item) => (
-                      <li key={item.key}>
-                        <span className="rooster-more__reading-label">{item.label}</span>
-                        <b>{item.value}</b>
-                        {item.sourceLabel === null ? null : <span className="rooster-panel__meta">{item.sourceLabel}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : (
-                <div className="rooster-panel__missing">{stateMessage(card.state, card.reasonText, resolveText)}</div>
-              )}
-            </div>
-          ))}
-        </>
+                  <div className="miss">{stateMessage(card.state, card.reasonText, resolveText)}</div>
+                )}
+                <div className="src">{sources.length === 0 ? resolveText(`${BASE}.common.sourceMissing`) : sources.join(separator)}</div>
+              </div>
+            )
+          })}
+        </div>
       )}
-    </section>
+    </Section>
   )
 }
 
@@ -81,122 +91,99 @@ function CompareSection({ calls, resolveText }: Readonly<{ calls: readonly Roost
     : resolveText(`${BASE}.alloc.${allocation}`)
   const priceText = (value: number | null): string => formatRoosterPrice(value, locale)
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.compare.title`)}</h3>
-      <p className="rooster-more__sub">{resolveText(`${BASE}.more.compare.sub`)}</p>
+    <Section title={resolveText(`${BASE}.more.compare.title`)} help={helpTrigger({ text: resolveText(`${BASE}.more.compare.sub`) })}>
       {calls.map((call) => (
-        <div className="rooster-more__compare" key={call.instrument}>
-          <b>{call.symbol}</b>
+        <div key={call.instrument}>
+          <div className="meta"><b>{call.symbol}</b><span>{lastLineOf(call)}</span></div>
           {call.direction24h === 'no-call' ? (
-            <span>{resolveText(`${BASE}.more.compare.nocall`)}</span>
+            <div className="line">{resolveText(`${BASE}.more.compare.nocall`)}</div>
           ) : call.comparison === null ? (
-            <span>{lastLineOf(call)}</span>
+            <div className="line">{lastLineOf(call)}</div>
           ) : (
-            <>
-              <span>{lastLineOf(call)}</span>
-              <table className="rooster-more__compare-table">
-                <thead>
-                  <tr>
-                    <th />
-                    <th>{resolveText(`${BASE}.more.compare.prev`)}</th>
-                    <th>{resolveText(`${BASE}.more.compare.now`)}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th>{resolveText(`${BASE}.more.compare.direction`)}</th>
-                    <td>{directionText(call.comparison.previous.direction24h)}</td>
-                    <td>{directionText(call.comparison.current.direction24h)}</td>
-                  </tr>
-                  <tr>
-                    <th>{resolveText(`${BASE}.more.compare.size`)}</th>
-                    <td>{allocationText(call.comparison.previous.allocation24h)}</td>
-                    <td>{allocationText(call.comparison.current.allocation24h)}</td>
-                  </tr>
-                  <tr>
-                    <th>{resolveText(`${BASE}.more.compare.upper`)}</th>
-                    <td>{priceText(call.comparison.previous.upper)}</td>
-                    <td>{priceText(call.comparison.current.upper)}</td>
-                  </tr>
-                  <tr>
-                    <th>{resolveText(`${BASE}.more.compare.lower`)}</th>
-                    <td>{priceText(call.comparison.previous.lower)}</td>
-                    <td>{priceText(call.comparison.current.lower)}</td>
-                  </tr>
-                  <tr>
-                    <th>{resolveText(`${BASE}.more.compare.why`)}</th>
-                    <td>{call.comparison.previous.why}</td>
-                    <td>{call.comparison.current.why}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </>
+            <div className="cmp-grid">
+              <div className="h" /><div className="h">{resolveText(`${BASE}.more.compare.prev`)}</div><div className="h">{resolveText(`${BASE}.more.compare.now`)}</div>
+              <div className="k">{resolveText(`${BASE}.more.compare.direction`)}</div>
+              <div>{directionText(call.comparison.previous.direction24h)}</div>
+              <div>{directionText(call.comparison.current.direction24h)}</div>
+              <div className="k">{resolveText(`${BASE}.more.compare.size`)}</div>
+              <div>{allocationText(call.comparison.previous.allocation24h)}</div>
+              <div>{allocationText(call.comparison.current.allocation24h)}</div>
+              <div className="k">{resolveText(`${BASE}.more.compare.upper`)}</div>
+              <div>{priceText(call.comparison.previous.upper)}</div>
+              <div>{priceText(call.comparison.current.upper)}</div>
+              <div className="k">{resolveText(`${BASE}.more.compare.lower`)}</div>
+              <div>{priceText(call.comparison.previous.lower)}</div>
+              <div>{priceText(call.comparison.current.lower)}</div>
+              <div className="k">{resolveText(`${BASE}.more.compare.why`)}</div>
+              <div>{call.comparison.previous.why}</div>
+              <div>{call.comparison.current.why}</div>
+            </div>
           )}
         </div>
       ))}
-    </section>
+    </Section>
   )
 }
 
 function CounterSection({ calls, resolveText }: Readonly<{ calls: readonly RoosterCallView[]; resolveText: ResolveText }>): ReactElement {
+  const separator = resolveText(`${BASE}.common.separator`)
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.counter.title`)}</h3>
-      {calls.map((call) => (
-        <div className="rooster-more__counter" key={call.instrument}>
-          <b>{call.symbol}</b>
-          {call.counterEvidence === null ? (
-            <div className="rooster-panel__missing">{resolveText(`${BASE}.more.counter.none`)}</div>
-          ) : (
-            <>
-              <div><em>{resolveText(`${BASE}.more.counter.label`)}</em>{resolveText(`${BASE}.common.colon`)}{call.counterEvidence.text}</div>
-              {call.weighBack === null ? null : (
-                <div><em>{resolveText(`${BASE}.more.counter.weigh`)}</em>{resolveText(`${BASE}.common.colon`)}{call.weighBack}</div>
-              )}
-              {call.counterEvidence.sources.length === 0 ? null : (
-                <div className="rooster-panel__source">{call.counterEvidence.sources.join(resolveText(`${BASE}.common.separator`))}</div>
-              )}
-            </>
-          )}
-        </div>
-      ))}
-    </section>
+    <Section title={resolveText(`${BASE}.more.counter.title`)} help={helpTrigger({ text: resolveText(`${BASE}.more.counter.label`) })}>
+      <div className="pair">
+        {calls.map((call) => (
+          <div className="item" key={call.instrument}>
+            <span className="who">{call.symbol}</span>
+            {call.counterEvidence === null ? (
+              <div className="miss">{resolveText(`${BASE}.more.counter.none`)}</div>
+            ) : (
+              <>
+                <span className="lab">{resolveText(`${BASE}.more.counter.label`)}</span>
+                <span className="line">{call.counterEvidence.text}</span>
+                {call.weighBack === null ? null : (
+                  <>
+                    <span className="lab">{resolveText(`${BASE}.more.counter.weigh`)}</span>
+                    <span className="line">{call.weighBack}</span>
+                  </>
+                )}
+                {call.counterEvidence.sources.length === 0 ? null : (
+                  <span className="src">{call.counterEvidence.sources.join(separator)}</span>
+                )}
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </Section>
   )
 }
 
 function FlipSection({ calls, resolveText }: Readonly<{ calls: readonly RoosterCallView[]; resolveText: ResolveText }>): ReactElement {
+  const separator = resolveText(`${BASE}.common.separator`)
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.flip.title`)}</h3>
-      <p className="rooster-more__sub">{resolveText(`${BASE}.more.flip.sub`)}</p>
-      {calls.map((call) => (
-        <div className="rooster-more__flip" key={call.instrument}>
-          <b>{call.symbol}</b>
-          {call.flipConditions.length === 0 ? (
-            <div className="rooster-panel__missing">{resolveText(`${BASE}.more.flip.none`)}</div>
-          ) : (
-            <ul>
-              {call.flipConditions.map((condition, index) => (
-                <li key={index}>
-                  {condition.text}
-                  {' '}
-                  <StatusPill
-                    tone={directionTone(condition.toDirection)}
-                    labelKey={`${BASE}.dir.${condition.toDirection}`}
-                    resolveText={resolveText}
-                  />
-                  {condition.sources.length === 0 ? null : (
-                    <div className="rooster-panel__source">
-                      {resolveText(`${BASE}.mainline.source`, { source: condition.sources.join(resolveText(`${BASE}.common.separator`)) })}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ))}
-    </section>
+    <Section title={resolveText(`${BASE}.more.flip.title`)} help={helpTrigger({ text: resolveText(`${BASE}.more.flip.sub`) })}>
+      <div className="pair">
+        {calls.map((call) => (
+          <div className="item" key={call.instrument}>
+            <span className="who">{call.symbol}</span>
+            {call.flipConditions.length === 0 ? (
+              <div className="miss">{resolveText(`${BASE}.more.flip.none`)}</div>
+            ) : (
+              call.flipConditions.map((condition, index) => (
+                <div key={index}>
+                  <div className="line">
+                    {condition.text}{' '}
+                    {resolveText(`${BASE}.more.flip.to`, { direction: resolveText(`${BASE}.dir.${condition.toDirection}`) })}
+                    {' '}
+                    <StatusPill tone={directionTone(condition.toDirection)} labelKey={`${BASE}.dir.${condition.toDirection}`} resolveText={resolveText} />
+                  </div>
+                  {condition.sources.length === 0 ? null : <div className="src">{condition.sources.join(separator)}</div>}
+                </div>
+              ))
+            )}
+          </div>
+        ))}
+      </div>
+    </Section>
   )
 }
 
@@ -204,51 +191,43 @@ function VersionsSection({ revision, resolveText }: Readonly<{ revision: Rooster
   const time = useRoosterTime()
   const [diffOpen, setDiffOpen] = useState(false)
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.versions.title`)}</h3>
-      <p className="rooster-more__sub">{resolveText(`${BASE}.more.versions.rule`)}</p>
-      <ul className="rooster-more__versions">
-        {revision.versions.map((entry) => (
-          <li key={entry.version}>
-            <b>{resolveText(`${BASE}.version.label`, { version: entry.version })}</b>
-            <span className="rooster-panel__meta">
-              {time.compact(entry.publishedAt)}
-              {entry.manualRefresh ? ` · ${resolveText(`${BASE}.more.record.manual`)}` : ''}
-            </span>
-            {entry.version === revision.version ? (
-              <StatusPill tone="info" labelKey={`${BASE}.more.versions.current`} resolveText={resolveText} />
-            ) : null}
-          </li>
-        ))}
-      </ul>
+    <Section title={resolveText(`${BASE}.more.versions.title`)} help={helpTrigger({ text: resolveText(`${BASE}.more.versions.rule`) })}>
+      {revision.versions.map((entry) => (
+        <div className="ver-row" key={entry.version}>
+          <span className="vname">{resolveText(`${BASE}.version.label`, { version: entry.version })}</span>
+          <span className="vtm">
+            {time.compact(entry.publishedAt)}
+            {entry.manualRefresh ? ` · ${resolveText(`${BASE}.more.record.manual`)}` : ''}
+          </span>
+          {entry.version === revision.version ? (
+            <StatusPill tone="info" labelKey={`${BASE}.more.versions.current`} resolveText={resolveText} />
+          ) : null}
+        </div>
+      ))}
       {revision.diff === null ? (
         revision.version === 1 && revision.versions.length <= 1 ? (
-          <div className="rooster-panel__note">{resolveText(`${BASE}.more.versions.onlyOne`)}</div>
+          <div className="small">{resolveText(`${BASE}.more.versions.onlyOne`)}</div>
         ) : revision.version === 1 ? (
-          <div className="rooster-panel__note">{resolveText(`${BASE}.more.versions.noPrevious`)}</div>
+          <div className="small">{resolveText(`${BASE}.more.versions.noPrevious`)}</div>
         ) : (
-          <div className="rooster-panel__missing">{resolveText(`${BASE}.more.versions.diffUnavailable`)}</div>
+          <div className="miss">{resolveText(`${BASE}.more.versions.diffUnavailable`)}</div>
         )
       ) : 'unavailable' in revision.diff ? (
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.more.versions.diffUnavailable`)}</div>
+        <div className="miss">{resolveText(`${BASE}.more.versions.diffUnavailable`)}</div>
       ) : (
         <>
           <Button type="text" size="small" className="text-action" onClick={() => { setDiffOpen((open) => !open) }}>
             {resolveText(diffOpen ? `${BASE}.more.versions.hideDiff` : `${BASE}.more.versions.showDiff`)}
           </Button>
           {diffOpen ? (
-            <div className="rooster-more__diff">
-              <div className="rooster-more__meta">
-                {resolveText(`${BASE}.more.versions.diff`, { from: revision.diff.fromVersion, to: revision.diff.toVersion })}
-              </div>
-              <ul>
-                {revision.diff.lines.map((line, index) => <li key={index}>{line}</li>)}
-              </ul>
+            <div className="small">
+              <div>{resolveText(`${BASE}.more.versions.diff`, { from: revision.diff.fromVersion, to: revision.diff.toVersion })}</div>
+              {revision.diff.lines.map((line, index) => <div key={index}>{line}</div>)}
             </div>
           ) : null}
         </>
       )}
-    </section>
+    </Section>
   )
 }
 
@@ -257,54 +236,46 @@ function RecordSection({ revision, resolveText }: Readonly<{ revision: RoosterRe
   const locale = useShellLanguage()
   const first = revision.calls[0]
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.record.title`)}</h3>
-      <dl className="rooster-more__record">
-        <dt>{resolveText(`${BASE}.more.record.id`)}</dt>
-        <dd>{revision.recordId}</dd>
-        <dt>{resolveText(`${BASE}.more.record.slot`)}</dt>
-        <dd>{time.full(revision.scheduledFor)}</dd>
-        <dt>{resolveText(`${BASE}.more.record.pub`)}</dt>
-        <dd>{time.full(revision.publishedAt)}</dd>
-        <dt>{resolveText(`${BASE}.more.record.data`)}</dt>
-        <dd>{time.full(revision.dataCutoff)}</dd>
+    <Section title={resolveText(`${BASE}.more.record.title`)} help={helpTrigger({ text: resolveText(`${BASE}.more.record.note`) })}>
+      <div className="kv">
+        <span className="k">{resolveText(`${BASE}.more.record.id`)}</span><span className="v">{revision.recordId}</span>
+        <span className="k">{resolveText(`${BASE}.more.record.slot`)}</span><span className="v">{time.full(revision.scheduledFor)}</span>
+        <span className="k">{resolveText(`${BASE}.more.record.pub`)}</span><span className="v">{time.full(revision.publishedAt)}</span>
+        <span className="k">{resolveText(`${BASE}.more.record.data`)}</span><span className="v">{time.full(revision.dataCutoff)}</span>
         {first === undefined ? null : (
-          <>
-            <dt>{resolveText(`${BASE}.more.record.exp`)}</dt>
-            <dd>{time.full(first.expiresAt['24h'])}</dd>
-          </>
+          <><span className="k">{resolveText(`${BASE}.more.record.exp`)}</span><span className="v">{time.full(first.expiresAt['24h'])}</span></>
         )}
-        <dt>{resolveText(`${BASE}.more.record.snap`)}</dt>
-        <dd>{revision.snapshot.id} · {revision.snapshot.sha256.slice(0, 8)}…</dd>
-        <dt>{resolveText(`${BASE}.more.record.start`)}</dt>
-        <dd>
-          {revision.calls.map((call) => `${call.symbol} ${formatRoosterPrice(call.startPrice, locale)}`).join(' · ')}
-        </dd>
-      </dl>
-      <div className="rooster-panel__note">{resolveText(`${BASE}.more.record.note`)}</div>
-    </section>
+        <span className="k">{resolveText(`${BASE}.more.record.snap`)}</span><span className="v">{revision.snapshot.id} · {revision.snapshot.sha256.slice(0, 8)}…</span>
+        <span className="k">{resolveText(`${BASE}.more.record.start`)}</span>
+        <span className="v">{revision.calls.map((call) => `${call.symbol} ${formatRoosterPrice(call.startPrice, locale)}`).join(' · ')}</span>
+      </div>
+    </Section>
   )
+}
+
+function gapReasonOf(gap: RoosterMissingDataView, resolveText: ResolveText): string {
+  if (gap.reasonText !== undefined && gap.reasonText !== '') return gap.reasonText
+  switch (gap.state) {
+    case 'empty': return resolveText(`${BASE}.reason.empty`)
+    case 'closed': return resolveText(`${BASE}.reason.closed`)
+    case 'disabled': return resolveText(`${BASE}.reason.disabled`)
+    default: return resolveText(`${BASE}.reason.readFailed`)
+  }
 }
 
 function GapsSection({ revision, resolveText }: Readonly<{ revision: RoosterRevisionView; resolveText: ResolveText }>): ReactElement {
   return (
-    <section className="rooster-more__section">
-      <h3>{resolveText(`${BASE}.more.gaps.title`)}</h3>
-      {revision.missingData.length === 0 ? (
-        <div className="rooster-panel__note">{resolveText(`${BASE}.more.gaps.none`)}</div>
-      ) : (
-        <ul className="rooster-more__gaps">
-          {revision.missingData.map((gap, index) => (
-            <li key={index}>
-              {resolveText(`${BASE}.more.gaps.item`, {
-                label: gap.label,
-                reason: gap.reasonText ?? resolveText(`${BASE}.more.evidence.noReason`)
-              })}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Section title={resolveText(`${BASE}.more.gaps.title`)}>
+      <div className="gap-list">
+        {revision.missingData.length === 0 ? (
+          <span>{resolveText(`${BASE}.more.gaps.none`)}</span>
+        ) : (
+          revision.missingData.map((gap, index) => (
+            <span key={index}>{resolveText(`${BASE}.more.gaps.item`, { label: gap.label, reason: gapReasonOf(gap, resolveText) })}</span>
+          ))
+        )}
+      </div>
+    </Section>
   )
 }
 
@@ -314,27 +285,35 @@ export function RoosterMoreDrawer({ open, onClose, revision, resolveText }: Read
   revision: RoosterRevisionView
   resolveText: ResolveText
 }>): ReactElement {
+  const hasIntraday = revision.intraday.state === 'available' && revision.intraday.reviews.length > 0
   return (
     <Drawer
       open={open}
       onClose={onClose}
       mode="modal"
       size="large"
+      contentPadding="flush"
       titleKey={`${BASE}.more.drawerTitle`}
       resolveText={resolveText}
     >
-      <div className="rooster-more">
-        <EvidenceSection readings={revision.readings} resolveText={resolveText} />
-        <CompareSection calls={revision.calls} resolveText={resolveText} />
-        <CounterSection calls={revision.calls} resolveText={resolveText} />
-        <FlipSection calls={revision.calls} resolveText={resolveText} />
-        <VersionsSection revision={revision} resolveText={resolveText} />
-        <RecordSection revision={revision} resolveText={resolveText} />
-        <GapsSection revision={revision} resolveText={resolveText} />
-        <section className="rooster-more__section">
-          <h3>{resolveText(`${BASE}.more.boundary.title`)}</h3>
-          <p className="rooster-more__sub">{resolveText(`${BASE}.more.boundary.text`)}</p>
-        </section>
+      <div className="rooster-more rooster-analysis">
+        <div className="sheet-body">
+          <EvidenceSection readings={revision.readings} resolveText={resolveText} />
+          <CompareSection calls={revision.calls} resolveText={resolveText} />
+          <CounterSection calls={revision.calls} resolveText={resolveText} />
+          <FlipSection calls={revision.calls} resolveText={resolveText} />
+          <VersionsSection revision={revision} resolveText={resolveText} />
+          <RecordSection revision={revision} resolveText={resolveText} />
+          <GapsSection revision={revision} resolveText={resolveText} />
+          {hasIntraday ? (
+            <div className="sheet-sec">
+              <RoosterIntradaySection intraday={revision.intraday} resolveText={resolveText} />
+            </div>
+          ) : null}
+          <Section title={resolveText(`${BASE}.more.boundary.title`)}>
+            <div className="line">{resolveText(`${BASE}.more.boundary.text`)}</div>
+          </Section>
+        </div>
       </div>
     </Drawer>
   )

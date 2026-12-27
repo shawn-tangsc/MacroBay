@@ -31,6 +31,7 @@ export const roosterAnalysisText = {
       runningAfter: '已过 08:00，完成后会发布',
       retrying: '正在自动再试（第 {attempt} 次，共 2 次）。',
       missedReason: '今天没有自动开始',
+      previousTitle: '上一次判断', previousAt: '上一次发布 {time}', previousCall: '{asset} · 24 小时 {direction}', previousNone: '还没有上一次判断',
       reasons: {
         modelNoResponse: '模型没回应',
         marketDataUnavailable: '行情数据读不到',
@@ -87,9 +88,11 @@ export const roosterAnalysisText = {
       publishedPill: '已发布',
       late: '晚 {minutes} 分钟'
     },
+    portrait: { tag: '定调中', name: '酉鸡 · 跨资产策略师', duty: '每天 08:00 · BTC / ETH 开盘定调', today: '今日定调', kpiState: { loading: '读取中', notYet: '今天还没出', failed: '没出来', unreadable: '没读到' } },
     call: {
       price: '现价', upper: '上方价位', lower: '下方价位', why: '为什么这么看', invalidation: '什么情况下不算数',
       confidence: '有多确定', last: '和上次比', noCallTitle: '今天不判断', noCallCore: '核心读数拿不到',
+      allocLabel: '建议投入：{value}',
       unknownText: '暂时查不到：到点时读不到要核的那个数，暂时不知道还算不算数；不当作废，也不推通知。',
       expiredText: '24 小时已走完，等核对准不准。',
       invalidatedText: '已不算数：{time} 触发『{sentence}』（{observed}）。原判断保留，不再作数。',
@@ -132,7 +135,9 @@ export const roosterAnalysisText = {
     },
     chart: {
       title: '价格与关键位', sub: '只画已经发生的价格和高低 · 数据到 {time}', '24h': '24 小时', '7d': '7 天',
+      subWithSource: '只画已经发生的价格和高低 · {source} · 数据到 {time}',
       start: '起点 {time}', end: '截至 {time}', upper: '上方价位 {value}', lower: '下方价位 {value}',
+      upperMissing: '上方价位：缺', lowerMissing: '下方价位：缺',
       missing: '{asset} 7 日高 / 7 日低：缺',
       aria: '{asset} {range} 价格与关键位',
       note: '图上的价位只取快照里已经发生的，不画未来，也不写目标价。',
@@ -140,17 +145,23 @@ export const roosterAnalysisText = {
       noSeries: '这一段的真实序列缺', source: '出处：{source}'
     },
     domains: {
-      title: '跨资产走势', sub: '各域最近的走势，只画这一版生成时冻结的真实序列；缺的按缺的数据显示',
-      missing: '缺的数据：{reason}', seriesMissing: '走势：缺', empty: '这一域没有真实序列', source: '出处：{source}', noReason: '这版快照没有这条序列'
+      title: '跨资产走势', sub: '各域最近的走势，和依据里的冻结读数对得上；依据原文在顶部「版本与记录」里',
+      missing: '缺的数据：{reason}', seriesMissing: '走势：缺', empty: '这一域没有真实序列', source: '出处：{source}', noReason: '这版快照没有这条序列',
+      windows: { '24h': '近 24 小时', '7d': '近 7 天', '20d': '近 20 个交易日', '30d': '近 30 天' },
+      items: {
+        real: '实际利率', ust10: '10 年期美债', spread: '期限利差', dxy: '美元指数', gold: '黄金', ndx: '纳指',
+        etf: 'BTC 现货 ETF 日净流', stable: '稳定币总供给', fund: '资金费率', oi: '未平仓', liq: '24 小时爆仓',
+        fg: '恐惧贪婪', skew: '25Δ 偏斜', vol: 'DVOL', calendar: '日程'
+      }
     },
     mainline: {
       title: '今天的主线', sub: '从宏观到 BTC / ETH 是怎么传过来的 · 完整链带出处',
       dominant: '主导今天的那一个', impact: '落到 {asset}：{text}', source: '出处：{source}',
       unavailable: '这一版的主线没读到'
     },
-    watch: { title: '接下来盯什么', sub: '事先写清盯哪几个数、在哪个窗口内', '24h': '24 小时', '7d': '1 周', '30d': '1 月', until: '到 {time}', none: '这一版没有观察点' },
+    watch: { title: '接下来盯什么', sub: '事先写清盯哪几个数、在哪个窗口内', '24h': '24 小时', '7d': '1 周', '30d': '1 月', until: '到 {time}', none: '这一版没有观察点', windowEmpty: '这一窗口没有写观察点', noVersion: '今天还没有定调，暂时没有可盯的内容。' },
     periods: {
-      title: '看多久', sub: '1 周（背景）/ 1 月（背景）',
+      title: '看多久', sub: '24 小时（主要）/ 1 周（背景）/ 1 月（背景）', cap: '怎么看（BTC / ETH）', range: '{start} → {end}', directionJoin: '{first} / {second}', noVersion: '今天还没有定调，周期看法暂时没有。',
       '24h': '24 小时（主要）', '7d': '1 周（背景）', '30d': '1 月（背景）',
       size: '建议投入',
       rule: '24 小时是这次的正式看法；1 周、1 月只当背景，不给建议投入。24 小时和长周期方向相反时，建议投入最多「少」。',
@@ -159,12 +170,15 @@ export const roosterAnalysisText = {
     hit: {
       title: '之前说得准不准', badge: '示意', note: '示意数据，不是实际复盘结果。',
       r30: '近 30 条', rall: '上线以来', checked: '已核对 {n} 条',
+      v30: '已核对 7 条', vall: '已核对 12 条',
       rule: '样本不足 20 条只显示条数，不显示百分比。只算 24 小时主判断；今天不判断、提前不算数、没核对成不进分母。',
       show: '展开分组', hide: '收起分组', byDir: '按方向', byConf: '按有多确定',
+      up: '看涨', down: '看跌', flat: '震荡', h: '高', m: '中', l: '低', n: '{n} 条',
+      dUp: '3', dDown: '3', dFlat: '1', cH: '2', cM: '4', cL: '1',
       groupRule: '每组样本不足 20 条，只显示条数。', unavailable: '复盘统计没读到'
     },
     meeting: {
-      title: '工作记录', sub: '07:40 起，08:00 发布',
+      title: '工作记录', subTitle: '晨会五步', sub: '07:40 起，08:00 发布', head: 'zsh · live', empty: '这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。',
       step1: '隔夜盘面', step2: '今日日程', step3: '各腿证据', step4: '定调', step5: '发布留档', done: '完成'
     },
     more: {
@@ -294,6 +308,7 @@ export const roosterAnalysisText = {
       runningAfter: 'Past 08:00; it will be published when finished',
       retrying: 'Retrying automatically (attempt {attempt} of 2).',
       missedReason: 'today’s run never started',
+      previousTitle: 'Previous call', previousAt: 'Last published {time}', previousCall: '{asset} · 24h {direction}', previousNone: 'No previous call yet',
       reasons: {
         modelNoResponse: 'the model did not respond',
         marketDataUnavailable: 'market data could not be read',
@@ -350,9 +365,11 @@ export const roosterAnalysisText = {
       publishedPill: 'Published',
       late: '{minutes} min late'
     },
+    portrait: { tag: 'On call', name: 'Rooster · Cross-asset strategist', duty: 'Every day 08:00 · BTC / ETH opening call', today: 'Today’s call', kpiState: { loading: 'Loading', notYet: 'Not out yet', failed: 'Not produced', unreadable: 'Could not read' } },
     call: {
       price: 'Price', upper: 'Upper level', lower: 'Lower level', why: 'Why this view', invalidation: 'When it no longer counts',
       confidence: 'How sure', last: 'Vs last time', noCallTitle: 'No call today', noCallCore: 'Core reading unavailable',
+      allocLabel: 'Suggested size: {value}',
       unknownText: 'Cannot tell yet: the reading needed at check time could not be read, so it is not known whether it still counts. Not treated as invalidated and no notification is sent.',
       expiredText: 'The 24-hour window has ended; waiting for the check.',
       invalidatedText: 'No longer counts: at {time} “{sentence}” was triggered ({observed}). The original call stays visible and no longer counts.',
@@ -395,7 +412,9 @@ export const roosterAnalysisText = {
     },
     chart: {
       title: 'Price and levels', sub: 'Only prices and highs/lows already seen · data as of {time}', '24h': '24h', '7d': '7d',
+      subWithSource: 'Only prices and highs/lows already seen · {source} · data as of {time}',
       start: 'From {time}', end: 'As of {time}', upper: 'Upper level {value}', lower: 'Lower level {value}',
+      upperMissing: 'Upper level: missing', lowerMissing: 'Lower level: missing',
       missing: '{asset} 7-day high / low: missing',
       aria: '{asset} {range} price and levels',
       note: 'Levels only use prices already in the snapshot; nothing ahead is drawn and no target is given.',
@@ -403,17 +422,23 @@ export const roosterAnalysisText = {
       noSeries: 'No real series for this range', source: 'Source: {source}'
     },
     domains: {
-      title: 'Cross-asset paths', sub: 'Recent path of each domain, drawn only from real series frozen when this version was made; missing ones are shown as missing data',
-      missing: 'Missing data: {reason}', seriesMissing: 'Path: missing', empty: 'No real series in this domain', source: 'Source: {source}', noReason: 'this version’s snapshot has no such series'
+      title: 'Cross-asset paths', sub: 'Recent path of each domain, consistent with the frozen readings in Evidence; Evidence itself is in Versions & record',
+      missing: 'Missing data: {reason}', seriesMissing: 'Path: missing', empty: 'No real series in this domain', source: 'Source: {source}', noReason: 'this version’s snapshot has no such series',
+      windows: { '24h': 'Last 24 hours', '7d': 'Last 7 days', '20d': 'Last 20 trading days', '30d': 'Last 30 days' },
+      items: {
+        real: 'Real yield', ust10: '10-year Treasury', spread: 'Term spread', dxy: 'Dollar index', gold: 'Gold', ndx: 'Nasdaq',
+        etf: 'BTC spot ETF daily net flow', stable: 'Stablecoin supply', fund: 'Funding', oi: 'Open interest', liq: '24h liquidations',
+        fg: 'Fear & greed', skew: '25Δ skew', vol: 'DVOL', calendar: 'Calendar'
+      }
     },
     mainline: {
       title: 'Today’s main line', sub: 'How it transmits from macro to BTC / ETH · full chain with sources',
       dominant: 'What drives today', impact: 'On {asset}: {text}', source: 'Source: {source}',
       unavailable: 'The main line could not be read for this version'
     },
-    watch: { title: 'What to watch next', sub: 'Which readings, and within which window', '24h': '24 hours', '7d': '1 week', '30d': '1 month', until: 'Until {time}', none: 'No watchpoints in this version' },
+    watch: { title: 'What to watch next', sub: 'Which readings, and within which window', '24h': '24 hours', '7d': '1 week', '30d': '1 month', until: 'Until {time}', none: 'No watchpoints in this version', windowEmpty: 'No watchpoint was written for this window', noVersion: 'No call has been published today, so there is nothing to watch yet.' },
     periods: {
-      title: 'How long', sub: '1 week (background) / 1 month (background)',
+      title: 'How long', sub: '24 hours (main) / 1 week (background) / 1 month (background)', cap: 'View (BTC / ETH)', range: '{start} → {end}', directionJoin: '{first} / {second}', noVersion: 'No call has been published today, so there is no horizon view yet.',
       '24h': '24 hours (main)', '7d': '1 week (background)', '30d': '1 month (background)',
       size: 'Suggested size',
       rule: '24 hours is the formal view; 1 week and 1 month are background only and carry no suggested size. When 24 hours points against a longer horizon, suggested size is at most “Less”.',
@@ -422,12 +447,15 @@ export const roosterAnalysisText = {
     hit: {
       title: 'How accurate before', badge: 'Illustrative', note: 'Illustrative data, not actual review results.',
       r30: 'Last 30', rall: 'Since launch', checked: '{n} checked',
+      v30: '7 checked', vall: '12 checked',
       rule: 'Below 20 samples only the count is shown, no percentage. Only 24-hour main calls count; no-call, early invalidation and unchecked-at-expiry stay out of the denominator.',
       show: 'Show groups', hide: 'Hide groups', byDir: 'By direction', byConf: 'By how sure',
+      up: 'Bullish', down: 'Bearish', flat: 'Range-bound', h: 'High', m: 'Medium', l: 'Low', n: '{n}',
+      dUp: '3', dDown: '3', dFlat: '1', cH: '2', cM: '4', cL: '1',
       groupRule: 'Each group is below 20 samples, so only counts are shown.', unavailable: 'Review statistics could not be read'
     },
     meeting: {
-      title: 'Work log', sub: 'From 07:40, published at 08:00',
+      title: 'Work log', subTitle: 'Morning meeting · five steps', sub: 'From 07:40, published at 08:00', head: 'zsh · live', empty: 'No verifiable five-step record for this version; real run times will be listed here once the timeline is connected.',
       step1: 'Overnight tape', step2: 'Today’s calendar', step3: 'Evidence by leg', step4: 'The call', step5: 'Publish & record', done: 'DONE'
     },
     more: {

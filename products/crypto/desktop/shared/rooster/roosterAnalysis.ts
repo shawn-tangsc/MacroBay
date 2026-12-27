@@ -141,6 +141,7 @@ export type RoosterTapeTileView = Readonly<{
   state: RoosterDataState
   points: readonly RoosterChartPoint[]
   reasonCode?: string
+  reasonText?: string
 }>
 
 export type RoosterTapeView =

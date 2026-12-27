@@ -35,11 +35,13 @@ const points = [
 describe('酉鸡图表部件', () => {
   it('价格图有 role=img 与可访问名，且不再 aria-hidden', () => {
     const dom = mount(createElement(RoosterPriceLine, { points, upper: 3, lower: 0, instrument: 'btc', ariaLabel: 'BTC 24 小时 价格与关键位' }))
-    const svg = dom.querySelector('svg.rooster-price-chart')
+    const svg = dom.querySelector('svg.chart')
     expect(svg?.getAttribute('role')).toBe('img')
     expect(svg?.getAttribute('aria-label')).toBe('BTC 24 小时 价格与关键位')
     expect(svg?.hasAttribute('aria-hidden')).toBe(false)
-    expect(svg?.querySelector('polyline')?.getAttribute('stroke')).toBe('var(--mi-dashboard-chart-btc)')
+    expect(svg?.querySelector('path.price')).not.toBeNull()
+    expect(svg?.querySelector('line.lv-upper')).not.toBeNull()
+    expect(svg?.querySelector('line.lv-lower')).not.toBeNull()
   })
 
   it('序列色读图表色板 token，不借 --pnl-* 或 --accent', () => {

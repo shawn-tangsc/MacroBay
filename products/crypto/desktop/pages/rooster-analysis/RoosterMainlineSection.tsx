@@ -1,57 +1,59 @@
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
+
+import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { RoosterMainlineView } from '../../shared/rooster/roosterAnalysis'
 
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
 
-function Sources({ sources, resolveText }: Readonly<{ sources: readonly string[]; resolveText: ResolveText }>): ReactElement | null {
-  if (sources.length === 0) return null
-  return <div className="rooster-panel__source">{resolveText(`${BASE}.mainline.source`, { source: sources.join(resolveText(`${BASE}.common.separator`)) })}</div>
-}
-
 export function RoosterMainlineSection({ mainline, resolveText }: Readonly<{
   mainline: RoosterMainlineView
   resolveText: ResolveText
 }>): ReactElement {
+  const separator = resolveText(`${BASE}.common.separator`)
   return (
-    <section className="rooster-panel rooster-mainline">
-      <div className="rooster-panel__head">
-        <div>
-          <h2>{resolveText(`${BASE}.mainline.title`)}</h2>
-          <span className="rooster-panel__meta">{resolveText(`${BASE}.mainline.sub`)}</span>
-        </div>
+    <section className="panel">
+      <div className="panel-h">
+        <h2>
+          {resolveText(`${BASE}.mainline.title`)}
+          {helpTrigger({ text: resolveText(`${BASE}.mainline.sub`) })}
+        </h2>
       </div>
-      {mainline.state === 'unavailable' ? (
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.mainline.unavailable`)}</div>
-      ) : (
-        <>
-          <ol className="rooster-chain">
-            {mainline.links.map((link, index) => (
-              <li key={index} className="rooster-chain__item">
-                <span className="rooster-chain__text">{link.text}</span>
-                <Sources sources={link.sources} resolveText={resolveText} />
-              </li>
-            ))}
-          </ol>
-          {mainline.dominantDriver === null ? null : (
-            <div className="rooster-mainline__dominant">
-              <b>{resolveText(`${BASE}.mainline.dominant`)}</b>
-              <span>{mainline.dominantDriver.text}</span>
-              <Sources sources={mainline.dominantDriver.sources} resolveText={resolveText} />
-            </div>
-          )}
-          {mainline.impacts.length === 0 ? null : (
-            <div className="rooster-mainline__impacts">
-              {mainline.impacts.map((impact) => (
-                <div key={impact.instrument} className="rooster-mainline__impact">
-                  {resolveText(`${BASE}.mainline.impact`, { asset: impact.instrument.toUpperCase(), text: impact.text })}
-                </div>
+      <div className="panel-b">
+        {mainline.state === 'unavailable' ? (
+          <div className="miss">{resolveText(`${BASE}.mainline.unavailable`)}</div>
+        ) : (
+          <>
+            <ol className="chain">
+              {mainline.links.map((link, index) => (
+                <Fragment key={index}>
+                  {index === 0 ? null : <li className="arr" aria-hidden="true">→</li>}
+                  <li className={`node${mainline.dominantDriver !== null && mainline.dominantDriver.text === link.text ? ' dom' : ''}`}>
+                    <span className="txt">{link.text}</span>
+                    {link.sources.length === 0 ? null : <span className="src">{link.sources.join(separator)}</span>}
+                  </li>
+                </Fragment>
               ))}
-            </div>
-          )}
-        </>
-      )}
+            </ol>
+            {mainline.dominantDriver === null ? null : (
+              <div className="dom-line">
+                <b>{resolveText(`${BASE}.mainline.dominant`)}{resolveText(`${BASE}.common.colon`)}</b>
+                {mainline.dominantDriver.text}
+              </div>
+            )}
+            {mainline.impacts.length === 0 ? null : (
+              <div className="impact">
+                {mainline.impacts.map((impact) => (
+                  <div className="row" key={impact.instrument}>
+                    {resolveText(`${BASE}.mainline.impact`, { asset: impact.instrument.toUpperCase(), text: impact.text })}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   )
 }

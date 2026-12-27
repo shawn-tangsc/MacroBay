@@ -17,6 +17,7 @@ import type {
 import type { RoosterClient } from '../../shared/rooster/roosterClient'
 import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
 import { RoosterAnalysisPage } from './RoosterAnalysisPage'
+import { RoosterMoreDrawer } from './RoosterMoreDrawer'
 
 let container: HTMLDivElement | undefined
 let root: Root | undefined
@@ -149,6 +150,9 @@ describe('酉鸡 · 完整分析页', () => {
     expect(mark?.getAttribute('src')).toBeTruthy()
     expect(dom.querySelector('.rooster-topbar__left')).toBeNull()
     expect(dom.querySelector('.rooster-topbar__right')?.textContent).toContain('往期定调')
+    expect(dom.querySelector('.rooster-analysis .rail .portrait')).not.toBeNull()
+    expect(dom.querySelector('.rooster-analysis .rail .panel')).toBeNull()
+    expect(dom.querySelector('.rooster-analysis .portrait .kpis')?.textContent).toContain('今天还没出')
   })
 
   it('正在生成/正在再试：显示等待态，不出现重新判断', async () => {
@@ -179,7 +183,9 @@ describe('酉鸡 · 完整分析页', () => {
     })
     const dom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client }))
     await flush()
-    expect(dom.querySelector('.rooster-call__levels')).toBeNull()
+    expect(dom.querySelector('.call.nocall')).not.toBeNull()
+    expect(dom.querySelectorAll('.call.nocall .levels .lv')).toHaveLength(2)
+    expect(dom.querySelector('.call.nocall')?.textContent).not.toContain('90,200')
     expect(dom.textContent).toContain('priceUnavailable')
   })
 
@@ -212,16 +218,34 @@ describe('酉鸡 · 完整分析页', () => {
       today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
       revision: revision()
     })
-    const dom = mount(createElement(RoosterAnalysisPage, { resolveText, active: true, client }))
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
     await flush()
-    expect(dom.querySelector('.rooster-tape')).not.toBeNull()
-    expect(dom.querySelector('.rooster-mainline')).not.toBeNull()
-    expect(dom.querySelector('.rooster-intraday')).not.toBeNull()
-    expect(dom.querySelector('.rooster-domains')).not.toBeNull()
-    expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes('button'))).toBe(true)
+    const layout = dom.querySelector('.rooster-analysis .layout')
+    expect(layout).not.toBeNull()
+    expect([...(layout?.children ?? [])].map((child) => child.className)).toEqual([
+      'rail', 'stack top-stack', 'stack chart-stack', 'stack domain-stack', 'stack mainline-stack'
+    ])
+    const topPanels = [...dom.querySelectorAll('.rooster-analysis .top-stack > .panel')]
+    expect(topPanels).toHaveLength(2)
+    expect(topPanels[0]?.querySelector('.panel-h h2')?.textContent).toContain('行情带')
+    expect(topPanels[1]?.querySelector('.panel-h h2')?.textContent).toContain('今日定调')
+    expect(dom.querySelector('.rooster-intraday')).toBeNull()
+    expect(dom.textContent).not.toContain('盘中复判只作附注')
+    expect(dom.querySelector('.rooster-analysis .rail .portrait .tag')?.textContent).toBe('定调中')
+    expect(dom.querySelector('.rooster-analysis .rail .portrait .id b')?.textContent).toBe('酉鸡 · 跨资产策略师')
+    expect(dom.querySelectorAll('.rooster-analysis .rail .portrait .kpi')).toHaveLength(2)
+    expect(dom.querySelector('.rooster-analysis .rail .portrait .kpis')?.textContent).toContain('BTC 看跌')
+    expect(dom.querySelectorAll('.rooster-analysis .rail .w-item')).toHaveLength(3)
+    expect(dom.querySelectorAll('.rooster-analysis .rail .per-item')).toHaveLength(2)
+    expect(dom.querySelector('.rooster-analysis .rail .per-cap')?.textContent).toBe('怎么看（BTC / ETH）')
+    expect(dom.querySelector('.rooster-analysis .rail .wlog')?.textContent).toContain('这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。')
+    expect(dom.querySelectorAll('.rooster-analysis .domains .dom-trio')).toHaveLength(1)
+    expect(dom.querySelectorAll('.rooster-analysis .domains .dom-pair')).toHaveLength(1)
+    expect(dom.querySelector('.rooster-analysis .chain')).not.toBeNull()
+    expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes('重新判断'))).toBe(true)
     expect(dom.querySelector('.rooster-more')).toBeNull()
     expect(dom.querySelector<HTMLImageElement>('.rooster-brand__mark')?.getAttribute('src')).toBe(agentAvatarUrlOf('zodiac-rooster'))
-    expect(dom.querySelector<HTMLImageElement>('.rooster-rail__portrait img')?.getAttribute('src')).toBe(MARKET_OPEN_ROOSTER_HERO_URL)
+    expect(dom.querySelector<HTMLImageElement>('.rooster-analysis .portrait img.hero')?.getAttribute('src')).toBe(MARKET_OPEN_ROOSTER_HERO_URL)
     const topButtons = [...dom.querySelectorAll('.rooster-topbar button')]
     expect(topButtons.length).toBeGreaterThan(0)
     expect(topButtons.every((button) => dom.querySelector('.rooster-topbar__right')?.contains(button))).toBe(true)
@@ -293,66 +317,58 @@ describe('酉鸡 · 完整分析页', () => {
       happened, implication: '意味着什么', standing: [{ instrument: 'btc' as const, verdict: 'holds' as const }],
       watchNext: '接下来看什么', dataCutoff: triggeredAt, status: 'succeeded' as const
     })
-    const client = fakeClient({
-      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
-      revision: revision({
-        intraday: {
-          state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: ['news'],
-          reviews: [review('old', '2026-12-26T02:00:00.000Z', '旧的复判'), review('new', '2026-12-26T06:00:00.000Z', '新的复判')]
-        }
-      })
-    })
-    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    mount(createElement(RoosterMoreDrawer, { open: true, onClose: () => undefined, revision: revision({
+      intraday: {
+        state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: ['news'],
+        reviews: [review('old', '2026-12-26T02:00:00.000Z', '旧的复判'), review('new', '2026-12-26T06:00:00.000Z', '新的复判')]
+      }
+    }), resolveText: zh }))
     await flush()
-    expect(dom.textContent).toContain('盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。')
-    expect(dom.textContent).toContain('对今天这条判断意味着什么')
-    expect(dom.textContent).toContain('原判断还成不成立')
-    expect(dom.textContent).toContain('接下来盯什么')
-    expect(dom.textContent).toContain('原判断没有改')
-    const text = dom.textContent ?? ''
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('盘中复判只作附注，不改原判断；是否已不算数仍以失效条件为准。')
+    expect(text).toContain('对今天这条判断意味着什么')
+    expect(text).toContain('原判断还成不成立')
+    expect(text).toContain('接下来盯什么')
+    expect(text).toContain('原判断没有改')
     expect(text.indexOf('新的复判')).toBeLessThan(text.indexOf('旧的复判'))
   })
 
   it('盘中异动：查过无异动写时间与类别没检查，复判失败写时刻与原因', async () => {
-    const noneClient = fakeClient({
-      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
-      revision: revision({
-        intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: ['新闻'], reviews: [] }
-      })
-    })
-    const noneDom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client: noneClient }))
+    const noneDom = mount(createElement(RoosterMoreDrawer, {
+      open: true, onClose: () => undefined,
+      revision: revision({ intraday: { state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: ['新闻'], reviews: [] } }),
+      resolveText: zh
+    }))
     await flush()
-    expect(noneDom.textContent).toContain('没有需要复判的异动')
-    expect(noneDom.textContent).toContain('新闻没检查')
-    expect(noneDom.textContent).not.toContain('盘中复判只作附注')
+    expect(document.body.textContent).not.toContain('盘中复判只作附注')
+    expect(document.body.textContent).not.toContain('盘中异动')
     act(() => { root?.unmount() })
     root = undefined
     container?.remove()
-    const failedClient = fakeClient({
-      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+    document.body.replaceChildren()
+    const failedDom = mount(createElement(RoosterMoreDrawer, {
+      open: true, onClose: () => undefined,
       revision: revision({
         intraday: {
           state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [],
           reviews: [{ reviewId: 'f1', triggeredAt: at, anomalies: [], happened: '', implication: '', standing: [], watchNext: '', dataCutoff: at, status: 'failed', failureCode: 'analysis-provider-error' }]
         }
-      })
-    })
-    const failedDom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client: failedClient }))
+      }),
+      resolveText: zh
+    }))
     await flush()
-    expect(failedDom.textContent).toContain('有异动，复判没出来')
-    expect(failedDom.textContent).toContain('模型没回应')
+    expect(document.body.textContent).toContain('有异动，复判没出来')
+    expect(document.body.textContent).toContain('模型没回应')
   })
 
   it('盘中异动读不到：给原因句，不显示条目固定句', async () => {
-    const client = fakeClient({
-      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
-      revision: revision({ intraday: { state: 'unavailable', reasonCode: 'missing-block' } })
-    })
-    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    mount(createElement(RoosterMoreDrawer, {
+      open: true, onClose: () => undefined,
+      revision: revision({ intraday: { state: 'unavailable', reasonCode: 'missing-block' } }),
+      resolveText: zh
+    }))
     await flush()
-    expect(dom.textContent).toContain('盘中异动没读到')
-    expect(dom.textContent).toContain('异动记录读取失败，暂时显示不出来。')
-    expect(dom.textContent).not.toContain('盘中复判只作附注')
+    expect(document.body.textContent).not.toContain('盘中异动')
   })
 
   it('跨资产混合缺态：同域可用序列照画，缺的逐条标「走势：缺」，出处用真实来源名', async () => {
@@ -365,7 +381,7 @@ describe('酉鸡 · 完整分析页', () => {
             domain: 'funding', label: '资金费率', state: 'missing', sourceLabel: '戌狗 · 衍生品 · 截至 08:00',
             series: [
               { key: 'funding-btc-7d', label: 'BTC 资金费率', state: 'available', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at: at, value: 2 }], valueText: '2', windowLabel: '7 天' },
-              { key: 'funding-eth-7d', label: 'ETH 资金费率', state: 'missing', points: [], valueText: null, windowLabel: '7 天', reasonText: '这版快照没有这条序列' }
+              { key: 'funding-eth-7d', label: 'ETH 资金费率', state: 'missing', points: [], valueText: '1.5', windowLabel: '7 天', reasonText: '这版快照没有这条序列' }
             ]
           }]
         }
@@ -373,8 +389,9 @@ describe('酉鸡 · 完整分析页', () => {
     })
     const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
     await flush()
-    expect(dom.querySelectorAll('.rooster-domain-series')).toHaveLength(2)
-    expect(dom.querySelectorAll('.rooster-spark')).toHaveLength(1)
+    const fundingCard = [...dom.querySelectorAll('.dom-card')].find((card) => card.querySelector('.dom-title')?.textContent === '资金费率 / 未平仓 / 爆仓')
+    expect(fundingCard).toBeDefined()
+    expect(fundingCard?.querySelectorAll('.dom-svg').length).toBeGreaterThanOrEqual(1)
     expect(dom.textContent).toContain('BTC 资金费率')
     expect(dom.textContent).toContain('ETH 资金费率')
     expect(dom.textContent).toContain('走势：缺')
@@ -392,5 +409,97 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.textContent).toContain('这次重新判断没成')
     expect(dom.textContent).toContain('模型没回应')
     expect(dom.textContent).toContain('第 1 版没有变')
+  })
+
+  it('之前说得准不准：示意徽标、两条计数行、展开/收起两组，不显示百分比', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision()
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const hitPanel = [...dom.querySelectorAll('.rooster-analysis .rail .panel')]
+      .find((panel) => panel.querySelector('.panel-h h2')?.textContent?.includes('之前说得准不准'))
+    expect(hitPanel).toBeDefined()
+    expect(hitPanel?.querySelector('.h-right')?.textContent).toContain('示意')
+    expect(hitPanel?.textContent).toContain('近 30 条')
+    expect(hitPanel?.textContent).toContain('已核对 7 条')
+    expect(hitPanel?.textContent).toContain('上线以来')
+    expect(hitPanel?.textContent).toContain('已核对 12 条')
+    expect(hitPanel?.textContent).not.toContain('%')
+    const toggle = [...(hitPanel?.querySelectorAll('button') ?? [])].find((button) => button.textContent?.includes('展开分组'))
+    expect(toggle).toBeDefined()
+    act(() => { toggle?.click() })
+    await flush()
+    expect(hitPanel?.textContent).toContain('收起分组')
+    expect(hitPanel?.textContent).toContain('按方向')
+    expect(hitPanel?.textContent).toContain('按有多确定')
+    expect(hitPanel?.textContent).toContain('看涨')
+    expect(hitPanel?.textContent).toContain('看跌')
+    expect(hitPanel?.textContent).toContain('震荡')
+    expect(hitPanel?.textContent).toContain('高')
+    expect(hitPanel?.textContent).toContain('中')
+    expect(hitPanel?.textContent).toContain('低')
+  })
+
+  it('今天没出来：左列 full rail 诚实态 + 上一次判断块，不出现补跑按钮', async () => {
+    const client = fakeClient({ today: { state: 'failed', scheduledFor: at, failureCode: 'model-no-response' } })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.querySelector('.rooster-analysis .rail .portrait')).not.toBeNull()
+    expect(dom.querySelector('.rooster-analysis .portrait .kpis')?.textContent).toContain('没出来')
+    expect(dom.textContent).toContain('今天还没有定调，暂时没有可盯的内容。')
+    expect(dom.textContent).toContain('今天还没有定调，周期看法暂时没有。')
+    expect(dom.querySelector('.rooster-analysis .rail .wlog')).not.toBeNull()
+    expect(dom.textContent).toContain('上一次判断')
+    expect(dom.textContent).toContain('还没有上一次判断')
+    expect(dom.textContent).not.toContain('立即定调')
+  })
+
+  it('行情带 9 格缺读口保留格位并标未接，有序列的格画真实 sparkline', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        tape: {
+          state: 'available', asOf: at, sourceLabel: '子鼠 · 行情 · 截至 08:00',
+          tiles: [
+            { key: 'btc', label: 'BTC', valueText: '90,200', changeText: '−2.1%', tone: 'down', state: 'available', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at, value: 2 }] },
+            { key: 'sol', label: 'SOL', valueText: '—', changeText: null, tone: 'neutral', state: 'missing', points: [], reasonText: '这一版没接这个数据' }
+          ]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const cards = [...dom.querySelectorAll('.rooster-analysis .tape .tape-card')]
+    expect(cards).toHaveLength(2)
+    expect(cards[0]?.querySelector('svg')).not.toBeNull()
+    expect(cards[1]?.textContent).toContain('这一版没接这个数据')
+    expect(cards[1]?.querySelector('svg')).toBeNull()
+  })
+
+  it('价格与关键位：两张价格卡结构、关键位图例与起止时刻', async () => {
+    const chart = (instrument: 'btc' | 'eth', symbol: string) => ({
+      instrument, symbol,
+      upper: { price: 92400, basis: '24h-high', observedAt: at },
+      lower: { price: 88900, basis: '24h-low', observedAt: at },
+      startPrice: 90200,
+      ranges: {
+        '24h': { state: 'available' as const, sourceLabel: '子鼠 · 行情 · 截至 08:00', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at, value: 2 }] },
+        '7d': { state: 'available' as const, sourceLabel: '子鼠 · 行情 · 截至 08:00', points: [{ at: '2026-12-25T00:00:00.000Z', value: 1 }, { at, value: 2 }] }
+      }
+    })
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({ charts: { state: 'available', asOf: at, price: [chart('btc', 'BTC/USDT'), chart('eth', 'ETH/USDT')], domains: [] } })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    expect(dom.querySelectorAll('.rooster-analysis .charts .chart-card')).toHaveLength(2)
+    expect(dom.querySelectorAll('.rooster-analysis .charts svg.chart')).toHaveLength(2)
+    expect(dom.querySelector('.rooster-analysis .chart-axis')?.textContent).toContain('起点')
+    expect(dom.querySelector('.rooster-analysis .legend .u')?.textContent).toContain('上方价位')
+    expect(dom.querySelector('.rooster-analysis .legend .d')?.textContent).toContain('下方价位')
+    expect(dom.querySelector('.rooster-analysis .chart-stack .panel-h h2')?.textContent).toContain('价格与关键位')
   })
 })

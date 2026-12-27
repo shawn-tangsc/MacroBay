@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
+
 import type { RoosterTapeView } from '../../shared/rooster/roosterAnalysis'
 import { RoosterSparkline } from './RoosterChartParts'
 import { useRoosterTime } from '../../shared/rooster/roosterFormat'
@@ -18,42 +20,42 @@ export function RoosterTapeSection({ tape, resolveText }: Readonly<{
       count: tape.tiles.length,
       time: tape.asOf === null ? resolveText(`${BASE}.common.dash`) : time.time(tape.asOf)
     })
+    : resolveText(`${BASE}.common.notAvailable`)
+  const source = tape.state === 'available'
+    ? resolveText(`${BASE}.tape.source`, { source: tape.sourceLabel ?? resolveText(`${BASE}.common.sourceMissing`) })
     : null
   return (
-    <section className="rooster-panel rooster-tape">
-      <div className="rooster-panel__head">
-        <h2>{resolveText(`${BASE}.tape.title`)}</h2>
-        {sub === null ? null : <span className="rooster-panel__meta">{sub}</span>}
+    <section className="panel">
+      <div className="panel-h">
+        <h2>
+          {resolveText(`${BASE}.tape.title`)}
+          {helpTrigger({ lines: source === null ? [sub] : [sub, source] })}
+        </h2>
       </div>
-      {tape.state === 'unavailable' ? (
-        <div className="rooster-panel__missing">{resolveText(`${BASE}.common.notAvailable`)}</div>
-      ) : (
-        <div className="rooster-tape__grid">
-          {tape.tiles.map((tile) => (
-            <div className="rooster-tape__tile" key={tile.key}>
-              <div className="rooster-tape__label">{tile.label}</div>
-              {tile.state === 'available' ? (
-                <>
-                  <div className="rooster-tape__value">
-                    <b>{tile.valueText}</b>
-                    {tile.changeText === null ? null : (
-                      <span className={`rooster-change rooster-change--${tile.tone}`}>{tile.changeText}</span>
-                    )}
-                  </div>
+      <div className="panel-b">
+        {tape.state === 'unavailable' ? (
+          <div className="miss">{resolveText(`${BASE}.common.notAvailable`)}</div>
+        ) : (
+          <div className="tape">
+            {tape.tiles.map((tile) => (
+              <div className="tape-card" key={tile.key}>
+                <div className="th">{tile.label}</div>
+                <div className="tv">
+                  <b>{tile.state === 'available' ? tile.valueText : resolveText(`${BASE}.common.dash`)}</b>
+                  {tile.state === 'available' && tile.changeText !== null ? (
+                    <span className={`chg ${tile.tone === 'down' ? 'downc' : tile.tone === 'up' ? 'up' : ''}`}>{tile.changeText}</span>
+                  ) : null}
+                </div>
+                {tile.state === 'available' ? (
                   <RoosterSparkline points={tile.points} tone={tile.tone} />
-                </>
-              ) : (
-                <div className="rooster-panel__missing">{resolveText(`${BASE}.tape.missing`)}</div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {tape.state === 'available' ? (
-        <div className="rooster-panel__source">
-          {resolveText(`${BASE}.tape.source`, { source: tape.sourceLabel ?? resolveText(`${BASE}.common.sourceMissing`) })}
-        </div>
-      ) : null}
+                ) : (
+                  <div className="src">{tile.reasonText ?? resolveText(`${BASE}.tape.missing`)}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )
 }

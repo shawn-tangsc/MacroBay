@@ -112,4 +112,31 @@ describe('酉鸡版本与记录抽屉', () => {
     expect(text).toContain('未启用')
     expect(text).toContain('辰龙 · 利率 · 截至 08:00')
   })
+
+  it('8 节按设计稿顺序；盘中异动仅在有复判时放在缺的数据与边界之间', async () => {
+    mount(createElement(RoosterMoreDrawer, { open: true, onClose: () => undefined, revision: revision(), resolveText: zh }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const titles = [...document.querySelectorAll('.sheet-body .sheet-sec > .panel > .panel-h h2')].map((node) => node.textContent ?? '')
+    expect(titles).toEqual(['依据', '和上次比', '最有力的反证 + 为什么仍然这么看', '反过来会怎样', '版本与差异', '判断记录', '缺的数据', '边界与免责'])
+    expect(document.querySelectorAll('.sheet-body .sheet-sec')).toHaveLength(8)
+    expect(document.querySelector('.evidence')).not.toBeNull()
+    expect(document.querySelector('.cmp-grid')).not.toBeNull()
+    expect(document.querySelector('.kv')).not.toBeNull()
+    expect(document.querySelector('.gap-list')).not.toBeNull()
+  })
+
+  it('有复判时盘中异动节插在缺的数据之后、边界与免责之前', async () => {
+    const base = revision()
+    const withReview: RoosterRevisionView = {
+      ...base,
+      intraday: {
+        state: 'available', checked: true, lastCheckedAt: at, uncheckedCategories: [],
+        reviews: [{ reviewId: 'r1', triggeredAt: at, anomalies: [], happened: '发生了', implication: '意味着', standing: [{ instrument: 'btc', verdict: 'holds' }], watchNext: '盯着', dataCutoff: at, status: 'succeeded' }]
+      }
+    }
+    mount(createElement(RoosterMoreDrawer, { open: true, onClose: () => undefined, revision: withReview, resolveText: zh }))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const titles = [...document.querySelectorAll('.sheet-body .sheet-sec > .panel > .panel-h h2')].map((node) => node.textContent ?? '')
+    expect(titles).toEqual(['依据', '和上次比', '最有力的反证 + 为什么仍然这么看', '反过来会怎样', '版本与差异', '判断记录', '缺的数据', '盘中异动', '边界与免责'])
+  })
 })

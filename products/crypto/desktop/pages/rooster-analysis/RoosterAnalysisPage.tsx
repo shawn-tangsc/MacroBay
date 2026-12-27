@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { useConfirm } from '@platform/ui/components/confirm'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
 
 import type {
+  RoosterDirection,
   RoosterRevisionView,
   RoosterTodayView
 } from '../../shared/rooster/roosterAnalysis'
@@ -12,8 +13,11 @@ import { roosterClient, type RoosterClient } from '../../shared/rooster/roosterC
 import { RoosterAnalysisView } from './RoosterAnalysisView'
 import { RoosterHistoryView } from './RoosterHistoryView'
 import { RoosterMoreDrawer } from './RoosterMoreDrawer'
+import { RoosterPortraitCard } from './RoosterPortraitCard'
+import { RoosterRail } from './RoosterRail'
 import { RoosterTopBar } from './RoosterTopBar'
 import { useRoosterTime } from '../../shared/rooster/roosterFormat'
+import type { RoosterHeroBanner } from './RoosterCallsSection'
 
 const BASE = 'pages.roosterAnalysis'
 type ResolveText = (key: string, params?: Readonly<Record<string, string | number>>) => string
@@ -51,6 +55,27 @@ function reasonKey(failureCode: string): string {
   }
 }
 
+function PlainAnalysisLayout({ resolveText, kpiState, children }: Readonly<{
+  resolveText: ResolveText
+  kpiState: string
+  children: ReactNode
+}>): ReactElement {
+  return (
+    <div className="rooster-analysis">
+      <div className="page">
+        <div className="layout">
+          <aside className="rail">
+            <RoosterPortraitCard calls={[]} resolveText={resolveText} kpiState={kpiState} />
+          </aside>
+          <div className="stack top-stack">
+            <section className="panel"><div className="panel-b">{children}</div></section>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function RoosterAnalysisPage({ resolveText, active, client = roosterClient }: RoosterAnalysisPageProps): ReactElement {
   const time = useRoosterTime()
   const confirm = useConfirm()
@@ -64,6 +89,7 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
   const [refreshRunning, setRefreshRunning] = useState(false)
   const [refreshNote, setRefreshNote] = useState<'idle' | 'failed'>('idle')
   const [refreshFailureCode, setRefreshFailureCode] = useState<string>('unknown')
+  const [previous, setPrevious] = useState<Readonly<{ asset: string; direction: RoosterDirection; publishedAt: string }> | null | undefined>(undefined)
   const refreshStartedAtRef = useRef<number | null>(null)
   const todayRequestRef = useRef(0)
   const revisionRequestRef = useRef(0)
@@ -86,6 +112,17 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
     if (!active || view !== 'analysis') return
     void reloadToday()
   }, [active, view, reloadToday])
+
+  useEffect(() => {
+    if (!active || view !== 'analysis' || today === null || today.state !== 'failed') return
+    let cancelled = false
+    void client.records({ limit: 1 }).then((result) => {
+      if (cancelled) return
+      const row = result.state === 'available' ? result.rows[0] : undefined
+      setPrevious(row === undefined ? null : { asset: row.instrument.toUpperCase(), direction: row.direction24h, publishedAt: row.publishedAt })
+    }).catch(() => { if (!cancelled) setPrevious(null) })
+    return () => { cancelled = true }
+  }, [active, view, today, client])
 
   const derivedTarget = useMemo<Target | null>(() => {
     if (target !== null) return target
@@ -217,9 +254,26 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
       }
     )
     : null
+  const heroBanners: RoosterHeroBanner[] = []
+  if (oldVersionNote !== null) heroBanners.push({ tone: 'info', text: oldVersionNote })
+  if (revision !== null && running) {
+    heroBanners.push({
+      tone: 'info',
+      text: `${resolveText(`${BASE}.refresh.running`)} ${resolveText(`${BASE}.refresh.keep`, { version: String(revision.version) })}`
+    })
+  }
+  if (revision !== null && refreshNote === 'failed') {
+    heroBanners.push({
+      tone: 'bad',
+      text: resolveText(`${BASE}.refresh.failed`, {
+        reason: resolveText(`${BASE}.refresh.failure.${refreshFailureKey(refreshFailureCode)}`),
+        version: revision.version
+      })
+    })
+  }
 
   return (
-    <div className="rooster-page">
+    <div className="rooster-page rooster-page--analysis">
       <RoosterTopBar
         resolveText={resolveText}
         view="analysis"
@@ -238,10 +292,10 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
         onRefresh={onRefresh}
         {...(revision === null ? {} : { onOpenMore: () => { setMoreOpen(true) } })}
       />
-      <main className="rooster-page__body">
+      <main className="rooster-page__body rooster-page__body--analysis">
         {derivedTarget !== null ? (
           revisionError ? (
-            <section className="rooster-panel">
+            <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.unreadable`)}>
               <StateView
                 state="error"
                 reasonCode="unreadable"
@@ -262,67 +316,87 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
                   }
                 }}
               />
-            </section>
+            </PlainAnalysisLayout>
           ) : revisionLoading || revision === null ? (
-            <section className="rooster-panel">
+            <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.loading`)}>
               <LoadingState label={resolveText(`${BASE}.state.loading`)} />
-            </section>
+            </PlainAnalysisLayout>
           ) : (
             <>
-              {oldVersionNote === null ? null : <div className="rooster-banner">{oldVersionNote}</div>}
-              {refreshNote === 'failed' ? (
-                <div className="rooster-banner rooster-banner--bad">
-                  {resolveText(`${BASE}.refresh.failed`, {
-                    reason: resolveText(`${BASE}.refresh.failure.${refreshFailureKey(refreshFailureCode)}`),
-                    version: revision.version
-                  })}
-                </div>
-              ) : null}
-              <RoosterAnalysisView revision={revision} resolveText={resolveText} />
+              <RoosterAnalysisView revision={revision} resolveText={resolveText} banners={heroBanners} />
               <RoosterMoreDrawer open={moreOpen} onClose={() => { setMoreOpen(false) }} revision={revision} resolveText={resolveText} />
             </>
           )
         ) : today === null ? (
-          <section className="rooster-panel">
+          <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.loading`)}>
             <LoadingState label={resolveText(`${BASE}.state.loading`)} />
-          </section>
+          </PlainAnalysisLayout>
         ) : today.state === 'not-yet' ? (
-          <section className="rooster-panel">
+          <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.notYet`)}>
             <StateView
               state="empty"
               reasonCode="not-yet"
               productTitle={{ key: 'pages.roosterAnalysis.state.notYetTitle', resolve: resolveText }}
               productReason={{ key: 'pages.roosterAnalysis.state.notYetBody', resolve: resolveText }}
             />
-          </section>
+          </PlainAnalysisLayout>
         ) : today.state === 'running' ? (
-          <section className="rooster-panel">
+          <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.loading`)}>
             <LoadingState label={resolveText(`${BASE}.state.running`)} />
-            <div className="rooster-panel__note">{resolveText(`${BASE}.state.runningAfter`)}</div>
-          </section>
+            <div className="small">{resolveText(`${BASE}.state.runningAfter`)}</div>
+          </PlainAnalysisLayout>
         ) : today.state === 'retrying' ? (
-          <section className="rooster-panel">
+          <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.loading`)}>
             <LoadingState label={resolveText(`${BASE}.state.retrying`, { attempt: today.attempt })} />
-            <div className="rooster-panel__note">{resolveText(`${BASE}.state.runningAfter`)}</div>
-          </section>
+            <div className="small">{resolveText(`${BASE}.state.runningAfter`)}</div>
+          </PlainAnalysisLayout>
         ) : today.state === 'failed' ? (
-          <section className="rooster-panel">
-            {/* 平台 StateView 守卫把 error.operation-failed 定为必须带动作（白名单仅 retry）；产品设计里失败态无动作，按守卫保留真实的重新读取。 */}
-            <StateView
-              state="error"
-              reasonCode="operation-failed"
-              productTitle={{ key: 'pages.roosterAnalysis.state.failedTitle', resolve: resolveText }}
-              productReason={{
-                key: 'pages.roosterAnalysis.state.failedBody',
-                params: { reason: resolveText(reasonKey(today.failureCode)) },
-                resolve: resolveText
-              }}
-              productActionLabel={{ key: 'pages.roosterAnalysis.state.retry', resolve: resolveText }}
-              action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => { void reloadToday() } }}
-            />
-          </section>
+          <div className="rooster-analysis">
+            <div className="page">
+              <div className="layout">
+                <RoosterRail revision={null} resolveText={resolveText} />
+                <div className="stack top-stack">
+                  <section className="panel">
+                    <div className="panel-b">
+                      {/* 平台 StateView 守卫把 error.operation-failed 定为必须带动作（白名单仅 retry）；产品设计里失败态无动作，按守卫保留真实的重新读取。 */}
+                      <StateView
+                        state="error"
+                        reasonCode="operation-failed"
+                        productTitle={{ key: 'pages.roosterAnalysis.state.failedTitle', resolve: resolveText }}
+                        productReason={{
+                          key: 'pages.roosterAnalysis.state.failedBody',
+                          params: { reason: resolveText(reasonKey(today.failureCode)) },
+                          resolve: resolveText
+                        }}
+                        productActionLabel={{ key: 'pages.roosterAnalysis.state.retry', resolve: resolveText }}
+                        action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => { void reloadToday() } }}
+                      />
+                    </div>
+                  </section>
+                  <section className="panel">
+                    <div className="panel-h"><h2>{resolveText(`${BASE}.state.previousTitle`)}</h2></div>
+                    <div className="panel-b">
+                      {previous === undefined ? (
+                        <LoadingState label={resolveText(`${BASE}.state.loading`)} />
+                      ) : previous === null ? (
+                        <div className="miss">{resolveText(`${BASE}.state.previousNone`)}</div>
+                      ) : (
+                        <>
+                          <div className="meta"><span>{resolveText(`${BASE}.state.previousAt`, { time: time.compact(previous.publishedAt) })}</span></div>
+                          <div className="line">{resolveText(`${BASE}.state.previousCall`, {
+                            asset: previous.asset,
+                            direction: resolveText(`${BASE}.dir.${previous.direction}`)
+                          })}</div>
+                        </>
+                      )}
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
         ) : today.state === 'unavailable' ? (
-          <section className="rooster-panel">
+          <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.unreadable`)}>
             <StateView
               state="error"
               reasonCode="unreadable"
@@ -330,11 +404,11 @@ export function RoosterAnalysisPage({ resolveText, active, client = roosterClien
               productReason={{ key: 'pages.roosterAnalysis.state.unreadableBody', resolve: resolveText }}
               action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => { void reloadToday() } }}
             />
-          </section>
+          </PlainAnalysisLayout>
         ) : (
-          <section className="rooster-panel">
+          <PlainAnalysisLayout resolveText={resolveText} kpiState={resolveText(`${BASE}.portrait.kpiState.loading`)}>
             <LoadingState label={resolveText(`${BASE}.state.loading`)} />
-          </section>
+          </PlainAnalysisLayout>
         )}
       </main>
     </div>

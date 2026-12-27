@@ -212,7 +212,10 @@ export function mapCharts(
       tone: change === null ? 'neutral' : change > 0 ? 'up' : change < 0 ? 'down' : 'neutral',
       state: series === undefined ? 'missing' : mapState(series.state),
       points,
-      ...(series?.reasonCode === undefined ? {} : { reasonCode: series.reasonCode })
+      ...(series?.reasonCode === undefined ? {} : { reasonCode: series.reasonCode }),
+      ...(series === undefined || mapState(series.state) !== 'available'
+        ? { reasonText: reasonTextOf(series?.reasonCode ?? 'not-wired', language) }
+        : {})
     })
   }
   for (const key of ['btc', 'eth', 'sol', 'total', 'dom', 'ndx', 'dxy', 'ust10', 'gold'] as const) {
