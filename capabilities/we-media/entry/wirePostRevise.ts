@@ -21,6 +21,7 @@ import { postAgentIdByTitle } from '../agents/agentDirectory'
 import { SNAKE_STREAM_ACTOR, appendWeMediaReviseLine } from '../candidates/streamLines'
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { runPostRevise } from '../workflow/postGenerationRevise'
+import { flowOfPayload } from '../workflow/postgenFlow'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
@@ -86,6 +87,7 @@ export function wirePostRevise(input: Readonly<{
     const outcome = await runPostRevise(
       {
         workKey, roomId, feedback, version: latest.revision, previousTitle, previousBody,
+        flow: flowOfPayload(payload),
         ...(textOf(plan.writer) === '' ? {} : { writerName: textOf(plan.writer) }),
         ...(reviewerName === '' ? {} : { reviewerName })
       },

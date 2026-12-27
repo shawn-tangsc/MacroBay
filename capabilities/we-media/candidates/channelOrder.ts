@@ -8,6 +8,7 @@ import { currentCandidateToolPort } from './candidateToolPorts'
 import { releaseOrderStartLock, tryAcquireOrderStartLock } from './orderStartLock'
 import type { PickedCandidateSource } from '../store/candidatePick'
 import { writeTriggerOf } from './writeTrigger'
+import { trialControlRequestOf } from '../workflow/postGenerationTrial'
 
 export type ChannelOrderInput = Readonly<{
   materialTitle?: unknown
@@ -24,6 +25,8 @@ export type ChannelOrderInput = Readonly<{
   readerMessage?: unknown
   submittedBy?: unknown
   submittedByLabel?: unknown
+  /** §9.60.4 A/B 试跑专用（临时、非 UI）：对照记录单号；正常起单不传。 */
+  trialControlWorkKey?: unknown
 }>
 
 export type ChannelOrderCode =
@@ -62,6 +65,8 @@ function result(code: ChannelOrderCode, detail?: string): ChannelOrderResult {
  * §2.39.2/PRD v62：off-board 只用于自动选材——B 走按钮同款（判 off-board）；A 命中池内候选按用户点名（右键同款）不判 off-board。
  */
 export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<ChannelOrderResult> {
+  const trialControlWorkKey = trimText(raw.trialControlWorkKey)
+  if (trialControlWorkKey !== '') return await runTrialChannelOrder(trialControlWorkKey)
   const materialTitle = trimText(raw.materialTitle)
   const materialBody = rawText(raw.materialBody)
   const materialUrl = trimText(raw.materialUrl)
@@ -190,6 +195,59 @@ export async function runChannelOrder(raw: ChannelOrderInput = {}): Promise<Chan
     if (started.reason === 'refused') return result('refused', started.detail)
     if (started.detail === 'runner-not-wired') return result('not-wired', started.detail)
     return result('failed', started.detail)
+  } finally {
+    releaseOrderStartLock()
+  }
+}
+
+/**
+ * §9.60.4 A/B 试跑：只读对照记录重建三棒请求；绕过候选池 CAS、不改候选、不写发帖库，
+ * 直接启动三棒单（不建候选/不标 picked/不落 in-progress post）。
+ */
+async function runTrialChannelOrder(trialControlWorkKey: string): Promise<ChannelOrderResult> {
+  const runner = postGenerationRunner()
+  if (runner === undefined) return result('not-wired', 'runner-not-wired')
+  const rebuilt = trialControlRequestOf(trialControlWorkKey)
+  if (!rebuilt.ok) return result('failed', rebuilt.detail)
+  if (!tryAcquireOrderStartLock()) return result('busy')
+  let resolveStart: ((workKey: string) => void) | undefined
+  let rejectStart: ((error: unknown) => void) | undefined
+  const startSignal = new Promise<string>((resolve, reject) => {
+    resolveStart = resolve
+    rejectStart = reject
+  })
+  let workKey: string | undefined
+  let running: Promise<Readonly<{ ok: boolean; detail: string; seconds: number }>>
+  try {
+    running = runner({
+      ...rebuilt.request,
+      onStart: (key: string) => {
+        workKey = key
+        resolveStart?.(key)
+      }
+    })
+  } catch (error) {
+    releaseOrderStartLock()
+    return result('failed', error instanceof Error ? error.message : String(error))
+  }
+  running.then((outcome) => {
+    if (workKey !== undefined) return
+    if (outcome.ok && outcome.seconds === 0 && outcome.detail.trim() !== '') {
+      rejectStart?.(new Error(`refused:${outcome.detail.trim()}`))
+      return
+    }
+    rejectStart?.(new Error(outcome.detail.trim() !== '' ? outcome.detail : 'runner-finished-before-start'))
+  }, (error: unknown) => {
+    if (workKey !== undefined) return
+    rejectStart?.(error)
+  })
+  try {
+    await startSignal
+    return result('started')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (message.startsWith('refused:')) return result('refused', message.slice('refused:'.length))
+    return result('failed', message)
   } finally {
     releaseOrderStartLock()
   }

@@ -91,6 +91,38 @@ describe('submit_delivery', () => {
     expect(groupTaskDeliveriesOf(WORK_KEY)).toHaveLength(0)
   })
 
+  it('§9.60 三棒单按实际 3 步表收：初判交 brief/sourcePack 归一（并集键）；旧 8 专属步「素材单」被拒并回期望初判', async () => {
+    const threeSpecs: readonly GroupTaskStepSpec[] = [
+      { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '初判：出 brief 与 sourcePack', minChars: 2 },
+      { actor: { id: 'bot-moltin', name: '墨鳞 · 观点评论' }, deliverable: '正文：成品标题+正文', minChars: 2 },
+      { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '终审：读者试读+事实核对', minChars: 2 }
+    ]
+    const THREE_KEY = 'postgen:三棒@2026-12-27T00:00:00.000Z'
+    beginGroupTaskDeliveries(THREE_KEY, threeSpecs, () => 0)
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const stale = await call(tool, { order: THREE_KEY, step: '素材单', content: '旧棒不该能交' })
+    expect(stale.structured).toMatchObject({ ok: false, reason: 'step-not-expected', expected: '初判' })
+    expect(stale.text).toContain(SUBMIT_DELIVERY_STEP_NOT_EXPECTED)
+    const body = await call(tool, { order: THREE_KEY, step: '正文', content: '成品正文' })
+    expect(body.structured).toMatchObject({ ok: false, reason: 'step-not-expected', expected: '初判' })
+    const brief = {
+      thesis: '拿着 stETH 的人不用动',
+      evidence: ['估算约 3.27 亿美元'],
+      reader: '同资产持有人',
+      numbers: { allow: ['3.27 亿美元'], forbid: ['不要换算'] }
+    }
+    const pack = { version: 1, items: [{ ref: 'news:n1', kind: 'article', status: 'ok', content: '全文' }] }
+    const ok = await call(tool, {
+      order: THREE_KEY, step: '初判', content: '初判：brief 与 sourcePack', fields: { brief, sourcePack: pack }
+    })
+    expect(ok.isError).toBe(false)
+    expect(ok.structured).toMatchObject({ ok: true, step: '初判' })
+    const delivery = groupTaskDeliveriesOf(THREE_KEY)[0]!
+    expect(delivery.fields).toMatchObject({
+      verdict: null, reason: null, aspects: null, form: null, brief, sourcePack: { version: 1 }
+    })
+  })
+
   it('正常提交：回 who/at/attempt，字段按表归一（多余键丢掉、缺的写 null）', async () => {
     begin()
     const tool = createSubmitDeliveryTool({ now: () => 1_700_000_000_000 })
@@ -104,7 +136,10 @@ describe('submit_delivery', () => {
     expect(text).toContain('已提交：初判')
     expect(structured).toMatchObject({ ok: true, step: '初判', who: '巳蛇 · 新闻编辑部', attempt: 1 })
     const delivery = groupTaskDeliveriesOf(WORK_KEY)[0]!
-    expect(delivery.fields).toEqual({ verdict: '能', reason: null, aspects: null, form: null })
+    // §9.60.2 起「初判」字段表是旧 8 四键 + 三棒 brief/sourcePack 的并集（缺键 null）。
+    expect(delivery.fields).toEqual({
+      verdict: '能', reason: null, aspects: null, form: null, brief: null, sourcePack: null
+    })
   })
 
   it('带方括号的标记也认（【开工卡】），三候选取不到字段就不写空 fields', async () => {

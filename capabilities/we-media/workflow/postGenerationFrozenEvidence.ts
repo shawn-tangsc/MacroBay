@@ -34,11 +34,16 @@ export function frozenEvidenceSourcePackOf(
   return Object.freeze({ version: 1, items: Object.freeze(items) })
 }
 
-export function frozenEvidenceHandoffTextOf(evidence: readonly PostAnalysisEvidence[]): string {
+export function frozenEvidenceHandoffTextOf(
+  evidence: readonly PostAnalysisEvidence[],
+  options: Readonly<{ threeStep?: boolean }> = {}
+): string {
   const pack = frozenEvidenceSourcePackOf(evidence)
+  const actor = options.threeStep === true ? '初判棒（巳蛇）' : '苍鳞'
+  const scope = options.threeStep === true ? '初判专属冻结证据' : '素材单专属冻结证据'
   return [
-    '素材单专属冻结证据（内部分析；本单主内容不取数、不上网、不重搜）：',
+    `${scope}（内部分析；本单主内容不取数、不上网、不重搜）：`,
     sourcePackHandoffTextOf(pack),
-    '请苍鳞把以上证据原样写进本棒 `fields.sourcePack`：kind=`analysis-evidence`、ref=上面的 ref、content 原文全文不截断、data 读数/口径/缺口原样；失败项也保留 status/reason，不重试、不猜、不编。'
+    `请${actor}把以上证据原样写进本棒 \`fields.sourcePack\`：kind=\`analysis-evidence\`、ref=上面的 ref、content 原文全文不截断、data 读数/口径/缺口原样；失败项也保留 status/reason，不重试、不猜、不编。`
   ].join('\n')
 }

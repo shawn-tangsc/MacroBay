@@ -14,6 +14,7 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { registerPostRecordReader } from './registerPostRecordReader'
 import { wireGroupTaskMonitorJob } from '@platform/agent-hall'
 import { wirePostRevise } from './wirePostRevise'
+import { setPostgenTrialControlReader } from '../workflow/postGenerationTrial'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -23,6 +24,8 @@ export function wirePostGenerationStack(input: Readonly<{
   log?: LogFn
 }>): void {
   const withLog = input.log === undefined ? {} : { log: input.log }
+  // §9.60.4 A/B 试跑入口：只读对照记录（channel order 用它重建三棒请求）。
+  setPostgenTrialControlReader((workKey) => input.workLog.detail(workKey))
   // 只读留痕口（2026-12-15）：祖师爷按单号报「每步交了什么」，只投影、不写。
   registerPostRecordReader({ workLog: input.workLog })
   // 续单改稿运行时段（用户 2026-12-15 授权）：同一个群再盯到审稿结论，写第 N+1 版。

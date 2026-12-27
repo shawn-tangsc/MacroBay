@@ -17,6 +17,9 @@ import { finalReviewRedoCountOf } from './postGenerationReview'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { judgementPayloadOf } from './postGenerationRunFields'
 import { textOfNamedOf } from './postGenerationNaming'
+import { normalizeBrief } from '../contracts/postGenerationBrief'
+import type { PostSourcePack } from '../contracts/postSourcePack'
+import { flowOfRun, type PostgenFlow } from './postgenFlow'
 
 export function postGenerationRecordPayloadOf(input: Readonly<{
   current: GroupTaskRun
@@ -30,9 +33,14 @@ export function postGenerationRecordPayloadOf(input: Readonly<{
   molin: string
   fieldsOf: (step: GroupTaskStep) => Readonly<Record<string, unknown>> | undefined
   prepOf: (run: GroupTaskRun) => Readonly<Record<PrepItemName, string | null>>
+  flow?: PostgenFlow
+  /** §9.60.4 A/B 试跑冻结的 sourcePack：记录原样带上（与初判交接同一份）。 */
+  trialSourcePack?: PostSourcePack
 }>): Readonly<Record<string, unknown>> {
   const { current, extra = {}, status = 'running', material, request, judgement, materialNote, workflow, molin, fieldsOf, prepOf } = input
   const textOfNamed = textOfNamedOf
+  const flow = input.flow ?? flowOfRun(current)
+  const threeStep = flow === 'three-step'
   const finalText = textOfNamed(current, '终审')
   const finalStep = stepNamedOf(current.steps, '终审')
   const finalRecord = finalText === '' ? undefined : reviewRecordOf('final', finalText)
@@ -41,7 +49,12 @@ export function postGenerationRecordPayloadOf(input: Readonly<{
   const parsedReview = Object.keys(parsedReviewBase).length === 0
     ? {}
     : { ...parsedReviewBase, ...(actualFinalRound === undefined ? {} : { rounds: actualFinalRound }) }
-  const sourcePack = sourcePackOfSteps(current.steps)
+  const sourcePack = threeStep
+    ? (input.trialSourcePack ?? sourcePackOfSteps(current.steps, 'three-step'))
+    : sourcePackOfSteps(current.steps, 'legacy-8')
+  const initialStep = stepNamedOf(current.steps, '初判')
+  const initialFields = initialStep === undefined ? undefined : fieldsOf(initialStep)
+  const brief = threeStep ? normalizeBrief(initialFields?.brief) : null
   return {
     kind: 'post-generation',
     /** 当前棒：平台 cursor 已给才有；running 写 {index,name}，终态/无 cursor 写 null 清旧值（S1 收尾）。 */
@@ -69,15 +82,20 @@ export function postGenerationRecordPayloadOf(input: Readonly<{
         ...(step.submissions === undefined ? {} : { submissions: step.submissions })
       }
     }),
-    // 开工前 15 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
-    prep: prepOf(current),
-    schema: 4, // 记录形状：老行没有这个键 → 详情画「字段未落」；新单 8 棒（§9.47.3）
-    /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
-    plan: textOfNamed(current, '初判') === '' ? null : { form: 'opinion-comment', writer: molin, defaulted: false },
-    materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
-    // §9.36.2 原文/素材包：只从「素材单」步的 fields.sourcePack 取；旧单没有这个键，回退旧路径、不回写。
+    // §9.60.3 记录形状：旧 8 棒 schema 4 原样不改；新三棒 schema 5（steps 3 步：初判/正文/终审），
+    // 不写 plan/materialSheet/prep/outline（保持 null/缺席，不伪造）。
+    ...(threeStep ? {} : { prep: prepOf(current) }),
+    schema: threeStep ? 5 : 4,
+    ...(threeStep
+      ? { brief }
+      : {
+          /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
+          plan: textOfNamed(current, '初判') === '' ? null : { form: 'opinion-comment', writer: molin, defaulted: false },
+          materialSheet: materialSheetOf(textOfNamed(current, '素材单'))
+        }),
+    // §9.36.2/§9.60.2 原文/素材包：旧 8 棒从「素材单」取、三棒从「初判」取；旧单没有这个键，回退旧路径、不回写。
     ...(sourcePack === undefined ? {} : { sourcePack }),
-    outline: outlineOf(textOfNamed(current, '逻辑大纲')),
+    ...(threeStep ? {} : { outline: outlineOf(textOfNamed(current, '逻辑大纲')) }),
     reviews: {
       // 旧 11 棒记录兼容；新 8 棒只写 final（rounds 用平台按 redoSteps 算的实际第 N 轮）。
       ...(textOfNamed(current, '审卡与大纲') === '' ? {} : { card: reviewRecordOf('card', textOfNamed(current, '审卡与大纲')) }),

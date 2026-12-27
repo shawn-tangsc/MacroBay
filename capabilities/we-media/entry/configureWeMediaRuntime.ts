@@ -45,6 +45,7 @@ import { setCandidatePoolTrimScheduleSync } from '../candidates/candidateJobPort
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 import { wirePostSourcePackReadGate } from './postSourcePackReadGate'
+import { setPostgenTrialControlReader } from '../workflow/postGenerationTrial'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
 
@@ -85,6 +86,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     setCandidatePoolTrimScheduleSync(undefined)
     setInternalAnalysisSeriesRepository(undefined)
     setPostAnalysisEvidenceReader(undefined)
+    setPostgenTrialControlReader(undefined)
     return
   }
   setPostAnalysisEvidenceReader(createPostAnalysisEvidenceReader({

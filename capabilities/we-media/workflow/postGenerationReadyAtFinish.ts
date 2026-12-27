@@ -26,8 +26,14 @@ export async function readyAtFinishOf(input: Readonly<{
   push?: (draft: PostNotificationDraft) => Promise<unknown> | unknown
   workLog?: Partial<Pick<PostWorkLogStorePort, 'detail'>>
   log?: LogFn
+  /** §9.60.4 A/B 试跑：不写发帖库 ready、不推成稿手机、不标候选 used；结论照常 succeeded。 */
+  trial?: boolean
 }>): Promise<Readonly<{ readyNow: boolean; final: FinalConclusion; readyPush?: ReadyPush }>> {
   const { run, final } = input
+  if (input.trial === true) {
+    input.log?.('info', 'post-generation-trial-skip-ready', { order: run.workKey })
+    return { readyNow: false, final }
+  }
   const explicit = reportedFinishPostOf(run, final)
   const readyNow = final.status === 'succeeded' && (explicit !== undefined || finalReadyOf(run)) && !publishedOutcomeOf(run)
   if (!readyNow) return { readyNow: false, final }

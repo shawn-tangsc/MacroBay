@@ -19,6 +19,9 @@ import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { gateConclusionBlockOf, seedCandidatesBlockOf } from './postGenerationSeeds'
 import { postgenRuleBundleOf, postgenStepRuleOf, POSTGEN_NEVER_SKILL_READ } from './postgenStepRules'
 import { RECEIPT_NAMES, receiptSnapshotOfStep } from './postGenerationTraceFields'
+import { briefHandoffTextOf, normalizeBrief, type PostGenerationBrief } from '../contracts/postGenerationBrief'
+import type { PostSourcePack } from '../contracts/postSourcePack'
+import type { PostgenFlow } from './postgenFlow'
 import type { RecentPublishedPromptPost } from '../store/recentPublished'
 
 export type PostStepHandoffContext = Readonly<{
@@ -33,6 +36,10 @@ export type PostStepHandoffContext = Readonly<{
   nowMs?: number
   /** 交接构建时读书：sourcePack 读取时已过 expiresAt 标 stale。 */
   now?: () => Date
+  /** §9.60 流程版本：缺省旧 8 棒（三棒交接按初判 brief/sourcePack 组织）。 */
+  flow?: PostgenFlow
+  /** §9.60.4 A/B 试跑冻结的 sourcePack：初判原样写入，正文/终审交接直接用它。 */
+  trialSourcePack?: PostSourcePack
 }>
 
 export type PostStepHandoffSection = Readonly<{ key: string; text: string }>
@@ -114,14 +121,19 @@ function judgementSection(context: PostStepHandoffContext): PostStepHandoffSecti
   return sectionOf('judgement', '申猴判读（读不到，不许编）', judgement.message ?? 'null')
 }
 
-function frozenEvidenceSection(context: PostStepHandoffContext): PostStepHandoffSection | undefined {
+function frozenEvidenceSection(context: PostStepHandoffContext, flow: PostgenFlow = 'legacy-8'): PostStepHandoffSection | undefined {
   const evidence = context.frozenAnalysisEvidence ?? []
   const internalOrigin = seedCandidatesContainInternalAnalysis(context.seedCandidates)
   if (!internalOrigin && evidence.length === 0) return undefined
+  const threeStep = flow === 'three-step'
   const text = evidence.length === 0
-    ? '未随请求带入冻结证据：本单主内容来自内部分析，素材单不取数、不上网、不重搜；按缺证据如实写 sourcePack 缺口，不重试、不猜、不编。'
-    : frozenEvidenceHandoffTextOf(evidence)
-  return sectionOf('frozenEvidence', '素材单专属冻结证据（内部分析，原样写进 fields.sourcePack）', text)
+    ? `未随请求带入冻结证据：本单主内容来自内部分析，${threeStep ? '初判' : '素材单'}不取数、不上网、不重搜；按缺证据如实写 sourcePack 缺口，不重试、不猜、不编。`
+    : frozenEvidenceHandoffTextOf(evidence, threeStep ? { threeStep: true } : {})
+  return sectionOf(
+    'frozenEvidence',
+    `${threeStep ? '初判' : '素材单'}专属冻结证据（内部分析，原样写进 fields.sourcePack）`,
+    text
+  )
 }
 
 function gateSection(context: PostStepHandoffContext): PostStepHandoffSection {
@@ -133,13 +145,27 @@ function gateSection(context: PostStepHandoffContext): PostStepHandoffSection {
   )
 }
 
+function briefOfRun(run: GroupTaskRun): PostGenerationBrief | null {
+  const step = stepNamed(run, '初判')
+  return step === undefined ? null : normalizeBrief(step.fields?.brief)
+}
+
+function briefSection(run: GroupTaskRun): PostStepHandoffSection {
+  return sectionOf('brief', '初判 brief（四样，给写手的开工依据）', briefHandoffTextOf(briefOfRun(run)))
+}
+
 function sourcePackSection(run: GroupTaskRun, context: PostStepHandoffContext): PostStepHandoffSection {
-  const pack = sourcePackOfSteps(run.steps)
+  const flow = context.flow ?? 'legacy-8'
+  const pack = flow === 'three-step' && context.trialSourcePack !== undefined
+    ? context.trialSourcePack
+    : sourcePackOfSteps(run.steps, flow)
   if (pack === undefined) {
     return sectionOf(
       'sourcePack',
       '本单原文/素材包（sourcePack）',
-      'null（旧单没有 sourcePack：回退开场素材、素材单与申猴判读，不重取新来源）'
+      flow === 'three-step'
+        ? 'null（本单还没有 sourcePack：等初判交 fields.sourcePack）'
+        : 'null（旧单没有 sourcePack：回退开场素材、素材单与申猴判读，不重取新来源）'
     )
   }
   const nowMs = context.nowMs ?? context.now?.().getTime()
@@ -174,8 +200,8 @@ function titleSection(run: GroupTaskRun): PostStepHandoffSection {
   return sectionOf('title', '标题（成品）', textOrNull(snapshot.title))
 }
 
-function explanationFor(stepIndex: number): string {
-  const rule = postgenStepRuleOf(stepIndex)
+function explanationFor(stepIndex: number, flow: PostgenFlow): string {
+  const rule = postgenStepRuleOf(stepIndex, flow)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
   const lines = [
     `# 上一棒交接：请处理第 ${String(stepIndex)} 棒（${rule.stepName}）`,
@@ -183,11 +209,14 @@ function explanationFor(stepIndex: number): string {
     `${rule.coreRef === undefined ? '本棒规则全文' : '本棒规则全文与常驻核心全文'}已随本条给出，直接执行；不要 read 规则/核心文件、不要 find/ls/grep 找规则；${POSTGEN_NEVER_SKILL_READ}。`,
     '本棒只处理这一棒：交接包已给的不再调工具重取，不重放旧群消息或旧工具返回；交接包里的必留原文完整不截断，缺项如实 null 不编；交完停，下一棒由平台叫醒。'
   ]
-  if (stepIndex === 6) {
+  if ((flow === 'legacy-8' && stepIndex === 6) || (flow === 'three-step' && stepIndex === 1)) {
     lines.push('本棒同次交成品正文与成品标题：正文放 `fields.正文`（整篇干净正文，逐字）；成品标题放 `fields.title`，并在交付里另起一行 `【标题】<成品>`；回执六项（爆点／判断／依据／反证／失效条件／身份）放 `fields.回执`，不写进正文。最后一段随正文一次成文、不单拆、不单独生成。')
   }
-  if (stepIndex === 7) {
+  if ((flow === 'legacy-8' && stepIndex === 7) || (flow === 'three-step' && stepIndex === 2)) {
     lines.push('本棒只审对错、不审风格/AI 味；不改稿代笔，结论只给过 / 不过（改正文或改标题，只交审稿结论）/ 不发；不过等平台退回正文棒改稿（最多 3 轮），不要报 failed。')
+  }
+  if (flow === 'three-step' && stepIndex === 0) {
+    lines.push('本棒交 `fields.brief`（thesis/evidence/reader/numbers.allow·forbid 四样）与 `fields.sourcePack`；未 gated 的原始素材可交「不写：<原因>」拒绝，已过初读 gate 的候选不重判。')
   }
   return `${lines.join('\n')}\n`
 }
@@ -195,7 +224,8 @@ function explanationFor(stepIndex: number): string {
 function requiredSections(
   run: GroupTaskRun,
   context: PostStepHandoffContext,
-  stepIndex: number
+  stepIndex: number,
+  flow: PostgenFlow
 ): readonly PostStepHandoffSection[] {
   const initial = (): PostStepHandoffSection => sectionOf('initial', '初判结论（上一棒原文，必留）', rawDataOf(run, '初判') ?? 'null')
   const materialSheet = (): PostStepHandoffSection => sectionOf('materialSheet', '素材单（上一棒原文）', rawDataOf(run, '素材单') ?? 'null')
@@ -203,6 +233,7 @@ function requiredSections(
   const selected = (): PostStepHandoffSection => sectionOf('selected', '选观点（上一棒原文）', rawDataOf(run, '选观点') ?? 'null')
   const prep = (): PostStepHandoffSection => sectionOf('prep', '开工卡（上一棒原文）', rawDataOf(run, '开工卡') ?? 'null')
   const outline = (): PostStepHandoffSection => sectionOf('outline', '逻辑大纲（上一棒原文）', rawDataOf(run, '逻辑大纲') ?? 'null')
+  const brief = (): PostStepHandoffSection => briefSection(run)
   const body = (): PostStepHandoffSection => stepBodySection(run)
   const title = (): PostStepHandoffSection => titleSection(run)
   const material = (): PostStepHandoffSection => materialSection(context)
@@ -213,6 +244,24 @@ function requiredSections(
   const sourcePack = (): PostStepHandoffSection => sourcePackSection(run, context)
   const recent = (): PostStepHandoffSection => recentSection(context)
   const receipt = (): PostStepHandoffSection => receiptSection(run)
+  if (flow === 'three-step') {
+    switch (stepIndex) {
+      case 0: {
+        const frozen = frozenEvidenceSection(context, flow)
+        return [
+          material(), reader(), seeds(), judgement(), gate(),
+          ...(frozen === undefined ? [] : [frozen]),
+          ...(context.trialSourcePack === undefined ? [] : [sourcePack()])
+        ]
+      }
+      case 1:
+        return [brief(), sourcePack(), material(), reader(), seeds(), judgement(), gate(), recent()]
+      case 2:
+        return [body(), title(), brief(), sourcePack(), material(), reader(), seeds(), judgement(), gate(), receipt()]
+      default:
+        throw new Error(`unknown three-step postgen step: ${String(stepIndex)}`)
+    }
+  }
   switch (stepIndex) {
     case 0:
       return [material(), reader(), seeds(), judgement(), gate()]
@@ -247,16 +296,18 @@ export function postStepHandoffOf(input: Readonly<{
   stepIndex: number
   run: GroupTaskRun
   context: PostStepHandoffContext
+  flow?: PostgenFlow
 }>): PostStepHandoff {
-  const rule = postgenStepRuleOf(input.stepIndex)
+  const flow = input.flow ?? input.context.flow ?? 'legacy-8'
+  const rule = postgenStepRuleOf(input.stepIndex, flow)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(input.stepIndex)}`)
-  const bundle = postgenRuleBundleOf(input.stepIndex)
-  const explanation = explanationFor(input.stepIndex)
+  const bundle = postgenRuleBundleOf(input.stepIndex, flow)
+  const explanation = explanationFor(input.stepIndex, flow)
   const explanationBytes = Buffer.byteLength(explanation, 'utf8')
   if (explanationBytes > MAX_EXPLANATION_BYTES) {
     throw new Error(`post step handoff explanation exceeds 8KB: ${String(input.stepIndex)}`)
   }
-  const sections = requiredSections(input.run, input.context, input.stepIndex)
+  const sections = requiredSections(input.run, input.context, input.stepIndex, flow)
   const ruleBlock = `【本棒规则全文（${bundle.stepName}，随本条给出，直接执行）】\n${bundle.ruleText}`
   const coreBlock = bundle.coreText === undefined ? '' : `【本角色常驻核心全文（随本条给出，直接执行）】\n${bundle.coreText}`
   const text = [`${explanation}`, ruleBlock, ...(coreBlock === '' ? [] : [coreBlock]), ...sections.map((section) => section.text)].join('\n')
@@ -284,8 +335,10 @@ export function postStepWakeOf(input: Readonly<{
   stepIndex: number
   run: GroupTaskRun
   context: PostStepHandoffContext
+  flow?: PostgenFlow
 }>): Readonly<{ text: string }> | undefined {
-  if (!Number.isInteger(input.stepIndex) || input.stepIndex < 0 || input.stepIndex > 7) return undefined
+  const flow = input.flow ?? input.context.flow ?? 'legacy-8'
+  if (!Number.isInteger(input.stepIndex) || postgenStepRuleOf(input.stepIndex, flow) === undefined) return undefined
   const handoff = postStepHandoffOf(input)
   return Object.freeze({ text: handoff.text })
 }

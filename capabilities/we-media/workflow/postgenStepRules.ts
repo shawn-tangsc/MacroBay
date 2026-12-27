@@ -7,6 +7,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
+import type { PostgenFlow } from './postgenFlow'
+
 export const POSTGEN_WRITER_CORE_REF = 'capabilities/we-media/skills/postgen/postgen-writer-core.md'
 export const POSTGEN_EDITOR_CORE_REF = 'capabilities/we-media/skills/postgen/postgen-editor-core.md'
 
@@ -66,20 +68,39 @@ function readTextFile(ref: string): string {
 }
 
 /** 读入本棒规则全文（分段按序全部）与对应常驻核心全文；缺失直接抛错（不静默用路径/空内容顶）。 */
-export function postgenRuleBundleOf(stepIndex: number): PostgenRuleBundle {
-  const rule = postgenStepRuleOf(stepIndex)
-  if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
+export type PostgenRuleLookup = number | Readonly<{ flow?: PostgenFlow; stepIndex?: number; stepName?: string }>
+
+function ruleOfLookup(lookup: PostgenRuleLookup, flow?: PostgenFlow): PostgenStepRule | undefined {
+  if (typeof lookup === 'number') return postgenStepRuleOf(lookup, flow ?? 'legacy-8')
+  const resolvedFlow = flow ?? lookup.flow ?? 'legacy-8'
+  if (lookup.stepName !== undefined) return postgenStepRuleByNameOf(lookup.stepName, resolvedFlow)
+  return lookup.stepIndex === undefined ? undefined : postgenStepRuleOf(lookup.stepIndex, resolvedFlow)
+}
+
+export function postgenRuleBundleOf(lookup: PostgenRuleLookup, flow?: PostgenFlow): PostgenRuleBundle {
+  const rule = ruleOfLookup(lookup, flow)
+  if (rule === undefined) {
+    const label = typeof lookup === 'number' ? String(lookup) : JSON.stringify(lookup)
+    throw new Error(`postgen step rule missing: ${label}`)
+  }
   const filePath = postgenSkillFilePathOf(rule.rulesRef)
   if (filePath === undefined) throw new Error(`postgen rule file missing: ${rule.rulesRef}`)
-  const dir = dirname(filePath)
-  const prefix = rule.rulesRef.slice(0, rule.rulesRef.lastIndexOf('/') + 1)
-  const names = readdirSync(dir)
-    .filter((name) => name.endsWith('.md'))
-    .sort((left, right) => left === 'SKILL.md' ? -1 : right === 'SKILL.md' ? 1 : left.localeCompare(right, 'en'))
-  const ruleFiles = names.map((name) => Object.freeze({
-    ref: `${prefix}${name}`,
-    text: readFileSync(join(dir, name), 'utf8')
-  }))
+  const fileName = rule.rulesRef.slice(rule.rulesRef.lastIndexOf('/') + 1)
+  const ruleFiles = fileName === 'SKILL.md'
+    ? (() => {
+        // 旧 8 棒：目录入口 SKILL.md（分段时按序读完目录内全部分段文件）。
+        const dir = dirname(filePath)
+        const prefix = rule.rulesRef.slice(0, rule.rulesRef.lastIndexOf('/') + 1)
+        const names = readdirSync(dir)
+          .filter((name) => name.endsWith('.md'))
+          .sort((left, right) => left === 'SKILL.md' ? -1 : right === 'SKILL.md' ? 1 : left.localeCompare(right, 'en'))
+        return names.map((name) => Object.freeze({
+          ref: `${prefix}${name}`,
+          text: readFileSync(join(dir, name), 'utf8')
+        }))
+      })()
+    // 三棒：单文件源直接只读本文件（同目录下还有另外两棒，不可整目录拼进来）。
+    : [Object.freeze({ ref: rule.rulesRef, text: readTextFile(rule.rulesRef) })]
   const ruleText = ruleFiles.map((file) => file.text).join('\n')
   const coreText = rule.coreRef === undefined ? undefined : readTextFile(rule.coreRef)
   return Object.freeze({
@@ -94,8 +115,8 @@ export function postgenRuleBundleOf(stepIndex: number): PostgenRuleBundle {
 }
 
 /** 开场/交接里直接嵌入的整块文本（规则全文 + 常驻核心全文）；内容原样，不截断。 */
-export function postgenRuleEmbedTextOf(stepIndex: number): string {
-  const bundle = postgenRuleBundleOf(stepIndex)
+export function postgenRuleEmbedTextOf(lookup: PostgenRuleLookup, flow?: PostgenFlow): string {
+  const bundle = postgenRuleBundleOf(lookup, flow)
   const parts = [
     `【本棒规则全文（${bundle.stepName}，随本条给出，直接执行）】`,
     bundle.ruleText,
@@ -149,16 +170,54 @@ export const POSTGEN_STEP_RULES: readonly PostgenStepRule[] = Object.freeze([
   }
 ])
 
-export function postgenStepRuleOf(index: number): PostgenStepRule | undefined {
-  return POSTGEN_STEP_RULES.find((rule) => rule.index === index)
+/** §9.60.1 三棒规则直接读已提交的三棒技能源（`skills/three-step/*`，自包含无旧核心；不再生成 postgen/0-read）。 */
+export const POSTGEN_THREE_STEP_RULES: readonly PostgenStepRule[] = Object.freeze([
+  {
+    index: 0, stepName: '初判',
+    rulesRef: 'capabilities/we-media/skills/three-step/0-initial.md'
+  },
+  {
+    index: 1, stepName: '正文',
+    rulesRef: 'capabilities/we-media/skills/three-step/1-body.md'
+  },
+  {
+    index: 2, stepName: '终审',
+    rulesRef: 'capabilities/we-media/skills/three-step/2-final.md'
+  }
+])
+
+/** 两套流程并存的规则表（旧 8 棒在 A/B 期间原样保留）。 */
+export const POSTGEN_STEP_RULES_BY_FLOW: Readonly<Record<PostgenFlow, readonly PostgenStepRule[]>> = Object.freeze({
+  'legacy-8': POSTGEN_STEP_RULES,
+  'three-step': POSTGEN_THREE_STEP_RULES
+})
+
+export function postgenStepRulesOf(flow: PostgenFlow): readonly PostgenStepRule[] {
+  return POSTGEN_STEP_RULES_BY_FLOW[flow] ?? POSTGEN_STEP_RULES
+}
+
+export function postgenStepRuleOf(index: number, flow: PostgenFlow = 'legacy-8'): PostgenStepRule | undefined {
+  return postgenStepRulesOf(flow).find((rule) => rule.index === index)
+}
+
+export function postgenStepRuleByNameOf(stepName: string, flow: PostgenFlow = 'legacy-8'): PostgenStepRule | undefined {
+  return postgenStepRulesOf(flow).find((rule) => rule.stepName === stepName)
 }
 
 /** 每棒交付要求末尾的规则读取提示（单一文案，顺序与 8 棒一致）。 */
-export function postgenRulesHintOf(stepIndex: number): string {
-  const rule = postgenStepRuleOf(stepIndex)
-  if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)
+export function postgenRulesHintOf(lookup: PostgenRuleLookup, flow?: PostgenFlow): string {
+  const rule = ruleOfLookup(lookup, flow)
+  if (rule === undefined) {
+    const label = typeof lookup === 'number' ? String(lookup) : JSON.stringify(lookup)
+    throw new Error(`postgen step rule missing: ${label}`)
+  }
   const core = rule.coreRef === undefined ? '' : '与常驻核心全文'
   return `；**本棒规则${core}已随本条开场/交接消息给出，直接执行；不要 read 规则/核心文件、不要 find/ls/grep 找规则；${POSTGEN_NEVER_SKILL_READ}；交完停，下一棒由平台叫醒**`
+}
+
+/** 按步名取终审规则全文（续单改稿叫审等离散步索引的场景；旧 8 棒/三棒各自取对的那份）。 */
+export function postgenRuleEmbedTextByNameOf(stepName: string, flow: PostgenFlow = 'legacy-8'): string {
+  return postgenRuleEmbedTextOf({ flow, stepName })
 }
 
 /** 开场词里只写一次：规则/核心随消息直接给出，不再 read/搜索文件。 */

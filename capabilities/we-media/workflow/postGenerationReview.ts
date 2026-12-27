@@ -2,20 +2,24 @@ import { REVIEW_REVISION_WORDS, naturalReviewVerdictOf, reviewWordOf } from '../
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { draftBodyOfStep, MIN_DRAFT_FOR_READY, postBodyMeetsMinOf, postBodyOfStep, postTitleOf, validPostProductOf } from '../contracts/postGenerationPost'
 import { postTitleOfRunStepsOf } from './postGenerationPostOf'
+import { flowOfRun } from './postgenFlow'
 
 export { MIN_DRAFT_FOR_READY }
 
 /** §9.50 终审「不过」最多退回改稿 3 轮（唯一常量；按 redoSteps 中正文/标题退回次数计）。 */
 export const FINAL_REVIEW_MAX_REDO_ROUNDS = 3
 
-/** 本单终审退回改稿的轮数：只数退回正文/标题的 redo（开工卡缺项 redo=4 等不占轮次）。 */
+/** 本单终审退回改稿的轮数：只数退回正文/标题的 redo（旧 8 棒 6/7、三棒正文 1；开工卡 redo=4、初判缺 brief redo=0 等不占轮次）。 */
 export function finalReviewRedoCountOf(run: Pick<GroupTaskRun, 'redoSteps'>): number {
-  return (run.redoSteps ?? []).filter((step) => step === 6 || step === 7).length
+  return (run.redoSteps ?? []).filter((step) => step === 1 || step === 6 || step === 7).length
 }
 
 /** 终审已判「不过（改正文/改标题）」且未到 3 轮上限：本单正在等改稿/复审（纯查询，与 settled 共用）。 */
-export function finalReviewRedoPendingOf(run: GroupTaskRun): Readonly<{
-  stepIndex: 6 | 7
+export function finalReviewRedoPendingOf(
+  run: GroupTaskRun,
+  options?: Readonly<{ flow?: import('./postgenFlow').PostgenFlow }>
+): Readonly<{
+  stepIndex: 1 | 6 | 7
   stepName: string
   reason: string
 }> | undefined {
@@ -25,8 +29,9 @@ export function finalReviewRedoPendingOf(run: GroupTaskRun): Readonly<{
   if (verdict.final || !/打回/u.test(verdict.reason)) return undefined
   if (finalReviewRedoCountOf(run) >= FINAL_REVIEW_MAX_REDO_ROUNDS) return undefined
   const legacyNineStep = run.steps.some((step) => step.name === '标题')
-  const stepIndex = finalReviewRedoTargetOf(finalStep.data, { legacyNineStep })
-  return { stepIndex, stepName: stepIndex === 6 ? '正文' : '标题', reason: verdict.reason }
+  const threeStep = (options?.flow ?? flowOfRun(run)) === 'three-step'
+  const stepIndex = finalReviewRedoTargetOf(finalStep.data, { legacyNineStep, threeStep })
+  return { stepIndex, stepName: stepIndex === 7 ? '标题' : '正文', reason: verdict.reason }
 }
 
 /**
@@ -104,8 +109,17 @@ export function finalReadyOf(run: GroupTaskRun): boolean {
   return true
 }
 
-/** §9.32/§9.47 终审「不过」退回目标：新 8 棒（标题并入正文）一律回正文棒 6；旧 9 棒正文回 6、标题回 7。 */
-export function finalReviewRedoTargetOf(text: string, options: Readonly<{ legacyNineStep?: boolean }> = {}): 6 | 7 {
+/**
+ * §9.32/§9.47/§9.60 终审「不过」退回目标：
+ * - 三棒一律回第 2 棒正文（index 1，正文+标题同棒）；
+ * - 旧 8 棒（标题并入正文）一律回正文棒 6；
+ * - 旧 9 棒正文回 6、标题回 7。
+ */
+export function finalReviewRedoTargetOf(
+  text: string,
+  options: Readonly<{ legacyNineStep?: boolean; threeStep?: boolean }> = {}
+): 1 | 6 | 7 {
+  if (options.threeStep === true) return 1
   const normalized = text.replace(/\*\*/gu, '')
   const bodyHit = /(?:改|退|重写|修改)\s*正文|正文[^。\n]{0,12}(?:改|退|重写|第\s*\d+\s*处)|改第\s*\d+\s*(?:处|段|句)/u.test(normalized)
   const titleHit = /(?:改|退|重写|修改)\s*标题|标题[^。\n]{0,12}(?:改|退|重写|不对|不行|不是成品)/u.test(normalized)

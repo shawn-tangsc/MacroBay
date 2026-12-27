@@ -49,14 +49,17 @@ describe('§9.36.2 原文/素材包 sourcePack v1', () => {
     expect(normalizeSourcePack({ version: 1, items: [] })).toEqual({ version: 1, items: [] })
   })
 
-  it('只从「素材单」步的 fields.sourcePack 取；旧单/其它棒没有返回 undefined', () => {
+  it('双版：新三棒读「初判」步、旧 8 棒读「素材单」步；其它棒/无包返回 undefined（旧 8 初判不误读）', () => {
     const pack = { version: 1, items: [{ ref: 'news:n1', kind: 'article', status: 'ok', content: '全文' }] }
     expect(sourcePackOfSteps([
       { name: '初判', fields: { sourcePack: pack } },
       { name: '素材单', fields: { sourcePack: pack } },
       { name: '三候选', fields: { sourcePack: pack } }
     ])?.items[0]?.content).toBe('全文')
-    expect(sourcePackOfSteps([{ name: '初判', fields: { sourcePack: pack } }])).toBeUndefined()
+    expect(sourcePackOfSteps([{ name: '初判', fields: { sourcePack: pack } }], 'three-step')?.items[0]?.content).toBe('全文')
+    // 旧 8 棒新单的初判字段表并集里 sourcePack 恒 null；按 legacy 只认素材单。
+    expect(sourcePackOfSteps([{ name: '初判', fields: { sourcePack: pack } }], 'legacy-8')).toBeUndefined()
+    expect(sourcePackOfSteps([{ name: '初判', fields: { verdict: '能', sourcePack: null } }])).toBeUndefined()
     expect(sourcePackOfSteps([{ name: '素材单', fields: { materialSheet: {} } }])).toBeUndefined()
     expect(sourcePackOfPayload({ materialSheet: {} })).toBeUndefined()
     expect(sourcePackOfPayload({ sourcePack: pack })?.items).toHaveLength(1)

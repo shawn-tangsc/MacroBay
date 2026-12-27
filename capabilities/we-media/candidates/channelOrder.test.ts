@@ -14,6 +14,7 @@ import { createCandidatePickRequest } from './candidatePickRequest'
 import { runChannelOrder } from './channelOrder'
 import { forgetOrderStartLockForTest } from './orderStartLock'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
+import { setPostgenTrialControlReader } from '../workflow/postGenerationTrial'
 
 const NOW = Date.now()
 const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
@@ -67,7 +68,77 @@ afterEach(() => {
   setPostGenerationRunner(undefined)
   setPostCandidatePickRequest(undefined)
   registerPostCandidateSourceReadPort(undefined)
+  setPostgenTrialControlReader(undefined)
   forgetOrderStartLockForTest()
+})
+
+describe('§9.60.4 A/B 试跑入口（trialControlWorkKey）', () => {
+  const CONTROL_KEY = 'postgen:对照@2026-12-27T02:25:35.092Z'
+  const CONTROL_PAYLOAD = {
+    schema: 4,
+    news: {
+      itemId: 'item-ctrl', title: '对照素材标题', body: '对照素材正文原文',
+      publishedAt: '2026-12-27T01:00:00.000Z', url: 'https://example.com/ctrl', source: 'news', note: '卡名当标题'
+    },
+    reader: { message: '读者原话：讲清楚要不要动' },
+    seedCandidates: [{
+      candidateId: 'cand-ctrl', pool: 'material', role: 'primary', title: '对照素材标题',
+      text: '对照素材正文原文', gateConclusion: { canWrite: 'writable', validityKind: 'none', reason: '可写', decidedAt: 1 }
+    }],
+    sourcePack: {
+      version: 1,
+      items: [{ ref: 'news:ctrl', kind: 'article', status: 'ok', content: '对照 sourcePack 原文全文' }]
+    }
+  }
+
+  it('只读对照记录重建请求：同 material/seed/reader/originPool/sourcePack，设 flowVersion=three-step 与 trial；绕过候选 CAS、不改候选、不写发帖库', async () => {
+    const { database, store, state } = seeded()
+    const id = pooledCandidate(database, store, state, 'ctrl-hit')
+    setPostgenTrialControlReader((workKey) => {
+      if (workKey !== CONTROL_KEY) throw new Error('unexpected key')
+      return { items: [{ payload: CONTROL_PAYLOAD }] }
+    })
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests, CONTROL_KEY))
+    const result = await runChannelOrder({
+      submittedBy: 'test-bot',
+      materialTitle: '调用方传的标题（试跑应忽略）', materialBody: '调用方传的正文（试跑应忽略）',
+      trialControlWorkKey: `  ${CONTROL_KEY}  `
+    })
+    expect(result).toEqual({ ok: true, code: 'started' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      title: '对照素材标题', body: '对照素材正文原文', url: 'https://example.com/ctrl',
+      itemId: 'item-ctrl', publishedAt: '2026-12-27T01:00:00.000Z', source: 'news',
+      materialNote: '卡名当标题', readerMessage: '读者原话：讲清楚要不要动', originPool: 'material',
+      flowVersion: 'three-step', trial: { controlWorkKey: CONTROL_KEY }
+    })
+    expect(requests[0]!.seedCandidates).toEqual(CONTROL_PAYLOAD.seedCandidates)
+    expect((requests[0] as unknown as Record<string, unknown>).trialSourcePack).toMatchObject({
+      version: 1, items: [{ ref: 'news:ctrl', content: '对照 sourcePack 原文全文' }]
+    })
+    // 候选池 CAS 与候选状态不动；也不落发帖库在编行。
+    expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled' })
+    expect(store.candidateDetail(id)?.recentDecision).not.toMatchObject({ kind: 'pick' })
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
+
+  it('对照记录读不到 / 读取未接线 → failed（不建单、不改候选）', async () => {
+    const { database, store, state } = seeded()
+    const id = pooledCandidate(database, store, state, 'ctrl-hit-2')
+    const requests: PostGenerationRequest[] = []
+    setPostGenerationRunner(runnerCapturing(requests))
+    const unwired = await runChannelOrder({ submittedBy: 'test-bot', trialControlWorkKey: CONTROL_KEY })
+    expect(unwired).toMatchObject({ ok: false, code: 'failed' })
+    expect(requests).toHaveLength(0)
+    setPostgenTrialControlReader(() => ({ items: [] }))
+    const missing = await runChannelOrder({ submittedBy: 'test-bot', trialControlWorkKey: CONTROL_KEY })
+    expect(missing).toMatchObject({ ok: false, code: 'failed' })
+    expect(missing.detail).toContain('对照记录')
+    expect(requests).toHaveLength(0)
+    expect(store.candidateDetail(id)).toMatchObject({ status: 'pooled' })
+    expect(countOf(database, 'publish_post')).toBe(0)
+  })
 })
 
 describe('§9.14 频道 A：带素材/观点直起单', () => {

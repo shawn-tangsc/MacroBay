@@ -20,6 +20,7 @@ import {
   type PrepItemName
 } from './postGenerationItems'
 import { deliveredTitleOf, postBodyOfStep, postTitleOf, receiptOf } from './postGenerationPost'
+import { normalizeBrief } from './postGenerationBrief'
 import { normalizeSourcePack } from './postSourcePack'
 
 /** 嵌套字段的固定子键：同样「键全在、缺为 null」，不许只交一半。 */
@@ -32,6 +33,7 @@ const NESTED_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
 /** 把嵌套对象补成「键全在、缺为 null」；不是对象就整体 null（不猜）。 */
 function nestedOf(key: string, value: unknown): unknown {
   if (key === 'sourcePack') return normalizeSourcePack(value)
+  if (key === 'brief') return normalizeBrief(value)
   const keys = NESTED_KEYS[key]
   if (keys === undefined) return value ?? null
   if (typeof value !== 'object' || value === null) return value === undefined ? null : value
@@ -43,7 +45,9 @@ function nestedOf(key: string, value: unknown): unknown {
 
 /** 步骤名 → 该步结构化字段的键（顺序固定；不在表里的步骤不结构化了）。 */
 export const DELIVERY_FIELD_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  初判: Object.freeze(['verdict', 'reason', 'aspects', 'form']),
+  // §9.60.2 三棒与旧 8 棒第 0 步同名「初判」：A/B 期间取两套键的并集（缺键 null）；
+  // 旧 8 新单只读 verdict/reason/aspects/form，三棒只读 brief/sourcePack。
+  初判: Object.freeze(['verdict', 'reason', 'aspects', 'form', 'brief', 'sourcePack']),
   素材单: Object.freeze(['materialSheet', 'sourcePack']),
   三候选: Object.freeze([]),
   选观点: Object.freeze(['pickedIndex', 'pickedReason']),
@@ -87,6 +91,7 @@ export function parsedDeliveryFieldsOf(step: string, data: string): Readonly<Rec
     out.verdict = verdict === 'ok' ? '能' : verdict === 'refused' ? '不能' : null
     out.reason = verdict === 'refused' ? refusalReasonOf(data) : null
     out.form = verdict === 'ok' ? 'opinion-comment' : null
+    // 三棒 brief/sourcePack 只认显式提交；自由文本不猜四样（保持初始化时的 null）。
   } else if (step === '素材单') {
     out.materialSheet = materialSheetOf(data)
     out.sourcePack = null

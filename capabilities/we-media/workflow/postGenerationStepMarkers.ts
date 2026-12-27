@@ -8,8 +8,11 @@
  * 认到标记就按标记落位；标记缺失或不在全集里就回落 actor 顺序（运行时记 `step-matched-by-order`），
  * 绝不因为「内容不像这一步」拒收或判失败。
  *
- * 全集只有这 8 个（§9.47.3）：【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【终审】
+ * 旧 8 棒（§9.47.3）：【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【终审】
  * （【标题】原为独立一棒；v74 起并入正文棒，是棒内小节标记，不再是提交标记/一步。）
+ *
+ * §9.60.1 三棒沿用旧 8 标记的子集【初判】【正文】【终审】，不新增【初读】标记；
+ * `submit_delivery` 仍只按该单实际步骤表收（旧 8 单有 8 步、三棒单只有 3 步，同名初判不串单）。
  */
 import { stepNameOf } from '@platform/ai/agent/capabilities/groupTask'
 import type { GroupTaskStepSpec } from '@platform/ai/agent/capabilities/groupTask'
@@ -31,8 +34,11 @@ export function stepNameOfMarker(marker: string): string | undefined {
   return MARKER_TO_STEP[marker.replace(/^【|】$/gu, '').trim()]
 }
 
-/** 全集（公告与技能要求只写这一份，别处不再抄）。 */
+/** 全集（公告与技能要求只写这一份，别处不再抄；§9.60 起三棒沿用这个旧 8 标记全集）。 */
 export const POSTGEN_STEP_MARKERS = Object.freeze(Object.keys(MARKER_TO_STEP).map((key) => `【${key}】`))
+
+/** 三棒用的标记子集（新三棒单只认这三个；交错提交由运行时按步骤表回 step-not-expected）。 */
+export const POSTGEN_THREE_STEP_MARKERS = Object.freeze(['【初判】', '【正文】', '【终审】'])
 
 /** 取首行标记：只认交付首行的 `【…】`，其余行与散文里出现都不算（不猜）。 */
 export function markerStepOf(data: string): string | undefined {

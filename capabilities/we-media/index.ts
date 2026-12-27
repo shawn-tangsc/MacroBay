@@ -9,6 +9,7 @@ export { postGenerationResultCopy } from './i18n/postGenerationNotificationCopy'
 export * from './contracts/postGenerationItems'
 export * from './contracts/postGenerationPost'
 export * from './contracts/postGenerationDeliveryFields'
+export * from './contracts/postGenerationBrief'
 export { parseCardItems } from './contracts/postCardTraces'
 export {
   cardTracesOf,
@@ -105,6 +106,9 @@ export * from './groups/postGroupDissolve'
 export * from './workflow/postGenerationFinish'
 export * from './workflow/postGenerationAfterRun'
 export * from './workflow/postGenerationWorkflow'
+export * from './workflow/postgenFlow'
+export * from './workflow/postGenerationThreeStep'
+export * from './workflow/postGenerationTrial'
 
 // ── 落库与回写（W3）────────────────────────────────────────────────────────
 export * from './records/postPublishWriteBack'

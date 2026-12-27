@@ -11,6 +11,7 @@
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import { hardCapFailureOf } from './postGenerationFailure'
+import { flowOfRun, type PostgenFlow } from './postgenFlow'
 
 /**
  * 兜底上限：**60 分钟**。不是「到点就判死」的时限——用户 2026-12-14 真机：04:45 开跑、
@@ -28,24 +29,38 @@ const STEP_LABELS: readonly (readonly [number, string])[] = [
 /** 标准 8 棒名（§9.47.3；失败四件 step 与卡点共用一处）。 */
 export const POSTGEN_STEP_NAMES: readonly string[] = STEP_LABELS.map(([, label]) => label)
 
+/** §9.60 三棒步骤名（初判/正文/终审；失败四件与卡点按 flow 取这一套）。 */
+const THREE_STEP_LABELS: readonly (readonly [number, string])[] = [
+  [0, '初判'], [1, '正文'], [2, '终审']
+]
+export const POSTGEN_STEP_NAMES_THREE_STEP: readonly string[] = THREE_STEP_LABELS.map(([, label]) => label)
+
+export function postgenStepNamesOf(flow: PostgenFlow): readonly string[] {
+  return flow === 'three-step' ? POSTGEN_STEP_NAMES_THREE_STEP : POSTGEN_STEP_NAMES
+}
+
 /** 写手那四步的序号（8 棒）：停在这些步上时，写「等的是本单写手」。 */
 const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 6])
+/** 三棒写手只有第 2 棒正文（index 1）。 */
+const THREE_STEP_WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([1])
 
 /** 卡在哪一步：取「第一个没有原文的步」；都交了就是收尾。 */
-export function stageOf(run: GroupTaskRun): Readonly<{ index: number; label: string }> {
+export function stageOf(run: GroupTaskRun, options?: Readonly<{ flow?: PostgenFlow }>): Readonly<{ index: number; label: string }> {
+  const flow = options?.flow ?? flowOfRun(run)
+  const labels = flow === 'three-step' ? THREE_STEP_LABELS : STEP_LABELS
   // 运行中优先认当前 cursor：短交付可能已记进 steps 但还没算交到（cursor 没前进），
   // 用「第一个缺原文的步」会把停住的这一棒报成下一棒（R3a 后晚到超时不再走旧「没被拉进群」分支）。
   if (typeof run.cursor === 'number' && Number.isInteger(run.cursor) && run.cursor >= 0) {
-    const label = STEP_LABELS.find(([index]) => index === run.cursor)?.[1]
+    const label = labels.find(([index]) => index === run.cursor)?.[1]
     if (label !== undefined) return { index: run.cursor, label }
-    if (run.cursor >= STEP_LABELS.length) return { index: STEP_LABELS.length, label: '收尾' }
+    if (run.cursor >= labels.length) return { index: labels.length, label: '收尾' }
   }
-  const missing = STEP_LABELS.find(([index]) => {
+  const missing = labels.find(([index]) => {
     const step = run.steps.find((entry) => entry.index === index)
     return (step?.data ?? '').trim() === ''
   })
   if (missing !== undefined) return { index: missing[0], label: missing[1] }
-  return { index: STEP_LABELS.length, label: '收尾' }
+  return { index: labels.length, label: '收尾' }
 }
 
 /**
@@ -62,10 +77,16 @@ export function giveUpReasonOf(input: Readonly<{
   limitSeconds: number
   /** 业务另外想说的直接原因（如「开工卡缺 版面」）；没有就空串。 */
   extra?: string
+  /** 流程版本（三棒/旧 8 棒步骤名与写手棒位不同）；缺省按运行快照认。 */
+  flow?: PostgenFlow
 }>): string {
-  const stage = stageOf(input.run)
+  const flow = input.flow ?? flowOfRun(input.run)
+  const stage = stageOf(input.run, { flow })
   // 在等谁交：写手那五步是写手本人，素材单是苍鳞，其余是巳蛇（只用来写「等的是谁」，不排序、不催办）。
-  const waitingFor = WRITER_STEP_INDEXES.has(stage.index) ? input.writer : (stage.index === 1 ? input.canglin : input.snake)
+  const writerSteps = flow === 'three-step' ? THREE_STEP_WRITER_STEP_INDEXES : WRITER_STEP_INDEXES
+  const waitingFor = writerSteps.has(stage.index)
+    ? input.writer
+    : (flow === 'legacy-8' && stage.index === 1 ? input.canglin : input.snake)
   const last = input.run.steps.at(-1)
   void input.extra
   return hardCapFailureOf({

@@ -2,7 +2,7 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { lastPostPublishOutcomeOf, persistedPostPublishedOf, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 import { finalReadyOf, publishedReceiptOf } from './postGenerationReview'
-import { textAtOf } from './postGenerationNaming'
+import { textOfNamedOf } from './postGenerationNaming'
 
 /** §9.23 已发布判据：回执，或内存发布结局 sent/unconfirmed，或持久已发布（发帖库/工作记录）。 */
 export function publishedOutcomeOf(run: GroupTaskRun): boolean {
@@ -18,8 +18,8 @@ export function publishedConfirmedOf(run: GroupTaskRun): boolean {
   return publishedReceiptOf(run.steps) !== undefined || publishedOutcomeOf(run)
 }
 
-/** 写作阶段边界（8 棒，标题并入正文棒）：正文/终审已交或成稿已齐后不得退回开工卡清空步骤。 */
+/** 写作阶段边界（新旧流程共用步名）：正文/终审已交或成稿已齐后不得退回开工卡清空步骤。 */
 export function writingStartedOf(run: GroupTaskRun): boolean {
-  return textAtOf(run, 6).length > 0 || textAtOf(run, 7).length > 0
+  return textOfNamedOf(run, '正文').length > 0 || textOfNamedOf(run, '终审').length > 0
     || finalReadyOf(run)
 }

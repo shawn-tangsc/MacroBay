@@ -115,11 +115,24 @@ type StepLike = Readonly<{
   fields?: Readonly<Record<string, unknown>>
 }>
 
-/** 当前「素材单」步的 sourcePack；没有/G 旧单返回 undefined（调用方回退旧路径，不回写）。 */
-export function sourcePackOfSteps(steps: readonly StepLike[]): PostSourcePack | undefined {
+/**
+ * 当前原文/素材包：新三棒读第 1 棒「初判」的 fields.sourcePack，旧 8 棒读「素材单」步；
+ * 倒序取最新一版（旧 8 的初判没有 sourcePack 键，归一为 null 自动跳过，不误读）。
+ * 没有/G 旧单返回 undefined（调用方回退旧路径，不回写）。
+ */
+export function sourcePackOfSteps(
+  steps: readonly StepLike[],
+  flow?: 'legacy-8' | 'three-step'
+): PostSourcePack | undefined {
   for (let index = steps.length - 1; index >= 0; index -= 1) {
     const step = steps[index]
-    if (step?.name !== '素材单') continue
+    if (flow === 'three-step') {
+      if (step?.name !== '初判') continue
+    } else if (flow === 'legacy-8') {
+      if (step?.name !== '素材单') continue
+    } else if (step?.name !== '素材单' && step?.name !== '初判') {
+      continue
+    }
     const pack = normalizeSourcePack(step.fields?.sourcePack)
     if (pack !== null) return pack
   }
