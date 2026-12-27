@@ -57,6 +57,7 @@ import {
   formatUsdCompact,
   formatUsdFlow,
   formatUsdSigned,
+  formatTotal24h,
   formatVolPoints,
   latestReadingNumber,
   latestReadingString,
@@ -235,12 +236,12 @@ export function mapCharts(
         return value === null ? null : formatChange24h(formatPercent(value, language, { digits: 2, signed: true, fixed: true }), language)
       }
       case key.startsWith('liquidation-'): {
-        if (active.length > 0) return formatUsdCompact(active.reduce((sum, point) => sum + point.value, 0), language)
+        if (active.length > 0) return formatTotal24h(formatUsdCompact(active.reduce((sum, point) => sum + point.value, 0), language), language)
         const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
         const long = rawNumber('liquidation-long-usd-24h', subject)
         const short = rawNumber('liquidation-short-usd-24h', subject)
         if (long === null && short === null) return null
-        return formatUsdCompact((long ?? 0) + (short ?? 0), language)
+        return formatTotal24h(formatUsdCompact((long ?? 0) + (short ?? 0), language), language)
       }
       case key.startsWith('etf-'): {
         const subject = key.includes('-btc-') ? 'BTC' : 'ETH'

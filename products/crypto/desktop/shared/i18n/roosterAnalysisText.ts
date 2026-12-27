@@ -19,7 +19,7 @@ export const roosterAnalysisText = {
       netInflow: '净流入 {value}', netOutflow: '净流出 {value}', netFlat: '净流持平',
       change24h: '24 小时 {value}', withBand: '{value}（{band}）',
       bp: '{value}bp', percent: '{value}%', fundingRate: '{value}%', fundingTiny: '<0.0001%', fundingTinyNegative: '> −0.0001%',
-      volPoints: '{value} 波动点', points: '{value} 点',
+      volPoints: '{value} 波动点', points: '{value} 点', total24h: '24 小时合计 {value}',
       signPlus: '+{value}', signMinus: '−{value}', tagSeparator: ' · '
     },
     reason: {
@@ -308,7 +308,7 @@ export const roosterAnalysisText = {
       netInflow: 'Net inflow {value}', netOutflow: 'Net outflow {value}', netFlat: 'Net flow flat',
       change24h: '24h {value}', withBand: '{value} ({band})',
       bp: '{value}bp', percent: '{value}%', fundingRate: '{value}%', fundingTiny: '<0.0001%', fundingTinyNegative: '> −0.0001%',
-      volPoints: '{value} vol points', points: '{value} pts',
+      volPoints: '{value} vol points', points: '{value} pts', total24h: '24h total {value}',
       signPlus: '+{value}', signMinus: '−{value}', tagSeparator: ' · '
     },
     reason: {

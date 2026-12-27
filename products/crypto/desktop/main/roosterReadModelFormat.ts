@@ -139,6 +139,10 @@ export function formatChange24h(body: string, language: Language): string {
   return text(language, 'formats.change24h', { value: body })
 }
 
+export function formatTotal24h(body: string, language: Language): string {
+  return text(language, 'formats.total24h', { value: body })
+}
+
 export function fearGreedBandLabelOf(raw: string | null, language: Language): string | null {
   if (raw === null || raw === '') return null
   const resolved = resolveProductTextKey(language, `pages.intelligence.portal.analysisWorkspace.readableNames.fearGreedBand.${raw}`)
