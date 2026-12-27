@@ -107,7 +107,7 @@ export function formatFundingRate(value: number, language: Language): string {
 
 export function formatBp(value: number, language: Language, signed = false): string {
   if (!Number.isFinite(value)) return template(language, 'common.dash')
-  const body = text(language, 'formats.bp', { value: formatNumber(Math.abs(value), language, 2) })
+  const body = text(language, 'formats.bp', { value: formatNumber(Math.abs(value), language, 1) })
   return wrapSign(value, language, body, signed)
 }
 

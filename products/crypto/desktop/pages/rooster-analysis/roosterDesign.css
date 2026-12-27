@@ -280,10 +280,6 @@ html[data-theme="light"] .rooster-analysis .wlog { background: rgba(255, 255, 25
 .rooster-analysis .chart-tag--lower { right: 2.857%; color: var(--mi-dashboard-chart-bull); }
 .rooster-analysis .chart-tag--left { left: 2.857%; right: auto; }
 html[data-theme="light"] .rooster-analysis .chart-tag--lower { color: color-mix(in srgb, var(--mi-dashboard-chart-bull) 78%, black); }
-.rooster-analysis .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: var(--rooster-fs-11); color: var(--rooster-muted); margin-top: 4px; }
-.rooster-analysis .legend .sw { display: inline-block; width: 14px; height: 0; border-top: 1.5px dashed currentColor; margin-right: 4px; vertical-align: middle; }
-.rooster-analysis .legend .u { color: var(--mi-dashboard-chart-gold); }
-.rooster-analysis .legend .d { color: var(--mi-dashboard-chart-qqq); }
 .rooster-analysis .chart-axis { display: flex; justify-content: space-between; gap: 8px; font-size: var(--rooster-fs-10-5); color: var(--rooster-muted); margin-top: 2px; }
 .rooster-analysis .chart-missing { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--rooster-fs-10-5); color: var(--rooster-muted); line-height: 1.4; margin-top: 2px; }
 
@@ -319,6 +315,7 @@ html[data-theme="light"] .rooster-analysis .chart-tag--lower { color: color-mix(
 .rooster-analysis .dom-meta { display: flex; justify-content: space-between; gap: 6px; min-width: 0; font-size: var(--rooster-fs-10); color: var(--rooster-muted); }
 .rooster-analysis .dom-window { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rooster-analysis .dom-tag { flex: 0 0 auto; font-size: var(--rooster-fs-10); line-height: 1.4; padding: 0 5px; border-radius: 99px; border: 1px solid var(--rooster-dom-tag-border); color: var(--rooster-gold); background: transparent; white-space: nowrap; }
+html[data-theme="light"] .rooster-analysis .dom-tag { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }
 .rooster-analysis svg.dom-svg { width: 100%; height: 40px; display: block; margin-top: 1px; }
 .rooster-analysis svg.dom-svg .dom-zero { stroke: rgba(180, 190, 230, .35); stroke-dasharray: 3 3; stroke-width: 1; }
 .rooster-analysis svg.dom-svg .dom-line-path.up { stroke: var(--mi-dashboard-chart-bull); }
@@ -428,6 +425,10 @@ html[data-theme="light"] .rooster-analysis .chart-tag--lower { color: color-mix(
 @media (orientation: portrait) and (min-width: 821px) {
   .rooster-analysis .chart-plot { height: 168px; }
 }
+/* 设计稿 styles.css:309-311 的浅色覆盖（对照度缺陷修正，设计值照抄）。 */
+html[data-theme="light"] .rooster-analysis .call { background: linear-gradient(160deg, rgba(109, 74, 214, .05), rgba(255, 255, 255, .9) 48%); }
+html[data-theme="light"] .rooster-analysis .lv { background: rgba(109, 74, 214, .04); }
+html[data-theme="light"] .rooster-analysis .portrait { background: radial-gradient(280px 220px at 50% 24%, rgba(120, 80, 220, .18), transparent 62%), linear-gradient(180deg, #2a2340, #15102a); }
 @media (prefers-reduced-motion: reduce) {
   .rooster-analysis .portrait img.hero,
   .rooster-analysis .portrait .scan,

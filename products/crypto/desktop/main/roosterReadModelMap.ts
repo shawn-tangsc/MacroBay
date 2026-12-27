@@ -233,7 +233,7 @@ export function mapCharts(
       case key.startsWith('oi-'): {
         const subject = key.includes('-btc-') ? 'BTC' : 'ETH'
         const value = rawNumber('open-interest-change-24h-pct', subject) ?? percentChange24h(active)
-        return value === null ? null : formatChange24h(formatPercent(value, language, { digits: 2, signed: true, fixed: true }), language)
+        return value === null ? null : formatChange24h(formatPercent(value, language, { digits: 2, signed: true }), language)
       }
       case key.startsWith('liquidation-'): {
         if (active.length > 0) return formatTotal24h(formatUsdCompact(active.reduce((sum, point) => sum + point.value, 0), language), language)
@@ -372,7 +372,7 @@ export function mapCharts(
           ? textOf(language, 'pages.roosterAnalysis.common.dash', '—')
           : key === 'ust10'
             ? formatBp(change, language, true)
-            : formatPercent(change, language, { digits: 2, signed: true, fixed: true }),
+            : formatPercent(change, language, { digits: 2, signed: true }),
       tone: change === null ? 'neutral' : change > 0 ? 'up' : change < 0 ? 'down' : 'neutral',
       state,
       points,

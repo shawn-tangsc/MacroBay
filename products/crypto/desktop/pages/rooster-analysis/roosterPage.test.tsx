@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -653,5 +655,14 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dxyTape?.textContent).toContain('−0.11%')
     expect(ndxTape?.textContent).toContain('−0.08%')
     expect(dom.textContent).not.toMatch(/[亿万]/u)
+  })
+
+  it('浅色主题覆盖 call/lv/portrait，合成代理标压深，旧图例死 CSS 已删', () => {
+    const css = readFileSync(join(process.cwd(), 'products', 'crypto', 'desktop', 'pages', 'rooster-analysis', 'roosterDesign.css'), 'utf8')
+    expect(css).toContain('html[data-theme="light"] .rooster-analysis .call { background: linear-gradient(160deg, rgba(109, 74, 214, .05), rgba(255, 255, 255, .9) 48%); }')
+    expect(css).toContain('html[data-theme="light"] .rooster-analysis .lv { background: rgba(109, 74, 214, .04); }')
+    expect(css).toContain('html[data-theme="light"] .rooster-analysis .portrait { background: radial-gradient(280px 220px at 50% 24%, rgba(120, 80, 220, .18), transparent 62%), linear-gradient(180deg, #2a2340, #15102a); }')
+    expect(css).toContain('html[data-theme="light"] .rooster-analysis .dom-tag { color: color-mix(in srgb, var(--rooster-gold) 78%, black); }')
+    expect(css).not.toContain('.rooster-analysis .legend')
   })
 })
