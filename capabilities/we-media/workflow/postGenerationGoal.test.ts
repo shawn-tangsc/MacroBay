@@ -49,7 +49,7 @@ describe('群开场词：交接必须写进任务卡', () => {
     expect(text).toContain('下一棒叫醒消息里给本棒规则全文、常驻核心全文与交接包')
     expect(text).toContain('不要 read 规则/核心文件')
     expect(text).not.toContain('先 read')
-    expect(text).toContain('不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文')
+    expect(text).toContain('不要在本单里用 skill 读其它技能全文（本棒规则已随本条给出）')
     expect(text).toContain('同一轮把互不依赖的只读调用一次并行发出')
     expect(text).toContain('每棒交付只调一次 submit_delivery')
   })

@@ -158,6 +158,7 @@ export function buildChannelBotInstructions(input: {
   const roles = input.roles ?? readGeneratedDshRoles()
   // 分工只从生成物派生：写帖子/发帖/润色默认交审稿发帖那只，其余按角色名派（名字与定位都来自角色表）。
   const poster = roles.find((role) => role.skillDir === 'post-review' || role.skillDirs?.includes('post-review'))
+    ?? roles.find((role) => role.skillDir === 'publish-candidate-gate' || role.skillDirs?.includes('publish-candidate-gate'))
     ?? roles.find((role) => role.skillDirs?.includes('publish-review') || role.skillDir === 'publish-review')
     ?? roles.find((role) => role.name.includes('审稿'))
   const others = roles.filter((role) => role !== poster).slice(0, 6).map((role) => role.name).join('、')

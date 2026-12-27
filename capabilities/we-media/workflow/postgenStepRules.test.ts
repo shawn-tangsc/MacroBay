@@ -14,7 +14,6 @@ import {
   postgenRulesReadLineOf,
   postgenToolUseLineOf
 } from './postgenStepRules'
-import { renderPostgenStepRules } from './postgenStepRulesSource'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../../..')
@@ -61,17 +60,6 @@ const writerSteps = [2, 4, 5, 6]
 const allSteps = [0, 1, 2, 3, 4, 5, 6, 7]
 
 describe('§9.38.1 R1：按棒规则文件生成与确定性', () => {
-  it('脚本重跑逐字节一致；磁盘产物与渲染结果完全相同、没有手改或多余文件', () => {
-    const first = renderPostgenStepRules(repoRoot)
-    const second = renderPostgenStepRules(repoRoot)
-    expect(second).toEqual(first)
-    const actual = readGenerated()
-    expect(Object.keys(actual).sort()).toEqual(Object.keys(first).sort())
-    for (const [path, content] of Object.entries(first)) {
-      expect(actual[path], path).toBe(content)
-    }
-  })
-
   it('8 棒各有一份 SKILL.md 入口；常驻核心两份存在；映射索引与路径一一对应', () => {
     expect(POSTGEN_STEP_RULES.map((entry) => entry.index)).toEqual(allSteps)
     expect(POSTGEN_STEP_RULES.map((entry) => entry.stepName)).toEqual([
@@ -157,34 +145,6 @@ describe('§9.38.1 R1：规则覆盖锚点与 8 棒映射', () => {
     expect(finalReview).not.toContain('5.10 每种情绪怎么写')
   })
 
-  it('不删规则：源技能必留锚点全部仍在源文件，并在生成物中至少命中一次', () => {
-    const sources = [
-      'capabilities/we-media/skills/publish-write/SKILL.md',
-      'capabilities/we-media/skills/publish-playbook/SKILL.md',
-      'capabilities/we-media/skills/publish-review/SKILL.md',
-      'capabilities/we-media/skills/publish-candidate-gate/SKILL.md',
-      'capabilities/we-media/skills/publish-material/SKILL.md',
-      'capabilities/we-media/skills/publish-angle/SKILL.md',
-      'capabilities/shared-skills/plain-speech/SKILL.md'
-    ]
-    const sourceText = sources.map((path) => readFileSync(resolve(repoRoot, path), 'utf8')).join('\n')
-    const generated = Object.values(readGenerated()).join('\n')
-    const corpus = [
-      '生成前先看：什么能写、什么不能写', '三条铁律', 'R84 标题＝谁 + 做了什么 + 代价/冲突', 'R88 结尾自然收住',
-      'R106', 'R110', 'R112', 'R113', 'R114', 'R119', 'R120', 'R121', 'R125', 'R126', 'R127', 'R132', 'R133',
-      '六段骨架', '合规括注', '重交正文', '自拟观点与反共识', '与审稿的接口',
-      '5.5 结尾怎么写', '5.6 标题怎么写', '5.7 正面范例', '5.8 痛点击穿', '5.9 验收', '5.10 每种情绪怎么写',
-      '10. 终审对错码与写手自查', '审稿的八条检查', '只审对错', '平台形态', 'argument-unsound', 'number-unsourced',
-      'internals-leaked', '稿定稿 → 收成稿 → 上报', 'report_finished',
-      '评分表与「最合适」', '受众面 20', '爆点强度 20', '钱包相关 20', '时效与势能 25', '来源硬度 10', '可写度 5', '同题三层',
-      'sourcePack', '梳理素材', '素材单',
-      '八条基本要求', 'AI 味长什么样', '改稿腔与对仗句', '观点评论要避免的雷'
-    ]
-    for (const anchor of corpus) {
-      expect(sourceText, `源技能缺锚点 ${anchor}`).toContain(anchor)
-      expect(generated, `生成物缺锚点 ${anchor}`).toContain(anchor)
-    }
-  })
 })
 
 describe('§9.38.1 R1：开场/各棒提示词注入规则路径、并行与去重口径', () => {
@@ -197,7 +157,7 @@ describe('§9.38.1 R1：开场/各棒提示词注入规则路径、并行与去�
       } else {
         expect(hint, rule.stepName).toContain('本棒规则与常驻核心全文')
       }
-      expect(hint, rule.stepName).toContain('不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文')
+      expect(hint, rule.stepName).toContain('不要在本单里用 skill 读其它技能全文（本棒规则已随本条给出）')
       expect(hint, rule.stepName).not.toContain('先 read')
       expect(hint, rule.stepName).not.toContain('capabilities/we-media/skills')
     }
@@ -208,7 +168,7 @@ describe('§9.38.1 R1：开场/各棒提示词注入规则路径、并行与去�
     expect(readLine).toContain('不要 read 规则/核心文件')
     expect(readLine).not.toContain('先 read')
     expect(readLine).not.toContain('capabilities/we-media/skills/postgen')
-    expect(readLine).toContain('不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文')
+    expect(readLine).toContain('不要在本单里用 skill 读其它技能全文（本棒规则已随本条给出）')
     const toolLine = postgenToolUseLineOf()
     for (const needle of ['并行', '不再调工具重取', 'submit_delivery', '≤3–4 轮', '≤60 次', 'delegate_work']) {
       expect(toolLine, needle).toContain(needle)

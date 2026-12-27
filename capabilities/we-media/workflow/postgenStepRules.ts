@@ -1,8 +1,8 @@
 /**
  * §9.38.1 R1：8 棒（§9.47.3，标题并入正文棒）→ 本棒规则文件的单一映射表与提示词注入。
  *
- * 规则文件由 `scripts/generate-postgen-step-rules.mts` 从既有技能唯一内容源生成；
- * 本文件放路径映射、构建期规则/核心读入与提示词，供开场词、各棒交付要求、R2 交接包和守卫共用。
+ * 旧 8 棒规则产物与旧生成器待阶段 5c 清理；三棒规则直接读 `skills/three-step/*`。
+ * 本文件放路径映射、规则/核心读入与提示词。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -13,7 +13,7 @@ export const POSTGEN_WRITER_CORE_REF = 'capabilities/we-media/skills/postgen/pos
 export const POSTGEN_EDITOR_CORE_REF = 'capabilities/we-media/skills/postgen/postgen-editor-core.md'
 
 export const POSTGEN_NEVER_SKILL_READ =
-  '不要在本单里用 skill 读 publish-write / publish-playbook / publish-review 全文'
+  '不要在本单里用 skill 读其它技能全文（本棒规则已随本条给出）'
 
 export type PostgenStepRule = Readonly<{
   index: number

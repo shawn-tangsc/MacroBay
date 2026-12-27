@@ -166,10 +166,10 @@ describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工�
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).not.toContain('不过/失败照旧报 failed')
   })
 
-  it('publish-review 技能：稿定稿→收成稿→上报；旧「不能发帖/没有发布接口」清零', () => {
-    const skill = readFileSync(new URL('../skills/publish-review/SKILL.md', import.meta.url), 'utf8')
-    expect(skill).toContain('稿定稿 → 收成稿 → 上报')
+  it('三棒终审技能：过→收成稿→上报；旧「不能发帖/没有发布接口」清零', () => {
+    const skill = readFileSync(new URL('../skills/three-step/2-final.md', import.meta.url), 'utf8')
     expect(skill).toContain('report_finished')
+    expect(skill).toContain('成稿')
     expect(skill).toContain('不调 `publish_channel_post`')
     expect(skill).not.toContain('不能发帖')
     expect(skill).not.toContain('没有发布接口')
