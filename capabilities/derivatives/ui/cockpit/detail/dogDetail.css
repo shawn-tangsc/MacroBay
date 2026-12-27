@@ -221,7 +221,9 @@
   background:linear-gradient(180deg,transparent,var(--zd-c29) 45%,var(--zd-c30) 50%,var(--zd-c29) 55%,transparent);
   animation:zd-scan 7s linear infinite}
 @keyframes zd-scan{0%{top:-90px}100%{top:100%}}
-.zd-root .holo{position:absolute;left:3%;top:60%;width:30%;aspect-ratio:1/1;pointer-events:none;mix-blend-mode:screen;opacity:.85}
+/* 用户 2026-12-27：雷达从照片左下（被叠在照片底部的工作记录挡住）移到灯笼一侧的可见区：
+   右侧对齐灯笼（62%–92%），下沿留在工作记录上沿之上（竖版 390×520：309.4 < 348）。 */
+.zd-root .holo{position:absolute;left:62%;top:37%;width:30%;aspect-ratio:1/1;pointer-events:none;mix-blend-mode:screen;opacity:.85}
 .zd-root .holo i{position:absolute;inset:0;border-radius:50%}
 .zd-root .holo .r1{inset:2%;border:1.5px dashed var(--zd-c31);animation:zd-spin 9s linear infinite;filter:drop-shadow(0 0 6px var(--zd-c32))}
 .zd-root .holo .r2{inset:16%;border:1px solid var(--zd-c33);animation:zd-spin 14s linear infinite reverse}

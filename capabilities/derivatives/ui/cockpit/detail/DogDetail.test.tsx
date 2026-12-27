@@ -991,6 +991,28 @@ describe('右侧驾驶舱面板顺序（2026-12-25 v2）', () => {
     }
   })
 
+  it('雷达 .holo 移到灯笼一侧：两档都不被工作记录遮挡、不出场景（坐标计算）', () => {
+    const css = readFileSync(join(import.meta.dirname, 'dogDetail.css'), 'utf8')
+    const rule = /\.zd-root \.holo\{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    const left = Number(/left:\s*([\d.]+)%/u.exec(rule)?.[1])
+    const top = Number(/top:\s*([\d.]+)%/u.exec(rule)?.[1])
+    const width = Number(/width:\s*([\d.]+)%/u.exec(rule)?.[1])
+    expect(Number.isFinite(left) && Number.isFinite(top) && Number.isFinite(width), '解析不到 .holo 的 left/top/width').toBe(true)
+    expect(rule).toMatch(/aspect-ratio:\s*1\/1/u)
+    expect(width, '雷达尺寸不变').toBe(30)
+    // 场景宽：竖版 390（392 栏 − 1px 边框 × 2）、横版 380（390 栏 − 右侧 10 内距）；高 = 宽 × 4/3。
+    for (const sceneWidth of [390, 380]) {
+      const sceneHeight = (sceneWidth * 4) / 3
+      const holoLeft = (sceneWidth * left) / 100
+      const holoTop = (sceneHeight * top) / 100
+      const holoHeight = (sceneWidth * width) / 100
+      const worklogTop = sceneHeight - 8 - 164
+      expect(holoTop + holoHeight, `${sceneWidth} 宽：雷达下沿应 ≤ 工作记录上沿 ${worklogTop.toFixed(1)}`).toBeLessThanOrEqual(worklogTop)
+      expect(holoLeft + (sceneWidth * width) / 100, '雷达右缘不出场景').toBeLessThanOrEqual(sceneWidth)
+      expect(holoLeft, '雷达在灯笼所在的右半区').toBeGreaterThan(sceneWidth / 2)
+    }
+  })
+
   it('爆仓历史柱卡底部不再有那行「最高/桶/区间」说明，图区是卡内最后一块并吃满余高', async () => {
     const globals = window as unknown as { platform?: unknown }
     const original = globals.platform
