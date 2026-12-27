@@ -46,8 +46,8 @@ export type CandidateScoreDims = Readonly<{
 
 export type CandidateScoreOrigin = 'gate' | 'backfill' | 'recheck'
 
-/** §9.17 时效声明：released-actual＝已公布数据实际值（公布时刻起 3 小时硬上限）；standard＝其它。 */
-export const CANDIDATE_TIMELINESS_KINDS = ['released-actual', 'standard'] as const
+/** §9.17/§9.48 时效声明：released-actual＝已公布实际值（3h）；policy-earnings＝政策/监管+真正财报预告/指引/前瞻（7d）；standard＝其它（12h）。 */
+export const CANDIDATE_TIMELINESS_KINDS = ['released-actual', 'policy-earnings', 'standard'] as const
 export type CandidateTimelinessKind = (typeof CANDIDATE_TIMELINESS_KINDS)[number]
 
 /** §9.16 当前时效档状态（读时折算；供详情/排查/测试，不要求上屏）。 */

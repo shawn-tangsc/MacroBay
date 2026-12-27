@@ -13,7 +13,7 @@ import { setCandidateJobPort } from './candidateJobPorts'
 import { createCandidatePickRequest } from './candidatePickRequest'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 
-const NOW = 90_000_000_000
+const NOW = Date.now()
 const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
 type ScoreDims = { audience: number; hook: number; wallet: number; timing: number; source: number; writable: number }
 
@@ -53,7 +53,7 @@ function pooled(
   expect(store.decideCandidate({
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
     score: options.score ?? SCORE
-  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
   if (options.score === null) {
     database.prepare(
       `update we_media_candidate

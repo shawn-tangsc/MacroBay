@@ -6,6 +6,7 @@ import type { CandidateStatus } from '../contracts/candidate'
 export type DecisionRow = {
   id: string
   pool: string
+  provider_id: string
   status: CandidateStatus
   gate_session_id: string | null
   can_write: string
@@ -26,7 +27,7 @@ export type DecisionRow = {
 
 export function readDecisionRow(database: DatabaseSync, id: string): DecisionRow | undefined {
   return database.prepare(
-    `select id, pool, status, gate_session_id, can_write, valid_until,
+    `select id, pool, provider_id, status, gate_session_id, can_write, valid_until,
             validity_kind, validity_hours, judged_at, event_at, source_published_at,
             content_kind, text, url, image_ref, image_state, content_hash, source_ref
        from we_media_candidate where id = ?`

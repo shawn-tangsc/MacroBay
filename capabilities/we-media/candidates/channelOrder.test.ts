@@ -15,7 +15,7 @@ import { runChannelOrder } from './channelOrder'
 import { forgetOrderStartLockForTest } from './orderStartLock'
 import { createCandidateToolPort, setCandidateToolPort } from './candidateToolPorts'
 
-const NOW = 100_000_000_000
+const NOW = Date.now()
 const SCORE = { audience: 4, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 } as const
 
 function seeded() {
@@ -46,7 +46,7 @@ function pooledCandidate(
   expect(store.decideCandidate({
     candidateId: id, sessionId: `sess-${key}`, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
     reason: '可写', score: SCORE
-  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
   return id
 }
 
@@ -156,7 +156,7 @@ describe('§9.14 频道 A：带素材/观点直起单', () => {
     })
     expect(requests[0]!.seedCandidates).toMatchObject([{
       candidateId: id, role: 'primary', pool: 'material', gateConclusion: {
-        canWrite: 'writable', validityKind: 'none', reason: '可写', scoreTotal: 69, decidedAt: NOW + 1_000
+        canWrite: 'writable', validityKind: 'duration', reason: '可写', scoreTotal: 69, decidedAt: NOW + 1_000
       }
     }])
     expect(requests[0]!.seedCandidates![0]!.origin).toBeUndefined()

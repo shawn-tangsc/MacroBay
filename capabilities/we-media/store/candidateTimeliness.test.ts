@@ -48,7 +48,7 @@ describe('§9.33 duration 有效期从事件/发布时间起算（普通默认 1
     expect(store.decideCandidate({
       candidateId: viaPub.id, sessionId: viaPub.session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 12, score: SCORE
-    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, viaPub.id)).toMatchObject({
       validity_kind: 'duration', validity_hours: 12, valid_until: NOW + 4 * HOUR
     })
@@ -57,7 +57,7 @@ describe('§9.33 duration 有效期从事件/发布时间起算（普通默认 1
     expect(store.decideCandidate({
       candidateId: viaEvent.id, sessionId: viaEvent.session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 12, score: SCORE
-    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, viaEvent.id)).toMatchObject({ valid_until: NOW + 3 * HOUR })
 
     const old = pending(store, state, 'dur-old', { sourcePublishedAt: NOW - 13 * HOUR })
@@ -80,7 +80,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 48, score: SCORE,
       timingUntil: later, timelinessKind: 'released-actual', timelinessAnchorAt: new Date(anchor).toISOString()
-    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, id)).toMatchObject({
       status: 'pooled', validity_kind: 'until_next_release', validity_hours: null, valid_until: deadline,
       score_timing_until: deadline, timeliness_kind: 'released-actual', timeliness_anchor_at: anchor,
@@ -108,7 +108,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     expect(store.decideCandidate({
       candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none',
       score: SCORE, timingUntil: earlier, timelinessKind: 'released-actual', timelinessAnchorAt: anchor
-    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, id)).toMatchObject({
       valid_until: deadline, score_timing_until: earlier
     })
@@ -128,7 +128,7 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     ).get(stale.id) as { n: number }).n)).toBe(0)
   })
 
-  it('缺 anchor / 非法 kind → invalid-shape 不改状态不耗会话；standard 不受影响；reject 留痕；failed 忽略', () => {
+  it('缺 anchor / 非法 kind → invalid-shape 不改状态不耗会话；standard 截到 12h；reject 留痕；failed 忽略', () => {
     const { database, store } = seeded()
     const missing = pending(store, { now: NOW }, 'tu-missing')
     expect(store.decideCandidate({
@@ -145,9 +145,9 @@ describe('§9.17 decide：已公布实际值 3 小时硬上限与时效声明', 
     expect(store.decideCandidate({
       candidateId: standard.id, sessionId: standard.session, outcome: 'accept', canWrite: 'writable',
       validityKind: 'duration', validityHours: 24, score: SCORE, timingUntil: NOW + 2 * HOUR
-    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, standard.id)).toMatchObject({
-      validity_kind: 'duration', validity_hours: 24, valid_until: NOW + 24 * HOUR,
+      validity_kind: 'duration', validity_hours: 12, valid_until: NOW + 12 * HOUR,
       score_timing_until: NOW + 2 * HOUR, timeliness_kind: 'standard', timeliness_anchor_at: null
     })
 
@@ -188,7 +188,7 @@ function pooled(store: ReturnType<typeof createPublishBoardStore>, state: { now:
   const { id, session } = pending(store, state, key, overrides)
   expect(store.decideCandidate({
     candidateId: id, sessionId: session, outcome: 'accept', canWrite: 'writable', validityKind: 'none', score: SCORE
-  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
   return id
 }
 

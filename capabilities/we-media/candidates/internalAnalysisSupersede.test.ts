@@ -66,14 +66,14 @@ describe('§9.45 同分析师同题材 supersede（真实写口/初读/30 条准
     for (let index = 0; index < 29; index += 1) {
       const id = submit(`analysis-run:mi-ar-fill-${String(index)}`, `辰龙填充观点 ${String(index)}`)
       fillerIds.push(id)
-      expect(await accept(database, id, HIGH)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+      expect(await accept(database, id, HIGH)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     }
     const oldId = submit('analysis-run:mi-ar-dragon-old', '辰龙旧观点：实际利率高位，管到下次 FOMC。')
-    expect(await accept(database, oldId, LOW)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(await accept(database, oldId, LOW)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, oldId)).toMatchObject({ status: 'pooled', superseded_by_candidate_id: null })
 
     const droppedId = submit('analysis-run:mi-ar-dragon-new-dropped', '辰龙弱新观点：同题材但分数低。')
-    expect(await accept(database, droppedId, LOW, oldId)).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+    expect(await accept(database, droppedId, LOW, oldId)).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
     expect(rowOf(database, oldId)).toMatchObject({ status: 'pooled', superseded_by_candidate_id: null })
     expect(rowOf(database, droppedId)).toMatchObject({
       status: 'discarded', supersedes_candidate_id: null,
@@ -81,7 +81,7 @@ describe('§9.45 同分析师同题材 supersede（真实写口/初读/30 条准
     })
 
     const admittedId = submit('analysis-run:mi-ar-dragon-new-admitted', '辰龙新观点：实际利率回落，收回偏空判断。')
-    expect(await accept(database, admittedId, MID, oldId)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(await accept(database, admittedId, MID, oldId)).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, oldId)).toMatchObject({ status: 'discarded', superseded_by_candidate_id: admittedId })
     expect(rowOf(database, admittedId)).toMatchObject({ status: 'pooled', supersedes_candidate_id: oldId })
     // 替换旧条不挤出别人：其余 29 条填充观点仍在池，池内仍 30 条。

@@ -153,7 +153,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     expect(claimed?.candidate.id).toBe(submitted.candidate.id)
     const targetId = claimed!.candidate.id
     const result = store.decideCandidate(acceptInput(targetId, session, SCORE_MID))
-    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, targetId).status).toBe('pooled')
   })
 
@@ -162,7 +162,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'high')
     const result = store.decideCandidate(acceptInput(id, session, SCORE_HIGH))
-    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted' })
+    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted', firstGateDecision: true })
     expect(rowOf(database, id).status).toBe('pooled')
     expect(rowOf(database, 'material-last')).toMatchObject({
       status: 'discarded',
@@ -184,7 +184,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'same')
     const result = store.decideCandidate(acceptInput(id, session, SCORE_LOW))
-    expect(result).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+    expect(result).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
     expect(rowOf(database, id)).toMatchObject({
       status: 'discarded',
       status_reason: '超出每池 30 条上限，分数未高于末位候选'
@@ -207,7 +207,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     seedFullPool(database, 'material', { lowest: 'unscored' })
     const { id, session } = pendingCandidate(database, store, 'zero')
     const result = store.decideCandidate(acceptInput(id, session, SCORE_ZERO))
-    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted' })
+    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted', firstGateDecision: true })
     expect(rowOf(database, id)).toMatchObject({ status: 'pooled', score_total: 0 })
     expect(rowOf(database, 'material-last').status).toBe('discarded')
   })
@@ -222,13 +222,13 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     })
     const first = pendingCandidate(database, store, 'picked-evict')
     expect(store.decideCandidate(acceptInput(first.id, first.session, SCORE_HIGH)))
-      .toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted' })
+      .toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted', firstGateDecision: true })
     expect(rowOf(database, 'm-picked-low').status).toBe('picked')
     // 现在 30 条中 29 条 pooled（除被挤的）+ picked；把剩余 pooled 全改成 picked（正使用、空链接）。
     database.prepare("update we_media_candidate set status='picked', picked_post_id=null where pool='material' and status='pooled'").run()
     const second = pendingCandidate(database, store, 'all-picked')
     expect(store.decideCandidate(acceptInput(second.id, second.session, SCORE_HIGH)))
-      .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+      .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
   })
 
   it('同笔 supersede 先过准入：满 30 时替换旧条不挤出别人', () => {
@@ -238,7 +238,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     const result = store.decideCandidate({
       ...acceptInput(id, session, SCORE_MID), supersedesId: 'material-last'
     })
-    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(result).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, 'material-last')).toMatchObject({
       status: 'discarded', superseded_by_candidate_id: id
     })
@@ -255,7 +255,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     const result = store.decideCandidate({
       ...acceptInput(id, session, SCORE_LOW), supersedesId: 'material-last'
     })
-    expect(result).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+    expect(result).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
     expect(rowOf(database, id)).toMatchObject({ status: 'discarded' })
     expect(rowOf(database, id).supersedes_candidate_id ?? null).toBeNull()
     expect(rowOf(database, 'material-last')).toEqual(oldBefore)
@@ -288,9 +288,9 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     const a = pendingCandidate(database, store, 'two-a')
     const b = pendingCandidate(database, store, 'two-b')
     expect(store.decideCandidate(acceptInput(a.id, a.session, SCORE_65)))
-      .toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted' })
+      .toEqual({ ok: true, status: 'pooled', poolAdmission: 'evicted', firstGateDecision: true })
     expect(store.decideCandidate(acceptInput(b.id, b.session, SCORE_65)))
-      .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+      .toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
     expect(store.candidateBoard().pools.material.items).toHaveLength(30)
   })
 
@@ -299,7 +299,7 @@ describe('§9.20 两池各 30 条准入/挤出/丢弃', () => {
     seedFullPool(database, 'material')
     const { id, session } = pendingCandidate(database, store, 'idem')
     const input = acceptInput(id, session, SCORE_LOW)
-    expect(store.decideCandidate(input)).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped' })
+    expect(store.decideCandidate(input)).toEqual({ ok: true, status: 'discarded', poolAdmission: 'dropped', firstGateDecision: true })
     const before = decisionsOf(database, id).length
     expect(store.decideCandidate(input)).toEqual({ ok: true, status: 'discarded', idempotent: true })
     expect(decisionsOf(database, id)).toHaveLength(before)

@@ -160,7 +160,7 @@ describe('S3 工具端到端：submit → 初读作业 → read → decide → �
       validityKind: 'duration', validityHours: 2, reason: '可以写'
     })
     expect(accepted.isError).not.toBe(true)
-    expect(structuredOf(accepted)).toMatchObject({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(structuredOf(accepted)).toMatchObject({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     const duplicate = await decide.call({
       candidateId: textId, gateSessionId: firstSession, outcome: 'accept', score: { audience: 3, hook: 2, wallet: 2, timing: 2, source: 2, writable: 2 }, canWrite: 'writable', validityKind: 'none'
     })

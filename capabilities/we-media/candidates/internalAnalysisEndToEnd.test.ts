@@ -295,7 +295,7 @@ describe('§9.45 四来源写候选 → 初读 → 入池（端到端 we-media �
         candidateId: target.id, gateSessionId: session, outcome: 'accept', canWrite: 'writable',
         validityKind: 'none', score: SCORE, reason: '可写'
       })
-      expect(decided).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+      expect(decided).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
       const row = rowOf(database, target.id)
       expect(row).toMatchObject({
         pool: 'view', status: 'pooled', content_kind: 'text', source_kind: 'analysis',
@@ -316,7 +316,7 @@ describe('§9.45 四来源写候选 → 初读 → 入池（端到端 we-media �
       candidateId: broadcastId, gateSessionId: broadcastSession, outcome: 'accept', canWrite: 'writable',
       validityKind: 'none', score: SCORE, reason: '可写'
     })
-    expect(broadcastDecision).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+    expect(broadcastDecision).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
     expect(rowOf(database, broadcastId)).toMatchObject({
       pool: 'material', status: 'pooled', content_kind: 'text', source_kind: 'analysis',
       source_label: oxTitle, provider_label: oxTitle, provider_id: 'zodiac-ox', idempotency_key: OX_BROADCAST_REF

@@ -117,7 +117,7 @@ describe('§9.45 冻结证据开单注入与素材单 sourcePack（端到端 we-
         candidateId: id, gateSessionId: session, outcome: 'accept', canWrite: 'writable',
         validityKind: 'none', score: SCORE, reason: '可写'
       })
-      expect(decided).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+      expect(decided).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
       setPostGenerationRunner((request) => {
         requests.push(request as PostGenerationRequestWithFrozenEvidence)
         request?.onStart?.(workKey)

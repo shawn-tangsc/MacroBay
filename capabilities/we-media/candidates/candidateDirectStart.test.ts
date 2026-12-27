@@ -13,7 +13,7 @@ import { setCandidateToolPort, createCandidateToolPort } from './candidateToolPo
 import { setCandidateJobPort, type CandidateJobPort } from './candidateJobPorts'
 import { createCandidateDirectStart } from './candidateDirectStart'
 
-const NOW = 80_000_000_000
+const NOW = Date.now()
 const HOUR = 3_600_000
 const WORK_KEY = 'postgen:候选·直起单@2026-12-25T00:00:00.000Z'
 
@@ -70,7 +70,7 @@ function pooled(
     validityKind: validity.validUntil === undefined ? 'none' : 'until_next_release',
     ...(validity.validUntil === undefined ? {} : { validUntil: validity.validUntil }),
     reason: '可写'
-  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted' })
+  })).toEqual({ ok: true, status: 'pooled', poolAdmission: 'admitted', firstGateDecision: true })
   return id
 }
 
@@ -122,15 +122,16 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
     expect(requests[0]!.seedCandidates).toMatchObject([{
       candidateId: id, pool: 'material', role: 'primary', title: '主素材标题',
       text: '候选 direct-material', url: 'https://example.com/a', userRequest: '用户原话：写短一点',
-      gateConclusion: { canWrite: 'writable', validityKind: 'none', reason: '可写' }
+      gateConclusion: { canWrite: 'writable', validityKind: 'duration', reason: '可写' }
     }])
   })
 
   it('view 主内容成功：originPool=view/source=external、无 itemId、publishedAt=原帖时刻；11 棒 runner 正常收到', async () => {
     const { database, store, state } = seeded()
+    const publishedAt = new Date(NOW - HOUR).toISOString()
     const id = pooled(database, store, state, 'direct-view', {
       pool: 'view', contentKind: 'link', text: '博主观点正文', url: 'https://x.com/a/status/1',
-      sourceKind: 'external', sourceRef: 'x-post:1', sourcePublishedAt: Date.parse('2026-12-24T01:00:00.000Z')
+      sourceKind: 'external', sourceRef: 'x-post:1', sourcePublishedAt: Date.parse(publishedAt)
     })
     const requests: PostGenerationRequest[] = []
     setPostGenerationRunner((request) => {
@@ -142,12 +143,12 @@ describe('§9.12 候选卡右键用户点名直起单', () => {
     expect(result).toEqual({ ok: true, code: 'started' })
     expect(requests[0]).toMatchObject({
       originPool: 'view', title: '', body: '博主观点正文', url: 'https://x.com/a/status/1',
-      source: 'external', publishedAt: '2026-12-24T01:00:00.000Z'
+      source: 'external', publishedAt
     })
     expect(requests[0]!.itemId).toBeUndefined()
     expect(requests[0]!.seedCandidates).toMatchObject([{
       candidateId: id, pool: 'view', role: 'primary', text: '博主观点正文', url: 'https://x.com/a/status/1',
-      gateConclusion: { canWrite: 'writable', validityKind: 'none', reason: '可写' }
+      gateConclusion: { canWrite: 'writable', validityKind: 'duration', reason: '可写' }
     }])
   })
 

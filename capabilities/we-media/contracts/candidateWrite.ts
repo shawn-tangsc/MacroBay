@@ -79,6 +79,8 @@ export type CandidateDecideResult =
       status: 'pooled' | 'rejected' | 'gate_failed' | 'discarded'
       idempotent?: boolean
       poolAdmission?: 'admitted' | 'evicted' | 'dropped'
+      /** §9.48.3：本次是该候选第一次 gate 决定（此前无任何 kind='gate' 决定行）；仅 accept 可带。 */
+      firstGateDecision?: boolean
     }>
   | Readonly<{
       ok: false

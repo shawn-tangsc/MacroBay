@@ -1,6 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { CandidatePool, CandidateSourceKind } from '../contracts/candidate'
+import {
+  expireCandidateForValidityPolicy,
+  requeueCandidateForValidityPolicy,
+  validityPolicyOfCleanupRow
+} from './candidateValidityCleanup'
 
 export type CandidatePickRole = 'primary' | 'supplementary' | 'view'
 
@@ -95,8 +100,21 @@ export function releasePickedCandidatesByPost(database: DatabaseSync, postId: st
   database.exec('begin immediate')
   try {
     const rows = database.prepare(
-      `select id, valid_until from we_media_candidate where status = 'picked' and picked_post_id = ?`
-    ).all(postId) as unknown as ReadonlyArray<{ id: string; valid_until: number | null }>
+      `select id, valid_until, validity_kind, validity_hours, pool, provider_id, source_ref,
+              event_at, source_published_at, timeliness_kind
+         from we_media_candidate where status = 'picked' and picked_post_id = ?`
+    ).all(postId) as unknown as ReadonlyArray<{
+      id: string
+      valid_until: number | null
+      validity_kind: string
+      validity_hours: number | null
+      pool: string
+      provider_id: string
+      source_ref: string | null
+      event_at: number | null
+      source_published_at: number | null
+      timeliness_kind: string | null
+    }>
     const toPooled = database.prepare(
       `update we_media_candidate
           set status = 'pooled', picked_post_id = null, picked_by = null, picked_at = null, updated_at = ?
@@ -120,6 +138,14 @@ export function releasePickedCandidatesByPost(database: DatabaseSync, postId: st
     )
     let changed = 0
     for (const row of rows) {
+      const policy = validityPolicyOfCleanupRow(row, nowMs)
+      if (policy.exceeds) {
+        const done = policy.beyondAnyCap
+          ? expireCandidateForValidityPolicy(database, { id: row.id, fromStatus: 'picked', nowMs })
+          : requeueCandidateForValidityPolicy(database, { id: row.id, fromStatus: 'picked', nowMs })
+        if (done) changed += 1
+        continue
+      }
       if (row.valid_until !== null && row.valid_until <= nowMs) {
         const result = toExpired.run(nowMs, nowMs, nowMs, row.id)
         if (Number(result.changes) !== 1) continue
@@ -153,8 +179,34 @@ export function rollbackPick(database: DatabaseSync, input: Readonly<{ candidate
         candidate_id, kind, from_status, to_status, outcome, decided_by_kind, decided_by, decided_at
       ) values (?, 'unassign', 'picked', 'pooled', 'unassign', 'system', 'start-failed', ?)`
     )
+    const rowsStmt = database.prepare(
+      `select id, valid_until, validity_kind, validity_hours, pool, provider_id, source_ref,
+              event_at, source_published_at, timeliness_kind
+         from we_media_candidate where id = ? and status = 'picked' and picked_post_id is null`
+    )
     let changed = 0
     for (const id of input.candidateIds) {
+      const row = rowsStmt.get(id) as Readonly<{
+        id: string
+        valid_until: number | null
+        validity_kind: string
+        validity_hours: number | null
+        pool: string
+        provider_id: string
+        source_ref: string | null
+        event_at: number | null
+        source_published_at: number | null
+        timeliness_kind: string | null
+      }> | undefined
+      if (row === undefined) continue
+      const policy = validityPolicyOfCleanupRow(row, nowMs)
+      if (policy.exceeds) {
+        const done = policy.beyondAnyCap
+          ? expireCandidateForValidityPolicy(database, { id: row.id, fromStatus: 'picked', nowMs })
+          : requeueCandidateForValidityPolicy(database, { id: row.id, fromStatus: 'picked', nowMs })
+        if (done) changed += 1
+        continue
+      }
       const result = update.run(nowMs, id)
       if (Number(result.changes) !== 1) continue
       decision.run(id, nowMs)

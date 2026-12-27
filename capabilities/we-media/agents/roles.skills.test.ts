@@ -178,7 +178,8 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     const origin = readFileSync(resolve(here, '../workflow/postGenerationOriginSteps.ts'), 'utf8')
     for (const phrase of ['3 小时', '未来预期', '炒冷饭', '旧闻重发', '已热透']) expect(origin).toContain(phrase)
     const timeliness = readFileSync(resolve(here, '../store/candidateTimeliness.ts'), 'utf8')
-    expect(timeliness).toContain('RELEASED_ACTUAL_WINDOW_MS = 3 * 60 * 60 * 1000')
+    const policy = readFileSync(resolve(here, '../contracts/candidateValidityPolicy.ts'), 'utf8')
+    expect(policy).toContain('RELEASED_ACTUAL_WINDOW_MS = 3 * HOUR_MS')
     const decide = readFileSync(resolve(here, '../store/candidateDecide.ts'), 'utf8')
     expect(decide).toContain('RELEASED_ACTUAL_WINDOW_MS')
     expect(decide).not.toMatch(/CPI|PCE|非农|失业率|核心\s*PCE/u)
@@ -463,5 +464,25 @@ describe('§9.46 内部分析送稿高门槛与初读高优先级技能（2026-1
     ]) expect(gate).toContain(phrase)
     const generated = readFileSync(resolve(here, '../skills/postgen/0-initial/SKILL.md'), 'utf8')
     for (const phrase of ['宁缺毋滥', '2–4 个可核读数', '【高优先级 · 内部分析】']) expect(generated).toContain(phrase)
+  })
+})
+
+describe('§9.48 有效期硬上限技能与生成物同步（#110）', () => {
+  it('初读技能与 postgen/0-initial 生成物写明 policy-earnings 7天 / standard 12h / 不得自选48h / 内部分析豁免；唤醒文案同步', () => {
+    const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
+    const initial = readFileSync(resolve(here, '../skills/postgen/0-initial/SKILL.md'), 'utf8')
+    for (const text of [gate, initial]) {
+      for (const phrase of [
+        'policy-earnings', '7 天', '12 小时', '不得自选 24/48/72/120h 等更长有效期',
+        '内部分析观点', '按各自窗口'
+      ]) {
+        expect(text).toContain(phrase)
+      }
+    }
+    expect(gate).not.toContain('其它默认 72 小时')
+    const wake = readFileSync(resolve(here, '../candidates/candidateGateJob.ts'), 'utf8')
+    for (const phrase of ['policy-earnings', 'standard 最多 12 小时', '不得自选 24/48/72/120h', '豁免 12h/7d']) {
+      expect(wake).toContain(phrase)
+    }
   })
 })

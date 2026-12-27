@@ -22,12 +22,14 @@ import {
   POOL_CAP_DROP_REASON,
   POOL_CAP_EVICT_REASON
 } from './candidatePoolCap'
-import { RELEASED_ACTUAL_WINDOW_MS } from './candidateTimeliness'
+import {
+  applyCandidateValidityPolicy,
+  parseCandidateTimelinessKind,
+  RELEASED_ACTUAL_WINDOW_MS
+} from '../contracts/candidateValidityPolicy'
 import { readDecisionRow, type DecisionRow } from './candidateDecisionRow'
 
 export { readDecisionRow, type DecisionRow }
-
-const VALIDITY_KINDS = new Set<CandidateValidityKind>(['duration', 'until_next_release', 'none'])
 
 function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
@@ -142,12 +144,9 @@ export function decideCandidate(
   let timelinessAnchorAt: number | undefined
   let timelinessDeadline: number | undefined
   if (input.outcome === 'accept' || input.outcome === 'reject') {
-    if (input.timelinessKind !== undefined) {
-      if (input.timelinessKind !== 'released-actual' && input.timelinessKind !== 'standard') {
-        return invalidDecision('timelinessKind')
-      }
-      timelinessKind = input.timelinessKind
-    }
+    const parsedKind = parseCandidateTimelinessKind(input.timelinessKind)
+    if (parsedKind === undefined) return invalidDecision('timelinessKind')
+    timelinessKind = parsedKind
     if (timelinessKind === 'released-actual') {
       const anchor = parseTimingUntil(input.timelinessAnchorAt)
       if (anchor === undefined) return invalidDecision('timelinessAnchorAt')
@@ -202,6 +201,11 @@ export function decideCandidate(
       return Object.freeze({ ok: false, reason: 'timeliness-expired', detail: 'released-actual-window-passed' })
     }
 
+    const hasPriorGate = database.prepare(
+      "select 1 as found from we_media_candidate_decision where candidate_id = ? and kind = 'gate' limit 1"
+    ).get(input.candidateId) !== undefined
+    const firstGateDecision = input.outcome === 'accept' && !hasPriorGate
+
     let target: 'pooled' | 'rejected' | 'gate_failed' | 'discarded'
     let canWrite: CandidateCanWrite
     let validityKind: CandidateValidityKind
@@ -218,33 +222,29 @@ export function decideCandidate(
         validityKind = 'until_next_release'
         validUntil = timelinessDeadline
       } else {
-        const kind = input.validityKind
-        if (kind === undefined || !VALIDITY_KINDS.has(kind)) return rollbackInvalid(database, 'validityKind')
-        if (kind === 'duration') {
-          if (typeof input.validityHours !== 'number' || !Number.isInteger(input.validityHours) || input.validityHours <= 0) {
-            return rollbackInvalid(database, 'validityHours')
-          }
-          validityHours = input.validityHours
-          // §9.33 普通素材有效期从事件/来源发布时间起算；不从入池/初评时刻重新给整段。
-          const startAt = typeof row.event_at === 'number' && Number.isFinite(row.event_at)
-            ? row.event_at
-            : typeof row.source_published_at === 'number' && Number.isFinite(row.source_published_at)
-              ? row.source_published_at
-              : nowMs
-          validUntil = startAt + validityHours * 3_600_000
-          if (validUntil <= nowMs) {
-            database.exec('commit')
-            return Object.freeze({ ok: false, reason: 'timeliness-expired', detail: 'validity-window-passed' })
-          }
-        } else if (kind === 'until_next_release') {
-          if (typeof input.validUntil !== 'number' || !Number.isFinite(input.validUntil) || input.validUntil <= 0) {
-            return rollbackInvalid(database, 'validUntil')
-          }
-          validUntil = input.validUntil
-        } else if (input.validUntil !== undefined && input.validUntil !== null) {
-          return rollbackInvalid(database, 'validUntil-none')
+        // §9.48.1：普通/观点/X 帖/热点 12h、政策财报 7d、内部分析观点按各自窗口（豁免）；硬截断在唯一模块。
+        const validity = applyCandidateValidityPolicy({
+          pool: row.pool,
+          providerId: row.provider_id,
+          sourceRef: row.source_ref,
+          timelinessKind,
+          eventAt: row.event_at,
+          sourcePublishedAt: row.source_published_at,
+          nowMs,
+          validityKind: input.validityKind,
+          validityHours: input.validityHours,
+          validUntil: input.validUntil,
+          ...(timingUntil === undefined ? {} : { timingUntil })
+        })
+        if (!validity.ok) {
+          if (validity.reason === 'invalid-shape') return rollbackInvalid(database, validity.detail)
+          database.exec('commit')
+          return Object.freeze({ ok: false, reason: 'timeliness-expired', detail: validity.detail })
         }
-        validityKind = kind
+        validityKind = validity.validityKind
+        validityHours = validity.validityHours
+        validUntil = validity.validUntil
+        if (validity.timingUntil !== undefined) timingUntil = validity.timingUntil
       }
       target = 'pooled'
       canWrite = 'writable'
@@ -424,7 +424,8 @@ export function decideCandidate(
     return Object.freeze({
       ok: true,
       status: target,
-      ...(poolAdmission === undefined ? {} : { poolAdmission })
+      ...(poolAdmission === undefined ? {} : { poolAdmission }),
+      ...(firstGateDecision ? { firstGateDecision: true } : {})
     })
   } catch (error) {
     database.exec('rollback')

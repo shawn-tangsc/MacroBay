@@ -12,7 +12,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CandidatePool } from '../contracts/candidate'
 import { currentScoreOf, parseTimingUntil, timingUntilOf } from './candidateScore'
 
-export const RELEASED_ACTUAL_WINDOW_MS = 3 * 60 * 60 * 1000
+export { RELEASED_ACTUAL_WINDOW_MS } from '../contracts/candidateValidityPolicy'
 export const CANDIDATE_TIMELINESS_BATCH_TTL_MS = 30 * 60_000
 export const CANDIDATE_TIMELINESS_BATCH_MAX_ITEMS = 5
 export const CANDIDATE_TIMELINESS_BATCH_MAX_CHARS = 6_000

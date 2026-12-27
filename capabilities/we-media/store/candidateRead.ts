@@ -222,8 +222,8 @@ function decisionOf(raw: Record<string, unknown>): CandidateDecision {
       return dims === undefined ? {} : { scoreDims: dims }
     })()),
     ...(numberOf(raw.score_timing_until) === undefined ? {} : { scoreTimingUntil: numberOf(raw.score_timing_until)! }),
-    ...(raw.timeliness_kind === 'released-actual' || raw.timeliness_kind === 'standard'
-      ? { timelinessKind: raw.timeliness_kind as 'released-actual' | 'standard' }
+    ...(raw.timeliness_kind === 'released-actual' || raw.timeliness_kind === 'policy-earnings' || raw.timeliness_kind === 'standard'
+      ? { timelinessKind: raw.timeliness_kind as 'released-actual' | 'policy-earnings' | 'standard' }
       : {}),
     ...(numberOf(raw.timeliness_anchor_at) === undefined ? {} : { timelinessAnchorAt: numberOf(raw.timeliness_anchor_at)! }),
     decidedAt: Number(raw.decided_at)
@@ -386,8 +386,8 @@ export function readCandidateDetail(
     recentDecision: decisions.length === 0 ? null : decisions[decisions.length - 1]!,
     scoreFresh,
     ...(score === undefined ? {} : { score }),
-    ...(raw.timeliness_kind === 'released-actual' || raw.timeliness_kind === 'standard'
-      ? { timelinessKind: raw.timeliness_kind as 'released-actual' | 'standard' }
+    ...(raw.timeliness_kind === 'released-actual' || raw.timeliness_kind === 'policy-earnings' || raw.timeliness_kind === 'standard'
+      ? { timelinessKind: raw.timeliness_kind as 'released-actual' | 'policy-earnings' | 'standard' }
       : {}),
     ...(numberOf(raw.timeliness_anchor_at) === undefined ? {} : { timelinessAnchorAt: numberOf(raw.timeliness_anchor_at)! }),
     ...(numberOf(raw.timeliness_reviewed_at) === undefined ? {} : { timelinessReviewedAt: numberOf(raw.timeliness_reviewed_at)! })
