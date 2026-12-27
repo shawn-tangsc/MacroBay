@@ -218,6 +218,21 @@ describe('候选池 MCP 工具外壳（S3）', () => {
     expect(String(toolOf('decide_post_candidate').description)).toContain('不能作指针')
   })
 
+  it('decide schema/说明同步 §9.48：三类时效（3h / 政策财报预告7天 / 普通12h）与内部分析豁免', () => {
+    const decide = toolOf('decide_post_candidate')
+    const schema = decide.inputSchema as {
+      properties: Record<string, { enum?: readonly string[]; description?: string }>
+    }
+    expect(schema.properties.timelinessKind?.enum).toEqual(['released-actual', 'policy-earnings', 'standard'])
+    expect(String(schema.properties.timelinessKind?.description)).toContain('7 天')
+    expect(String(schema.properties.timelinessKind?.description)).toContain('12 小时')
+    expect(String(schema.properties.validityKind?.description)).toContain('policy-earnings')
+    const description = String(decide.description)
+    for (const phrase of ['policy-earnings', '7 天', '12 小时', '内部分析', '真实 reason']) {
+      expect(description).toContain(phrase)
+    }
+  })
+
   it('gateSessionId 为主；旧名 sessionId 在兼容期补成 gateSessionId 再转交', async () => {
     const seen: unknown[] = []
     const record = (input: unknown) => { seen.push(input); return { ok: true } }
