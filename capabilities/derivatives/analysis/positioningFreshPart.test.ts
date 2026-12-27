@@ -54,14 +54,16 @@ const FACTS: readonly SessionDialogueEngineFact[] = [
 const ANSWERS: Readonly<Record<string, string>> = {
   reasoning: 'BTC、ETH 都是新多：持仓 24 小时 +1.66%，价格 24 小时 +3.7%，费率偏松。',
   invalidation: '最密带在 44,400–44,700；强平带是估算，下一次结算没给到。',
-  report: 'BTC、ETH 同为新多：别追多，降杠杆；持仓 24 小时 +1.66% 与价格 24 小时 +3.7% 同向。'
+  report: 'BTC、ETH 同为新多：别追多，降杠杆；持仓 24 小时 +1.66% 与价格 24 小时 +3.7% 同向。',
+  postCard: '不送'
 }
 
-/** 题面认问（三问题面就是题面开头）；认不出返回 unknown（用例会红）。 */
+/** 题面认问（三问题面 + 可选观点卡问）；认不出返回 unknown（用例会红）。 */
 function questionIdOf(message: string): string {
   if (message.includes('第 1 问（内部，不展示）：仓位在说什么')) return 'reasoning'
   if (message.includes('第 2 问（内部，不展示）：最近的风险在哪')) return 'invalidation'
   if (message.includes('第 3 问（唯一展示：页面与推送正文）')) return 'report'
+  if (message.includes('可选观点卡问')) return 'postCard'
   return 'unknown'
 }
 

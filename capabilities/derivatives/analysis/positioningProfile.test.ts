@@ -5,14 +5,17 @@ import { positioningNarrativeSectionLabels, positioningProfile } from './positio
 /**
  * 2026-12-25 行业标准改版：后台三问（reasoning / invalidation 内部，report 唯一展示），
  * 读者只看到一段连续的话；旧的四问 / 四段标题不再声明。
+ * 2026-12-27 起在三问之后追加可选观点卡问 postCard（非 fatal、不带读数、不进展示段）。
  */
 describe('derivatives positioning profile (2026-12-25)', () => {
-  it('keeps the three questions and their order', () => {
+  it('keeps the three questions and their order, then the optional postCard question', () => {
     expect(positioningProfile.id).toBe('positioning')
     expect(positioningProfile.questions.map((question) => question.id))
-      .toEqual(['reasoning', 'invalidation', 'report'])
+      .toEqual(['reasoning', 'invalidation', 'report', 'postCard'])
     expect(positioningProfile.questions.filter((question) => question.fatal).map((question) => question.id))
       .toEqual(['reasoning', 'invalidation', 'report'])
+    const postCard = positioningProfile.questions.find((question) => question.id === 'postCard')
+    expect(postCard).toMatchObject({ shape: 'prose', fatal: false, metrics: [] })
   })
 
   it('has no chip, plan, transmission or old four-section questions left', () => {
@@ -39,6 +42,7 @@ describe('derivatives positioning profile (2026-12-25)', () => {
       'open-interest-change-4h-pct', 'price-return-24h'
     ]))
     expect(metricsOf('report')).toEqual([])
+    expect(metricsOf('postCard')).toEqual([])
     const all = positioningProfile.questions.flatMap((question) => question.metrics)
     for (const envMetric of ['change-1d-usd', 'etf-net-flow-usd', 'event-name', 'scheduled-at', 'fear-greed-band']) {
       expect(all).not.toContain(envMetric)

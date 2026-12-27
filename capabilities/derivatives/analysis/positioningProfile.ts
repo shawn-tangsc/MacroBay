@@ -2,11 +2,12 @@
  * 永续持仓（戌狗）一份配置（A5：2026-12-20 从产品 `analysisSessionProfiles.positioning.ts`
  * 迁入本包 `analysis/`；2026-12-25 按行业标准改为三问、单段正文）。
  *
- * 后台三问，只有最后一问给客户看：
+ * 后台三问，只有最后一问给客户看；三问之后另有可选观点卡问 `postCard`（不进展示段）：
  * - `reasoning`（仓位在说什么，内部，不展示）：BTC/ETH 各在哪一档、这次快照里真正有信息量的是哪条事实；
  * - `invalidation`（最近的风险在哪，内部，不展示）：先出事的位置/时点/距离、什么情况说明判断错了；
  * - `report`（写给客户的一段话，唯一展示）：一段自然语言即时备注，不套小标题、不规定条数、
  *   不每个资产凑三条；风平浪静时一句话就够。
+ * - `postCard`（可选观点卡，非 fatal，不展示）：回答观点卡正文＝决定送进观点池；回答「不送」或留空＝不送。
  *
  * 仓位状态词（新多 / 空头回补 / 新空 / 多头被清 / 判不出）仍由代码按
  * `open-interest-change-24h-pct` × `price-return-24h` 算，见 `positioningJudgement.ts`。
@@ -46,7 +47,9 @@ const POSITIONING_METRICS: Readonly<Record<string, readonly string[]>> = Object.
   reasoning: REASONING_METRICS,
   invalidation: INVALIDATION_METRICS,
   // Q3 复用前两问已给的读数，不再带新数据。
-  report: []
+  report: [],
+  // 观点卡复用前几问与 report，不再带新数据。
+  postCard: []
 })
 
 const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
@@ -64,6 +67,11 @@ const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
     id: 'report',
     zh: '第 3 问（唯一展示：页面与推送正文）：写给客户的一段自然语言即时备注。第一句给判断和该做什么（哪边拥挤、风险在哪边；有单怎么做、空仓等什么）；只引 2–3 个真正支撑结论的读数并带解读；风平浪静时一句话就够（如「这个命中只到记录级别，现在还不用动手」），不凑段、不凑条、不设小标题；口径说明 / 免责不进出口，提到强平带时标一次「估算 · 非交易所强平数据」；缺数据只在影响判断时一句带过（缺哪条、这次判不了）；不写行情方向词（看多 / 看空 / 震荡 / 偏多 / 偏空）、不写目标价、胜率；引用数字照原精度；BTC、ETH 同档可合写、不同档分写；长度以客户一屏读完为准（约 200–300 字），不写死条数。只复用前两问已给的读数，不再带新读数。',
     en: 'Question 3 (the only shown text: page and push body): one natural-language flash note for the client. The first sentence gives the call and what to do (which side is crowded, where the risk sits; what holders should do, what flat readers wait for); cite only the 2–3 readings that truly support the call, with interpretation; when nothing is happening, one sentence is enough (for example: this hit is record-level only, no action needed yet) — never pad paragraphs or items, never add headings; scope and disclaimers stay out of the prose, except marking liquidation bands once as "estimate, not exchange liquidation data" when mentioned; missing data gets one sentence only when it changes the judgement (which leg is missing, cannot be judged this time); no market-direction words (bullish, bearish, range, leaning long, leaning short), no price targets, no win rate; keep the original precision; BTC and ETH may share a sentence when in the same state, otherwise write them separately; about 200–300 Chinese characters so the client reads it on one screen, with no fixed item count. Reuse only the readings already given in questions 1 and 2; bring no new readings.'
+  },
+  {
+    id: 'postCard',
+    zh: '可选观点卡问（不进页面与推送正文）：是否把这次分析另写成一张送进观点池的短卡？回答观点卡正文，或只答「不送」。回答一张观点卡正文＝你决定送；回答「不送」或留空＝不送。只查形状（一个非空 text），不设字数或措辞门禁；宁缺毋滥，下面六条同时满足才送：① 有明确判断（方向/风险/动作）并说清期限 / 催化 / 关键位；② 2–4 个带截至时刻与出处的可核读数，照原精度；③ 写明失效条件 / 什么算看错；④ 影响面至少到 BTC/ETH 或美股/宏观级，或正在发生具体大风险/大机会；⑤ 与上次比有变化 / 新催化 / 反常识；⑥ 读者今天可能因此动钱 / 防亏 / 改判断。例行「震荡/轻仓等确认」、没有方向或没有失效条件、只复述读数 / 刚公布数据 / 日报式更新、单币种小币 / 小众事件、与上次同判断且无变化，任一命中就不送。另写一张卡，不复述整篇 report；写什么与不写什么见技能。',
+    en: 'Optional view-card question (never shown in the page or push body): should this analysis also become a short card for the view pool? Reply with the view-card text, or just "不送" (do not send). A view-card reply means you decided to send it; "不送" or an empty reply means do not send. Only shape is checked (one non-empty text); there is no length or wording gate. Send only when all six hold at once: (1) a clear call (direction/risk/action) with its horizon / catalyst / key level; (2) 2–4 verifiable readings with as-of time and source, at their original precision; (3) the invalidation condition / what would prove it wrong; (4) scope at least BTC/ETH or US equities/macro level, or a concrete large risk/opportunity already unfolding; (5) a change since last time / new catalyst / counter-intuitive point; (6) the reader might act on it today to move money / avoid a loss / change a view. Do not send when any of these applies: routine "range / light position, wait for confirmation"; no direction or no invalidation; merely restating readings / a just-released data point / a daily-style update; a single small-cap coin / niche event; the same call as last time with no change. Write a separate card; do not repeat the whole report. See the skill for what to write and what to leave out.'
   }
 ])
 

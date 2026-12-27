@@ -212,4 +212,50 @@ describe('戌狗：三问口径写进题面', () => {
     expect(question?.en).toContain('one natural-language flash note')
     expect(question?.en).toContain('one sentence is enough')
   })
+
+  it('可选观点卡问：排在最后、非 fatal、不带新读数，题面写清六条高门槛与不送清单', () => {
+    const question = questionOf('postCard')
+    expect(question).toMatchObject({ shape: 'prose', fatal: false, metrics: [] })
+    expect(question?.zh).toContain('回答一张观点卡正文＝你决定送')
+    expect(question?.zh).toContain('回答「不送」或留空＝不送')
+    expect(question?.zh).toContain('六条同时满足才送')
+    expect(question?.zh).toContain('2–4 个带截至时刻与出处的可核读数')
+    expect(question?.zh).toContain('失效条件 / 什么算看错')
+    expect(question?.zh).toContain('影响面至少到 BTC/ETH 或美股/宏观级')
+    expect(question?.zh).toContain('与上次比有变化 / 新催化 / 反常识')
+    expect(question?.zh).toContain('读者今天可能因此动钱 / 防亏 / 改判断')
+    expect(question?.zh).toContain('单币种小币 / 小众事件')
+    expect(question?.zh).toContain('与上次同判断且无变化')
+    expect(question?.zh).toContain('不复述整篇 report')
+    expect(question?.en).toContain('Optional view-card question')
+    expect(question?.en).toContain('six hold at once')
+    expect(question?.en).toContain('do not repeat the whole report')
+  })
+})
+
+describe('戌狗：可选观点卡问的真实对话循环', () => {
+  it('回答观点卡正文：原样进 answers，观点卡问的提示里带着 report 原文', async () => {
+    const card = 'BTC、ETH 都是新多，杠杆撑起来的涨；管到下一次 00:00 UTC 结算，跌破 46800 且 24 小时持仓转减就重看。'
+    const { result, prompts } = await runPositioning([...answers, card])
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.answers.postCard).toBe(card)
+    expect(result.gaps).toEqual([])
+    expect(prompts).toHaveLength(4)
+    expect(prompts[3]).toContain(answers[2])
+  })
+
+  it('回答「不送」或留空：分析仍成功，不产生观点卡', async () => {
+    const skipped = await runPositioning([...answers, '不送'])
+    expect(skipped.result.kind).toBe('ok')
+    if (skipped.result.kind !== 'ok') return
+    expect(skipped.result.answers.postCard).toBe('不送')
+    expect(skipped.result.gaps).toEqual([])
+
+    const empty = await runPositioning(answers)
+    expect(empty.result.kind).toBe('ok')
+    if (empty.result.kind !== 'ok') return
+    expect(Object.hasOwn(empty.result.answers, 'postCard')).toBe(false)
+    expect(empty.result.gaps).toEqual([])
+  })
 })
