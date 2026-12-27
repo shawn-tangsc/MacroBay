@@ -107,7 +107,6 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           <i className="ring r2" />
           <i className="ring r3" />
           <i className="sweep" />
-          <i className="beam" />
         </div>
         {hasStep && step !== undefined && latest !== undefined ? (
           <div className="handoff" aria-live="off">

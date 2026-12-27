@@ -173,10 +173,8 @@
 .we-newsroom .holo .r2{inset:14%;border:1px solid var(--nr-c18);animation:nr-spinR 7s linear infinite}
 .we-newsroom .holo .r3{inset:26%;border:1px dashed var(--nr-c19);animation:nr-spin 9s linear infinite}
 .we-newsroom .holo .sweep{inset:8%;background:conic-gradient(from 0deg,transparent 0 70%,var(--nr-c4) 78%,transparent 88%);animation:nr-spin 3.2s linear infinite;border-radius:50%}
-.we-newsroom .holo .beam{left:44%;right:44%;top:55%;bottom:-38%;border-radius:40%;background:linear-gradient(180deg,var(--nr-c20),var(--nr-c21));animation:nr-beamPulse 1.6s ease-in-out infinite}
 @keyframes nr-spin{to{transform:rotate(360deg)}}
 @keyframes nr-spinR{to{transform:rotate(-360deg)}}
-@keyframes nr-beamPulse{0%,100%{opacity:.45}50%{opacity:1}}
 .we-newsroom .handoff{position:absolute;left:4%;right:4%;bottom:4%;z-index:5;pointer-events:none}
 .we-newsroom .handoff .card{position:relative;border-radius:12px;padding:9px 12px 10px;
   background:linear-gradient(180deg,var(--nr-c22),var(--nr-c23));

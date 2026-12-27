@@ -180,10 +180,8 @@
 .mi-bazaar .holo .r2{inset:18%;border:1.5px solid transparent;border-top-color:var(--bz-c31);border-right-color:var(--bz-c67);animation:bz-spinR 2.6s linear infinite}
 .mi-bazaar .holo .r3{inset:32%;border:1px dotted var(--bz-c37);animation:bz-spin 3.4s linear infinite}
 .mi-bazaar .holo .sweep{inset:6%;background:conic-gradient(from 0deg,var(--bz-c53) 0deg,var(--bz-c65) 40deg,var(--bz-c71) 80deg);animation:bz-spin 2.2s linear infinite}
-.mi-bazaar .holo .beam{left:44%;right:44%;top:55%;bottom:-38%;border-radius:40%;background:linear-gradient(180deg,var(--bz-c9),var(--bz-c10));animation:bz-beamPulse 1.6s ease-in-out infinite}
 @keyframes bz-spin{to{transform:rotate(360deg)}}
 @keyframes bz-spinR{to{transform:rotate(-360deg)}}
-@keyframes bz-beamPulse{0%,100%{opacity:.45}50%{opacity:1}}
 
 .mi-bazaar .scene-tag{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px;z-index:3}
 .mi-bazaar .scene-tag .nm{font-size:var(--bz-fs-18);font-weight:var(--bz-fw-700);letter-spacing:.06em;text-shadow:0 0 14px var(--bz-c66)}

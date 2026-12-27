@@ -67,10 +67,8 @@
 .ox-workbench .holo .r2{inset:14%;border:1px solid rgba(255,79,216,.55);animation:ox-wb-spinR 7s linear infinite}
 .ox-workbench .holo .r3{inset:26%;border:1px dashed rgba(180,140,255,.7);animation:ox-wb-spin 9s linear infinite}
 .ox-workbench .holo .sweep{inset:8%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(61,255,240,.35) 78%,transparent 88%);animation:ox-wb-spin 3.2s linear infinite;border-radius:50%}
-.ox-workbench .holo .beam{left:44%;right:44%;top:55%;bottom:-38%;border-radius:40%;background:linear-gradient(180deg,rgba(120,245,255,.55),rgba(120,245,255,0));animation:ox-wb-beamPulse 1.6s ease-in-out infinite}
 @keyframes ox-wb-spin{to{transform:rotate(360deg)}}
 @keyframes ox-wb-spinR{to{transform:rotate(-360deg)}}
-@keyframes ox-wb-beamPulse{0%,100%{opacity:.45}50%{opacity:1}}
 .ox-workbench .scene-id{position:absolute;left:14px;right:14px;bottom:12px;z-index:3}
 .ox-workbench .scene-id-name{font-size:var(--font-page-title);font-weight:650;color:var(--wb-text);text-shadow:0 0 12px rgba(255,154,74,.45)}
 .ox-workbench .scene-id-duty{font-size:var(--font-section);color:var(--text-secondary);margin-top:3px;line-height:1.45}

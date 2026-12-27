@@ -208,7 +208,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
   it('§8ee3fcb 左舞台环境动效常驻（页面活跃/reduced-motion 门控），巳蛇棒轻呼吸只在 running+巳蛇棒', () => {
     const css = readFileSync(join(NEWSROOM_DIR, 'newsroom.css'), 'utf8')
     // 用户 2026-12-25 10:55 最新口径：立绘/三环/扫光/光束/粒子网按设计稿常驻播放（不再要求 running）。
-    for (const selector of ['.scene .hero', '.holo .r1', '.holo .r2', '.holo .r3', '.holo .sweep', '.holo .beam']) {
+    for (const selector of ['.scene .hero', '.holo .r1', '.holo .r2', '.holo .r3', '.holo .sweep']) {
       expect(css).toMatch(new RegExp(`\\.we-newsroom ${selector.replace('.', '\\.')}\\{[^}]*animation:`, 'u'))
       expect(css).not.toContain(`.we-newsroom[data-run-state='running'] ${selector}{animation:`)
     }

@@ -121,7 +121,7 @@ export function OxWorkbenchScreen(): ReactElement {
               <img className="hero" src={heroUrl} alt={t.stage.name} />
               <div className="scene-fade" />
               <div className="holo" aria-hidden="true">
-                <i className="ring r1" /><i className="ring r2" /><i className="ring r3" /><i className="sweep" /><i className="beam" />
+                <i className="ring r1" /><i className="ring r2" /><i className="ring r3" /><i className="sweep" />
               </div>
               <div className="scene-id">
                 <div className="scene-id-name">{t.stage.name}</div>

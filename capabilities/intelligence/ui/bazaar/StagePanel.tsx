@@ -330,7 +330,6 @@ export function StagePanel(props: StagePanelProps): ReactElement {
           <i className="ring r2" />
           <i className="ring r3" />
           <i className="sweep" />
-          <i className="beam" />
         </div>
         <Deck deckItems={deckItems} deckIndex={deckIndex} leaving={leaving} transition={transition} hotCapturedAt={hotCapturedAt} resolveText={t} time={time} />
       </div>

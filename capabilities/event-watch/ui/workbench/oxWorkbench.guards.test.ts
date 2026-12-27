@@ -52,12 +52,12 @@ describe('丑牛 · 事件工作台：形状与口径', () => {
     expect(text.queue.empty).toBe('未来 24 小时没有已录入的发布')
   })
 
-  it('主页动效与巳蛇/申猴一致：粒子网、beam、圈速、减少动效与停动都在', () => {
+  it('主页动效与巳蛇/申猴一致：粒子网、圈速、减少动效与停动都在（光柱 .beam 按用户 2026-12-27 要求去掉）', () => {
     const css = readFileSync(join(DIR, 'oxWorkbench.css'), 'utf8')
     expect(css).toContain('.ox-workbench .stage-canvas')
-    expect(css).toContain('.ox-workbench .holo .beam')
+    expect(css).not.toContain('.ox-workbench .holo .beam')
     expect(css).toContain('ox-wb-breathe 4.2s')
-    expect(css).toContain('ox-wb-beamPulse 1.6s')
+    expect(css).not.toContain('ox-wb-beamPulse')
     expect(css).toContain('prefers-reduced-motion')
     expect(css).toContain('ox-wb-paused')
     expect(css).toContain('overflow-y:auto')

@@ -147,7 +147,6 @@
 .rooster-analysis .portrait .holo .r2 { inset: 18%; border: 1px solid rgba(180, 140, 255, .55); animation: ra-spin 14s linear infinite reverse; }
 .rooster-analysis .portrait .holo .r3 { inset: 34%; border: 1px dashed rgba(61, 255, 240, .4); animation: ra-spin 11s linear infinite; }
 .rooster-analysis .portrait .holo .sweep { inset: 8%; border: none; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 70%, rgba(61, 255, 240, .35) 78%, transparent 88%); animation: ra-spin 3.2s linear infinite; }
-.rooster-analysis .portrait .holo .beam { left: 44%; right: 44%; top: 55%; bottom: -38%; width: auto; height: auto; margin: 0; border-radius: 40%; background: linear-gradient(180deg, rgba(120, 245, 255, .55), rgba(120, 245, 255, 0)); transform-origin: 50% 50%; animation: ra-beam 1.6s ease-in-out infinite; }
 .rooster-analysis .portrait .fade {
   position: absolute;
   inset: 0;
@@ -391,7 +390,6 @@ html[data-theme="light"] .rooster-analysis .pill.warn { color: color-mix(in srgb
 @keyframes ra-scan { 0% { top: -90px; } 100% { top: 100%; } }
 @keyframes ra-spin { to { transform: rotate(360deg); } }
 @keyframes ra-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-@keyframes ra-beam { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 @keyframes rooster-sheet-in { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes rooster-mask-in { from { opacity: 0; } to { opacity: 1; } }
 

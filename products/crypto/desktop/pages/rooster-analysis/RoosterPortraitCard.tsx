@@ -23,7 +23,6 @@ export function RoosterPortraitCard({ calls, resolveText, kpiState }: Readonly<{
         <i className="ring r2" />
         <i className="ring r3" />
         <i className="sweep" />
-        <i className="beam" />
       </div>
       <div className="fade" />
       <div className="tag"><i />{resolveText(`${BASE}.portrait.tag`)}</div>
