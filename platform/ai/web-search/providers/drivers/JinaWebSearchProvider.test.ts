@@ -113,6 +113,32 @@ describe('Jina web search provider', () => {
     ).rejects.toMatchObject({ code: 'provider_unauthorized', status: 401 })
   })
 
+  it('maps 403, 429 (with Retry-After) and other failures to their normalized codes', async () => {
+    const driver = createJinaWebSearchProvider()
+    const config = (fetch: typeof globalThis.fetch) => ({
+      providerId: 'jina' as const,
+      capability: 'searchKeywords' as const,
+      apiHost: 'https://s.jina.ai',
+      secrets: { apiKeys: ['jina-key'] },
+      maxResults: 5,
+      searchWithDate: false,
+      fetch
+    })
+
+    await expect(
+      driver.searchKeywords?.('docs', config((async () => new Response('', { status: 403 })) as typeof globalThis.fetch))
+    ).rejects.toMatchObject({ code: 'provider_unauthorized', status: 403 })
+    await expect(
+      driver.searchKeywords?.(
+        'docs',
+        config((async () => new Response('', { status: 429, headers: { 'Retry-After': '7' } })) as typeof globalThis.fetch)
+      )
+    ).rejects.toMatchObject({ code: 'provider_rate_limited', status: 429, retryAfterMs: 7_000 })
+    await expect(
+      driver.searchKeywords?.('docs', config((async () => new Response('', { status: 500 })) as typeof globalThis.fetch))
+    ).rejects.toMatchObject({ code: 'provider_http_error', status: 500 })
+  })
+
   it('maps Jina readable text fetch into one result', async () => {
     const driver = createJinaWebSearchProvider()
     const fetch = async () =>

@@ -1,5 +1,23 @@
 import type { WebSearchProviderDriver } from '../WebSearchProviderDriver'
-import { createProviderHttpStatusError, createWebSearchError } from '../../runtime/webSearchErrors'
+import { createWebSearchError, parseRetryAfterMs } from '../../runtime/webSearchErrors'
+
+function createSearxngStatusError(response: Response) {
+  const status = response.status
+  if (status === 401 || status === 403) {
+    return createWebSearchError('provider_unauthorized', `Searxng API key is invalid or expired (${status}).`, undefined, status)
+  }
+  if (status === 429) {
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'))
+    return createWebSearchError(
+      'provider_rate_limited',
+      `Searxng is rate limited (${status}).`,
+      undefined,
+      status,
+      retryAfterMs === undefined ? undefined : { retryAfterMs }
+    )
+  }
+  return createWebSearchError('provider_http_error', `Searxng request failed with ${status}.`, undefined, status)
+}
 
 export function createSearxngWebSearchProvider(): WebSearchProviderDriver {
   return {
@@ -19,17 +37,20 @@ export function createSearxngWebSearchProvider(): WebSearchProviderDriver {
       }
 
       const response = await config.fetch(url, { signal, headers })
-      if (!response.ok) {
-        throw createProviderHttpStatusError('Searxng', response.status)
-      }
+      if (!response.ok) throw createSearxngStatusError(response)
 
-      const json = (await response.json()) as {
+      let json: {
         results?: Array<{
           title?: string
           url?: string
           content?: string
           score?: number
         }>
+      }
+      try {
+        json = (await response.json()) as typeof json
+      } catch (error) {
+        throw createWebSearchError('provider_response_invalid', 'Searxng returned an invalid response.', error)
       }
       if (!Array.isArray(json.results)) {
         throw createWebSearchError('provider_response_invalid', 'Searxng returned an invalid response.')

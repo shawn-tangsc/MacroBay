@@ -1,5 +1,29 @@
 import type { WebSearchProviderDriver } from '../WebSearchProviderDriver'
-import { createProviderHttpStatusError, createWebSearchError } from '../../runtime/webSearchErrors'
+import { createWebSearchError, parseRetryAfterMs } from '../../runtime/webSearchErrors'
+
+function createTavilyStatusError(response: Response) {
+  const status = response.status
+  if (status === 401) {
+    return createWebSearchError('provider_unauthorized', `Tavily API key is invalid or expired (${status}).`, undefined, status)
+  }
+  if (status === 432) {
+    return createWebSearchError('provider_quota_exhausted', `Tavily quota is exhausted (${status}).`, undefined, status)
+  }
+  if (status === 433) {
+    return createWebSearchError('provider_balance_insufficient', `Tavily balance is insufficient (${status}).`, undefined, status)
+  }
+  if (status === 429 || status === 434) {
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'))
+    return createWebSearchError(
+      'provider_rate_limited',
+      `Tavily is rate limited (${status}).`,
+      undefined,
+      status,
+      retryAfterMs === undefined ? undefined : { retryAfterMs }
+    )
+  }
+  return createWebSearchError('provider_http_error', `Tavily request failed with ${status}.`, undefined, status)
+}
 
 export function createTavilyWebSearchProvider(): WebSearchProviderDriver {
   return {
@@ -24,11 +48,9 @@ export function createTavilyWebSearchProvider(): WebSearchProviderDriver {
           search_depth: 'basic'
         })
       })
-      if (!response.ok) {
-        throw createProviderHttpStatusError('Tavily', response.status)
-      }
+      if (!response.ok) throw createTavilyStatusError(response)
 
-      const json = (await response.json()) as {
+      let json: {
         results?: Array<{
           title?: string
           url?: string
@@ -36,6 +58,11 @@ export function createTavilyWebSearchProvider(): WebSearchProviderDriver {
           score?: number
           published_date?: string
         }>
+      }
+      try {
+        json = (await response.json()) as typeof json
+      } catch (error) {
+        throw createWebSearchError('provider_response_invalid', 'Tavily returned an invalid response.', error)
       }
       if (!Array.isArray(json.results)) {
         throw createWebSearchError('provider_response_invalid', 'Tavily returned an invalid response.')

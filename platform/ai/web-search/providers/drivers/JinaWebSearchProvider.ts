@@ -1,6 +1,24 @@
 import type { WebSearchProviderDriver } from '../WebSearchProviderDriver'
-import { createProviderHttpStatusError, createWebSearchError } from '../../runtime/webSearchErrors'
+import { createWebSearchError, parseRetryAfterMs } from '../../runtime/webSearchErrors'
 import { validateWebFetchUrl } from '../../runtime/webSearchUrlSafety'
+
+function createJinaStatusError(response: Response) {
+  const status = response.status
+  if (status === 401 || status === 403) {
+    return createWebSearchError('provider_unauthorized', `Jina API key is invalid or expired (${status}).`, undefined, status)
+  }
+  if (status === 429) {
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'))
+    return createWebSearchError(
+      'provider_rate_limited',
+      `Jina is rate limited (${status}).`,
+      undefined,
+      status,
+      retryAfterMs === undefined ? undefined : { retryAfterMs }
+    )
+  }
+  return createWebSearchError('provider_http_error', `Jina request failed with ${status}.`, undefined, status)
+}
 
 export function createJinaWebSearchProvider(): WebSearchProviderDriver {
   return {
@@ -16,9 +34,7 @@ export function createJinaWebSearchProvider(): WebSearchProviderDriver {
         signal,
         headers: { authorization: `Bearer ${apiKey}`, accept: 'application/json' }
       })
-      if (!response.ok) {
-        throw createProviderHttpStatusError('Jina', response.status)
-      }
+      if (!response.ok) throw createJinaStatusError(response)
       let json: { data?: Array<{ title?: string; url?: string; content?: string }> }
       try {
         json = (await response.json()) as typeof json
@@ -64,9 +80,7 @@ export function createJinaWebSearchProvider(): WebSearchProviderDriver {
       }
       const encodedUrl = `${config.apiHost}/${safety.url.toString()}`
       const response = await config.fetch(encodedUrl, { signal, headers: { authorization: `Bearer ${apiKey}` } })
-      if (!response.ok) {
-        throw createProviderHttpStatusError('Jina', response.status)
-      }
+      if (!response.ok) throw createJinaStatusError(response)
       const text = await response.text()
       const parsed = parseJinaReadableText(text, url)
       return {
