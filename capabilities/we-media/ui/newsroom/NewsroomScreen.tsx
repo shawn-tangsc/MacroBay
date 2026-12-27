@@ -31,6 +31,11 @@ export function NewsroomScreen(props: NewsroomScreenProps): ReactElement {
   const time = useNewsroomTime(formatTime)
   const client = useMemo(() => injected ?? createNewsroomReadClient(), [injected])
   const reads = useNewsroomReads(client)
+  const candidateDetail = client.candidateDetail
+  const candidateClient = useMemo(
+    () => candidateDetail === undefined ? undefined : { detail: candidateDetail },
+    [candidateDetail]
+  )
   return (
     <div className="we-newsroom" data-newsroom="page" data-run-state={reads.runtime.state} data-paused={reads.active ? 'false' : 'true'}>
       <div className="app">
@@ -46,7 +51,7 @@ export function NewsroomScreen(props: NewsroomScreenProps): ReactElement {
           resolveText={resolveText}
           time={time}
           {...(client.postGenDetail === undefined ? {} : { postGenDetail: client.postGenDetail })}
-          {...(client.candidateDetail === undefined ? {} : { candidateClient: { detail: client.candidateDetail } })}
+          {...(candidateClient === undefined ? {} : { candidateClient })}
         />
       </div>
     </div>

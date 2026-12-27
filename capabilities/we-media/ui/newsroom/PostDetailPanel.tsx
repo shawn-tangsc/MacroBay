@@ -79,7 +79,11 @@ function chipsOf(t: NewsroomResolveText, time: NewsroomTime, post: NewsroomPostD
 export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
   const { view, onRetry, resolveText: t, time, detailClient: injectedClient, detailsEntry = false, candidateClient: injectedCandidateClient } = props
   const detailClient = useMemo(() => injectedClient ?? createPostGenDetailClient(), [injectedClient])
-  const candidateClient = useMemo(() => injectedCandidateClient ?? createCandidateClient(), [injectedCandidateClient])
+  const injectedCandidateDetail = injectedCandidateClient?.detail
+  const candidateDetail = useMemo(
+    () => injectedCandidateDetail ?? createCandidateClient().detail,
+    [injectedCandidateDetail]
+  )
   const language = useShellLanguage()
   const post = view.state === 'post' ? view.post : undefined
   const postId = post?.id
@@ -88,6 +92,7 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
   const [drawerReload, setDrawerReload] = useState(0)
   const [drawer, setDrawer] = useState<DrawerState>({ state: 'loading' })
   const [candidateBasis, setCandidateBasis] = useState<CandidateDetail | undefined>(undefined)
+  const basisCandidateIdRef = useRef<string | undefined>(undefined)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const wasOpenRef = useRef(false)
   const hasRecord = detailsEntry && postId !== undefined && postId.startsWith('postgen:')
@@ -133,17 +138,22 @@ export function PostDetailPanel(props: PostDetailPanelProps): ReactElement {
 
   useEffect(() => {
     if (primaryCandidateId === undefined) {
+      basisCandidateIdRef.current = undefined
       setCandidateBasis(undefined)
       return undefined
     }
     let alive = true
-    setCandidateBasis(undefined)
-    Promise.resolve().then(() => candidateClient.detail(primaryCandidateId)).then((read) => {
+    // 仅换候选 id 时先清旧依据；同候选重读（读口变化/父重渲染）保留已有内容，避免闪空。
+    if (basisCandidateIdRef.current !== primaryCandidateId) {
+      basisCandidateIdRef.current = primaryCandidateId
+      setCandidateBasis(undefined)
+    }
+    Promise.resolve().then(() => candidateDetail(primaryCandidateId)).then((read) => {
       if (!alive) return
       setCandidateBasis(read.state === 'available' && read.candidate !== null ? read.candidate : undefined)
     }).catch(() => { if (alive) setCandidateBasis(undefined) })
     return () => { alive = false }
-  }, [primaryCandidateId, candidateClient])
+  }, [primaryCandidateId, candidateDetail])
 
   const drawerResolveText = useCallback((key: string, params?: Readonly<Record<string, string | number>>): string => {
     if (drawer.state !== 'ready') return ''

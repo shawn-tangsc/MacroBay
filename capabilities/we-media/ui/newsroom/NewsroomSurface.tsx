@@ -32,6 +32,11 @@ export function NewsroomSurface(props: NewsroomSurfaceProps): ReactElement {
   const time = useNewsroomTime(formatTime)
   const client = useMemo(() => injected ?? createNewsroomReadClient(), [injected])
   const reads = useNewsroomReads(client)
+  const candidateDetail = client.candidateDetail
+  const candidateClient = useMemo(
+    () => candidateDetail === undefined ? undefined : { detail: candidateDetail },
+    [candidateDetail]
+  )
   const measureRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<Readonly<{ w: number; h: number }> | undefined>(undefined)
 
@@ -66,7 +71,7 @@ export function NewsroomSurface(props: NewsroomSurfaceProps): ReactElement {
           reads={reads}
           resolveText={resolveText}
           time={time}
-          {...(client.candidateDetail === undefined ? {} : { candidateClient: { detail: client.candidateDetail } })}
+          {...(candidateClient === undefined ? {} : { candidateClient })}
         />
       </SideDrawer>
     </div>
