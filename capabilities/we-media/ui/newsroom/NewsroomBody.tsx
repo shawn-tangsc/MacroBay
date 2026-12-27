@@ -63,6 +63,7 @@ export function NewsroomBody(props: NewsroomBodyProps): ReactElement {
             onRetry={reads.retryCandidatePool}
             resolveText={resolveText}
             onStartCandidate={reads.startCandidateDirect}
+            onDeleteCandidate={reads.deleteCandidate}
             onRefreshCandidatePools={reads.refreshCandidatePools}
             onRefreshNewsroomAfterStart={reads.refreshNewsroomAfterStart}
           />

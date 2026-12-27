@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastHost } from '@platform/ui/components/toast'
 
 import type { CandidateBoardData } from '../../contracts/candidate'
+import type { CandidatePoolDeleteResult } from '../../contracts/candidateWrite'
 import type { CandidateDirectStartResult, NewsroomReadClient } from '../read/newsroomReadClient'
 import { NewsroomScreen } from './NewsroomScreen'
 import { NewsroomSurface } from './NewsroomSurface'
@@ -45,6 +46,7 @@ function boardOf(
 function clientOf(input: Readonly<{
   board: () => CandidateBoardData
   start?: (candidateId: string) => Promise<CandidateDirectStartResult>
+  remove?: (candidateId: string) => Promise<CandidatePoolDeleteResult>
   candidateBoardCalls?: { count: number }
   boardCalls?: { count: number }
 }>): NewsroomReadClient {
@@ -66,7 +68,8 @@ function clientOf(input: Readonly<{
         candidate: { ...(found ?? row(id, '候选详情')), decisions: [], recentDecision: null, scoreFresh: false } as never
       }
     },
-    ...(input.start === undefined ? {} : { postGenerationCandidate: input.start })
+    ...(input.start === undefined ? {} : { postGenerationCandidate: input.start }),
+    ...(input.remove === undefined ? {} : { postGenerationCandidateDelete: input.remove })
   }
 }
 
@@ -112,7 +115,8 @@ beforeEach(() => {
   ;(window as unknown as { platform?: { dsh?: unknown } }).platform = {
     dsh: {
       postGeneration: async () => ({ ok: false, code: 'not-wired' }),
-      postGenerationCandidate: async () => ({ ok: false, code: 'not-wired' })
+      postGenerationCandidate: async () => ({ ok: false, code: 'not-wired' }),
+      deletePostGenerationCandidate: async () => ({ ok: false, code: 'not-wired' })
     }
   }
 })
@@ -127,14 +131,14 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('候选卡右键「生成帖子」（§9.12）', () => {
-  it('每张可见卡右键只弹平台 ContextMenu 唯一项「生成帖子」，不改选中；左键仍选中', async () => {
+describe('候选卡右键「生成帖子」（§9.12）与「删除」（§9.53）', () => {
+  it('每张可见卡右键弹平台 ContextMenu 两项「生成帖子 / 删除」，不改选中；左键仍选中', async () => {
     const el = render(clientOf({ board: () => boardOf([row('cand-1', '一条候选素材')]) }))
     await settle()
     const card = el.querySelector<HTMLButtonElement>('button.cand')!
     expect(card).not.toBeNull()
     rightClick(card)
-    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子'])
+    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子', '删除'])
     expect(document.querySelector('[data-context-menu] [role="menu"]')?.getAttribute('aria-label') ?? '').toBe('候选操作')
     expect(card.getAttribute('aria-pressed')).toBe('false')
     expect(el.querySelector('.cand.active')).toBeNull()
@@ -155,7 +159,7 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     act(() => {
       card.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))
     })
-    expect(menuItems()).toHaveLength(1)
+    expect(menuItems()).toHaveLength(2)
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     await settle()
     expect(menuItems()).toHaveLength(0)
@@ -169,6 +173,7 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     expect(card.getAttribute('aria-busy')).toBe('true')
     rightClick(card)
     expect(menuItems()[0]?.getAttribute('aria-disabled')).toBe('true')
+    expect(menuItems()[1]?.getAttribute('aria-disabled')).toBe('true')
     act(() => { window.dispatchEvent(new Event('scroll')) })
     await settle()
     expect(menuItems()).toHaveLength(0)
@@ -239,7 +244,7 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     expect(document.activeElement).toBe(nextCard)
   })
 
-  it('正在使用卡（picked）：is-using + 状态词“正在使用” + 红辉 class；左键看详情；右键唯一项禁用且点不动', async () => {
+  it('正在使用卡（picked）：is-using + 状态词“正在使用” + 红辉 class；左键看详情；右键生成与删除均禁用且点不动', async () => {
     const start = vi.fn(async () => ({ ok: true as const, code: 'started' as const }))
     const using = { ...row('cand-using', '正在使用的候选素材'), status: 'picked' as const }
     const el = render(clientOf({ board: () => boardOf([using]), start }))
@@ -254,11 +259,14 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     await settle()
     expect(el.querySelector('#detail .cd-st.using')?.textContent).toBe('正在使用')
 
-    // 右键菜单仍打开，唯一项 disabled；点不动，不发起请求。
+    // 右键菜单仍打开，两项 disabled；删除项说明原因；点不动，不发起请求。
     rightClick(card)
-    expect(menuItems()).toHaveLength(1)
+    expect(menuItems()).toHaveLength(2)
     expect(menuItems()[0]?.getAttribute('aria-disabled')).toBe('true')
+    expect(menuItems()[1]?.textContent).toBe('删除（正在使用，不能删）')
+    expect(menuItems()[1]?.getAttribute('aria-disabled')).toBe('true')
     act(() => { menuItems()[0]?.click() })
+    act(() => { menuItems()[1]?.click() })
     await settle()
     expect(start).not.toHaveBeenCalled()
     expect(el.querySelectorAll('button.cand')).toHaveLength(1)
@@ -278,7 +286,7 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     await settle()
     const card = el.querySelector<HTMLButtonElement>('button.cand')!
     rightClick(card)
-    expect(menuItems()).toHaveLength(1)
+    expect(menuItems()).toHaveLength(2)
     // 刷新（外部事件）后目标不在池：菜单自动关闭。
     items = []
     act(() => { emit?.() })
@@ -302,7 +310,7 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     const card = document.querySelector<HTMLButtonElement>('button.cand')!
     expect(card).not.toBeNull()
     rightClick(card)
-    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子'])
+    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子', '删除'])
     expect(document.querySelector('[data-context-menu]')).not.toBeNull()
   })
 
@@ -361,5 +369,87 @@ describe('候选卡右键「生成帖子」（§9.12）', () => {
     expect(viewCard.querySelector('.cand-score')?.textContent).toBe('66 分')
     expect(viewCard.querySelectorAll('.cand-top > *')[0]?.className).toBe('cand-no')
     expect(viewCard.querySelectorAll('.cand-top > *')[1]?.className).toBe('cand-score')
+  })
+
+  it('删除成功：右键「删除」调删除口、卡消失刷新两池、入库 N 减 1、焦点同池下一张', async () => {
+    const candidateBoardCalls = { count: 0 }
+    let items = [row('cand-1', '第一条素材'), row('cand-2', '第二条素材')]
+    const remove = vi.fn(async () => ({ ok: true as const, code: 'discarded' as const }))
+    const el = render(clientOf({ board: () => boardOf(items), remove, candidateBoardCalls }))
+    await settle()
+    expect(candidateBoardCalls.count).toBe(2)
+    const card = el.querySelector<HTMLButtonElement>('button.cand[data-i="0"]')!
+    items = [row('cand-2', '第二条素材')]
+    rightClick(card)
+    expect(menuItems().map((item) => item.textContent)).toEqual(['生成帖子', '删除'])
+    expect(menuItems()[1]?.getAttribute('aria-disabled')).not.toBe('true')
+    act(() => { menuItems()[1]!.click() })
+    await settle()
+    expect(remove).toHaveBeenCalledWith('cand-1')
+    expect(toastTitles()).toContain('已删除这条候选')
+    expect(candidateBoardCalls.count).toBe(4)
+    expect(el.querySelectorAll('button.cand')).toHaveLength(1)
+    expect(document.activeElement).toBe(el.querySelector<HTMLButtonElement>('button.cand[data-i="0"]'))
+  })
+
+  it('删除竞态回执：using/gone/expired/failed/not-wired 文案固定；失败类可重试；不静默', async () => {
+    const cases: Array<{ code: CandidatePoolDeleteResult['code']; text: string; retry: boolean; refresh: boolean }> = [
+      { code: 'using', text: '这条候选正在使用，不能删', retry: false, refresh: true },
+      { code: 'gone', text: '这条候选已经不在池里了', retry: false, refresh: true },
+      { code: 'expired', text: '这条候选已经不在池里了', retry: false, refresh: true },
+      { code: 'failed', text: '没删成，再试一次', retry: true, refresh: false },
+      { code: 'not-wired', text: '删除未接线', retry: true, refresh: false }
+    ]
+    for (const entry of cases) {
+      if (root !== null) act(() => { root?.unmount() })
+      root = null
+      host?.remove()
+      document.body.replaceChildren()
+      const candidateBoardCalls = { count: 0 }
+      const remove = vi.fn(async () => ({ ok: entry.code === 'discarded', code: entry.code }))
+      const el = render(clientOf({ board: () => boardOf([row('cand-1', '一条候选素材')]), remove, candidateBoardCalls }))
+      await settle()
+      const initialCalls = candidateBoardCalls.count
+      const card = el.querySelector<HTMLButtonElement>('button.cand')!
+      rightClick(card)
+      act(() => { menuItems()[1]!.click() })
+      await settle()
+      expect(toastTitles()).toContain(entry.text)
+      expect(candidateBoardCalls.count).toBe(initialCalls + (entry.refresh ? 2 : 0))
+      const action = document.querySelector('.toast__action')
+      if (entry.retry) {
+        expect(action?.textContent).toBe('重试')
+        act(() => { (action as HTMLButtonElement).click() })
+        await settle()
+        expect(remove).toHaveBeenCalledTimes(2)
+        expect(remove).toHaveBeenLastCalledWith('cand-1')
+      } else {
+        expect(action).toBeNull()
+      }
+    }
+  })
+
+  it('删除在途：菜单两项 disabled、不重复发请求、卡 aria-busy；完成后恢复正常', async () => {
+    let resolveDelete: ((value: CandidatePoolDeleteResult) => void) | undefined
+    const remove = vi.fn(() => new Promise<CandidatePoolDeleteResult>((resolve) => { resolveDelete = resolve }))
+    const el = render(clientOf({ board: () => boardOf([row('cand-1', '一条候选素材')]), remove }))
+    await settle()
+    const card = el.querySelector<HTMLButtonElement>('button.cand')!
+    rightClick(card)
+    act(() => { menuItems()[1]!.click() })
+    await settle()
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(card.getAttribute('aria-busy')).toBe('true')
+    rightClick(card)
+    expect(menuItems()).toHaveLength(2)
+    expect(menuItems()[0]?.getAttribute('aria-disabled')).toBe('true')
+    expect(menuItems()[1]?.getAttribute('aria-disabled')).toBe('true')
+    act(() => { menuItems()[0]?.click() })
+    act(() => { menuItems()[1]?.click() })
+    await settle()
+    expect(remove).toHaveBeenCalledTimes(1)
+    resolveDelete?.({ ok: true, code: 'discarded' })
+    await settle()
+    expect(card.getAttribute('aria-busy')).toBeNull()
   })
 })

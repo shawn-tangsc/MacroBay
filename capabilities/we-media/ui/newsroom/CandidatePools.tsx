@@ -7,6 +7,7 @@ import { StateView } from '@platform/ui/components/state'
 import { useToast } from '@platform/ui/components/toast'
 
 import type { CandidateBoardRow } from '../../contracts/candidate'
+import type { CandidatePoolDeleteResult } from '../../contracts/candidateWrite'
 import type { CandidateDirectStartResult } from '../read/newsroomReadClient'
 import {
   candidateChannelOf,
@@ -31,6 +32,8 @@ export type CandidatePoolsProps = Readonly<{
   resolveText: NewsroomResolveText
   /** §9.12 候选卡右键「生成帖子」直起单。 */
   onStartCandidate: (candidateId: string) => Promise<CandidateDirectStartResult>
+  /** §9.53 候选卡右键「删除」。 */
+  onDeleteCandidate: (candidateId: string) => Promise<CandidatePoolDeleteResult>
   onRefreshCandidatePools: () => void
   onRefreshNewsroomAfterStart: () => void
 }>
@@ -211,7 +214,7 @@ function Panel(props: Readonly<{
 export function CandidatePools(props: CandidatePoolsProps): ReactElement {
   const {
     material, view, selection, onSelectReal, onRetry, resolveText: t,
-    onStartCandidate, onRefreshCandidatePools, onRefreshNewsroomAfterStart
+    onStartCandidate, onDeleteCandidate, onRefreshCandidatePools, onRefreshNewsroomAfterStart
   } = props
   const toast = useToast()
   const [menu, setMenu] = useState<MenuTarget | null>(null)
@@ -281,6 +284,51 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
     }
     toast.danger({ titleKey: newsroomKey('candMenu.failed'), resolveText: t, action: retry })
   }, [onRefreshCandidatePools, onRefreshNewsroomAfterStart, onStartCandidate, t, toast])
+
+  const runDelete = useCallback(async (
+    candidateId: string,
+    pool: NewsroomPoolKind,
+    index: number
+  ): Promise<void> => {
+    if (pendingRef.current.has(candidateId)) return
+    pendingRef.current.add(candidateId)
+    setPendingIds(new Set(pendingRef.current))
+    let result: CandidatePoolDeleteResult
+    try {
+      result = await onDeleteCandidate(candidateId)
+    } catch {
+      result = { ok: false, code: 'failed' }
+    }
+    pendingRef.current.delete(candidateId)
+    setPendingIds(new Set(pendingRef.current))
+    const code = result.code
+    const retry = {
+      labelKey: newsroomKey('action.retry'),
+      onSelect: () => { void runDelete(candidateId, pool, index) }
+    }
+    if (code === 'discarded') {
+      toast.success({ titleKey: newsroomKey('candMenu.deleted'), resolveText: t })
+      pendingFocusRef.current = { pool, candidateId, index }
+      onRefreshCandidatePools()
+      return
+    }
+    if (code === 'gone' || code === 'expired') {
+      toast.info({ titleKey: newsroomKey('candMenu.deleteGone'), resolveText: t })
+      pendingFocusRef.current = { pool, candidateId, index }
+      onRefreshCandidatePools()
+      return
+    }
+    if (code === 'using') {
+      toast.info({ titleKey: newsroomKey('candMenu.deletePicked'), resolveText: t })
+      onRefreshCandidatePools()
+      return
+    }
+    if (code === 'not-wired') {
+      toast.danger({ titleKey: newsroomKey('candMenu.deleteNotWired'), resolveText: t, action: retry })
+      return
+    }
+    toast.danger({ titleKey: newsroomKey('candMenu.deleteFailed'), resolveText: t, action: retry })
+  }, [onDeleteCandidate, onRefreshCandidatePools, t, toast])
 
   // 刷新后目标离池：把焦点移到同池同位置下一张 → 上一张 → 另一池首张 → 顶栏生成帖子按钮。
   useEffect(() => {
@@ -370,15 +418,27 @@ export function CandidatePools(props: CandidatePoolsProps): ReactElement {
       <ContextMenu
         open={menu !== null}
         anchor={menu?.anchor ?? null}
-        items={[{
-          key: 'generate',
-          labelKey: newsroomKey('candMenu.generate'),
-          ...(menuPending || menuUsing ? { disabled: true } : {})
-        }]}
+        items={[
+          {
+            key: 'generate',
+            labelKey: newsroomKey('candMenu.generate'),
+            ...(menuPending || menuUsing ? { disabled: true } : {})
+          },
+          {
+            key: 'delete',
+            labelKey: newsroomKey(menuUsing ? 'candMenu.deleteUsing' : 'candMenu.delete'),
+            tone: 'danger',
+            ...(menuPending || menuUsing ? { disabled: true } : {})
+          }
+        ]}
         ariaLabelKey={newsroomKey('candMenu.aria')}
         onSelect={(key) => {
-          if (key !== 'generate' || menu === null || menuPending || menuUsing) return
-          void runDirect(menu.candidateId, menu.pool, menu.index)
+          if (menu === null || menuPending || menuUsing) return
+          if (key === 'generate') {
+            void runDirect(menu.candidateId, menu.pool, menu.index)
+            return
+          }
+          if (key === 'delete') void runDelete(menu.candidateId, menu.pool, menu.index)
         }}
         onClose={closeMenu}
         resolveText={(key) => t(key)}

@@ -6,6 +6,7 @@ import type {
   CandidateDiscardResult,
   CandidateEnrichInput,
   CandidateEnrichResult,
+  CandidatePoolDeleteResult,
   CandidateRetryResult,
   CandidateSubmitInput,
   CandidateSubmitResult
@@ -40,6 +41,8 @@ export type CandidateToolPort = Readonly<{
   submitCandidate: (input: CandidateSubmitInput) => CandidateSubmitResult
   enrichCandidate: (input: CandidateEnrichInput) => CandidateEnrichResult
   discardCandidate: (input: Readonly<{ candidateId: string; reason: string; decidedBy?: string; decidedByKind?: 'agent' | 'user' | 'module' | 'system' }>) => CandidateDiscardResult
+  /** §9.53 用户右键删除专用写口（只允许可见未过期 pooled）。 */
+  discardPooledCandidateByUser: (candidateId: string) => CandidatePoolDeleteResult
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
   retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
   candidateDetail: (id: string, context?: CandidateReadContext) => CandidateDetail | null
@@ -247,6 +250,7 @@ export function createCandidateToolPort(port: CandidateToolPort): CandidateToolP
     recordBloggerGrowthAlert: (input) => port.recordBloggerGrowthAlert(input),
     pruneBloggerGrowthAlerts: (nowMs) => port.pruneBloggerGrowthAlerts(nowMs)
     , discardCandidate: (input) => port.discardCandidate(input)
+    , discardPooledCandidateByUser: (candidateId) => port.discardPooledCandidateByUser(candidateId)
     , listHotTopicProofBackfillTargets: () => port.listHotTopicProofBackfillTargets()
     , snapshotHotTopicProofBackfill: (candidateIds) => port.snapshotHotTopicProofBackfill(candidateIds)
     , ...(port.notifyCandidateHighScore === undefined ? {} : { notifyCandidateHighScore: port.notifyCandidateHighScore })

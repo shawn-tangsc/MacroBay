@@ -16,11 +16,13 @@ import type {
   CandidateDecideResult,
   CandidateDiscardResult,
   CandidateExpireResult,
+  CandidatePoolDeleteResult,
   CandidateRetryResult,
   CandidateSubmitInput,
   CandidateSubmitResult,
   CandidateSupersedeResult
 } from '../contracts/candidateWrite'
+import { USER_CANDIDATE_DELETE_REASON } from '../contracts/candidateWrite'
 import { readDecisionRow, type DecisionRow } from './candidateDecide'
 export { decideCandidate, supersedeCandidate } from './candidateDecide'
 
@@ -271,6 +273,25 @@ export function submitCandidate(
 }
 
 /** 用户/入口丢弃（作废）：只允许未成单的 pending_gate/gate_failed/pooled/rejected；理由必填。 */
+/** 丢弃写入的唯一 SQL 处（`discardCandidate` 与 `discardPooledCandidateByUser` 共用，调用方在事务内）。 */
+function writeDiscardOf(
+  database: DatabaseSync,
+  input: Readonly<{ candidateId: string; fromStatus: string; reason: string; decidedBy: string; decidedByKind: CandidateDecidedByKind }>,
+  nowMs: number
+): void {
+  database.prepare(
+    `update we_media_candidate
+        set status = 'discarded', status_reason = ?, status_by = ?, status_at = ?, updated_at = ?,
+            gate_session_id = null, gate_claimed_at = null
+      where id = ? and status = ?`
+  ).run(input.reason, input.decidedBy, nowMs, nowMs, input.candidateId, input.fromStatus)
+  database.prepare(
+    `insert into we_media_candidate_decision (
+      candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
+    ) values (?, 'discard', ?, 'discarded', 'discarded', ?, ?, ?, ?)`
+  ).run(input.candidateId, input.fromStatus, input.reason, input.decidedByKind, input.decidedBy, nowMs)
+}
+
 export function discardCandidate(
   database: DatabaseSync,
   input: Readonly<{ candidateId: string; reason: string; decidedBy?: string; decidedByKind?: CandidateDecidedByKind }>,
@@ -289,22 +310,67 @@ export function discardCandidate(
       database.exec('commit')
       return Object.freeze({ ok: false, reason: 'conflict', currentStatus: row.status })
     }
-    database.prepare(
-      `update we_media_candidate
-          set status = 'discarded', status_reason = ?, status_by = ?, status_at = ?, updated_at = ?,
-              gate_session_id = null, gate_claimed_at = null
-        where id = ? and status = ?`
-    ).run(reason, input.decidedBy ?? 'user', nowMs, nowMs, input.candidateId, row.status)
-    database.prepare(
-      `insert into we_media_candidate_decision (
-        candidate_id, kind, from_status, to_status, outcome, reason, decided_by_kind, decided_by, decided_at
-      ) values (?, 'discard', ?, 'discarded', 'discarded', ?, ?, ?, ?)`
-    ).run(input.candidateId, row.status, reason, input.decidedByKind ?? 'user', input.decidedBy ?? 'user', nowMs)
+    writeDiscardOf(database, {
+      candidateId: input.candidateId, fromStatus: row.status, reason,
+      decidedBy: input.decidedBy ?? 'user', decidedByKind: input.decidedByKind ?? 'user'
+    }, nowMs)
     database.exec('commit')
     return Object.freeze({ ok: true, status: 'discarded' })
   } catch (error) {
     database.exec('rollback')
     throw error
+  }
+}
+
+/**
+ * §9.53 用户右键删除专用入口：一个事务内只允许「可见且未过期的 pooled」落 discarded；
+ * picked→using、expired/不可写/窗口已过→expired、不在池→gone（均不写任何行）；错误→failed。
+ * 不物理删记录、不改其它字段、不重算分、不建单/通知。
+ */
+export function discardPooledCandidateByUser(
+  database: DatabaseSync,
+  input: Readonly<{ candidateId: string }>,
+  nowMs: number
+): CandidatePoolDeleteResult {
+  const candidateId = typeof input.candidateId === 'string' ? input.candidateId.trim() : ''
+  if (candidateId === '') return Object.freeze({ ok: false, code: 'failed' })
+  try {
+    database.exec('begin immediate')
+    try {
+      const row = readDecisionRow(database, candidateId)
+      if (row === undefined) {
+        database.exec('commit')
+        return Object.freeze({ ok: false, code: 'gone' })
+      }
+      if (row.status === 'picked') {
+        database.exec('commit')
+        return Object.freeze({ ok: false, code: 'using' })
+      }
+      if (row.status === 'expired') {
+        database.exec('commit')
+        return Object.freeze({ ok: false, code: 'expired' })
+      }
+      if (row.status !== 'pooled') {
+        database.exec('commit')
+        return Object.freeze({ ok: false, code: 'gone' })
+      }
+      if (row.can_write !== 'writable'
+        || (typeof row.valid_until === 'number' && Number.isFinite(row.valid_until) && row.valid_until <= nowMs)) {
+        database.exec('commit')
+        return Object.freeze({ ok: false, code: 'expired' })
+      }
+      writeDiscardOf(database, {
+        candidateId, fromStatus: 'pooled', reason: USER_CANDIDATE_DELETE_REASON,
+        decidedBy: 'user', decidedByKind: 'user'
+      }, nowMs)
+      database.exec('commit')
+      return Object.freeze({ ok: true, code: 'discarded' })
+    } catch (error) {
+      try { database.exec('rollback') } catch { /* ignore */ }
+      throw error
+    }
+  } catch {
+    return Object.freeze({ ok: false, code: 'failed' })
   }
 }
 

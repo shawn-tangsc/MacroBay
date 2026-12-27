@@ -488,7 +488,7 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(css).toContain('.we-newsroom .pills .ant-btn:focus-visible{outline:2px solid var(--nr-cyan);outline-offset:2px}')
   })
 
-  it('候选卡右键「生成帖子」（§9.12）：平台 ContextMenu 唯一项、键盘可达、不手写菜单、8 键中英逐字', () => {
+  it('候选卡右键「生成帖子 / 删除」（§9.12/§9.53）：平台 ContextMenu 两项、键盘可达、不手写菜单、键中英逐字', () => {
     const pools = readFileSync(join(NEWSROOM_DIR, 'CandidatePools.tsx'), 'utf8')
     expect(pools).toContain("import { ContextMenu, type MenuAnchor } from '@platform/ui/components/menu'")
     expect(pools).toContain('onContextMenu')
@@ -499,6 +499,14 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
     expect(pools).not.toContain('ipcRenderer')
     expect(pools).toContain("newsroomKey('candMenu.generate')")
     expect(pools).toContain("newsroomKey('candMenu.aria')")
+    expect(pools).toContain("'candMenu.deleteUsing'")
+    expect(pools).toContain("'candMenu.delete'")
+    expect(pools).toContain("newsroomKey('candMenu.deleted')")
+    expect(pools).toContain("newsroomKey('candMenu.deletePicked')")
+    expect(pools).toContain("newsroomKey('candMenu.deleteGone')")
+    expect(pools).toContain("newsroomKey('candMenu.deleteFailed')")
+    expect(pools).toContain("newsroomKey('candMenu.deleteNotWired')")
+    expect(pools).toContain("tone: 'danger'")
     expect(newsroomText['zh-CN'].candMenu).toEqual({
       aria: '候选操作',
       generate: '生成帖子',
@@ -507,7 +515,14 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       expired: '这条候选刚刚过期了',
       unusable: '这条候选不能作主内容起单',
       failed: '没起来这一单',
-      notWired: '生成帖子未接线'
+      notWired: '生成帖子未接线',
+      delete: '删除',
+      deleteUsing: '删除（正在使用，不能删）',
+      deleted: '已删除这条候选',
+      deletePicked: '这条候选正在使用，不能删',
+      deleteGone: '这条候选已经不在池里了',
+      deleteFailed: '没删成，再试一次',
+      deleteNotWired: '删除未接线'
     })
     expect(newsroomText['en-US'].candMenu).toEqual({
       aria: 'Candidate actions',
@@ -517,7 +532,14 @@ describe('巳蛇 · 新闻编辑部：S1 真实态守卫', () => {
       expired: 'This candidate has just expired',
       unusable: "This candidate can't be used as the main content",
       failed: "Couldn't start the post",
-      notWired: 'Generate post is not wired'
+      notWired: 'Generate post is not wired',
+      delete: 'Delete',
+      deleteUsing: "Delete (in use — can't delete)",
+      deleted: 'Candidate deleted',
+      deletePicked: "This candidate is in use and can't be deleted",
+      deleteGone: 'This candidate is no longer in the pool',
+      deleteFailed: "Couldn't delete — try again",
+      deleteNotWired: 'Delete is not wired'
     })
   })
 

@@ -6,6 +6,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { setPostCandidateToolPorts } from '@platform/desktop/main/mcp/tools/postCandidateTools'
 import {
   setPostCandidateDirectStart,
+  setPostCandidatePoolDelete,
   setPostCandidatePickRequest
 } from '@platform/ai/agent/capabilities/postGeneration'
 
@@ -35,6 +36,7 @@ import { wireCandidateToolPorts } from '../candidates/wireCandidateTools'
 import { setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { createCandidatePickRequest } from '../candidates/candidatePickRequest'
 import { createCandidateDirectStart } from '../candidates/candidateDirectStart'
+import { createCandidatePoolDelete } from '../candidates/candidatePoolDelete'
 import { setCandidatePoolTrimScheduleSync } from '../candidates/candidateJobPorts'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
@@ -75,6 +77,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     setCandidateToolPort(undefined)
     setPostCandidatePickRequest(undefined)
     setPostCandidateDirectStart(undefined)
+    setPostCandidatePoolDelete(undefined)
     setCandidatePoolTrimScheduleSync(undefined)
     setPostAnalysisEvidenceReader(undefined)
     return
@@ -108,6 +111,7 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   wireCandidateToolPorts()
   setPostCandidatePickRequest(createCandidatePickRequest())
   setPostCandidateDirectStart(createCandidateDirectStart())
+  setPostCandidatePoolDelete(createCandidatePoolDelete())
 }
 
 /**

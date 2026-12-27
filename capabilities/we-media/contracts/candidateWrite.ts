@@ -97,6 +97,17 @@ export type CandidateDiscardResult =
   | Readonly<{ ok: true; status: 'discarded' }>
   | Readonly<{ ok: false; reason: 'not-found' | 'conflict' | 'invalid-shape'; currentStatus?: CandidateStatus }>
 
+/** §9.53 候选池用户手动删除固定原因（只由服务端落库，不接收 from IPC/UI）。 */
+export const USER_CANDIDATE_DELETE_REASON = '用户手动删除'
+
+/** §9.53 用户右键删除的固定结果码；ok 仅 discarded 为 true。 */
+export type CandidatePoolDeleteCode = 'discarded' | 'using' | 'gone' | 'expired' | 'failed' | 'not-wired'
+export type CandidatePoolDeleteResult = Readonly<{
+  ok: boolean
+  code: CandidatePoolDeleteCode
+  detail?: string
+}>
+
 export type CandidateRetryResult =
   | Readonly<{ ok: true; status: 'pending_gate' }>
   | Readonly<{ ok: false; reason: 'not-found' | 'conflict'; currentStatus?: CandidateStatus }>

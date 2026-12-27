@@ -28,7 +28,14 @@ export const newsroomText = {
       expired: '这条候选刚刚过期了',
       unusable: '这条候选不能作主内容起单',
       failed: '没起来这一单',
-      notWired: '生成帖子未接线'
+      notWired: '生成帖子未接线',
+      delete: '删除',
+      deleteUsing: '删除（正在使用，不能删）',
+      deleted: '已删除这条候选',
+      deletePicked: '这条候选正在使用，不能删',
+      deleteGone: '这条候选已经不在池里了',
+      deleteFailed: '没删成，再试一次',
+      deleteNotWired: '删除未接线'
     },
     pill: {
       busy: 'BUSY · {n} 单在跑',
@@ -332,7 +339,14 @@ export const newsroomText = {
       expired: 'This candidate has just expired',
       unusable: "This candidate can't be used as the main content",
       failed: "Couldn't start the post",
-      notWired: 'Generate post is not wired'
+      notWired: 'Generate post is not wired',
+      delete: 'Delete',
+      deleteUsing: "Delete (in use — can't delete)",
+      deleted: 'Candidate deleted',
+      deletePicked: "This candidate is in use and can't be deleted",
+      deleteGone: 'This candidate is no longer in the pool',
+      deleteFailed: "Couldn't delete — try again",
+      deleteNotWired: 'Delete is not wired'
     },
     pill: {
       busy: 'BUSY · {n} running',

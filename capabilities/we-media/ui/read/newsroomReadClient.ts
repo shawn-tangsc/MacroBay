@@ -2,6 +2,7 @@ import type { PostBoardListResult } from '../../contracts/postBoardList'
 import type { PostRunSource } from '../../contracts/postRunSource'
 import type { SendPostResult } from '../../contracts/postSend'
 import type { CandidateBoardInput, CandidateBoardResult, CandidateDetailResult } from '../../contracts/candidate'
+import type { CandidatePoolDeleteCode, CandidatePoolDeleteResult } from '../../contracts/candidateWrite'
 import { createPostBoardListClient } from './postBoardClient'
 import { createPostSendClient } from './postSendClient'
 import { createPostRunSourceClient } from './postRunSourceClient'
@@ -59,6 +60,8 @@ export type NewsroomReadClient = Readonly<{
   postGenDetail?: PostGenDetailClient
   /** 候选卡右键「生成帖子」：只调用 preload 的 postGenerationCandidate(candidateId)。 */
   postGenerationCandidate?: (candidateId: string) => Promise<CandidateDirectStartResult>
+  /** §9.53 候选卡右键「删除」：只调用 preload 的 deletePostGenerationCandidate(candidateId)。 */
+  postGenerationCandidateDelete?: (candidateId: string) => Promise<CandidatePoolDeleteResult>
   /**
    * 订阅殿的新增/活动事件（真实事件源是 `window.platform.agentHall.onAppended/onActivity`）；
    * 只当「可能有变化」的信号，载荷不解析；防抖与重读由调用方（useNewsroomReads）做。
@@ -304,9 +307,12 @@ export type NewsroomReadDeps = Readonly<{
   postGenDetail?: PostGenDetailClient
   /** 用例注入：候选卡右键直起单入口；不传走 window.platform.dsh.postGenerationCandidate。 */
   postGenerationCandidate?: (candidateId: string) => Promise<CandidateDirectStartResult>
+  /** 用例注入：候选卡右键删除入口；不传走 window.platform.dsh.deletePostGenerationCandidate。 */
+  postGenerationCandidateDelete?: (candidateId: string) => Promise<CandidatePoolDeleteResult>
 }>
 
 const DIRECT_CODES: readonly CandidateDirectStartCode[] = ['started', 'gone', 'expired', 'unusable', 'failed', 'not-wired']
+const DELETE_CODES: readonly CandidatePoolDeleteCode[] = ['discarded', 'using', 'gone', 'expired', 'failed', 'not-wired']
 
 function defaultPostGenerationCandidate(candidateId: string): Promise<CandidateDirectStartResult> {
   const scope = globalThis as {
@@ -325,6 +331,32 @@ function defaultPostGenerationCandidate(candidateId: string): Promise<CandidateD
         : 'failed'
       return {
         ok: code === 'started',
+        code,
+        ...(typeof record.detail === 'string' ? { detail: record.detail } : {})
+      }
+    })
+  } catch {
+    return Promise.resolve({ ok: false, code: 'failed' })
+  }
+}
+
+function defaultPostGenerationCandidateDelete(candidateId: string): Promise<CandidatePoolDeleteResult> {
+  const scope = globalThis as {
+    window?: { platform?: { dsh?: { deletePostGenerationCandidate?: (id: string) => Promise<unknown> } } }
+  }
+  const bridge = scope.window?.platform?.dsh?.deletePostGenerationCandidate
+  if (typeof bridge !== 'function') {
+    return Promise.resolve({ ok: false, code: 'not-wired', detail: 'bridge-missing' })
+  }
+  try {
+    return Promise.resolve(bridge(candidateId)).then((raw) => {
+      const record = raw !== null && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+      const rawCode = typeof record.code === 'string' ? record.code : ''
+      const code = DELETE_CODES.includes(rawCode as CandidatePoolDeleteCode)
+        ? rawCode as CandidatePoolDeleteCode
+        : 'failed'
+      return {
+        ok: code === 'discarded',
         code,
         ...(typeof record.detail === 'string' ? { detail: record.detail } : {})
       }
@@ -375,6 +407,7 @@ export function createNewsroomReadClient(deps: NewsroomReadDeps = {}): NewsroomR
     },
     subscribeEvents: deps.events ?? subscribeHallEvents,
     postGenDetail: deps.postGenDetail ?? createPostGenDetailClient(),
-    postGenerationCandidate: deps.postGenerationCandidate ?? defaultPostGenerationCandidate
+    postGenerationCandidate: deps.postGenerationCandidate ?? defaultPostGenerationCandidate,
+    postGenerationCandidateDelete: deps.postGenerationCandidateDelete ?? defaultPostGenerationCandidateDelete
   })
 }

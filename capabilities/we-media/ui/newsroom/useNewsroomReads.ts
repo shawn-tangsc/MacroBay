@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { CandidateDirectStartResult, NewsroomReadClient } from '../read/newsroomReadClient'
+import type { CandidatePoolDeleteResult } from '../../contracts/candidateWrite'
 import {
   defaultSelectionOf,
   postDetailFromSource,
@@ -20,6 +21,7 @@ import {
 } from './newsroomModel'
 import { useNewsroomActive } from './newsroomMotion'
 import { useNewsroomPostSend, type NewsroomPostSend } from './useNewsroomPostSend'
+import { deleteCandidateOf, startCandidateDirectOf } from './newsroomCandidateActions'
 import {
   boardHasData, boardListOf, boardOnFailure, boardOnResult, candidateDetailOnFailure, candidateDetailOnResult,
   poolHasData, poolOnFailure, poolOnResult, postDetailOnFailure, postDetailOnResult,
@@ -50,6 +52,8 @@ export type NewsroomReads = Readonly<{
   retryWorkLogs: () => void
   /** §9.12 候选卡右键点名直起单（只调 preload 新方法）。 */
   startCandidateDirect: (candidateId: string) => Promise<CandidateDirectStartResult>
+  /** §9.53 候选卡右键删除（只调 preload 新方法）。 */
+  deleteCandidate: (candidateId: string) => Promise<CandidatePoolDeleteResult>
   refreshCandidatePools: () => void
   refreshNewsroomAfterStart: () => void
 }> & NewsroomPostSend
@@ -455,15 +459,8 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     }))
   }, [])
   const refreshNewsroomAfterStart = useCallback((): void => { startSilentRefresh() }, [startSilentRefresh])
-  const startCandidateDirect = useCallback(async (candidateId: string): Promise<CandidateDirectStartResult> => {
-    const send = client.postGenerationCandidate
-    if (send === undefined) return Object.freeze({ ok: false, code: 'not-wired', detail: 'bridge-missing' })
-    try {
-      return await send(candidateId)
-    } catch {
-      return Object.freeze({ ok: false, code: 'failed' })
-    }
-  }, [client])
+  const startCandidateDirect = useCallback((candidateId: string) => startCandidateDirectOf(client, candidateId), [client])
+  const deleteCandidate = useCallback((candidateId: string) => deleteCandidateOf(client, candidateId), [client])
 
   const writing: NewsroomListState = useMemo(() => boardListOf(board, 'writing'), [board])
   const published: NewsroomListState = useMemo(() => boardListOf(board, 'posts'), [board])
@@ -492,6 +489,7 @@ export function useNewsroomReads(client: NewsroomReadClient): NewsroomReads {
     retryRuntime,
     retryWorkLogs,
     startCandidateDirect,
+    deleteCandidate,
     refreshCandidatePools,
     refreshNewsroomAfterStart
   })

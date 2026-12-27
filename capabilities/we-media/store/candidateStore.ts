@@ -15,6 +15,7 @@ import type {
   CandidateEnrichInput,
   CandidateEnrichResult,
   CandidateExpireResult,
+  CandidatePoolDeleteResult,
   CandidateRetryResult,
   CandidateSubmitInput,
   CandidateSubmitResult
@@ -35,6 +36,7 @@ import {
 import {
   decideCandidate,
   discardCandidate,
+  discardPooledCandidateByUser,
   expireCandidates,
   retryCandidate,
   submitCandidate
@@ -119,6 +121,8 @@ export type CandidateStorePort = Readonly<{
   decideCandidate: (input: CandidateDecideInput) => CandidateDecideResult
   /** S3 丢弃/作废（只允许未成单候选）。 */
   discardCandidate: (input: Readonly<{ candidateId: string; reason: string; decidedBy?: string; decidedByKind?: 'agent' | 'user' | 'module' | 'system' }>) => CandidateDiscardResult
+  /** §9.53 用户右键删除专用入口（只允许可见未过期 pooled → discarded；picked/expired/gone 不写）。 */
+  discardPooledCandidateByUser: (candidateId: string) => CandidatePoolDeleteResult
   /** S3 判定未成重试（gate_failed → pending_gate）。 */
   retryCandidate: (input: Readonly<{ candidateId: string; reason?: string; decidedBy?: string; decidedByKind?: 'agent' | 'module' | 'user' | 'system' }>) => CandidateRetryResult
   /** S3 到期移出（pooled 且 valid_until <= now → expired + decision expire）。 */
@@ -211,6 +215,7 @@ export function createCandidateStorePort(database: DatabaseSync, now: () => numb
     enrichCandidate: (input) => enrichCandidate(database, input, now()),
     decideCandidate: (input) => decideCandidate(database, input, now()),
     discardCandidate: (input) => discardCandidate(database, input, now()),
+    discardPooledCandidateByUser: (candidateId) => discardPooledCandidateByUser(database, { candidateId }, now()),
     retryCandidate: (input) => retryCandidate(database, input, now()),
     expireCandidates: () => expireCandidates(database, now()),
     inFlightGateId: () => inFlightGateId(database),

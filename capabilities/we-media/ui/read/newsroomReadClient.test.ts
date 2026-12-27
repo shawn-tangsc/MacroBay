@@ -272,4 +272,29 @@ describe('新闻编辑部读口', () => {
     expect(byKey.get('postgen:no-steps')?.executor).toBeUndefined()
     expect(byKey.get('askbot:other')?.executor).toBeUndefined()
   })
+
+  it('§9.53 候选卡右键删除默认桥：未接→not-wired，固定码规范化，ok 仅 discarded 为真', async () => {
+    const scope = globalThis as { window?: unknown }
+    const client = createNewsroomReadClient({})
+    const previous = scope.window
+    try {
+      delete scope.window
+      await expect(client.postGenerationCandidateDelete?.('cand-1')).resolves.toEqual({
+        ok: false, code: 'not-wired', detail: 'bridge-missing'
+      })
+      const bridge = vi.fn(async (candidateId: string) => {
+        if (candidateId === 'using') return { ok: true, code: 'using', detail: 'in-use' }
+        if (candidateId === 'weird') return { ok: true, code: 'not-a-code' }
+        return { ok: true, code: 'discarded' }
+      })
+      scope.window = { platform: { dsh: { deletePostGenerationCandidate: bridge } } }
+      await expect(client.postGenerationCandidateDelete?.(' cand-1 ')).resolves.toEqual({ ok: true, code: 'discarded' })
+      expect(bridge).toHaveBeenLastCalledWith(' cand-1 ')
+      await expect(client.postGenerationCandidateDelete?.('using')).resolves.toEqual({ ok: false, code: 'using', detail: 'in-use' })
+      await expect(client.postGenerationCandidateDelete?.('weird')).resolves.toEqual({ ok: false, code: 'failed' })
+    } finally {
+      if (previous === undefined) delete scope.window
+      else scope.window = previous
+    }
+  })
 })
