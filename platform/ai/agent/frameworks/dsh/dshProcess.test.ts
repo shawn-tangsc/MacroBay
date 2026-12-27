@@ -73,7 +73,9 @@ function make(input: { root: string; spawn: DshProcessDeps['spawn']; readProcess
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createDshProcess({
     config,
-    killGraceMs: 5,
+    // 宽限期只用来避免假子进程没退出时 SIGKILL 定时器挡住收尾；这些用例不依赖
+    // 5ms 升级竞态（SIGKILL 升级单独在 dshChildKill.test.ts 用假计时器验证）。
+    killGraceMs: 2_000,
     ...(input.autostartDelayMs === undefined ? {} : { autostartDelayMs: input.autostartDelayMs }),
     ...(input.onLog === undefined ? {} : { onLog: input.onLog }),
     ...(input.onReady === undefined ? {} : { onReady: input.onReady }),
@@ -241,7 +243,10 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
     const config = { ...testConfig(root), startTimeoutMs: 500 }
     const process = createDshProcess({
       config,
-      killGraceMs: 5,
+      // 本用例只断言 SIGTERM 已发出、旧代迟到的 exit 不误伤新一代；宽限期必须远长于
+      // 断言与 waitFor 的耗时，否则 5ms 真计时器会先在断言前补一条 SIGKILL（全量负载下已复现）。
+      // 宽限期后的 SIGKILL 升级由 dshChildKill.test.ts 用假计时器确定覆盖。
+      killGraceMs: 2_000,
       onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
       deps: {
         spawn: (() => {
