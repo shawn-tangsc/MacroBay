@@ -279,6 +279,14 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     ) {
       pushPriceLine(overlays.invalidation, palette.down || palette.text, props.resolveText('overlayInvalidation'))
     }
+    if (overlays.status !== 'retired') {
+      if (overlays.entry !== undefined && overlays.entry !== null) {
+        pushPriceLine(overlays.entry, palette.indicator[0] || palette.text, props.resolveText('overlayEntry'))
+      }
+      if (overlays.takeProfit !== undefined && overlays.takeProfit !== null) {
+        pushPriceLine(overlays.takeProfit, palette.up || palette.text, props.resolveText('overlayTakeProfit'))
+      }
+    }
     if (overlays.markers !== undefined && overlays.markers.length > 0) {
       if (markersRef.current === undefined) markersRef.current = createSeriesMarkers(candles, [])
       markersRef.current.setMarkers(overlays.markers.map(marker => ({

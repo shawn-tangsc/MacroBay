@@ -210,6 +210,8 @@ describe('K 线图表组件接线', () => {
       dir: 'resistance',
       band: [100, 120],
       invalidation: 90,
+      entry: 105,
+      takeProfit: 130,
       markers: [{
         time: bars[10]!.openMs,
         position: 'aboveBar',
@@ -221,10 +223,14 @@ describe('K 线图表组件接线', () => {
     expect(chartCalls.priceLines.map(line => [line.price, line.title])).toEqual([
       [100, '带下沿'],
       [120, '带上沿'],
-      [90, '失效线']
+      [90, '失效线'],
+      [105, '计划入场'],
+      [130, '止盈']
     ])
     expect(chartCalls.priceLines[0]?.color).toBe('ind2')
     expect(chartCalls.priceLines[2]?.color).toBe('down')
+    expect(chartCalls.priceLines[3]?.color).toBe('ind1')
+    expect(chartCalls.priceLines[4]?.color).toBe('up')
     expect(chartCalls.markers).toHaveLength(1)
     expect((chartCalls.markers[0] as { time: number; text: string }).time).toBe(
       Math.floor(bars[10]!.openMs / 1000)
@@ -234,7 +240,7 @@ describe('K 线图表组件接线', () => {
 
   it('调用方 overlays 退役后不画失效线，markers 清空', async () => {
     await mount(KLINE_DEFAULT_INDICATORS, [], {
-      status: 'retired', band: [100, 120], invalidation: 90
+      status: 'retired', band: [100, 120], invalidation: 90, entry: 105, takeProfit: 130
     })
     expect(chartCalls.priceLines.map(line => line.price)).toEqual([100, 120])
     expect(chartCalls.markers).toEqual([])
