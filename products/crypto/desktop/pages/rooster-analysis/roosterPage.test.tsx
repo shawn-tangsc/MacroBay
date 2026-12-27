@@ -243,6 +243,14 @@ describe('酉鸡 · 完整分析页', () => {
     expect(dom.querySelector('.rooster-analysis .rail .wlog')?.textContent).toContain('这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。')
     expect(dom.querySelectorAll('.rooster-analysis .domains .dom-trio')).toHaveLength(1)
     expect(dom.querySelectorAll('.rooster-analysis .domains .dom-pair')).toHaveLength(1)
+    // 单图三卡（美元指数 / 黄金 / 纳指）：图名已经写在 .dom-h，不再重复画组标题；多图卡保留分组标题。
+    const trioCards = [...dom.querySelectorAll('.rooster-analysis .domains .dom-trio > .dom-card')]
+    expect(trioCards).toHaveLength(3)
+    expect(trioCards.every((card) => card.querySelector('.dom-title') === null)).toBe(true)
+    expect(trioCards.map((card) => card.querySelector('.dom-h b')?.textContent)).toEqual(['美元指数', '黄金', '纳指'])
+    const groupTitles = [...dom.querySelectorAll('.rooster-analysis .domains .dom-card > .dom-title')].map((title) => title.textContent)
+    expect(groupTitles).toEqual(expect.arrayContaining(['利率', 'ETF / 稳定币', '资金费率 / 未平仓 / 爆仓', '恐贪 / 偏斜 / 波动率']))
+    expect(groupTitles).not.toEqual(expect.arrayContaining(['美元', '黄金', '纳指']))
     expect(dom.querySelector('.rooster-analysis .chain')).not.toBeNull()
     expect([...dom.querySelectorAll('button')].some((button) => button.textContent?.includes('重新判断'))).toBe(true)
     expect(dom.querySelector('.rooster-more')).toBeNull()

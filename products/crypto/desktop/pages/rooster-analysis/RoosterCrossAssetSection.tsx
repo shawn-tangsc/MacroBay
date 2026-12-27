@@ -19,8 +19,11 @@ type DomainItemView = Readonly<{
   name: string
   value: string
   window: string | null
+  tag: string | null
+  tagTitle: string | null
   points: readonly RoosterChartPoint[]
   missing: boolean
+  noteOnly: boolean
   reason: string
   bars: boolean
 }>
@@ -85,7 +88,8 @@ function seriesItemOf(
   const window = designWindow(resolveText, code, series.windowLabel)
   const dash = resolveText(`${BASE}.common.dash`)
   const missing = series.state !== 'available' || series.points.length < 2
-  const reason = series.valueText === null
+  const hasReading = series.valueText !== null
+  const reason = !hasReading
     ? resolveText(`${BASE}.domains.missing`, { reason: series.reasonText ?? resolveText(`${BASE}.domains.noReason`) })
     : resolveText(`${BASE}.domains.seriesMissing`)
   return {
@@ -93,8 +97,11 @@ function seriesItemOf(
     name: series.label === '' ? fallbackName : series.label,
     value: series.valueText ?? dash,
     window,
+    tag: series.tag ?? null,
+    tagTitle: series.tagTitle ?? null,
     points: series.points,
     missing,
+    noteOnly: missing && hasReading,
     reason,
     bars
   }
@@ -106,9 +113,35 @@ function missingItemOf(key: string, name: string, window: string | null, resolve
     name,
     value: resolveText(`${BASE}.common.dash`),
     window,
+    tag: null,
+    tagTitle: null,
     points: [],
     missing: true,
+    noteOnly: false,
     reason: resolveText(`${BASE}.domains.missing`, { reason: resolveText(`${BASE}.domains.noReason`) }),
+    bars: false
+  }
+}
+
+function readingOnlyItemOf(
+  key: string,
+  name: string,
+  window: string | null,
+  value: string | null,
+  resolveText: ResolveText
+): DomainItemView {
+  if (value === null || value === '') return missingItemOf(key, name, window, resolveText)
+  return {
+    key: `reading-${key}`,
+    name,
+    value,
+    window,
+    tag: null,
+    tagTitle: null,
+    points: [],
+    missing: true,
+    noteOnly: true,
+    reason: resolveText(`${BASE}.domains.seriesMissing`),
     bars: false
   }
 }
@@ -144,14 +177,15 @@ function sourceOf(
 }
 
 function DomCard({ title, items, source, resolveText }: Readonly<{
-  title: string
+  /** 单图卡的图名已经写在 item 行（如「美元指数」），不再重复画组标题；多图卡才有分组标题。 */
+  title?: string
   items: readonly DomainItemView[]
   source: string
   resolveText: ResolveText
 }>): ReactElement {
   return (
     <div className="dom-card">
-      <div className="dom-title">{title}</div>
+      {title === undefined || title === '' ? null : <div className="dom-title">{title}</div>}
       <div className="dom-items" data-n={items.length}>
         {items.map((item) => (
           <div className="dom-item" key={item.key}>
@@ -255,9 +289,9 @@ export function RoosterCrossAssetSection({ charts, readings, resolveText }: Read
   )
   const trio = (
     <div className="dom-trio">
-      <DomCard title={cardTitle('usd')} source={sourceOf(domains, ['dxy'], resolveText)} resolveText={resolveText} items={domainItems(domains, 'dxy', 'dxy', '7d', resolveText)} />
-      <DomCard title={cardTitle('gold')} source={sourceOf(domains, ['gold'], resolveText)} resolveText={resolveText} items={domainItems(domains, 'gold', 'gold', '7d', resolveText)} />
-      <DomCard title={cardTitle('ndx')} source={sourceOf(domains, ['ndx'], resolveText)} resolveText={resolveText} items={domainItems(domains, 'ndx', 'ndx', '7d', resolveText)} />
+      <DomCard source={sourceOf(domains, ['dxy'], resolveText)} resolveText={resolveText} items={domainItems(domains, 'dxy', 'dxy', '7d', resolveText)} />
+      <DomCard source={sourceOf(domains, ['gold'], resolveText)} resolveText={resolveText} items={domainItems(domains, 'gold', 'gold', '7d', resolveText)} />
+      <DomCard source={sourceOf(domains, ['ndx'], resolveText)} resolveText={resolveText} items={domainItems(domains, 'ndx', 'ndx', '7d', resolveText)} />
     </div>
   )
   const flow = (
