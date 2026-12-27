@@ -6,6 +6,18 @@ export const BAZAAR_BLOGGER_TEXT_LIMIT = NEWS_SENTIMENT_LIMITS.bodyChars
 
 export type BazaarBloggerPost = BloggerPostView
 
+/** 博主 handle 统一带 @ 前缀（缺则补一个；已有 @ 不重复）。 */
+export function bloggerHandleOf(handle: string): string {
+  const trimmed = handle.trim()
+  return trimmed.startsWith('@') ? trimmed : `@${trimmed}`
+}
+
+/** 博主展示名：displayName trim 后非空优先，否则回退 @handle。 */
+export function bloggerDisplayNameOf(post: Pick<BloggerPostView, 'handle' | 'displayName'>): string {
+  const displayName = post.displayName?.trim() ?? ''
+  return displayName !== '' ? displayName : bloggerHandleOf(post.handle)
+}
+
 export type BazaarBloggerFeedState = 'loading' | 'available' | 'empty' | 'hidden' | 'unavailable'
 
 export type BazaarBloggerFeed = Readonly<{

@@ -10,6 +10,7 @@ import {
   type BazaarDeckItem,
   type BazaarResolveText
 } from './bazaarModel'
+import { bloggerDisplayNameOf } from './bloggersModel'
 import { DeputyTerminal } from './DeputyTerminal'
 import { BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { StageCanvas } from './StageCanvas'
@@ -53,10 +54,6 @@ type StageState = Readonly<{
  * 当前条目在舞台上的归属与真实状态：
  * 舆情看 autoAnalysis（无值/未知 → 状态未知，不推断）；热点/博主帖暂无真实任务读口 → 状态未知（不编造活动）。
  */
-function bloggerHandleOf(handle: string): string {
-  return handle.startsWith('@') ? handle : `@${handle}`
-}
-
 type NewsAuthor = Readonly<{ agentId: string; name: string; owner: StageOwner }>
 
 /** 当前新闻条目的实际执行作者（autoAnalysis 的 run 绑定；旧行/未知省略，不回落申猴）。 */
@@ -90,7 +87,7 @@ function stageStateOf(item: BazaarDeckItem, t: BazaarResolveText, time: BazaarTi
       ownerName: t(bazaarKey('stage.deputyMo')),
       tone: 'unknown',
       state: t(bazaarKey('stage.stateUnknown')),
-      subject: bloggerHandleOf(item.item.handle)
+      subject: bloggerDisplayNameOf(item.item)
     }
   }
   const tag = bazaarAnalysisTag(item.item.autoAnalysis, t)
@@ -153,7 +150,7 @@ function SlipContent(props: Readonly<{
       <>
         <div className="sh">
           <span className="k">{t(bazaarKey('slip.blogger'))}</span>
-          <span>{bloggerHandleOf(post.handle)} · {time.dateTime(post.postedAt)}</span>
+          <span>{bloggerDisplayNameOf(post)} · {time.dateTime(post.postedAt)}</span>
           <span className={`scan tone-${state.tone}`}>{scanTextOf(state, t)}</span>
         </div>
         <div className="st">{post.text}</div>

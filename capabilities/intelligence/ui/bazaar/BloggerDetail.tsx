@@ -6,6 +6,7 @@ import { buildRemoteMediaImageUrl, parseRemoteMediaImageUrl } from '@platform/ui
 
 import {
   BAZAAR_BLOGGER_TEXT_LIMIT,
+  bloggerDisplayNameOf,
   isHttpBloggerUrl,
   type BazaarBloggerPost
 } from './bloggersModel'
@@ -125,18 +126,18 @@ function BloggerMedia(props: Readonly<{
 
 /**
  * 详情区：博主帖全文（不截断；超 8000 字沿用 truncated 提示 + 原帖）。
- * 顺序：kicker → @handle + 时间 → 正文全文 → 媒体 → 原帖；不出现新闻字段/分析卡/解读。
+ * 顺序：kicker → 博主显示名（缺则 @handle）+ 时间 → 正文全文 → 媒体 → 原帖；不出现新闻字段/分析卡/解读。
  */
 export function BloggerDetail(props: BloggerDetailProps): ReactElement {
   const { post, resolveText: t, time } = props
-  const handle = post.handle.startsWith('@') ? post.handle : `@${post.handle}`
+  const name = bloggerDisplayNameOf(post)
   const textAvailable = post.textState === 'available'
   const media = validMediaOf(post)
   return (
     <div className="blogger-detail">
       <div className="kicker">{t(bazaarKey('bloggers.detailKicker'))}</div>
       <div className="blogger-detail-head">
-        <h3>{handle}</h3>
+        <h3>{name}</h3>
         <span className="blogger-detail-time">{time.dateTime(post.postedAt)}</span>
       </div>
       <div className="blogger-detail-text">

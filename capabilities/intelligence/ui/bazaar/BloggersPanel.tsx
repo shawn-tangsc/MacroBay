@@ -5,6 +5,7 @@ import { resolveStateViewText } from '@platform/ui/components/state'
 import { BazaarEmptyState, BazaarErrorState, BazaarLoading } from './BazaarStatus'
 import { BloggerMetricsRow } from './BloggerMetricsRow'
 import {
+  bloggerDisplayNameOf,
   isHttpBloggerUrl,
   type BazaarBloggerFeed,
   type BazaarBloggerPost
@@ -39,7 +40,11 @@ type BloggerCardProps = Readonly<{
 function BloggerCard(props: BloggerCardProps): ReactElement {
   const { post, selected, onSelect, resolveText: t, time, unreadableText } = props
   const textAvailable = post.textState === 'available'
-  const handle = post.handle.startsWith('@') ? post.handle : `@${post.handle}`
+  const name = bloggerDisplayNameOf(post)
+  const displayName = post.displayName?.trim() ?? ''
+  const ariaLabel = displayName !== ''
+    ? t(bazaarKey('bloggers.openItem'), { handle: name }).replace(`@${name}`, name)
+    : t(bazaarKey('bloggers.openItem'), { handle: post.handle.trim().replace(/^@/u, '') })
   return (
     <article className={selected ? 'blogger-card active' : 'blogger-card'} data-blogger-id={post.id}>
       <button
@@ -47,11 +52,11 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
         className="blogger-open"
         data-select={post.id}
         aria-pressed={selected}
-        aria-label={t(bazaarKey('bloggers.openItem'), { handle: post.handle })}
+        aria-label={ariaLabel}
         onClick={() => onSelect(post.id)}
       />
       <div className="blogger-head">
-        <span className="blogger-handle">{handle}</span>
+        <span className="blogger-handle">{name}</span>
         <span className="blogger-time">{time.dateTime(post.postedAt)}</span>
       </div>
       <div className="blogger-text">
@@ -71,7 +76,7 @@ function BloggerCard(props: BloggerCardProps): ReactElement {
 
 /**
  * 中列第三块：博主帖（白名单博主观点帖，独立滚动；不评分/不判读/不触发/不推送）。
- * 每张卡只有 @handle、时间、正文（固定 3 行截断，列表里没有展开/收起）、原帖外链；无头像/互动数/分析字段。
+ * 每张卡只有博主显示名（缺则 @handle）、时间、正文（固定 3 行截断，列表里没有展开/收起）、原帖外链；无头像/互动数/分析字段。
  * 除「原帖」外链外，整卡由覆盖按钮选中，详情区看全文（与热点/新闻互斥）。
  */
 export function BloggersPanel(props: BloggersPanelProps): ReactElement {
