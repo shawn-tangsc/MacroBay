@@ -82,18 +82,21 @@ export function HomeLiveMount(props: Readonly<{
   )
   const declarations = state.status === 'ready' ? state.projection.declarations : EMPTY_DECLARATIONS
   const policy = useMemo(() => policyOf(slotRoster), [slotRoster])
-  const { selectedRoleId, roleView, toggleRole, retryRole, loadOlderRole } = useHomeRoleFilter({
-    ports, language, limit: HOME_LIVE_PAGE_LIMIT
-  })
   // §9.18 lead 角色卡＝自己 + 名下小弟（按 leadOf 归属）；全部＝不过滤。
-  const roleActorKeys = useMemo(() => {
-    if (selectedRoleId === null) return undefined
-    const keys = new Set<string>([selectedRoleId])
+  const actorKeysForRole = useCallback((actorId: string): readonly string[] => {
+    const keys = new Set<string>([actorId])
     for (const entry of slotRoster) {
-      if (policy.leadOf(entry.agentId) === selectedRoleId) keys.add(entry.agentId)
+      if (policy.leadOf(entry.agentId) === actorId) keys.add(entry.agentId)
     }
     return [...keys]
-  }, [selectedRoleId, slotRoster, policy])
+  }, [slotRoster, policy])
+  const { selectedRoleId, roleView, toggleRole, retryRole, loadOlderRole } = useHomeRoleFilter({
+    ports, language, limit: HOME_LIVE_PAGE_LIMIT, actorKeysForRole
+  })
+  const roleActorKeys = useMemo(
+    () => (selectedRoleId === null ? undefined : actorKeysForRole(selectedRoleId)),
+    [selectedRoleId, actorKeysForRole]
+  )
   const streamLog = useHomeStreamLog({
     ports, active,
     ...(roleActorKeys === undefined ? {} : { actorKeys: roleActorKeys }),

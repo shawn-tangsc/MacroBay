@@ -731,6 +731,41 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelectorAll('.mbh-task')).toHaveLength(0)
   })
 
+  it('点角色卡（申猴类 lead）筛选任务时取自己 + 名下小弟，卡片 actor 归到老大', async () => {
+    const projectionOwner: AgentHallProjection = {
+      ...projection,
+      roster: [
+        ...projection.roster,
+        { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy', ownerAgentId: 'lead-a', title: title('小甲', 'Dep A'), order: 2 },
+        { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead', title: title('乙', 'B'), roleTitle: title('岗位乙', 'Role B'), order: 3 }
+      ]
+    }
+    const listCalls: Array<Record<string, unknown> | undefined> = []
+    const fake = fakeLive({
+      projection: async () => projectionOwner,
+      list: async (input) => {
+        listCalls.push(input as Record<string, unknown> | undefined)
+        const actorKeys = (input as { actorKeys?: readonly string[] } | undefined)?.actorKeys
+        if (actorKeys?.includes('lead-a')) {
+          return pageOf([itemOf(10, { actorKey: 'deputy-a' })], { hasMore: false })
+        }
+        return pageOf([itemOf(9, { actorKey: 'lead-b' })], { hasMore: false })
+      }
+    })
+    const dom = await render(fake.ports)
+    const roleCard = (name: string): HTMLButtonElement =>
+      [...dom.querySelectorAll<HTMLButtonElement>('.mbh-card')]
+        .find((node) => node.querySelector('.mbh-cn')?.textContent === name)!
+    await act(async () => { roleCard('甲').click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    const filtered = listCalls.find((call) => Array.isArray(call?.actorKeys))
+    expect((filtered?.actorKeys as readonly string[] | undefined)).toEqual(expect.arrayContaining(['lead-a', 'deputy-a']))
+    expect((filtered?.actorKeys as readonly string[] | undefined)).not.toContain('lead-b')
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
+    expect(dom.querySelector('.mbh-whoname')?.textContent).toBe('甲 · 岗位甲')
+    expect(dom.querySelector('.mbh-whoname')?.textContent).not.toContain('小甲')
+  })
+
   it('点角色卡按 actorKey 筛选 zsh 流水，再点恢复全部；场景/值班条不因筛选改变', async () => {
     const projectionAB: AgentHallProjection = {
       ...projection,

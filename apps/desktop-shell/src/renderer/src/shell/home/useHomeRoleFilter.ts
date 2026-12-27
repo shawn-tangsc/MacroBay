@@ -23,6 +23,8 @@ export function useHomeRoleFilter(input: Readonly<{
   ports: AgentHallLivePorts
   language: AppLanguage
   limit: number
+  /** 角色卡对应的读口 actorKeys：该 lead + 名下小弟（与 zsh 用同一套 leadOf）。 */
+  actorKeysForRole: (actorId: string) => readonly string[]
 }>): Readonly<{
   selectedRoleId: string | null
   roleView: RoleViewState | null
@@ -31,7 +33,7 @@ export function useHomeRoleFilter(input: Readonly<{
   /** 取筛选后的更早一页；返回 true 表示筛选生效，已接住这次翻页（不回落主列表）。 */
   loadOlderRole: () => boolean
 }> {
-  const { ports, language, limit } = input
+  const { ports, language, limit, actorKeysForRole } = input
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null)
   const [roleView, setRoleView] = useState<RoleViewState | null>(null)
   const roleViewRef = useRef<RoleViewState | null>(null)
@@ -49,7 +51,7 @@ export function useHomeRoleFilter(input: Readonly<{
     commitRoleView(pending)
     void (async () => {
       try {
-        const page = await ports.list({ limit, reportableOnly: true, actorKeys: [actorId] })
+        const page = await ports.list({ limit, reportableOnly: true, actorKeys: actorKeysForRole(actorId) })
         if (roleViewRef.current?.actorId !== actorId) return
         const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf(page.items) })
         if (roleViewRef.current?.actorId !== actorId) return
@@ -68,7 +70,7 @@ export function useHomeRoleFilter(input: Readonly<{
         })
       }
     })()
-  }, [commitRoleView, language, limit, ports])
+  }, [commitRoleView, language, limit, ports, actorKeysForRole])
 
   const toggleRole = useCallback((actorId: string): void => {
     if (roleViewRef.current?.actorId === actorId) {
@@ -97,7 +99,7 @@ export function useHomeRoleFilter(input: Readonly<{
     void (async () => {
       try {
         const page = await ports.list({
-          beforeSeq: oldest, limit, reportableOnly: true, actorKeys: [actorId]
+          beforeSeq: oldest, limit, reportableOnly: true, actorKeys: actorKeysForRole(actorId)
         })
         const latest = roleViewRef.current
         if (latest === null || latest.actorId !== actorId) return
@@ -118,7 +120,7 @@ export function useHomeRoleFilter(input: Readonly<{
       }
     })()
     return true
-  }, [commitRoleView, language, limit, ports])
+  }, [commitRoleView, language, limit, ports, actorKeysForRole])
 
   return { selectedRoleId, roleView, toggleRole, retryRole, loadOlderRole }
 }

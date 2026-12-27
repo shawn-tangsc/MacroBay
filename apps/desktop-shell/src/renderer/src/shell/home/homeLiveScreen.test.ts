@@ -71,6 +71,57 @@ describe('首页真实数据构建', () => {
     expect(screen.roles.find((role) => role.id === 'channel-bot')?.capabilityId).toBeUndefined()
   })
 
+  it('小弟任务卡按 leadOf 归到老大：actor 用老大，动作/标题/摘要/状态/tok 不变；全部仍全；无归属不猜不丢', () => {
+    const items = [
+      itemOf(1, 'deputy-a', {
+        titleParams: { object: '标题甲' },
+        summary: '摘要甲',
+        tokens: { input: 100, output: 20 }
+      }),
+      itemOf(2, 'lead-b', { titleParams: { object: '标题乙' } }),
+      itemOf(3, 'stranger', { titleParams: { object: '标题丙' } })
+    ]
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items,
+      lines: [],
+      copyTexts: new Array(homeCopyRequestsOf(items).length).fill(null)
+    })
+    expect(screen.tasks).toHaveLength(3)
+    const deputyTask = screen.tasks.find((task) => task.id === 'w:1')!
+    expect(deputyTask.actorId).toBe('lead-a')
+    expect(deputyTask.actorName).toBe('甲 · 行情观察台')
+    expect(deputyTask.title).toBe('标题甲')
+    expect(deputyTask.note).toBe('摘要甲')
+    expect(deputyTask.tokenLabel).toBe('120 tok')
+    expect(deputyTask.badge).toBe('已完成')
+    // 无归属：保留真实 actor，不猜主人、不丢行。
+    const stranger = screen.tasks.find((task) => task.id === 'w:3')!
+    expect(stranger.actorId).toBe('stranger')
+    expect(stranger.actorName).toBe('未知角色')
+  })
+
+  it('流转线按 leadOf 归到老大后再判角色/画边', () => {
+    const items = [
+      itemOf(1, 'deputy-a', { handoffTo: 'lead-b' })
+    ]
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items,
+      lines: [],
+      copyTexts: new Array(homeCopyRequestsOf(items).length).fill(null)
+    })
+    expect(screen.flows).toEqual([
+      expect.objectContaining({ kind: 'handoff', from: 'lead-a', to: 'lead-b' })
+    ])
+  })
+
   it('记录取名走名字表；岗位格跟随现行注册表（名册已含十二生肖 lead）', () => {
     const registryRoles = capabilityRegistryAgentRoster.list().map((agent) => ({
       agentId: agent.agentId,
@@ -319,7 +370,7 @@ describe('首页真实数据构建', () => {
   })
 
 
-  it('记录：文案解不出退状态词、不印键名；真实执行者；时刻/分组按读者时区；用量/对象/摘要按数据上屏', () => {
+  it('记录：文案解不出退状态词、不印键名；任务卡 actor 归老大；时刻/分组按读者时区；用量/对象/摘要按数据上屏', () => {
     const items = [
       itemOf(2, 'lead-a', { titleKey: 'title.key', statusChip: { labelKey: 'chip.key', tone: 'ok' } }),
       itemOf(1, 'deputy-a', { titleKey: 'deputy.key', statusChip: { labelKey: 'chip.key', tone: 'ok' }, status: 'failed', tokens: { input: 900, output: 100 } })
@@ -350,7 +401,7 @@ describe('首页真实数据构建', () => {
     // 文案为空 → 退该行状态词，绝不印键名。
     expect(screen.tasks[1]!.job).toBe('失败')
     expect(screen.tasks[1]!.badge).toBe('失败')
-    expect(screen.tasks[1]!.actorName).toBe('小甲')
+    expect(screen.tasks[1]!.actorName).toBe('甲 · 行情观察台')
     expect(screen.tasks[1]!.tone).toBe('fail')
     expect(screen.tasks[1]!.tokenLabel).toBe('1.00k tok')
     expect(JSON.stringify(screen.tasks)).not.toContain('title.key')

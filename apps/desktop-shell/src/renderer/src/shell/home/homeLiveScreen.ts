@@ -25,6 +25,7 @@ import { agentHallText } from '../../i18n/agentHallText'
 import { platformText } from '../../i18n/platformText'
 import { compareByOccurrence } from '../agent-hall/agentHallFeed'
 import { actorColorOf } from '../agent-hall/actorColors'
+import { policyOf } from '../agent-hall/roster'
 import { formatTokenCount } from '../agent-hall/usage'
 import { fillTemplate } from './homeText'
 import type { ResolvedHomeFlow, ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask, ResolvedRoleStatus } from './homeScreenText'
@@ -176,6 +177,9 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     })
   }
   const roleIds = new Set(roles.map((role) => role.id))
+  // 小弟按同一份名册 policy 归到主人格（与殿/角色筛选同一套 leadOf；不在这里重写角色表）。
+  const policy = policyOf(input.projection.roster)
+  const ownerOf = (actorKey: string): string => policy.leadOf(actorKey) ?? actorKey
 
   const rosterByActor = new Map(input.projection.roster.map((entry) => [entry.agentId, entry]))
   const directoryByActor = new Map((input.projection.directory ?? []).map((entry) => [entry.agentId, entry]))
@@ -208,6 +212,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   const copyLookup = copyLookupOf([...input.items, ...hiddenFixedItems], input.copyTexts)
   const sorted = input.items.slice().sort(compareByOccurrence)
   const tasks: ResolvedHomeTask[] = sorted.map((item) => {
+    const ownerKey = ownerOf(item.actorKey)
     const statusWord = (hallCopy.status as Readonly<Record<string, string>>)[item.status] ?? item.status
     const copy = copyLookup.get(item)
     const job = copy?.title ?? statusWord
@@ -226,8 +231,8 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       id: item.workKey,
       day: formatShellDay(item.occurredAt, timeZone) ?? '',
       time: formatShellTimeOfDay(item.occurredAt, { timeZone }) ?? '',
-      actorName: actorNameOf(item.actorKey),
-      actorId: item.actorKey,
+      actorName: actorNameOf(ownerKey),
+      actorId: ownerKey,
       job,
       badge,
       tone,
@@ -240,13 +245,15 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   const flows: ResolvedHomeFlow[] = []
   const seenEdges = new Set<string>()
   const pushEdge = (from: string, to: string, item: WorkLogListItem): void => {
-    if (from === '' || to === '' || from === to) return
-    if (!roleIds.has(from) || !roleIds.has(to)) return
-    const key = `${from}|${to}|${item.workKey}`
+    const fromOwner = ownerOf(from)
+    const toOwner = ownerOf(to)
+    if (fromOwner === '' || toOwner === '' || fromOwner === toOwner) return
+    if (!roleIds.has(fromOwner) || !roleIds.has(toOwner)) return
+    const key = `${fromOwner}|${toOwner}|${item.workKey}`
     if (seenEdges.has(key)) return
     seenEdges.add(key)
     const text = copyLookup.get(item)?.title ?? ''
-    flows.push(Object.freeze({ kind: 'handoff' as const, from, to, label: text, title: text }))
+    flows.push(Object.freeze({ kind: 'handoff' as const, from: fromOwner, to: toOwner, label: text, title: text }))
   }
   const flowSource = dataItems.slice().sort(compareByOccurrence)
   for (const item of flowSource) {
