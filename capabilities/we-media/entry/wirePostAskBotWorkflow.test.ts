@@ -6,6 +6,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
+import { DatabaseSync } from 'node:sqlite'
 
 import { currentCandidateToolPort, setCandidateToolPort } from '../candidates/candidateToolPorts'
 import { WE_MEDIA_NOTIFICATION_EVENT_IDS, WE_MEDIA_PRODUCT_ID } from '../contracts/weMediaIdentity'
@@ -14,7 +18,13 @@ import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 const dirs: string[] = []
 afterEach(() => {
   setCandidateToolPort(undefined)
+  resetHallStreamForTests()
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
 })
 
 describe('§9.48.3 通知接线', () => {
@@ -57,5 +67,42 @@ describe('§9.48.3 通知接线', () => {
     expect(calls[0]!.eventTypeId).toBe('market-intelligence.we-media.candidate-high-score')
     expect('namespace' in calls[0]!).toBe(false)
     expect('deliver' in calls[0]!).toBe(false)
+  })
+})
+
+describe('§9.51.5 启动补推接线', () => {
+  it('wirePostAskBotWorkflow 装配后扫到 Form A 修复记录：经成稿通知提交口补推一次并写回 readyPush', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'we-media-askbot-correction-'))
+    dirs.push(dataDir)
+    const workLog = createWorkLogStoreCore(new DatabaseSync(':memory:'))
+    const workKey = 'postgen:巳蛇 · 生成帖子 · Lido Assists Launchnodes… 10:25:35@2026-12-27T02:25:35.092Z'
+    workLog.appendWorkLog({
+      workKey, revision: 21, actorKey: 'zodiac-snake', eventKind: 'work', status: 'succeeded',
+      occurredAt: '2026-12-27T02:54:36.269Z', recordedAt: '2026-12-27T02:54:36.269Z',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: { object: '关于〈Lido〉的帖子' },
+      detailRef: { groupName: '巳蛇 · 生成帖子 · Lido Assists Launchnodes… 10:25:35' },
+      payload: {
+        kind: 'post-generation',
+        post: { title: 'Lido 帮 Launchnodes 退 1,144 个验证者，stETH 年化收益少约 9 个基点', body: '稿'.repeat(240) },
+        correction: { kind: 'finish-snapshot-missing-final', fromRevision: 20 },
+        detail: '已完成 · 成稿（待发送）'
+      }
+    } as never)
+    const calls: NotificationSubmitRequest[] = []
+    wirePostAskBotWorkflow({
+      workLog,
+      dataDir,
+      submitNotification: async (request) => { calls.push(request) }
+    })
+    for (let index = 0; index < 20; index += 1) await Promise.resolve()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({
+      eventTypeId: WE_MEDIA_NOTIFICATION_EVENT_IDS.postGenerationResult,
+      producerId: WE_MEDIA_PRODUCT_ID
+    })
+    const latest = workLog.detail(workKey).items.at(-1)
+    expect(latest?.revision).toBe(22)
+    expect((latest?.payload as Record<string, unknown> | undefined)?.readyPush).toMatchObject({ state: 'sent', channel: 'phone' })
   })
 })

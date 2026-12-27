@@ -12,6 +12,7 @@ import { wirePostGenerationFallbackFinish } from '../workflow/postGenerationFall
 import { createPostGenerationRunner } from '../workflow/postGenerationWorkflow'
 import { closeRestartOrphanedPostOrders } from '../workflow/postGenerationRestartSweep'
 import type { PostNotificationDraft } from '../workflow/postGenerationNotifier'
+import { pushCorrectionReadyOnStartup } from '../workflow/postGenerationReadyPushStartup'
 import type { PostNewsReadPort } from '../contracts/newsPort'
 import {
   REVISION_WAKE_PENDING,
@@ -164,6 +165,19 @@ export function wirePostAskBotWorkflow(input: Readonly<{
     })
   }).catch((error: unknown) => {
     input.log?.('warn', 'post-revise-wake-resume-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+  })
+  /**
+   * §9.51.5 一次性启动补推：只补 Form A 修复过（correction.kind='finish-snapshot-missing-final'）
+   * 且尚无 readyPush 的 postgen 记录；普通 ready/已发布不推。失败只记日志、不阻断启动。
+   */
+  void pushCorrectionReadyOnStartup({
+    workLog: input.workLog,
+    ...(submitNotification === undefined ? {} : { push: submitNotification }),
+    ...(input.log === undefined ? {} : { log: (level, event, fields) => input.log?.(level, event, fields) })
+  }).catch((error: unknown) => {
+    input.log?.('warn', 'post-ready-push-correction-startup-failed', {
       message: error instanceof Error ? error.message : String(error)
     })
   })
