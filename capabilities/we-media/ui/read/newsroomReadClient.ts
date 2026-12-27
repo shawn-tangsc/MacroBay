@@ -9,8 +9,8 @@ import { createPostRunSourceClient } from './postRunSourceClient'
 import { createCandidateClient } from './candidateClient'
 import { createPostGenDetailClient, type PostGenDetailClient } from './postGenDetailClient'
 import { weMediaRoleRows } from '../../agents/roles'
-import { flowOfPayload } from '../../workflow/postgenFlow'
 import {
+  newsroomFlowOfSchema,
   stepCountOf,
   stepOf,
   type NewsroomCurrentStep,
@@ -103,12 +103,18 @@ function objectOf(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' ? value as Record<string, unknown> : undefined
 }
 
+function schemaOfPayload(payload: Record<string, unknown> | undefined): number | undefined {
+  const raw = payload?.schema
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
+}
+
 function currentStepOf(payload: Record<string, unknown>): NewsroomCurrentStep | undefined {
   const raw = objectOf(payload.currentStep)
   if (raw === undefined) return undefined
   const index = raw.index
   const name = textOf(raw.name)
-  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= stepCountOf(flowOfPayload(payload))) return undefined
+  const flow = newsroomFlowOfSchema(schemaOfPayload(payload))
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= stepCountOf(flow)) return undefined
   if (name === undefined) return undefined
   return Object.freeze({ index, name })
 }
@@ -120,13 +126,13 @@ function orderOf(workKey: string, occurredAt: string, payload: Record<string, un
   const news = objectOf(payload.news)
   const title = news === undefined ? undefined : textOf(news.title)
   const currentStep = currentStepOf(payload)
-  const flow = flowOfPayload(payload)
+  const schema = schemaOfPayload(payload)
   return Object.freeze({
     workKey,
     occurredAt,
     ...(title === undefined ? {} : { title }),
     ...(currentStep === undefined ? {} : { currentStep }),
-    ...(flow === 'three-step' ? { flow } : {})
+    ...(schema === undefined ? {} : { schema })
   })
 }
 
@@ -267,7 +273,7 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
       const steps = isPostgen && Array.isArray(row.payload?.steps) ? row.payload.steps : []
       const runningPostgen = isPostgen && row.status === 'running'
       const currentStep = runningPostgen && row.payload !== undefined ? currentStepOf(row.payload) : undefined
-      const flow = row.payload === undefined ? 'legacy-8' : flowOfPayload(row.payload)
+      const flow = newsroomFlowOfSchema(schemaOfPayload(row.payload))
       const currentRole = currentStep === undefined
         ? undefined
         : STEP_ROLE_ACTOR_ID[stepOf(currentStep.index, flow).who]

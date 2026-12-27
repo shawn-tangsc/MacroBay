@@ -108,12 +108,12 @@ describe('新闻编辑部读口', () => {
     if (runtime.state !== 'available') return
     const orders = new Map(runtime.orders.map((order) => [order.workKey, order]))
     expect(orders.get('postgen:three-body')).toMatchObject({
-      flow: 'three-step', currentStep: { index: 1, name: '正文' }
+      schema: 5, currentStep: { index: 1, name: '正文' }
     })
     expect(orders.get('postgen:three-final')).toMatchObject({
-      flow: 'three-step', currentStep: { index: 2, name: '终审' }
+      schema: 5, currentStep: { index: 2, name: '终审' }
     })
-    expect(orders.get('postgen:three-overflow')?.flow).toBe('three-step')
+    expect(orders.get('postgen:three-overflow')?.schema).toBe(5)
     expect(orders.get('postgen:three-overflow')?.currentStep).toBeUndefined()
 
     const logs = await createNewsroomReadClient({ hall }).listWorkLogs?.('zh-CN')
@@ -123,6 +123,50 @@ describe('新闻编辑部读口', () => {
     expect(rows.get('postgen:three-body')?.executor).toBe('墨鳞 · 观点评论')
     expect(rows.get('postgen:three-final')?.executor).toBe('巳蛇 · 新闻编辑部')
     expect(rows.get('postgen:three-overflow')?.executorUnknown).toBe(true)
+  })
+
+  it('schema 边界：4→8 棒、3→9 棒、≤2/缺→11 棒；当前棒上界按各自总数，执行者取对应负责人', async () => {
+    const list = vi.fn(async () => page([
+      item({
+        seq: 5, workKey: 'postgen:schema4-ok', status: 'running',
+        payload: { kind: 'post-generation', schema: 4, currentStep: { index: 7, name: '终审' }, steps: [] }
+      }),
+      item({
+        seq: 4, workKey: 'postgen:schema3-ok', status: 'running', occurredAt: '2026-12-22T10:01:00.000Z',
+        payload: { kind: 'post-generation', schema: 3, currentStep: { index: 8, name: '终审' }, steps: [] }
+      }),
+      item({
+        seq: 3, workKey: 'postgen:old11-ok', status: 'running', occurredAt: '2026-12-22T10:02:00.000Z',
+        payload: { kind: 'post-generation', currentStep: { index: 10, name: '审标题' }, steps: [] }
+      }),
+      item({
+        seq: 2, workKey: 'postgen:schema4-overflow', status: 'running', occurredAt: '2026-12-22T10:03:00.000Z',
+        payload: { kind: 'post-generation', schema: 4, currentStep: { index: 8, name: '越界' }, steps: [] }
+      }),
+      item({
+        seq: 1, workKey: 'postgen:schema3-overflow', status: 'running', occurredAt: '2026-12-22T10:04:00.000Z',
+        payload: { kind: 'post-generation', schema: 3, currentStep: { index: 9, name: '越界' }, steps: [] }
+      })
+    ]))
+    const hall: NewsroomHallHost = { list, detail: vi.fn() }
+    const runtime = await createNewsroomReadClient({ hall }).listRuntime()
+    expect(runtime.state).toBe('available')
+    if (runtime.state !== 'available') return
+    const orders = new Map(runtime.orders.map((entry) => [entry.workKey, entry]))
+    expect(orders.get('postgen:schema4-ok')).toMatchObject({ schema: 4, currentStep: { index: 7, name: '终审' } })
+    expect(orders.get('postgen:schema3-ok')).toMatchObject({ schema: 3, currentStep: { index: 8, name: '终审' } })
+    expect(orders.get('postgen:old11-ok')).toMatchObject({ currentStep: { index: 10, name: '审标题' } })
+    expect(orders.get('postgen:schema4-overflow')?.currentStep).toBeUndefined()
+    expect(orders.get('postgen:schema3-overflow')?.currentStep).toBeUndefined()
+
+    const logs = await createNewsroomReadClient({ hall }).listWorkLogs?.('zh-CN')
+    expect(logs).toMatchObject({ state: 'available' })
+    if (logs?.state !== 'available') return
+    const rows = new Map(logs.items.map((row) => [row.workKey, row]))
+    expect(rows.get('postgen:schema4-ok')?.executor).toBe('巳蛇 · 新闻编辑部')
+    expect(rows.get('postgen:schema3-ok')?.executor).toBe('巳蛇 · 新闻编辑部')
+    expect(rows.get('postgen:old11-ok')?.executor).toBe('巳蛇 · 新闻编辑部')
+    expect(rows.get('postgen:schema4-overflow')?.executorUnknown).toBe(true)
   })
 
   it('运行读口失败（抛错/回 unavailable/unavailable）→ unavailable，不写成空闲', async () => {
@@ -241,35 +285,35 @@ describe('新闻编辑部读口', () => {
       item({
         seq: 4, workKey: 'postgen:running-review-card', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '终审中',
         payload: {
-          kind: 'post-generation', currentStep: { index: 7, name: '终审' },
+          kind: 'post-generation', schema: 4, currentStep: { index: 7, name: '终审' },
           steps: [{ index: 5, actor: '墨鳞 · 观点评论' }, { index: 6, actor: '墨鳞 · 观点评论' }]
         }
       }),
       item({
         seq: 3, workKey: 'postgen:running-body', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '写正文',
         payload: {
-          kind: 'post-generation', currentStep: { index: 6, name: '正文' },
+          kind: 'post-generation', schema: 4, currentStep: { index: 6, name: '正文' },
           steps: [{ index: 6, actor: '巳蛇 · 新闻编辑部' }]
         }
       }),
       item({
         seq: 3, workKey: 'postgen:running-material', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '交素材单',
         payload: {
-          kind: 'post-generation', currentStep: { index: 1, name: '素材单' },
+          kind: 'post-generation', schema: 4, currentStep: { index: 1, name: '素材单' },
           steps: [{ index: 0, actor: '巳蛇 · 新闻编辑部' }]
         }
       }),
       item({
         seq: 3, workKey: 'postgen:running-invalid-step', status: 'running', actorKey: 'zodiac-snake', titleKey: 'k', summary: '非法当前棒',
         payload: {
-          kind: 'post-generation', currentStep: { index: 99, name: '越界' },
+          kind: 'post-generation', schema: 4, currentStep: { index: 99, name: '越界' },
           steps: [{ index: 6, actor: '墨鳞 · 观点评论' }]
         }
       }),
       item({
         seq: 2, workKey: 'postgen:done', status: 'succeeded', actorKey: 'zodiac-snake', titleKey: 'k', summary: '已完成',
         payload: {
-          kind: 'post-generation', currentStep: { index: 7, name: '终审' },
+          kind: 'post-generation', schema: 4, currentStep: { index: 7, name: '终审' },
           steps: [{ index: 6, actor: '墨鳞 · 观点评论' }]
         }
       }),

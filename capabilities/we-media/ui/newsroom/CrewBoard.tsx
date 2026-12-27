@@ -6,7 +6,10 @@ import { CrewStation } from './CrewStation'
 import { NEWSROOM_CREW } from './newsroomCrewModel'
 import {
   newsroomKey,
+  newsroomFlowOfSchema,
   stepOf,
+  stepCountOf,
+  stepsOfFlow,
   type NewsroomResolveText,
   type NewsroomRuntimeView
 } from './newsroomModel'
@@ -23,7 +26,9 @@ export type CrewBoardProps = Readonly<{
 export function CrewBoard(props: CrewBoardProps): ReactElement {
   const { runtime, resolveText: t } = props
   const running = runtime.state === 'running'
-  const flow = running ? runtime.latest.flow ?? 'legacy-8' : 'legacy-8'
+  const flow = running ? newsroomFlowOfSchema(runtime.latest.schema) : 'legacy-8'
+  const stepCount = stepCountOf(flow)
+  const writerIds = new Set<string>(stepsOfFlow(flow).map((step) => step.who))
   const currentStep = running ? runtime.latest.currentStep : undefined
   const owner = currentStep === undefined ? undefined : stepOf(currentStep.index, flow).who
   const chainOwner = owner === 'cang' || owner === 'mo' ? owner : undefined
@@ -60,8 +65,8 @@ export function CrewBoard(props: CrewBoardProps): ReactElement {
               status={t(newsroomKey(statusKey))}
               busy={busy}
               onChain={running && chainOwner === member.id}
-              showChainSuffix={running && member.kind === 'chain'}
-              chainSuffixKey={flow === 'three-step' ? 'crew.chainSuffixThree' : 'crew.chainSuffix'}
+              showChainSuffix={running && member.kind === 'chain' && writerIds.has(member.id)}
+              chainSuffixN={stepCount}
               resolveText={t}
             />
           )

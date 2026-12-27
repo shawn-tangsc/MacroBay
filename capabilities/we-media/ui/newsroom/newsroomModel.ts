@@ -21,7 +21,7 @@ export function newsroomKey(path: string): string {
 }
 
 export type NewsroomStepWho = 'snake' | 'cang' | 'mo'
-export type NewsroomFlow = 'legacy-8' | 'three-step'
+export type NewsroomFlow = 'three-step' | 'legacy-8' | 'legacy-9' | 'legacy-11'
 
 export type NewsroomStep = Readonly<{
   key: string
@@ -49,10 +49,36 @@ export const NEWSROOM_THREE_STEPS: readonly NewsroomStep[] = Object.freeze([
   Object.freeze({ key: 'finalReview', who: 'snake' as const, whoClass: 'si' as const })
 ])
 
+/** 旧 9 棒只读兼容：8 棒表在正文与终审之间加「标题（墨鳞）」。 */
+export const NEWSROOM_STEPS_9: readonly NewsroomStep[] = Object.freeze([
+  ...NEWSROOM_STEPS.slice(0, 7),
+  Object.freeze({ key: 'title', who: 'mo' as const, whoClass: 'mo' as const }),
+  Object.freeze({ key: 'finalReview', who: 'snake' as const, whoClass: 'si' as const })
+])
+
+/** 旧 11 棒只读兼容：初判/素材单/三候选/选观点/开工卡/逻辑大纲/正文/标题/审卡与大纲/审正文/审标题。 */
+export const NEWSROOM_STEPS_11: readonly NewsroomStep[] = Object.freeze([
+  ...NEWSROOM_STEPS.slice(0, 7),
+  Object.freeze({ key: 'title', who: 'mo' as const, whoClass: 'mo' as const }),
+  Object.freeze({ key: 'reviewCard', who: 'snake' as const, whoClass: 'si' as const }),
+  Object.freeze({ key: 'reviewBody', who: 'snake' as const, whoClass: 'si' as const }),
+  Object.freeze({ key: 'reviewTitle', who: 'snake' as const, whoClass: 'si' as const })
+])
+
 export const NEWSROOM_STEPS_BY_FLOW: Readonly<Record<NewsroomFlow, readonly NewsroomStep[]>> = Object.freeze({
+  'three-step': NEWSROOM_THREE_STEPS,
   'legacy-8': NEWSROOM_STEPS,
-  'three-step': NEWSROOM_THREE_STEPS
+  'legacy-9': NEWSROOM_STEPS_9,
+  'legacy-11': NEWSROOM_STEPS_11
 })
+
+/** schema → 流程表唯一映射：5 三棒 3；4 旧 8；3 旧 9；≤2/缺 旧 11。不按步名猜新旧。 */
+export function newsroomFlowOfSchema(schema: number | undefined): NewsroomFlow {
+  if (typeof schema === 'number' && schema >= 5) return 'three-step'
+  if (schema === 4) return 'legacy-8'
+  if (schema === 3) return 'legacy-9'
+  return 'legacy-11'
+}
 
 export function stepsOfFlow(flow: NewsroomFlow = 'legacy-8'): readonly NewsroomStep[] {
   return NEWSROOM_STEPS_BY_FLOW[flow] ?? NEWSROOM_STEPS
@@ -72,7 +98,7 @@ export function stepNameOf(step: NewsroomStep, resolveText: NewsroomResolveText)
 }
 
 export function stepActionOf(step: NewsroomStep, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
-  return resolveText(newsroomKey(flow === 'three-step' ? `stepsThree.${step.key}.action` : `steps.${step.key}.action`))
+  return resolveText(newsroomKey(flow === 'three-step' ? `steps3.${step.key}.action` : `steps.${step.key}.action`))
 }
 
 export function whoTextOf(who: NewsroomStepWho | 'bai' | 'qing' | 'jin' | 'yin', resolveText: NewsroomResolveText): string {
@@ -101,8 +127,8 @@ export type NewsroomRunningOrder = Readonly<{
   occurredAt: string
   title?: string
   currentStep?: NewsroomCurrentStep
-  /** §9.60 三棒运行单由读口按 schema:5 标出；缺省按旧 8 棒。 */
-  flow?: NewsroomFlow
+  /** postgen 记录的 payload.schema（5 三棒/4 旧 8/3 旧 9/≤2 或缺旧 11）；读口原样带出。 */
+  schema?: number
   payloadUnavailable?: true
 }>
 
@@ -233,9 +259,15 @@ export function defaultSelectionOf(rows: readonly NewsroomBoardRow[]): NewsroomS
 }
 
 /** 交接卡顶部步号：`【初判】1/11`。 */
-export function handoffStepText(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
+export function handoffStepText(
+  stepIndex: number,
+  resolveText: NewsroomResolveText,
+  flow: NewsroomFlow = 'legacy-8',
+  currentName?: string
+): string {
+  const fallback = stepNameOf(stepOf(stepIndex, flow), resolveText)
   return resolveText(newsroomKey('handoff.step'), {
-    step: stepNameOf(stepOf(stepIndex, flow), resolveText),
+    step: currentName !== undefined && currentName.trim() !== '' ? currentName.trim() : fallback,
     n: stepNoText(stepIndex, resolveText, flow)
   })
 }
@@ -258,9 +290,14 @@ export type NewsroomSnakeStatusParts = Readonly<{
 }>
 
 /** 巳蛇状态行：按当前棒负责人给「正在审拍 / 盯单」两套句式（只在真实当前棒有值时用）。 */
-export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): NewsroomSnakeStatusParts {
+export function snakeStatusParts(
+  stepIndex: number,
+  resolveText: NewsroomResolveText,
+  flow: NewsroomFlow = 'legacy-8',
+  currentName?: string
+): NewsroomSnakeStatusParts {
   const step = stepOf(stepIndex, flow)
-  const name = stepNameOf(step, resolveText)
+  const name = currentName !== undefined && currentName.trim() !== '' ? currentName.trim() : stepNameOf(step, resolveText)
   const n = stepNoText(stepIndex, resolveText, flow)
   const action = stepActionOf(step, resolveText, flow)
   if (step.who === 'snake') {
@@ -280,9 +317,13 @@ export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolve
 }
 
 /** 小道童调度行：随真实当前棒切换（只在有当前棒时用）。 */
-export function dispatchLineText(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
+export function dispatchLineText(
+  stepIndex: number,
+  resolveText: NewsroomResolveText,
+  flow: NewsroomFlow = 'legacy-8',
+  currentName?: string
+): string {
   if (flow === 'three-step') {
-    if (stepIndex === 0) return resolveText(newsroomKey('dispatch.threeGroupOpening'))
     const total = stepCountOf(flow)
     if (stepIndex + 1 >= total) return resolveText(newsroomKey('dispatch.wrapUp'))
     const step = stepOf(stepIndex, flow)
@@ -295,16 +336,16 @@ export function dispatchLineText(stepIndex: number, resolveText: NewsroomResolve
     }
     return resolveText(newsroomKey('dispatch.handoff'), {
       who: whoTextOf(step.who, resolveText),
-      step: stepNameOf(step, resolveText),
+      step: currentName !== undefined && currentName.trim() !== '' ? currentName.trim() : stepNameOf(step, resolveText),
       next: stepNameOf(next, resolveText)
     })
   }
   if (stepIndex === 0) return resolveText(newsroomKey('dispatch.groupOpening'))
   if (stepIndex === 1) return resolveText(newsroomKey('dispatch.materialRunning'))
   const nextIndex = stepIndex + 1
-  if (nextIndex >= NEWSROOM_STEPS.length) return resolveText(newsroomKey('dispatch.wrapUp'))
-  const step = stepOf(stepIndex)
-  const next = stepOf(nextIndex)
+  if (nextIndex >= stepCountOf(flow)) return resolveText(newsroomKey('dispatch.wrapUp'))
+  const step = stepOf(stepIndex, flow)
+  const next = stepOf(nextIndex, flow)
   if (step.who === 'snake') {
     return resolveText(newsroomKey('dispatch.snakeCall'), {
       who: whoTextOf(next.who, resolveText),
@@ -313,7 +354,7 @@ export function dispatchLineText(stepIndex: number, resolveText: NewsroomResolve
   }
   return resolveText(newsroomKey('dispatch.handoff'), {
     who: whoTextOf(step.who, resolveText),
-    step: stepNameOf(step, resolveText),
+    step: currentName !== undefined && currentName.trim() !== '' ? currentName.trim() : stepNameOf(step, resolveText),
     next: stepNameOf(next, resolveText)
   })
 }

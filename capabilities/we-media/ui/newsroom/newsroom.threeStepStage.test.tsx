@@ -99,7 +99,7 @@ function order(stepIndex: number, stepName: string): NewsroomRunningOrder {
     occurredAt: '2026-12-27T08:48:16.000Z',
     title: '三棒试跑单',
     currentStep: { index: stepIndex, name: stepName },
-    flow: 'three-step'
+    schema: 5
   }
 }
 
@@ -120,6 +120,7 @@ describe('§9.60 三棒运行单在新闻编辑部舞台显示（按 flow 取步
     const mo = el.querySelector('.ws[data-id="mo"]')
     expect(mo?.getAttribute('data-busy')).toBe('true')
     expect(mo?.textContent ?? '').toContain('本单 3 棒')
+    expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').not.toContain('本单 3 棒')
     expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('false')
   })
 
@@ -131,14 +132,18 @@ describe('§9.60 三棒运行单在新闻编辑部舞台显示（按 flow 取步
     expect(el.querySelector('.handoff .hc-arrow')?.textContent).toBe('下一棒 → 墨鳞【正文】')
     const snake = el.querySelector('#snakeStatus')?.textContent ?? ''
     expect(snake).toContain('正在审拍 【初判】1/3')
+    expect(snake).toContain('定角度，交 brief 与素材包')
     expect(snake).not.toContain('挑版面')
     const dispatch = el.querySelector('#dispatch')?.textContent ?? ''
-    expect(dispatch).toContain('巳蛇【初判】')
-    expect(dispatch).toContain('墨鳞【正文】')
+    expect(dispatch).toContain('巳蛇点名')
+    expect(dispatch).toContain('墨鳞')
+    expect(dispatch).toContain('【正文】')
     expect(dispatch).not.toContain('苍鳞')
     expect(dispatch).not.toContain('素材单')
     expect(el.querySelector('.ws[data-id="mo"]')?.getAttribute('data-busy')).toBe('false')
     expect(el.querySelector('.ws[data-id="cang"]')?.getAttribute('data-busy')).toBe('false')
+    expect(el.querySelector('.ws[data-id="mo"]')?.textContent ?? '').toContain('本单 3 棒')
+    expect(el.querySelector('.ws[data-id="cang"]')?.textContent ?? '').not.toContain('本单 3 棒')
   })
 
   it('index 2 终审：交接卡 3/3、巳蛇负责人、下一棒收口，调度行走收口句', async () => {

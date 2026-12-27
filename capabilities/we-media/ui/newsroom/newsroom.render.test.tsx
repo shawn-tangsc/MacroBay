@@ -193,7 +193,7 @@ beforeEach(() => {
 describe('巳蛇 · 新闻编辑部实时刷新（殿事件 + 焦点/可见性恢复）', () => {
   const liveRunning: NewsroomRunningOrder = {
     workKey: 'postgen:run-live', occurredAt: '2026-12-23T07:33:58.000Z',
-    title: '运行单真实标题', currentStep: { index: 2, name: '三候选' }
+    title: '运行单真实标题', currentStep: { index: 2, name: '三候选' }, schema: 4
   }
   const emptyBoard: CandidateBoardData = {
     pools: {
@@ -1508,7 +1508,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
     const runningDraft = row({ postId: 'postgen:run-1', boardState: 'drafting', title: '', bodyChars: 0, updatedAt: '2026-12-22T14:00:00.000Z' })
     const order: NewsroomRunningOrder = {
       workKey: 'postgen:run-1', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单真实标题',
-      currentStep: { index: 2, name: '三候选' }
+      currentStep: { index: 2, name: '三候选' }, schema: 4
     }
     const el = renderPage(clientOf({
       rows: [runningDraft],
@@ -1556,7 +1556,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
   it('巳蛇自己的棒：6 工位全待命、0 个在忙、无 on-chain；链后缀留在苍鳞/墨鳞', async () => {
     const order: NewsroomRunningOrder = {
       workKey: 'postgen:run-snake', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单标题',
-      currentStep: { index: 7, name: '终审' }
+      currentStep: { index: 7, name: '终审' }, schema: 4
     }
     const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [order] } }))
     await settle()
@@ -1568,7 +1568,7 @@ describe('巳蛇 · 新闻编辑部 S1 真实态', () => {
   })
 
   it('有运行单但当前棒未记录：仍 BUSY，不猜、不显示交接卡，苍墨可带链后缀', async () => {
-    const order: NewsroomRunningOrder = { workKey: 'postgen:run-2', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单标题' }
+    const order: NewsroomRunningOrder = { workKey: 'postgen:run-2', occurredAt: '2026-12-22T13:00:00.000Z', title: '运行单标题', schema: 4 }
     const el = renderPage(clientOf({ rows: [], runtime: { state: 'available', orders: [order] } }))
     await settle()
     expect(el.querySelector('.top .pills')?.textContent ?? '').toContain('BUSY · 1 单在跑')

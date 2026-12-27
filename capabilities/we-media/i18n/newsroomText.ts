@@ -9,7 +9,7 @@ export const newsroomText = {
     brand: {
       title: '巳蛇 · 新闻编辑部',
       badge: 'NEWSROOM',
-      sub: '观潮 / MacroBay · 一单 8 棒发帖线'
+      sub: '观潮 / MacroBay · 发帖线'
     },
     loading: '加载中…',
     dash: '—',
@@ -123,7 +123,6 @@ export const newsroomText = {
       unavailableLine: '读不到调度记录',
       currentStepMissingLine: '调度中 · 当前棒未记录',
       groupOpening: '调度中 · 群已开，巳蛇【初判】中 → 初判后我加 苍鳞 + 墨鳞',
-      threeGroupOpening: '调度中 · 群已开，巳蛇【初判】中 → 初判后点名 墨鳞【正文】',
       materialRunning: '调度中 · 已加 苍鳞 + 墨鳞 · 苍鳞【素材单】进行中',
       wrapUp: '调度中 · 巳蛇【终审】→ 过即本单完成 · 收口推送',
       snakeCall: '调度中 · 巳蛇点名 → 请 {who} 上【{step}】',
@@ -135,8 +134,7 @@ export const newsroomText = {
       liveBusy: '{n} 个工位在忙',
       liveIdle: '待命中',
       liveUnavailable: '状态读不到',
-      chainSuffix: ' · 本单 8 棒',
-      chainSuffixThree: ' · 本单 3 棒',
+      chainSuffix: ' · 本单 {n} 棒',
       statusBusy: '忙',
       statusIdle: '待命',
       post: { bai: '选题', cang: '素材', qing: '快讯', mo: '观点评论', jin: '盘口', yin: '深评' }
@@ -149,10 +147,14 @@ export const newsroomText = {
       kickoff: { name: '开工卡', action: '填开工卡 14 项' },
       outline: { name: '逻辑大纲', action: '单独交逻辑大纲' },
       body: { name: '正文', action: '按母本写正文' },
-      finalReview: { name: '终审', action: '审正文与标题：只审对错' }
+      title: { name: '标题', action: '交成品标题' },
+      finalReview: { name: '终审', action: '审正文与标题：只审对错' },
+      reviewCard: { name: '审卡与大纲', action: '审开工卡与逻辑大纲' },
+      reviewBody: { name: '审正文', action: '审正文' },
+      reviewTitle: { name: '审标题', action: '审标题' }
     },
-    stepsThree: {
-      initial: { action: '接初判结论或初判一次，交 brief 与素材包' },
+    steps3: {
+      initial: { action: '定角度，交 brief 与素材包' },
       body: { action: '一棒交成品标题与正文' },
       finalReview: { action: '读者试读与事实核对' }
     },
@@ -328,7 +330,7 @@ export const newsroomText = {
     brand: {
       title: 'Snake · Newsroom',
       badge: 'NEWSROOM',
-      sub: 'MacroBay · 8-step post pipeline'
+      sub: 'MacroBay · post pipeline'
     },
     loading: 'Loading…',
     dash: '—',
@@ -446,7 +448,6 @@ export const newsroomText = {
       unavailableLine: 'Dispatch records unavailable',
       currentStepMissingLine: 'Dispatching · current step not recorded',
       groupOpening: 'Dispatching · Group opened; Snake is on [First review] → I add Canglin + Molin after that',
-      threeGroupOpening: 'Dispatching · Group opened; Snake is on [First review] → then calls Molin for [Body]',
       materialRunning: 'Dispatching · Canglin + Molin added · Canglin is on [Material list]',
       wrapUp: 'Dispatching · Snake [Final review] → pass completes the post · wrap-up push',
       snakeCall: 'Dispatching · Snake calls → ask {who} to take [{step}]',
@@ -458,8 +459,7 @@ export const newsroomText = {
       liveBusy: '{n} stations active',
       liveIdle: 'Standing by',
       liveUnavailable: 'Status unavailable',
-      chainSuffix: ' · this order · 8 steps',
-      chainSuffixThree: ' · this order · 3 steps',
+      chainSuffix: ' · this order · {n} steps',
       statusBusy: 'Busy',
       statusIdle: 'Standing by',
       post: { bai: 'Topics', cang: 'Material', qing: 'Flash', mo: 'Commentary', jin: 'Order book', yin: 'Deep review' }
@@ -472,11 +472,15 @@ export const newsroomText = {
       kickoff: { name: 'Kickoff card', action: 'Fill the 14 kickoff-card fields' },
       outline: { name: 'Logic outline', action: 'Hand in the logic outline separately' },
       body: { name: 'Body', action: 'Write the body from the master draft' },
-      finalReview: { name: 'Final review', action: 'Review body and title: correctness only' }
+      title: { name: 'Title', action: 'Hand in the final title' },
+      finalReview: { name: 'Final review', action: 'Review body and title: correctness only' },
+      reviewCard: { name: 'Card and outline', action: 'Review card and outline' },
+      reviewBody: { name: 'Body review', action: 'Review body' },
+      reviewTitle: { name: 'Title review', action: 'Review title' }
     },
-    stepsThree: {
-      initial: { action: 'Take the gate conclusion or make the call once; hand in the brief and source pack' },
-      body: { action: 'Deliver the finished title and body in one step' },
+    steps3: {
+      initial: { action: 'Set the angle; hand in the brief and source pack' },
+      body: { action: 'Deliver the final title and body in one step' },
       finalReview: { action: 'Reader test-read and fact check' }
     },
     pool: {

@@ -90,14 +90,14 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
     const reviewCard = workItem({
       seq: 4, workKey: 'postgen:review-card', summary: '审卡中',
       payload: {
-        kind: 'post-generation', currentStep: { index: 7, name: '终审' },
+        kind: 'post-generation', schema: 4, currentStep: { index: 7, name: '终审' },
         steps: [{ index: 5, actor: '墨鳞 · 观点评论' }, { index: 6, actor: '墨鳞 · 观点评论' }]
       }
     })
     const runningBody = workItem({
       seq: 3, workKey: 'postgen:running-body', summary: '写正文',
       payload: {
-        kind: 'post-generation', currentStep: { index: 6, name: '正文' },
+        kind: 'post-generation', schema: 4, currentStep: { index: 6, name: '正文' },
         steps: [{ index: 6, actor: '巳蛇 · 新闻编辑部' }]
       }
     })
@@ -110,7 +110,7 @@ describe('最近工作记录执行者与班组一致（running 取当前棒）',
     })
     const noCurrent = workItem({
       seq: 1, workKey: 'postgen:no-current', summary: '无当前棒',
-      payload: { kind: 'post-generation', steps: [{ index: 6, actor: '苍鳞 · 素材' }] }
+      payload: { kind: 'post-generation', schema: 4, steps: [{ index: 6, actor: '苍鳞 · 素材' }] }
     })
     const emptyCandidate = {
       state: 'available' as const,
