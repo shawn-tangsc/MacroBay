@@ -19,6 +19,7 @@ import {
 } from './positioningSignalRuntime'
 import { evaluateDailyTiers, evaluateLeadingTriggers, type PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
 import { readPositioningGateState, type PositioningSignalReads } from './positioningGateState'
+import { createMemoryPositioningTriggerSignatureStore } from './positioningTriggerStateGate'
 
 const asOf = '2026-12-24T01:15:00.000Z'
 
@@ -125,6 +126,75 @@ describe('positioning trigger state and signals', () => {
     expect(crossEntries[0]!.window).toMatchObject({ unit: 'buckets', amount: 1, bucketMs: 15 * 60_000 })
   })
 
+  it('持续状态签名闸门：同状态跨多个 15 分钟桶只产一次信号；距离档/带厚档变化立即再发；离开带后重新进入再发', async () => {
+    const store = createMemoryPositioningTriggerSignatureStore()
+    let currentNow = '2026-12-24T01:15:00.000Z'
+    const liqFacts = (distancePct: number, sharePct: number) => [
+      fact('liquidation-map-total-notional-usd', 'BTC', 1_000_000_000, 'USD'),
+      fact('liquidation-band-below-distance-pct', 'BTC', distancePct, 'percent'),
+      fact('liquidation-band-below-notional-usd', 'BTC', 1_000_000_000 * sharePct / 100, 'USD')
+    ]
+    let currentFacts = liqFacts(2.0, 20)
+    const producer = createPositioningSignalProducer({
+      reads: readsOf({
+        buildFacts: async () => currentFacts,
+        readPrice4hPct: async () => ({}),
+        readOpenInterestChange15mPct: async () => ({}),
+        readRatios: async () => ({})
+      }),
+      now: () => currentNow,
+      readPreviousTiers: async () => undefined,
+      signatureStore: store
+    })
+    const first = await producer.query({ asOf: currentNow })
+    expect(first.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(first[0]!.signal.values.stateChanged).toBe(1)
+
+    // 同一个状态连续三个 15 分钟桶（跨 1 小时）：不再产信号（不调模型、不推）。
+    for (const at of ['2026-12-24T01:30:00.000Z', '2026-12-24T01:45:00.000Z', '2026-12-24T02:15:00.000Z']) {
+      currentNow = at
+      expect(await producer.query({ asOf: currentNow })).toEqual([])
+    }
+
+    // 距离从 2.0% 走到 1.2%（medium → high）：签名变化，立即再发。
+    currentNow = '2026-12-24T02:30:00.000Z'
+    currentFacts = liqFacts(1.2, 20)
+    const upgraded = await producer.query({ asOf: currentNow })
+    expect(upgraded.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(upgraded[0]!.signal.severity).toBe('high')
+    expect(upgraded[0]!.signal.values.stateChanged).toBe(1)
+
+    // 同桶修订：同一状态、同一签名再查一次不再炒冷饭。
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    // 带厚同档内 20%→21%（仍是 10-25、5 个百分点步长同档）不算变化。
+    currentFacts = liqFacts(1.2, 21)
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    // 带厚 21%→26%（跨到 25-40 档、步长也变了）算变化。
+    currentFacts = liqFacts(1.2, 26)
+    expect((await producer.query({ asOf: currentNow })).map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+
+    // 离开带（>3%，不再命中）：清签名；重新进入同一档立即再发。
+    currentNow = '2026-12-24T02:45:00.000Z'
+    currentFacts = liqFacts(4.0, 26)
+    expect(await producer.query({ asOf: currentNow })).toEqual([])
+    currentNow = '2026-12-24T03:00:00.000Z'
+    currentFacts = liqFacts(1.2, 26)
+    expect((await producer.query({ asOf: currentNow })).map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+
+    // 舱位档变化（BTC 24h 持仓/价格从缺/判不出变成新多）也让签名变化，立即再发。
+    currentNow = '2026-12-24T03:15:00.000Z'
+    currentFacts = [
+      ...liqFacts(1.2, 26),
+      fact('open-interest-change-24h-pct', 'BTC', 3.02),
+      fact('price-return-24h', 'BTC', 4.49),
+      fact('open-interest-change-24h-pct', 'ETH', 2.99),
+      fact('price-return-24h', 'ETH', 2.3)
+    ]
+    const positionsChanged = await producer.query({ asOf: currentNow })
+    expect(positionsChanged.map(entry => entry.signal.ruleId)).toEqual(['liq-band-near'])
+    expect(positionsChanged[0]!.signal.values.stateChanged).toBe(1)
+  })
+
   it('producer 输出经 queryModuleSignals 聚合后与 planSignalScan 兼容：每条有 signal.moduleId，不抛错、能分批', async () => {
     const producer = createPositioningSignalProducer({
       reads: readsOf(), now: () => asOf, readPreviousTiers: async () => undefined
@@ -214,10 +284,9 @@ afterEach(() => {
 describe('positioning trigger runner', () => {
   it('触发命中与日常读数都不写工作记录、只进 zsh 流水（routine、actorKey、对象含触发名）', async () => {
     const records: PositioningWorkRecord[] = []
-    const submit = vi.fn(async () => ({ state: 'accepted' } as never))
     const writePreviousTiers = vi.fn(async () => undefined)
     const runner = createPositioningTriggerRunner({
-      reads: readsOf(), now: () => asOf, submit,
+      reads: readsOf(), now: () => asOf,
       writeRecord: record => { records.push(record) },
       readPreviousTiers: async () => undefined,
       writePreviousTiers
@@ -226,7 +295,7 @@ describe('positioning trigger runner', () => {
     const result = await runner.run()
     expect(result.hits).toBe(2)
     expect(result.records).toBe(0)
-    expect(submit).toHaveBeenCalledTimes(2)
+    expect(result.notified).toBe(0)
     // 规则触发与日常读数都不是工作记录/任务卡。
     expect(records).toHaveLength(0)
     // 都进 zsh 例行流水：两次命中 + 两个资产日常读数各一行，routine 灰、actorKey 对。
@@ -274,10 +343,9 @@ describe('positioning trigger runner', () => {
 
   it('读取失败只进 zsh 流水（带失败原因），不写工作记录、不发通知', async () => {
     const records: PositioningWorkRecord[] = []
-    const submit = vi.fn(async () => ({ state: 'accepted' } as never))
     const runner = createPositioningTriggerRunner({
       reads: { get buildFacts(): never { throw new Error('read-boom') } } as never,
-      now: () => asOf, submit,
+      now: () => asOf,
       writeRecord: record => { records.push(record) },
       readPreviousTiers: async () => undefined,
       writePreviousTiers: async () => undefined
@@ -286,7 +354,7 @@ describe('positioning trigger runner', () => {
     const result = await runner.run()
     expect(result.hits).toBe(0)
     expect(result.records).toBe(0)
-    expect(submit).not.toHaveBeenCalled()
+    expect(result.notified).toBe(0)
     expect(records).toHaveLength(0)
     const lines = readHallLines().slice(before)
     expect(lines).toHaveLength(1)
@@ -296,21 +364,39 @@ describe('positioning trigger runner', () => {
     expect(lines[0]!.text).toContain('read-boom')
   })
 
-  it('a rejected notification does not break the records or the run', async () => {
+  it('同状态连续两轮只记一次命中（不刷 zsh 命中行、不另发规则通知）；状态改变后再记', async () => {
+    const store = createMemoryPositioningTriggerSignatureStore()
     const records: PositioningWorkRecord[] = []
-    const submit = vi.fn(async () => { throw new Error('submit-down') })
+    let currentFacts = facts
     const runner = createPositioningTriggerRunner({
-      reads: readsOf(), now: () => asOf, submit,
+      reads: readsOf({ buildFacts: async () => currentFacts }), now: () => asOf,
+      signatureStore: store,
       writeRecord: record => { records.push(record) },
       readPreviousTiers: async () => undefined,
       writePreviousTiers: async () => undefined
     })
     const before = readHallLines().length
-    const result = await runner.run()
-    expect(result.records).toBe(0)
-    expect(result.notified).toBe(0)
-    expect(records).toHaveLength(0)
+    const first = await runner.run()
+    expect(first.hits).toBe(2)
+    expect(first.notified).toBe(0)
     expect(readHallLines().slice(before)).toHaveLength(4)
+    const beforeSecond = readHallLines().length
+    const second = await runner.run()
+    expect(second.hits).toBe(0)
+    expect(second.notified).toBe(0)
+    const secondLines = readHallLines().slice(beforeSecond)
+    expect(secondLines).toHaveLength(2)
+    expect(secondLines.every(line => line.text.includes('日常读数'))).toBe(true)
+    expect(records).toHaveLength(0)
+
+    // 状态改变（BTC 24h 持仓转负 → 仓位档换档）后，命中的 zsh 行再记一次。
+    currentFacts = facts.map(entry => entry.metric === 'open-interest-change-24h-pct' && entry.subject === 'BTC'
+      ? { ...entry, value: -3.1 }
+      : entry)
+    const beforeThird = readHallLines().length
+    const third = await runner.run()
+    expect(third.hits).toBeGreaterThan(0)
+    expect(readHallLines().slice(beforeThird).some(line => !line.text.includes('日常读数'))).toBe(true)
   })
 
   it('结算点窗口内请求一份定期快评（一结算点一次）；窗口外或无 nextFundingTime 不请求', async () => {

@@ -1,9 +1,11 @@
 /**
  * 戌狗先行触发的发射 / 日常读数 / 作业调度（2026-12-24 X5/X6）。
  *
- * - 先行触发：从这一次的冻结快照事实求值（`positioningTriggerEvaluation`），命中后写一条工作记录
- *   （`positionsWork.payload.judgement` 与闸门结论同源）并发一条 `signal.triggered` 通知；
- *   ModuleSignal 走既有信号扫描（同一个 producer 注册口），不新开事件 id、不加独立开关；
+ * - 先行触发：从这一次的冻结快照事实求值（`positioningTriggerEvaluation`），命中只进 zsh 例行流水；
+ *   ModuleSignal 走既有信号扫描（同一个 producer 注册口），不新开事件 id、不加独立开关。
+ *   持久状态签名闸门（2026-12-27）：同 rule+asset 的状态签名未变不再产 ModuleSignal/AI/推送，
+ *   状态变化才产并带 `values.stateChanged=1`（平台冷却旁路）；规则命中不再另发 `signal.triggered`
+ *   通知，一个命中只由 AI 结论推一条；
  * - 日常读数：每 15 分钟一行；落在结算点后 15 分钟内的是完整版；**不调模型、不推手机、不写工作记录**
  *   （只进 zsh 例行流水）；只有跨档（`crossedTiers`）才在信号侧产一条 `positioning-reading-cross`，由扫描调一次模型；
  * - 失败：只进 zsh 例行流水（带失败原因），不写工作记录、不推；超过新鲜期的信号不推（`freshnessMs`）。
@@ -12,7 +14,7 @@
  */
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
-import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 import {
   buildSignalDedupeKey,
   moduleSignalContract,
@@ -43,6 +45,16 @@ import {
   positioningSettlementPointsOf,
   type PositioningSettlementEnqueueOutcome
 } from './positioningSettlementTrigger'
+import {
+  POSITIONING_LEADING_TRIGGER_RULE_IDS,
+  createMemoryPositioningTriggerSignatureStore,
+  currentPositioningTriggerStateGate,
+  gatePositioningTriggerSignatures,
+  positioningTriggerSignatureKey,
+  positioningTriggerSignatureOf,
+  withPositioningStateChanged,
+  type PositioningTriggerSignatureStore
+} from './positioningTriggerStateGate'
 
 export type { PositioningSignalReads }
 
@@ -240,14 +252,19 @@ export function createPositioningSignalProducer(deps: Readonly<{
   reads: PositioningSignalReads
   now: () => string
   readPreviousTiers: () => Promise<PositioningTierSnapshot | undefined>
+  /** 生产装配传持久化 store；测试/窄调用省略时用进程内内存（同 producer 复用）。 */
+  signatureStore?: PositioningTriggerSignatureStore
 }>): Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]> }> {
+  const store = deps.signatureStore ?? currentPositioningTriggerStateGate()?.store
+  const fallbackStore = createMemoryPositioningTriggerSignatureStore()
   return Object.freeze({
     async query(input) {
       const asOf = input.asOf
       const { state } = await readPositioningGateState(deps.reads, asOf)
       const { hits } = evaluateLeadingTriggers(state)
-      const signals: ModuleSignal[] = []
+      const current = evaluateDailyTiers(state)
       const nowMs = Date.parse(deps.now())
+      const active: Array<Readonly<{ key: string; signature: string; value: ModuleSignal }>> = []
       for (const hit of hits) {
         const observedMs = Date.parse(hit.observedAt)
         if (!Number.isFinite(observedMs)) continue
@@ -256,16 +273,28 @@ export function createPositioningSignalProducer(deps: Readonly<{
         const maxAgeMs = Math.max(positioningSignalPolicy.freshnessMs, hit.bucketMs + positioningSignalPolicy.intervalMs)
         if (Number.isFinite(nowMs) && nowMs - observedMs > maxAgeMs) continue
         const signal = moduleSignalOf(hit)
-        if (signal !== undefined) signals.push(signal)
+        if (signal === undefined) continue
+        active.push({
+          key: positioningTriggerSignatureKey(hit.triggerType, hit.asset),
+          signature: positioningTriggerSignatureOf(hit, current),
+          value: withPositioningStateChanged(signal)
+        })
       }
-      const current = evaluateDailyTiers(state)
+      // 持续状态签名闸门：同 rule+asset 签名没变不再产 ModuleSignal（不调模型、不推）；
+      // 离开规则条件时清掉签名，下一次重新进入立即再发。首条/状态变化信号带 stateChanged 标记，
+      // 让平台冷却放行（AI分析按该标记旁路，默认其它模块 1h 冷却不变）。
+      const emitted = await gatePositioningTriggerSignatures({
+        store: store ?? fallbackStore, field: 'emitted', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
+        entries: active
+      })
+      const signals: ModuleSignal[] = [...emitted]
       const previous = await deps.readPreviousTiers().catch(() => undefined)
       const crossed = crossedTiers(previous, current)
       for (const asset of ['BTC', 'ETH'] as const) {
         const count = crossed.filter(entry => entry.asset === asset).length
         if (count === 0) continue
         const signal = crossSignalOf(asset, count, asOf)
-        if (signal !== undefined) signals.push(signal)
+        if (signal !== undefined) signals.push(withPositioningStateChanged(signal))
       }
       // 每条信号都按自己的 cadence/规则窗口包成 `{ signal, window }`（与旧两条 producer 同形）。
       return Object.freeze(signals.flatMap((signal) =>
@@ -289,16 +318,18 @@ export type PositioningWorkRecord = Readonly<{
 }>
 
 /**
- * 15 分钟一轮：求值 → 命中与日常读数都只进 zsh 例行流水（不经过 AI，不进任务列表）→ 命中的推通知 → 记下这一轮档位（供跨档比较）。
+ * 15 分钟一轮：求值 → 新状态命中的 zsh 流水与日常读数 → 记下这一轮档位（供跨档比较）。
+ * 规则命中不再推 `signal.triggered`（唯一推送是 AI 结论）；同状态连续桶不重复记命中流水。
  * 读失败只进 zsh 流水（带原因），不写工作记录、不推；一条失败不拖垮其它命中。
  */
 export function createPositioningTriggerRunner(deps: Readonly<{
   reads: PositioningSignalReads
   now: () => string
-  submit?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   writeRecord?: (record: PositioningWorkRecord) => unknown
   readPreviousTiers: () => Promise<PositioningTierSnapshot | undefined>
   writePreviousTiers: (tiers: PositioningTierSnapshot, asOf: string) => Promise<void>
+  /** 状态签名 store（生产传持久化文件；测试省略用内存）。 */
+  signatureStore?: PositioningTriggerSignatureStore
   /** 结算点定期快评：窗口内调一次平台信号分析入口（每结算点一份，由信号账本去重）。 */
   requestSettlementAnalysis?: (settlementAt: string) => Promise<PositioningSettlementEnqueueOutcome>
   log?: (level: 'info' | 'warn', event: string, fields?: Readonly<Record<string, unknown>>) => void
@@ -308,6 +339,8 @@ export function createPositioningTriggerRunner(deps: Readonly<{
   records: number
   notified: number
 }>> }> {
+  const store = deps.signatureStore ?? currentPositioningTriggerStateGate()?.store
+  const fallbackStore = createMemoryPositioningTriggerSignatureStore()
   return Object.freeze({
     async run() {
       const asOf = deps.now()
@@ -324,27 +357,24 @@ export function createPositioningTriggerRunner(deps: Readonly<{
 
       const { hits, gaps } = evaluateLeadingTriggers(state)
       const tiers = evaluateDailyTiers(state)
-      let notified = 0
-
-      for (const hit of hits) {
-        // 规则触发不经过 AI：只进 zsh 例行流水，不写工作记录、不产生任务卡。
+      // 规则命中只进 zsh 例行流水；交给 AI 的 ModuleSignal 走 producer（单一推送 = AI 结论），
+      // runner 不再另发 signal.triggered 规则通知（用户 2026-12-27：一个命中只推一条）。
+      // zsh 也按状态签名去重：同状态连续桶只记一次，别刷屏；离开条件清掉签名、再进入再记。
+      const changedHits = await gatePositioningTriggerSignatures({
+        store: store ?? fallbackStore, field: 'seen', ruleIds: POSITIONING_LEADING_TRIGGER_RULE_IDS,
+        entries: hits.map(hit => ({
+          key: positioningTriggerSignatureKey(hit.triggerType, hit.asset),
+          signature: positioningTriggerSignatureOf(hit, tiers),
+          value: hit
+        }))
+      })
+      for (const hit of changedHits) {
         appendPositioningTriggerStreamLine({
           asset: hit.asset,
           triggerLabel: (language) => triggerTitleOf(hit, language)
         })
-        const nowMs = Date.parse(asOf)
-        const observedMs = Date.parse(hit.observedAt)
-        const maxAgeMs = Math.max(positioningSignalPolicy.freshnessMs, hit.bucketMs + positioningSignalPolicy.intervalMs)
-        const fresh = !Number.isFinite(nowMs) || !Number.isFinite(observedMs) || nowMs - observedMs <= maxAgeMs
-        if (deps.submit !== undefined && fresh) {
-          try {
-            await deps.submit(buildPositioningTriggerNotification(hit))
-            notified += 1
-          } catch {
-            deps.log?.('warn', 'MI_POSITIONING_SIGNAL_NOTIFY_FAILED', { triggerType: hit.triggerType, asset: hit.asset })
-          }
-        }
       }
+      const notified = 0
 
       // 日常读数：每资产一行；不调模型、不推手机、不写工作记录/任务列表，只进 zsh 例行流水。
       // 跨档比较的上一轮档位由 writePreviousTiers 落 positioning-reading-tiers.json，不依赖工作记录。
@@ -370,8 +400,8 @@ export function createPositioningTriggerRunner(deps: Readonly<{
           })
         }
       }
-      deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: hits.length, gaps: gaps.length, records: 0, notified })
-      return Object.freeze({ hits: hits.length, gaps: gaps.length, records: 0, notified })
+      deps.log?.('info', 'MI_POSITIONING_SIGNALS_RUN', { hits: changedHits.length, gaps: gaps.length, records: 0, notified })
+      return Object.freeze({ hits: changedHits.length, gaps: gaps.length, records: 0, notified })
     }
   })
 }

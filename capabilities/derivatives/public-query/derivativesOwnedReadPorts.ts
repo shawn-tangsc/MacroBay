@@ -22,8 +22,6 @@ import { createFundingRateHistoryRefreshService } from '../funding-rate/fundingR
 import { createBinanceOpenInterestClient } from '../open-interest/binanceOpenInterestClient'
 import { queryOpenInterestHistoryAsync } from '../open-interest/openInterestHistoryQuery'
 import { createOpenInterestRefreshService } from '../open-interest/openInterestRefreshService'
-import { createSignalledFundingSignFlipRefresh } from '../signals/fundingSignFlipNotifier'
-import { createSignalledOpenInterestRefresh } from '../signals/openInterestSignalNotifier'
 import { createBinanceMarkPriceClient } from '../perp-mark-price/binanceMarkPriceClient'
 import { createPerpMarkPriceReadPort } from '../perp-mark-price/perpMarkPriceRead'
 import { PERP_MARK_PRICE_BASES } from '../contracts/perpMarkPrice'
@@ -35,6 +33,11 @@ import {
   createPositioningTriggerRunner
 } from '../signals/positioningSignalRuntime'
 import { enqueuePositioningSettlementAnalysis } from '../signals/positioningSettlementTrigger'
+import {
+  positioningPositionStateComboOf,
+  type PositioningTriggerStateGate
+} from '../signals/positioningTriggerStateGate'
+import { createPositioningTriggerStateStore } from './positioningTriggerStateStore'
 import type { PositioningSignalReads } from '../signals/positioningGateState'
 import type { PositioningTierSnapshot } from '../analysis/positioningTriggerEvaluation'
 import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
@@ -68,6 +71,8 @@ export type DerivativesOwnedReadPortPorts = Pick<CapabilityRuntimePorts, 'dataDi
 export type DerivativesOwnedReadPortsResult = DerivativesReadPortInput & Readonly<{
   /** 启动时按源开关挂/摘三条合约拥挤度采集作业；生产入口 `configureDerivativesRuntime` 调用。 */
   syncFuturesCrowdingSchedules?: () => Promise<void>
+  /** 戌狗持续状态签名的持久层（producer/runner/确认规则共用；configure 时交给平台侧确认规则查询）。 */
+  positioningTriggerStateGate?: PositioningTriggerStateGate
   /** 戌狗先行触发的查询 producer（注册给平台查询分发，走既有信号扫描）。 */
   positioningSignals?: Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]> }>
   /** 启动时按源开关挂/摘 15 分钟触发与日常读数作业。 */
@@ -262,17 +267,10 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     store: perpetualPositioningStore,
     now: () => new Date().toISOString()
   })
-  const fundingRateHistoryWithSignals = createSignalledFundingSignFlipRefresh({
-    refresh: fundingRateHistoryRefresh.refresh,
-    readHistory: input => queryFundingRateHistoryAsync({ ...input, store: fundingRateHistoryStore }),
-    timeZone: () => ports.getTimeZone?.() ?? 'UTC',
-    ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit })
-  })
-  const openInterestWithSignals = createSignalledOpenInterestRefresh({
-    refresh: openInterestRefresh.refresh,
-    readHistory: input => queryOpenInterestHistoryAsync({ ...input, store: perpetualPositioningStore }),
-    ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit })
-  })
+  // 规则命中只走「ModuleSignal → 信号扫描 → AI 分析 → 一条结论推送」；确认规则不再另发
+  // signal.triggered 规则通知（用户 2026-12-27：一个命中只推一条，AI 结论取代规则通知）。
+  const fundingRateHistoryWithSignals = fundingRateHistoryRefresh
+  const openInterestWithSignals = openInterestRefresh
 
   /**
    * X4（2026-12-24）：分析读数的三块。premiumIndex 走 cockpitRemote 同一 parser；
@@ -328,6 +326,8 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
   }, input.asOf)
 
   /* X5/X6（2026-12-24）：先行触发信号、日常读数与 15 分钟作业。 */
+  const positioningTriggerStore = createPositioningTriggerStateStore(
+    join(ports.dataDir, 'positioning-trigger-state.json'))
   const positioningTiersPath = join(ports.dataDir, 'positioning-reading-tiers.json')
   const readPreviousTiers = async (): Promise<PositioningTierSnapshot | undefined> => {
     try {
@@ -435,17 +435,22 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
   const positioningRunner = createPositioningTriggerRunner({
     reads: positioningSignalReads,
     now: () => new Date().toISOString(),
-    ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit }),
     readPreviousTiers,
     writePreviousTiers,
+    signatureStore: positioningTriggerStore,
     requestSettlementAnalysis: (settlementAt) => enqueuePositioningSettlementAnalysis({ settlementAt }),
     ...(log === undefined ? {} : { log })
   })
   const positioningSignalProducer = createPositioningSignalProducer({
     reads: positioningSignalReads,
     now: () => new Date().toISOString(),
-    readPreviousTiers
+    readPreviousTiers,
+    signatureStore: positioningTriggerStore
   })
+  const readPositionStateCombo = async (): Promise<string | undefined> => {
+    const tiers = await readPreviousTiers()
+    return tiers === undefined ? undefined : positioningPositionStateComboOf(tiers)
+  }
   const positioningSignalSchedule = ports.jobRuntime === undefined
     ? undefined
     : createPositioningSignalSchedule({
@@ -469,6 +474,7 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     queryAnalysisExtras,
     ...(futuresCrowdingCollector === undefined ? {} : { syncFuturesCrowdingSchedules: () => futuresCrowdingCollector.sync() }),
     positioningSignals: positioningSignalProducer,
+    positioningTriggerStateGate: { store: positioningTriggerStore, readPositionStateCombo },
     ...(positioningSignalSchedule === undefined ? {} : { syncPositioningSignalSchedules: () => positioningSignalSchedule.sync() }),
     sourceRefresh: {
       fundingRateHistory: fundingRateHistoryWithSignals,

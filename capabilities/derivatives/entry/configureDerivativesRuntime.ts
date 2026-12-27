@@ -8,6 +8,7 @@ import {
 } from '../analysis/positioningSnapshot'
 import { configureDerivativesReadPorts } from '../public-query/derivativesReadPorts'
 import { createDerivativesOwnedReadPorts } from '../public-query/derivativesOwnedReadPorts'
+import { configurePositioningTriggerStateGate } from '../signals/positioningTriggerStateGate'
 
 /**
  * derivatives 的生产装配入口（manifest `runtime.configure` 指向 `./index.ts` 的 `configureDerivativesRuntime`）。
@@ -25,10 +26,12 @@ export function configureDerivativesRuntime(
   ports: DerivativesPlatformRuntimePorts | DerivativesLegacyRuntimePorts | undefined
 ): void {
   if (ports === undefined) {
+    configurePositioningTriggerStateGate(undefined)
     configureDerivativesRuntimeCore(undefined)
     return
   }
   if (!('readPorts' in ports)) {
+    configurePositioningTriggerStateGate(undefined)
     configureDerivativesRuntimeCore(ports)
     return
   }
@@ -44,6 +47,11 @@ export function configureDerivativesRuntime(
     ...(ports.log === undefined ? {} : { log: ports.log })
   })
   configureDerivativesReadPorts(owned)
+  // 确认规则（oi-flush / funding-sign-flip）在 macro-research 侧构造 producer；把同一份持续状态
+  // 签名 store 与仓位档读法登记到共享 gate，让确认规则与先行触发共用「同状态不重发」判据。
+  if (owned.positioningTriggerStateGate !== undefined) {
+    configurePositioningTriggerStateGate(owned.positioningTriggerStateGate)
+  }
   // 戌狗先行触发的查询 producer：注册到平台查询分发，走既有 15 分钟信号扫描（调模型 + 推送）。
   if (owned.positioningSignals !== undefined) {
     registerCapabilityQuerySignalProducer('derivatives', owned.positioningSignals)
