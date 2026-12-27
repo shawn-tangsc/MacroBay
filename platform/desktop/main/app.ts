@@ -15,6 +15,7 @@ import { legacyProductIdsOf } from '../../product-identity/productIdentityAliase
 import { migrateLegacyProductDataDirectory } from './productDataDirectoryMigration'
 import { createWebSearchCredentialStore } from '../../ai/web-search/runtime/WebSearchCredentialStore'
 import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchService'
+import { createWebSearchProviderStateStore } from '../../ai/web-search/runtime/webSearchProviderStateStore'
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
 import type { ModelDefinition, ModelProviderInput, ProviderState } from '../../ai/providers/modelProviderTypes'
@@ -40,6 +41,7 @@ import {
   type ModelSyncApplyOutcome
 } from '../../ai/providers/providerModelSync'
 import { createProviderStore } from '../../ai/providers/providerStore'
+import { resolveDeepSeekActivation } from '../../ai/providers/deepseekActivation'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
 import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductAgentToolRegistration, type ProductManifest } from '../../product-manifest'
@@ -209,6 +211,12 @@ registerRemoteMediaScheme()
 const webSearchCredentialStore = createWebSearchCredentialStore(
   createJsonFileStorage(join(app.getPath('userData'), 'platform', 'web-search-credentials.json'), { providers: {} })
 )
+const webSearchProviderStateStore = createWebSearchProviderStateStore({
+  storage: createJsonFileStorage(
+    join(app.getPath('userData'), 'platform', 'web-search-provider-state.json'),
+    { version: 1, providers: {} }
+  )
+})
   const repositories = createRepositories({
     userDataPath: app.getPath('userData'),
     core: platformCore
@@ -361,6 +369,11 @@ const webSearchService = createWebSearchService({
     await settingsStore.update({ webSearch })
   },
   credentialStore: webSearchCredentialStore,
+  stateStore: webSearchProviderStateStore,
+  resolveDeepSeekActivation: () => resolveDeepSeekActivation({
+    getProviderState: providerStore.getState,
+    revealApiKey: (providerId) => providerStore.revealApiKey(providerId)
+  }),
   fetch: getPlatformFetch()
 })
 const webSearchIpcHandlers = createWebSearchIpcHandlers(webSearchService)

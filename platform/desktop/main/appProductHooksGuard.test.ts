@@ -33,4 +33,36 @@ describe('the host exposes exactly one extra read-only search entry', () => {
       expect(`${source}\n${wiringSource}`, handler).toContain(handler)
     }
   })
+
+  it('injects the persisted provider-state store and DeepSeek activation resolver into web search', () => {
+    expect(source).toContain(
+      "import { createWebSearchProviderStateStore } from '../../ai/web-search/runtime/webSearchProviderStateStore'"
+    )
+    expect(source).toContain(
+      "import { resolveDeepSeekActivation } from '../../ai/providers/deepseekActivation'"
+    )
+
+    const stateStoreStart = source.indexOf('const webSearchProviderStateStore = createWebSearchProviderStateStore({')
+    expect(stateStoreStart).toBeGreaterThanOrEqual(0)
+    const stateStoreEnd = source.indexOf('\n})', stateStoreStart)
+    expect(stateStoreEnd).toBeGreaterThan(stateStoreStart)
+    const stateStoreCall = source.slice(stateStoreStart, stateStoreEnd)
+    expect(stateStoreCall).toContain(
+      "join(app.getPath('userData'), 'platform', 'web-search-provider-state.json')"
+    )
+    expect(stateStoreCall).toContain('{ version: 1, providers: {} }')
+
+    const serviceStart = source.indexOf('const webSearchService = createWebSearchService({')
+    const serviceEnd = source.indexOf(
+      'const webSearchIpcHandlers = createWebSearchIpcHandlers(webSearchService)',
+      serviceStart
+    )
+    expect(serviceStart).toBeGreaterThanOrEqual(0)
+    expect(serviceEnd).toBeGreaterThan(serviceStart)
+    const serviceCall = source.slice(serviceStart, serviceEnd)
+    expect(serviceCall).toContain('stateStore: webSearchProviderStateStore')
+    expect(serviceCall).toContain('resolveDeepSeekActivation: () => resolveDeepSeekActivation({')
+    expect(serviceCall).toContain('getProviderState: providerStore.getState')
+    expect(serviceCall).toContain('revealApiKey: (providerId) => providerStore.revealApiKey(providerId)')
+  })
 })
