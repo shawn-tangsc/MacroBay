@@ -53,6 +53,7 @@ import type { KlineIndicatorLine } from './klineIndicators'
 import { KlineBandFillPrimitive } from './klineBandFillPrimitive'
 import type { KlineLibraryComputation } from './klineLibraryIndicators'
 import {
+  hitOverlayBand,
   hitOverlayMarker,
   overlayPriceLineOf,
   type KlineOverlayLineStyle,
@@ -60,6 +61,7 @@ import {
   type KlineOverlays,
   type KlineOverlayPriceLine
 } from './klineOverlays'
+import { KlineOverlayBandPrimitive } from './klineOverlayBandPrimitive'
 
 type AttachableLineSeries = ISeriesApi<'Line'> & {
   attachPrimitive?: (primitive: KlineBandFillPrimitive) => void
@@ -88,6 +90,7 @@ type PricePaneProps = Readonly<{
   resolveText: ResolveText
   overlays?: KlineOverlays
   onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
+  onOverlayBandClick?: () => void
 }>
 
 export function PricePane(props: PricePaneProps): React.ReactElement {
@@ -99,12 +102,18 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
   const libraryRendererRef = useRef(new Map<string, IndicatorRenderer>())
   const overlayLinesRef = useRef<IPriceLine[]>([])
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | undefined>(undefined)
+  const bandPrimitiveRef = useRef<Readonly<{ primitive: KlineOverlayBandPrimitive; series: ISeriesApi<'Candlestick'> }> | undefined>(undefined)
   const overlaysRef = useRef(props.overlays)
   overlaysRef.current = props.overlays
   const markerClickRef = useRef(props.onOverlayMarkerClick)
   markerClickRef.current = props.onOverlayMarkerClick
+  const bandClickRef = useRef(props.onOverlayBandClick)
+  bandClickRef.current = props.onOverlayBandClick
+  const toolRef = useRef(props.tool)
+  toolRef.current = props.tool
   const barsRef = useRef(props.chartBars)
   barsRef.current = props.chartBars
+  const changingRef = useRef(false)
   const [hoverTime, setHoverTime] = useState<number | undefined>(undefined)
   const suppressRef = useRef(false)
   const lastPluginJsonRef = useRef('[]')
@@ -163,25 +172,46 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       const callback = markerClickRef.current
       const overlays = overlaysRef.current
       const point = param.point
-      if (callback === undefined || point === undefined) return
-      if (overlays?.markers === undefined || overlays.markers.length === 0) return
-      const hit = hitOverlayMarker(
-        overlays.markers,
-        barsRef.current,
+      if (point === undefined || overlays === undefined) return
+      // 选中了画图工具时，点击优先归画线工具，不抢规则抽屉/选中。
+      if (toolRef.current !== null) return
+      if (callback !== undefined && overlays.markers !== undefined && overlays.markers.length > 0) {
+        const hit = hitOverlayMarker(
+          overlays.markers,
+          barsRef.current,
+          point,
+          timeMs => chart.timeScale().timeToCoordinate(timeOf(timeMs) as Time),
+          price => candles.priceToCoordinate(price)
+        )
+        if (hit !== undefined) {
+          callback(hit)
+          return
+        }
+      }
+      const bandClick = bandClickRef.current
+      if (bandClick !== undefined && hitOverlayBand(
+        overlays,
         point,
         timeMs => chart.timeScale().timeToCoordinate(timeOf(timeMs) as Time),
-        price => candles.priceToCoordinate(price)
-      )
-      if (hit !== undefined) callback(hit)
+        price => candles.priceToCoordinate(price),
+        chart.paneSize().width
+      )) {
+        bandClick()
+      }
     }
     chart.subscribeClick(clickHandler)
 
     const offChange = manager.on('change', () => {
-      if (suppressRef.current) return
-      const previous = new Map(drawingsRef.current.map(drawing => [drawing.id, drawing]))
-      const next = userDrawingsFromPlugin(manager.drawings().map(pluginDrawingOf), props.symbol, previous, Date.now())
-      lastPluginJsonRef.current = JSON.stringify(pluginDrawingsOf(next))
-      onDrawingsChangeRef.current(next)
+      if (suppressRef.current || changingRef.current) return
+      changingRef.current = true
+      try {
+        const previous = new Map(drawingsRef.current.map(drawing => [drawing.id, drawing]))
+        const next = userDrawingsFromPlugin(manager.drawings().map(pluginDrawingOf), props.symbol, previous, Date.now())
+        lastPluginJsonRef.current = JSON.stringify(pluginDrawingsOf(next))
+        onDrawingsChangeRef.current(next)
+      } finally {
+        changingRef.current = false
+      }
     })
     const offSelection = manager.on('selection', ids => onSelectionChangeRef.current?.(ids.length))
     const offTool = manager.on('tool', kind => {
@@ -203,6 +233,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
       manager.destroy()
       overlayLinesRef.current = []
       markersRef.current = undefined
+      bandPrimitiveRef.current = undefined
       chart.remove()
       chartRef.current = undefined
       candleRef.current = undefined
@@ -280,6 +311,7 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     const overlays = props.overlays
     if (overlays === undefined) {
       markersRef.current?.setMarkers([])
+      bandPrimitiveRef.current?.primitive.setData(null, null, '')
       return
     }
     const palette = readKlineChartPalette(containerRef.current)
@@ -305,8 +337,25 @@ export function PricePane(props: PricePaneProps): React.ReactElement {
     }
     if (overlays.band !== undefined && overlays.band !== null) {
       const [low, high] = overlays.band
-      pushPriceLine({ price: low }, bandColor, props.resolveText('overlayBandLow'))
-      pushPriceLine({ price: high }, bandColor, props.resolveText('overlayBandHigh'))
+      const bandFromMs = overlays.bandFromMs ?? null
+      const existing = bandPrimitiveRef.current
+      if (existing === undefined) {
+        if (typeof candles.attachPrimitive === 'function') {
+          const primitive = new KlineOverlayBandPrimitive()
+          candles.attachPrimitive(primitive)
+          bandPrimitiveRef.current = { primitive, series: candles }
+        }
+      }
+      bandPrimitiveRef.current?.primitive.setData([low, high], bandFromMs, bandColor)
+      const label = props.resolveText(
+        overlays.dir === 'support' ? 'overlayBandSupport' : 'overlayBandResistance',
+        { low: formatKlinePrice(low, props.language), high: formatKlinePrice(high, props.language) }
+      )
+      // 上下沿保留细线；只在带的上沿显示一条带名称 + 区间价格的标签。
+      pushPriceLine({ price: low, axisLabelVisible: false }, bandColor, '')
+      pushPriceLine({ price: high, title: label, axisLabelVisible: true }, bandColor, '')
+    } else {
+      bandPrimitiveRef.current?.primitive.setData(null, null, '')
     }
     const invalidation = overlayPriceLineOf(overlays.invalidation)
     if (invalidation !== null && overlays.status !== 'retired') {

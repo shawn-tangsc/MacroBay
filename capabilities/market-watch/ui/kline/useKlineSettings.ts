@@ -152,8 +152,9 @@ export function useKlineDrawings(symbol: MarketKlineSymbol): KlineDrawingsContro
     const previous = [...savedRef.current.values()]
     const changes = diffUserDrawings(previous, next)
     savedRef.current = new Map(next.map(drawing => [drawing.id, drawing]))
-    setDrawings(next)
+    // 只有几何/种类/归属真的变了才回写 state；否则反复的 change 通知（时间戳变化）会触发渲染循环。
     if (changes.deletes.length === 0 && changes.saves.length === 0) return
+    setDrawings(next)
     void (async () => {
       let failed = false
       for (const id of changes.deletes) {

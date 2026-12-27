@@ -15,7 +15,7 @@ const chartCalls = vi.hoisted(() => ({
   ranges: [] as Array<{ from: number; to: number }>,
   rangeHandlers: [] as Array<(range: { from: number; to: number }) => void>,
   autoRangeFired: false,
-  priceLines: [] as Array<{ price: number; color: string; title: string; lineStyle: unknown }>,
+  priceLines: [] as Array<{ price: number; color: string; title: string; lineStyle: unknown; axisLabelVisible?: boolean }>,
   markers: [] as unknown[],
   clickHandlers: [] as Array<(param: { point?: { x: number; y: number } }) => void>,
   drawingJson: ''
@@ -56,7 +56,7 @@ vi.mock('lightweight-charts', () => {
             attachPrimitive: (primitive: unknown) => { chartCalls.primitives.push(primitive) },
             detachPrimitive: () => undefined,
             priceToCoordinate: (price: number) => 200 - price,
-            createPriceLine: (options: { price: number; color: string; title: string; lineStyle: unknown }) => {
+            createPriceLine: (options: { price: number; color: string; title: string; lineStyle: unknown; axisLabelVisible?: boolean }) => {
               chartCalls.priceLines.push(options)
               return options
             },
@@ -77,6 +77,7 @@ vi.mock('lightweight-charts', () => {
         unsubscribeCrosshairMove: () => undefined,
         setCrosshairPosition: () => undefined,
         clearCrosshairPosition: () => undefined,
+        paneSize: () => ({ width: 400, height: 300 }),
         subscribeClick: (handler: (param: { point?: { x: number; y: number } }) => void) => {
           chartCalls.clickHandlers.push(handler)
         },
@@ -155,7 +156,7 @@ async function mount(
   standardIndicators: readonly string[] = [],
   overlays?: KlineOverlays,
   onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void,
-  options?: Readonly<{ drawings?: readonly KlineUserDrawing[]; tool?: string | null }>
+  options?: Readonly<{ drawings?: readonly KlineUserDrawing[]; tool?: string | null; onOverlayBandClick?: () => void }>
 ): Promise<void> {
   const host = document.createElement('div')
   document.body.append(host)
@@ -171,6 +172,7 @@ async function mount(
           indicators, standardIndicators, drawings: options?.drawings ?? [], tool: options?.tool ?? null,
           ...(overlays === undefined ? {} : { overlays }),
           ...(onOverlayMarkerClick === undefined ? {} : { onOverlayMarkerClick }),
+          ...(options?.onOverlayBandClick === undefined ? {} : { onOverlayBandClick: options.onOverlayBandClick }),
           onToolChange: () => undefined, onDrawingsChange: () => undefined
         })
       })
@@ -219,6 +221,7 @@ describe('K 线图表组件接线', () => {
   })
 
   it('调用方 overlays：画带上下沿/失效线 priceLine 与事件 markers，退役不画失效线', async () => {
+    let bandClicks = 0
     await mount(KLINE_DEFAULT_INDICATORS, [], {
       dir: 'resistance',
       band: [100, 120],
@@ -232,14 +235,16 @@ describe('K 线图表组件接线', () => {
         color: 'green',
         text: '突破'
       }]
-    })
+    }, undefined, { onOverlayBandClick: () => { bandClicks += 1 } })
     expect(chartCalls.priceLines.map(line => [line.price, line.title])).toEqual([
-      [100, '带下沿'],
-      [120, '带上沿'],
+      [100, ''],
+      [120, '阻力带 100–120'],
       [90, '失效线'],
       [105, '计划入场'],
       [130, '止盈']
     ])
+    expect(chartCalls.priceLines[0]?.axisLabelVisible).toBe(false)
+    expect(chartCalls.priceLines[1]?.axisLabelVisible).toBe(true)
     expect(chartCalls.priceLines[0]?.color).toBe('ind2')
     expect(chartCalls.priceLines[2]?.color).toBe('down')
     expect(chartCalls.priceLines[3]?.color).toBe('ind1')
@@ -248,7 +253,10 @@ describe('K 线图表组件接线', () => {
     expect((chartCalls.markers[0] as { time: number; text: string }).time).toBe(
       Math.floor(bars[10]!.openMs / 1000)
     )
-
+    const clickHandler = chartCalls.clickHandlers[0]
+    expect(clickHandler).toBeDefined()
+    await act(async () => { clickHandler!({ point: { x: 200, y: 90 } }) })
+    expect(bandClicks).toBe(1)
   })
 
   it('调用方 overlays 退役后不画失效线，markers 清空', async () => {

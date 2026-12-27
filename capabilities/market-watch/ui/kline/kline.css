@@ -354,6 +354,8 @@
   gap: 6px;
   align-content: start;
 }
+.mi-kline-drawing-picker__tool { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mi-kline-drawing-picker__tool .mi-kline__drawing-option { flex: 1 1 auto; min-width: 0; }
 .mi-kline-drawing-picker__footer { display: flex; justify-content: flex-end; gap: 8px; }
 .mi-kline__drawing-option {
   display: flex;

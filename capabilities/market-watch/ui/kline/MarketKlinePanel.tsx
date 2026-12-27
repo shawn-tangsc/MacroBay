@@ -31,6 +31,7 @@ export type MarketKlinePanelProps = Readonly<{
   timeZone?: string
   overlays?: KlineOverlays
   onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
+  onOverlayBandClick?: () => void
   /** 可选刷新入口；不传则工具栏不显示刷新按钮。 */
   onRefresh?: () => void
 }>
@@ -141,6 +142,7 @@ export function MarketKlinePanel(props: MarketKlinePanelProps): ReactElement {
           onSelectionChange={setSelectionCount}
           {...(props.overlays === undefined ? {} : { overlays: props.overlays })}
           {...(props.onOverlayMarkerClick === undefined ? {} : { onOverlayMarkerClick: props.onOverlayMarkerClick })}
+          {...(props.onOverlayBandClick === undefined ? {} : { onOverlayBandClick: props.onOverlayBandClick })}
         />
       ) : (
         <StateView

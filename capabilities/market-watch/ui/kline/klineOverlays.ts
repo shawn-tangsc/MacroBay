@@ -39,6 +39,8 @@ export type KlineOverlayMarker = Readonly<{
 export type KlineOverlays = Readonly<{
   /** 区间带的 [下沿, 上沿] 价格；null/缺省不画带。 */
   band?: readonly [number, number] | null
+  /** 面积带横向起点（毫秒 UTC）；缺省从可视区左缘开始，一直画到主图右缘。 */
+  bandFromMs?: number | null
   /** 失效线价格；null/缺省不画。 */
   invalidation?: number | KlineOverlayPriceLine | null
   /** 计划入场线（旧快捷字段，建议用 plan.entry）；退役时不画。 */
@@ -107,4 +109,27 @@ export function hitOverlayMarker(
     }
   }
   return best
+}
+
+/** 点击是否落在区间面积带内（用于打开规则抽屉/选中态）。 */
+export function hitOverlayBand(
+  overlays: Pick<KlineOverlays, 'band' | 'bandFromMs'>,
+  point: KlineOverlayPoint,
+  timeToX: (timeMs: number) => number | null,
+  priceToY: (price: number) => number | null,
+  paneWidth: number
+): boolean {
+  const band = overlays.band
+  if (band === undefined || band === null || !(paneWidth > 0)) return false
+  const [low, high] = band
+  if (!Number.isFinite(low) || !Number.isFinite(high)) return false
+  const highY = priceToY(Math.max(low, high))
+  const lowY = priceToY(Math.min(low, high))
+  if (highY === null || lowY === null) return false
+  let left = 0
+  if (overlays.bandFromMs !== undefined && overlays.bandFromMs !== null) {
+    const coordinate = timeToX(overlays.bandFromMs)
+    if (coordinate !== null) left = Math.max(0, Math.min(paneWidth, coordinate))
+  }
+  return point.x >= left && point.x <= paneWidth && point.y >= highY && point.y <= lowY
 }

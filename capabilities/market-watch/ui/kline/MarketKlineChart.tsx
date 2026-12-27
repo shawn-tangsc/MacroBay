@@ -60,6 +60,7 @@ export type MarketKlineChartProps = Readonly<{
   drawingStyles?: Readonly<Record<string, Partial<DrawingStyle>>>
   overlays?: KlineOverlays
   onOverlayMarkerClick?: (marker: KlineOverlayMarker) => void
+  onOverlayBandClick?: () => void
   drawings: readonly KlineUserDrawing[]
   tool: string | null
   onToolChange: (tool: string | null) => void
@@ -265,6 +266,7 @@ const MainCharts = forwardRef<MarketKlineChartHandle, MarketKlineChartProps>(fun
         drawingStyles={props.drawingStyles}
         overlays={props.overlays}
         onOverlayMarkerClick={props.onOverlayMarkerClick}
+        onOverlayBandClick={props.onOverlayBandClick}
         tool={props.tool}
         onToolChange={props.onToolChange}
         onDrawingsChange={props.onDrawingsChange}
