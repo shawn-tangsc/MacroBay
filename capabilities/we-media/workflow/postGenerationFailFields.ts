@@ -1,5 +1,5 @@
 /**
- * §9.42.4 失败四件（`payload.fail`）：固定短码、本单群名、标准 9 棒名、最后原因摘要。
+ * §9.42.4 失败四件（`payload.fail`）：固定短码、本单群名、标准 8 棒名、最后原因摘要。
  * 只给 failed 终态写；`payload.detail` 仍是完整人话原因，旧记录不回溯。
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'

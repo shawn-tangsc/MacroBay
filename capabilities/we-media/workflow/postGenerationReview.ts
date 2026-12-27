@@ -1,8 +1,33 @@
 import { REVIEW_REVISION_WORDS, naturalReviewVerdictOf, reviewWordOf } from '../contracts/postGenerationItems'
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
-import { deliveredTitleOf, finalReviewTitleOf, MIN_DRAFT_FOR_READY, postBodyMeetsMinOf, postBodyOfStep, postTitleOf, validPostProductOf } from '../contracts/postGenerationPost'
+import { draftBodyOfStep, MIN_DRAFT_FOR_READY, postBodyMeetsMinOf, postBodyOfStep, postTitleOf, validPostProductOf } from '../contracts/postGenerationPost'
+import { postTitleOfRunStepsOf } from './postGenerationPostOf'
 
 export { MIN_DRAFT_FOR_READY }
+
+/** §9.50 终审「不过」最多退回改稿 3 轮（唯一常量；按 redoSteps 中正文/标题退回次数计）。 */
+export const FINAL_REVIEW_MAX_REDO_ROUNDS = 3
+
+/** 本单终审退回改稿的轮数：只数退回正文/标题的 redo（开工卡缺项 redo=4 等不占轮次）。 */
+export function finalReviewRedoCountOf(run: Pick<GroupTaskRun, 'redoSteps'>): number {
+  return (run.redoSteps ?? []).filter((step) => step === 6 || step === 7).length
+}
+
+/** 终审已判「不过（改正文/改标题）」且未到 3 轮上限：本单正在等改稿/复审（纯查询，与 settled 共用）。 */
+export function finalReviewRedoPendingOf(run: GroupTaskRun): Readonly<{
+  stepIndex: 6 | 7
+  stepName: string
+  reason: string
+}> | undefined {
+  const finalStep = run.steps.find((step) => step.name === '终审')
+  if (finalStep === undefined) return undefined
+  const verdict = reviewVerdictOf(finalStep.data)
+  if (verdict.final || !/打回/u.test(verdict.reason)) return undefined
+  if (finalReviewRedoCountOf(run) >= FINAL_REVIEW_MAX_REDO_ROUNDS) return undefined
+  const legacyNineStep = run.steps.some((step) => step.name === '标题')
+  const stepIndex = finalReviewRedoTargetOf(finalStep.data, { legacyNineStep })
+  return { stepIndex, stepName: stepIndex === 6 ? '正文' : '标题', reason: verdict.reason }
+}
 
 /**
  * 审稿结论与发布回执的判据（2026-12-13 从 `postGenerationWorkflow.ts` 抽出）。
@@ -51,23 +76,18 @@ export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor:
 }
 
 /**
- * §9.32 成稿判据（9 棒，唯一放在终审通过）：① 正文（step 6）≥200；② 标题为有效成品
- * （step 7 的成品标题或终审审定标题，过 postTitleOf，不是计划/交接话、不是正文首句）；
- * ③ 终审（step 8）存在、结论 final 且判过、时间不早于正文与标题步。
+ * §9.32/§9.47 成稿判据（8 棒，唯一放在终审通过）：① 正文（正文步，≥200）；② 标题为有效成品
+ * （正文棒同次交的成品标题或终审审定标题，过 postTitleOf，不是计划/交接话、不是正文首句）；
+ * ③ 终审（8 棒 index 7）存在、结论 final 且判过、时间不早于正文步。
  * 缺终审/终审没写清/计划话当标题 → false（终审没等到不发布）。
  */
 export function finalReadyOf(run: GroupTaskRun): boolean {
-  const stepAt = (index: number) => run.steps.find((step) => step.index === index)
-  const bodyStep = stepAt(6)
-  const titleStep = stepAt(7)
-  const finalStep = stepAt(8)
-  const bodyData = bodyStep?.data ?? ''
-  const reviewFieldTitle = postTitleOf(typeof finalStep?.fields?.title === 'string' ? finalStep.fields.title : undefined)
-  const reviewRawTitle = finalStep === undefined ? undefined : postTitleOf(finalReviewTitleOf(finalStep.data))
-  const titleFieldTitle = postTitleOf(typeof titleStep?.fields?.title === 'string' ? titleStep.fields.title : undefined)
-  const titleRawTitle = deliveredTitleOf(titleStep?.data ?? '')
-  // 与 postSnapshotOfRunStepsOf 同序（A107）：终审 fields → 终审明确「最终标题：」→ 标题 fields → 标题原文。
-  const title = reviewFieldTitle ?? reviewRawTitle ?? titleFieldTitle ?? titleRawTitle
+  const bodyStep = run.steps.find((step) => step.name === '正文')
+  const titleStep = run.steps.find((step) => step.name === '标题')
+  const finalStep = run.steps.find((step) => step.name === '终审')
+  const bodyData = bodyStep === undefined ? '' : draftBodyOfStep(bodyStep)
+  // 与快照共用 §9.47.1 唯一标题提取器；不再用死索引/各自解析。
+  const title = postTitleOf(postTitleOfRunStepsOf(run.steps))
   if (title === undefined) return false
   if (!postBodyMeetsMinOf(bodyData) || !validPostProductOf({ title, body: bodyData })) return false
   const bodyFirstLine = postBodyOfStep(bodyData).split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
@@ -84,10 +104,11 @@ export function finalReadyOf(run: GroupTaskRun): boolean {
   return true
 }
 
-/** §9.32 终审「不过」退回目标：正文问题回 6，标题问题回 7，两者都有回 6（结构路由，不判内容）。 */
-export function finalReviewRedoTargetOf(text: string): 6 | 7 {
+/** §9.32/§9.47 终审「不过」退回目标：新 8 棒（标题并入正文）一律回正文棒 6；旧 9 棒正文回 6、标题回 7。 */
+export function finalReviewRedoTargetOf(text: string, options: Readonly<{ legacyNineStep?: boolean }> = {}): 6 | 7 {
   const normalized = text.replace(/\*\*/gu, '')
   const bodyHit = /(?:改|退|重写|修改)\s*正文|正文[^。\n]{0,12}(?:改|退|重写|第\s*\d+\s*处)|改第\s*\d+\s*(?:处|段|句)/u.test(normalized)
   const titleHit = /(?:改|退|重写|修改)\s*标题|标题[^。\n]{0,12}(?:改|退|重写|不对|不行|不是成品)/u.test(normalized)
+  if (options.legacyNineStep !== true) return 6
   return bodyHit || !titleHit ? 6 : 7
 }

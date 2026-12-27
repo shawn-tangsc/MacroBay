@@ -22,14 +22,14 @@ export const POSTGEN_HARD_LIMIT_SECONDS = 3600
 /** 步骤序号 → 中文步骤名（给卡点用；不写「第 N 棒」）。 */
 const STEP_LABELS: readonly (readonly [number, string])[] = [
   [0, '初判'], [1, '素材单'], [2, '三候选'], [3, '选观点'], [4, '开工卡'],
-  [5, '逻辑大纲'], [6, '正文'], [7, '标题'], [8, '终审']
+  [5, '逻辑大纲'], [6, '正文'], [7, '终审']
 ]
 
-/** 标准 9 棒名（失败四件 step 与卡点共用一处）。 */
+/** 标准 8 棒名（§9.47.3；失败四件 step 与卡点共用一处）。 */
 export const POSTGEN_STEP_NAMES: readonly string[] = STEP_LABELS.map(([, label]) => label)
 
-/** 写手那五步的序号（9 棒）：停在这些步上时，写「等的是本单写手」。 */
-const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 6, 7])
+/** 写手那四步的序号（8 棒）：停在这些步上时，写「等的是本单写手」。 */
+const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 6])
 
 /** 卡在哪一步：取「第一个没有原文的步」；都交了就是收尾。 */
 export function stageOf(run: GroupTaskRun): Readonly<{ index: number; label: string }> {

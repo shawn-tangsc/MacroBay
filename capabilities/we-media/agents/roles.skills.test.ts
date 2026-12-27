@@ -249,7 +249,7 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
 
   it('§9.27 追补：标题段不再强制情绪/口袋词、禁改稿腔标题；写手人设不要求每篇带真粗话', () => {
     const write = readFileSync(resolve(here, '../skills/publish-write/SKILL.md'), 'utf8')
-    for (const phrase of ['谁 + 做了什么 + 代价/冲突', '不许改稿腔／教训腔／假想读者式标题', '不用逐条标情绪/口袋词']) {
+    for (const phrase of ['谁 + 做了什么 + 代价/冲突', '不许改稿腔／教训腔／假想读者式标题', '不要求情绪词、不要求口袋词']) {
       expect(write).toContain(phrase)
     }
     for (const phrase of ['标题里必须有一个「扎人」的落点', '必须听得出写的人此刻什么感受', '标题必须落在 **痛／惊／怒／急／悟** 之一', '含事件＋情绪']) {
@@ -298,12 +298,15 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(review).not.toContain('一段只说一件事')
   })
 
-  it('§9.32 9 棒单次终审：四本技能首行标记=9 棒、不再有三审旧标记与 11 棒', () => {
-    const markers = '`【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【标题】【终审】`'
+  it('§9.47/§9.50 8 棒单次终审：技能标记=8 棒、不再有三审旧标记/11 棒/只退一轮/不过报 failed', () => {
+    const markers = '`【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【终审】`'
     for (const file of ['publish-review', 'publish-write', 'publish-material']) {
       const text = readFileSync(resolve(here, `../skills/${file}/SKILL.md`), 'utf8')
       expect(text, file).toContain(markers)
       expect(text, file).not.toContain('【审卡】【正文】【审正文】【标题】【审标题】')
+      expect(text, file).not.toContain('【标题】【终审】')
+      expect(text, file).not.toContain('只退一轮')
+      expect(text, file).not.toContain('不过/失败照旧报 failed')
     }
     const review = readFileSync(resolve(here, '../skills/publish-review/SKILL.md'), 'utf8')
     expect(review).toContain('你（巳蛇）交的是**：`【初判】`、`【选观点】`、`【终审】` 三棒')
@@ -312,7 +315,7 @@ describe('观点主内容起单技能口径（§9.9，2026-12-24）', () => {
     expect(review).toContain('开工卡与大纲由写手按规则自查，不设审核棒')
     const gate = readFileSync(resolve(here, '../skills/publish-candidate-gate/SKILL.md'), 'utf8')
     expect(gate).not.toContain('11 棒')
-    expect(gate).toContain('9 棒首棒')
+    expect(gate).toContain('8 棒首棒')
     const playbook = readFileSync(resolve(here, '../skills/publish-playbook/SKILL.md'), 'utf8')
     expect(playbook).toContain('终审只审对错，不按本册的风格/情绪/爆点规则退回')
     expect(playbook).toContain('终审只取对错码')

@@ -114,7 +114,7 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
     const ask = reviewer === '' ? '请审稿人' : `@${reviewer}`
     try {
       await deps.wakeReviewer({
-        text: `${ask} 写手已交改稿（见上一条【正文】）。请按下面随本条给出的终审规则全文终审，只审对错；不要 read 规则文件、不要 find/ls/grep 找规则。结论写「结论：过」或「结论：不过」（写明改正文第 N 处或改标题）；过了平台把第 N 版推回频道。\n${postgenRuleEmbedTextOf(8)}`
+        text: `${ask} 写手已交改稿（见上一条【正文】与【标题】）。请按下面随本条给出的终审规则全文终审，只审对错；不要 read 规则文件、不要 find/ls/grep 找规则。结论写「结论：过」或「结论：不过」（写明改正文第 N 处或改标题；不过只交审稿结论，平台会退回改稿）；过了平台把第 N 版推回频道。\n${postgenRuleEmbedTextOf(7)}`
       })
     } catch (error) {
       deps.log?.('post-revise-wake-failed', { workKey: input.workKey, message: error instanceof Error ? error.message : String(error) })

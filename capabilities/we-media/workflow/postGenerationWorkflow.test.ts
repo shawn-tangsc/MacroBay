@@ -31,6 +31,7 @@ import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { createReportFinishedTool } from '@platform/desktop/main/mcp/tools/reportFinishedTool'
 import { createPostGenerationRunner as createPostGenerationRunnerRaw, reviewVerdictOf } from '@capabilities/we-media'
 import { appendRunVersion } from './postGenerationRecordWrite'
 import { postgenRuleEmbedTextOf } from './postgenStepRules'
@@ -71,7 +72,7 @@ const CANGLIN_SPEAKER = { botId: 'bot-canglin', name: '苍鳞 · 素材' }
 const QINGLIN_SPEAKER = { botId: 'bot-qinglin', name: '青鳞 · 观潮' }
 const MOLIN_SPEAKER = { botId: 'bot-molin', name: '墨鳞 · 观点评论' }
 
-/** 十一步流程每一步的发言人（2026-12-14：写手五步固定同一只，旁听的是青鳞）。 */
+/** 8 棒流程每一步的发言人（写手四步固定同一只墨鳞）。 */
 const STEP_SPEAKERS = [
   SNAKE_SPEAKER,
   CANGLIN_SPEAKER,
@@ -80,11 +81,10 @@ const STEP_SPEAKERS = [
   MOLIN_SPEAKER,
   MOLIN_SPEAKER,
   MOLIN_SPEAKER,
-  MOLIN_SPEAKER,
   SNAKE_SPEAKER
 ] as const
 
-/** 每一步的默认交付（§9.32 新 9 棒：正文与标题一起进入唯一一次终审）。 */
+/** 每一步的默认交付（§9.47.3 新 8 棒：正文棒同次交成品正文+成品标题，随后唯一一次终审）。 */
 const DEFAULT_STEP_TEXTS = [
   '初判：能，要看 BTC 算力与成本线这两方面；判断是成本抬升压价，钱上是先别加仓。',
   '素材单：\n事实句：算力创高\n原文引句：「算力 1,050 EH/s」\n读数明细：成本 48,000 美元（2026-12-13）\n来源与链接：https://example.com/news-1（2026-12-13T01:00:00Z）\n发布时间：2026-12-13T01:00:00Z\n传导：算力→成本→价格\n失效条件：算力跌破 800 EH/s',
@@ -92,8 +92,7 @@ const DEFAULT_STEP_TEXTS = [
   '选观点：选第 2 条，理由是价格与成本背离最直接。',
   '素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s；成本 48,000 美元（含参与成本：费率 0.3%）\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n体裁：观点评论\n痛点：怕成本线一到就被迫减仓\n痒点：别人提前动手\n爽点：一句话知道该不该加仓',
   '逻辑大纲：\n① 判断：还不到卖的时候\n② 数据：算力 1,050 EH/s，成本 48,000 美元\n③ 换算：每枚浮亏约 3,000 美元\n④ 行动：窗口 1 月；触发 48,000 跌破；不满足就不动\n⑤ 成本与门槛：费率 0.3%\n⑥ 情绪落点：成本线就在脚下',
-  `【正文】\n${'稿'.repeat(220)}`,
-  '【标题】算力新高不是利好，是成本线在抬\n候选1（惊）：完了，算力新高是成本线在抬\n情绪：惊｜词：完了\n候选2（悟）：算力新高，其实是矿工在替算力买单\n情绪：悟｜词：其实\n候选3（痛）：算力新高，白白多掏了多少电费\n情绪：痛｜词：白白\n选定：候选1，最狠',
+  `【标题】算力新高不是利好，是成本线在抬\n【正文】\n${'稿'.repeat(220)}`,
   '【终审】\n结论：过\n理由：事实、数字、来源、逻辑、身份、合规、六段齐；标题成品且与正文一致'
 ] as const
 
@@ -168,7 +167,7 @@ const fakeRooms = (
         if (extra?.manualSubmit !== true && order !== undefined && stepIndex >= 0 && stepIndex < active.length) {
           submitGroupTaskDelivery({ workKey: order.workKey, step: order.currentStep, content: active[stepIndex]! })
         }
-        if (extra?.manualSubmit !== true && order !== undefined && order.currentStep === '标题' && extra?.resubmit !== undefined) {
+        if (extra?.manualSubmit !== true && order !== undefined && order.currentStep === '终审' && extra?.resubmit !== undefined) {
           for (const entry of extra.resubmit) {
             submitGroupTaskDelivery({ workKey: order.workKey, step: entry.step, content: entry.content })
           }
@@ -249,7 +248,7 @@ registerPostKickoffCopy({
 })
 
 describe('生成帖子：新线走群任务运行时', () => {
-  it('九步接力（§9.32）：群名带新闻标题，记录挂巳蛇名下，开工卡 14 项与大纲都进 payload', async () => {
+  it('八步接力（§9.47.3）：群名带新闻标题，记录挂巳蛇名下，开工卡 14 项与大纲都进 payload', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
@@ -261,7 +260,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     // 群名三段合规，第三段是标题（标题原样，不是占位）。
     expect(rooms.created).toHaveLength(1)
     expect(rooms.created[0]).toMatch(/^巳蛇 · 生成帖子 · BTC 算力创新高/)
-    // 公告按**步骤**列（9 棒）：初判 → 素材单 → 三候选 → 选观点 → 开工卡 14 项 → 逻辑大纲 → 正文 → 标题 → 终审。
+    // 公告按**步骤**列（8 棒）：初判 → 素材单 → 三候选 → 选观点 → 开工卡 14 项 → 逻辑大纲 → 正文（含成品标题）→ 终审。
     expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 初判')
     expect(rooms.notices[0]).toContain('墨鳞 · 观点评论：交 三候选')
     expect(rooms.notices[0]).toContain('卡面 14 项')
@@ -278,9 +277,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     // 初判那一棒的交付要求里写了时效线（§9.33 普通素材默认 12 小时）。
     expect(rooms.notices[0]).toContain('12 小时')
     expect(rooms.notices[0]).toContain('正文：')
-    expect(rooms.notices[0]).toContain('先交 3 个候选')
+    expect(rooms.notices[0]).toContain('同棒同次交成品标题')
     // 开场只点第一个人（巳蛇先判能不能出）；之后 8 棒各有一条平台换段后的交接 seed。
-    expect(rooms.posts).toHaveLength(9)
+    expect(rooms.posts).toHaveLength(8)
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
@@ -300,11 +299,11 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(payload.receipt).toEqual({ 爆点: null, 判断: null, 依据: null, 反证: null, 失效条件: null, 身份: null })
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
       '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部', '墨鳞 · 观点评论',
-      '墨鳞 · 观点评论', '墨鳞 · 观点评论', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部'
+      '墨鳞 · 观点评论', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部'
     ])
-    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.name)).toEqual([
-      '初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审'
+      '初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '终审'
     ])
     expect(JSON.stringify((payload.steps as Array<Record<string, unknown>>).map((step) => step.name))).not.toContain('审卡与大纲')
     expect(JSON.stringify((payload.steps as Array<Record<string, unknown>>).map((step) => step.name))).not.toContain('审正文')
@@ -319,7 +318,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((parsed.prep as Record<string, string>)['逻辑大纲']).toContain('① 判断')
     expect(parsed.review).toMatchObject({ verdict: '过', reason: '事实、数字、来源、逻辑、身份、合规、六段齐；标题成品且与正文一致' })
     // 交付即落库（2026-12-14）：结构化字段按**步名**写，不按序号。
-    expect(parsed.schema).toBe(3)
+    expect(parsed.schema).toBe(4)
     expect(parsed.plan).toEqual({ form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false })
     expect(Object.keys(parsed.materialSheet as Record<string, unknown>)).toHaveLength(7)
     expect((parsed.materialSheet as Record<string, string>)['事实句']).toContain('算力创高')
@@ -339,8 +338,8 @@ describe('生成帖子：新线走群任务运行时', () => {
       (steps[index]!.fields ?? {}) as Record<string, unknown>
     expect((fieldsAt(4)['prep'] as Record<string, string>)['素材']).toBe('BTC 算力创新高')
     expect((fieldsAt(5)['outline'] as Record<string, string>)['判断']).toContain('还不到卖的时候')
-    expect(fieldsAt(8)['verdict']).toBe('过')
-    expect(steps[8]!.submissions).toMatchObject([{ via: 'submit' }])
+    expect(fieldsAt(7)['verdict']).toBe('过')
+    expect(steps[7]!.submissions).toMatchObject([{ via: 'submit' }])
     // 群里用的名字与角色表同一份（名册同步后与 agent_entities.name 一致，不许出现两套显示）。
     const roleTitles = new Set(['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论'])
     expect((parsed.members as string[]).every((name) => roleTitles.has(name))).toBe(true)
@@ -349,10 +348,10 @@ describe('生成帖子：新线走群任务运行时', () => {
     // 产品 agentId 只用于匹配，用例里的宿主 id 是 bot-* 这套。
     expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['bot-snake']))
     expect(rooms.createdMembers[0]).not.toContain('bot-chief')
-    // 建群时平台直接拉齐 9 棒流程成员（巳蛇 + 苍鳞 + 墨鳞）；小道童不参与 9 棒。
+    // 建群时平台直接拉齐 8 棒流程成员（巳蛇 + 苍鳞 + 墨鳞）；小道童不参与 8 棒。
     expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')
-    // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
+    // 标题由写手在正文棒同次交：从【标题】成品行取，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
     // §9.34：成功收口默认成稿（ready），不自动发布/不推读者通道；delivery 记 awaiting-send。
     expect(publishDeliveries).toHaveLength(0)
@@ -361,7 +360,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(String((JSON.parse(String(final.payload_json)) as Record<string, unknown>).detail)).toContain('成稿')
   })
 
-  it('候选池来源：seedCandidates 与 userRequest 原话进开场词与记录 payload，9 棒顺序不变', async () => {
+  it('候选池来源：seedCandidates 与 userRequest 原话进开场词与记录 payload，8 棒顺序不变', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
@@ -377,7 +376,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       title: material.title, body: material.body, source: 'quoted', seedCandidates
     })
     expect(result.ok, result.detail).toBe(true)
-    expect(rooms.posts).toHaveLength(9)
+    expect(rooms.posts).toHaveLength(8)
     expect(rooms.posts[0]).toContain('本单从候选池挑出')
     expect(rooms.posts[0]).toContain('主素材原文')
     expect(rooms.posts[0]).toContain('用户原话：别写太猛')
@@ -386,10 +385,10 @@ describe('生成帖子：新线走群任务运行时', () => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.seedCandidates).toEqual(seedCandidates)
-    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
   })
 
-  it('观点主内容起单（§9.9）：originPool=view 不读申猴判读，开场词与三处步骤换观点话术，9 棒顺序不变', async () => {
+  it('观点主内容起单（§9.9）：originPool=view 不读申猴判读，开场词与三处步骤换观点话术，8 棒顺序不变', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
@@ -427,7 +426,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.seedCandidates).toEqual(seedCandidates)
-    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
     expect(payload.news).toMatchObject({
       itemId: '', title: '@Cobie 的博主帖（观点）', body: '博主观点正文',
       publishedAt: '2026-12-24T01:00:00.000Z', url: 'https://x.com/Cobie/status/p1', source: 'external'
@@ -470,7 +469,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.seedCandidates).toEqual(seedCandidates)
-    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
   })
 
   it('§9.14 gatedOrigin：submit_delivery 用【初判】标记命中第 0 棒并落步（修 13:27 卡单）', async () => {
@@ -570,7 +569,7 @@ describe('生成帖子：新线走群任务运行时', () => {
 
   it('§9.31/§9.32 终审没等到不再按成稿发：正文与标题已交但没有终审 → 不发布、明确失败', async () => {
     const { db, store } = seededStore()
-    const rooms = fakeRooms(1, DEFAULT_STEP_TEXTS.slice(0, 8))
+    const rooms = fakeRooms(1, DEFAULT_STEP_TEXTS.slice(0, 7))
     setGroupTaskRooms(rooms.client)
     const sent: Array<Record<string, unknown>> = []
     const runner = createPostGenerationRunner({
@@ -590,11 +589,11 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rows.at(-1)!.status).toBe('failed')
   })
 
-  it('§9.31/§9.32 12:08 单复现：标题棒只交计划话、终审未交 → 不发布、failed，标题不拿正文首句顶替', async () => {
+  it('§9.31/§9.32 12:08 单复现：正文棒只交计划话、没有成品标题、终审未交 → 不发布、failed，标题不拿正文首句顶替', async () => {
     const { db, store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[7] = '收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。'
-    setGroupTaskRooms(fakeRooms(1, texts.slice(0, 8)).client)
+    texts[6] = `【正文】\n${'稿'.repeat(220)}\n收到，这一棒交【标题】：我会先按正文拟出三个候选，核对每个候选的汉字数，再选出最终两条标题。`
+    setGroupTaskRooms(fakeRooms(1, texts.slice(0, 7)).client)
     const sent: Array<Record<string, unknown>> = []
     const runner = createPostGenerationRunner({
       workLog: store, dataDir: '/tmp/never-read', material,
@@ -690,7 +689,7 @@ describe('开工卡里的「逻辑大纲」不许盖掉真大纲（2026-12-14 Ch
 
 describe('一只写手（用户 2026-12-14：观点评论专门给一个人写，取消三档）', () => {
   /** 写手那五步：三候选 / 开工卡 14 项 / 大纲 / 正文 / 标题。 */
-  const WRITER_STEPS: readonly number[] = [2, 4, 5, 6, 7]
+  const WRITER_STEPS: readonly number[] = [2, 4, 5, 6]
 
   const payloadOfLast = (db: DatabaseSync): Record<string, unknown> => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
@@ -801,21 +800,25 @@ describe('收口结论不许被重算覆盖（2026-12-14 真机：上报 succeed
 })
 
 describe('§9.32 写手生成前规则 + 终审只审对错（交付要求）', () => {
-  it('五棒写手交付要求都写清 plain-speech 与「生成前先看什么能写什么不能写」；终审只审对错', async () => {
+  it('四棒写手交付要求都写清 plain-speech 与「生成前先看什么能写什么不能写」；正文同次交成品标题；终审只审对错', async () => {
     const { store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
     await runner()
     const notice = rooms.notices[0] ?? ''
-    // 五棒写手；每棒都带「说人话」与生成前自查清单。
-    expect((notice.match(/plain-speech/gu) ?? []).length).toBeGreaterThanOrEqual(5)
-    for (const step of ['三候选', '开工卡', '逻辑大纲', '正文', '标题']) {
+    // 四棒写手；每棒都带「说人话」与生成前自查清单。
+    expect((notice.match(/plain-speech/gu) ?? []).length).toBeGreaterThanOrEqual(4)
+    for (const step of ['三候选', '开工卡', '逻辑大纲', '正文']) {
       const line = notice.split('\n').find((candidate) => candidate.includes(`交 ${step}`))
       expect(line, step).toBeDefined()
       expect(line, step).toContain('plain-speech')
       expect(line, step).toContain('生成前先看')
     }
+    const bodyLine = notice.split('\n').find((candidate) => candidate.includes('交 正文'))
+    expect(bodyLine).toContain('fields.title')
+    expect(bodyLine).toContain('【标题】')
+    expect(notice).not.toContain('交 标题：')
     const reviewLine = notice.split('\n').find((candidate) => candidate.includes('交 终审'))
     expect(reviewLine).toBeDefined()
     expect(reviewLine).toContain('只审对错')
@@ -1057,70 +1060,145 @@ describe('第 ① 步驳回（2026-12-13 用户定：判不能出就到此为止
   })
 })
 
-describe('终审退回（9 棒：正文问题回 6、标题问题回 7，最多一轮）', () => {
-  it('终审不过：改正文第 2 处 → 退回写手重交正文（回 6）并复审一轮后成', async () => {
+describe('终审退回（§9.50 多轮：8 棒一律回正文棒 6，最多退回改稿 3 轮）', () => {
+  /** 脚本化多轮终审：round 从 0 起；正文每轮同次重交正文+标题。 */
+  const scriptedFinalRooms = (
+    verdictAt: (round: number) => string,
+    hook?: {
+      onDelivery?: (step: string, content: string) => void
+      afterDelivery?: (step: string, content: string) => Promise<void> | void
+    }
+  ): HostRoomClient => {
+    let finalRoundsDone = 0
+    let bodySubmittedFor = -1
+    let finalSubmittedFor = -1
+    const prefixDelivered = new Set<number>()
+    return {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-scripted', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: BOTS.map((bot) => ({ ...bot })) } }),
+      progress: async () => {
+        const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
+        if (order === undefined) return { ok: true as const, value: [] }
+        const stepIndex = order.stepNames.indexOf(order.currentStep)
+        const send = async (content: string): Promise<void> => {
+          hook?.onDelivery?.(order.currentStep, content)
+          submitGroupTaskDelivery({ workKey: order.workKey, step: order.currentStep, content })
+          await hook?.afterDelivery?.(order.currentStep, content)
+        }
+        if (stepIndex >= 0 && stepIndex <= 5) {
+          if (!prefixDelivered.has(stepIndex)) {
+            prefixDelivered.add(stepIndex)
+            await send(DEFAULT_STEP_TEXTS[stepIndex]!)
+          }
+        } else if (stepIndex === 6) {
+          const bodyVersion = finalRoundsDone + 1
+          if (bodySubmittedFor !== bodyVersion) {
+            bodySubmittedFor = bodyVersion
+            await send(`【标题】标题第${String(bodyVersion)}版\n【正文】\n${'改'.repeat(220)}`)
+          }
+        } else if (stepIndex === 7 && finalSubmittedFor !== finalRoundsDone) {
+          const round = finalRoundsDone
+          finalSubmittedFor = round
+          finalRoundsDone = round + 1
+          await send(`【终审】\n结论：${verdictAt(round)}\n理由：第${String(round + 1)}次终审`)
+        }
+        return { ok: true as const, value: [] }
+      }
+    }
+  }
+
+  it('终审不过：改正文第 2 处 → 退回正文棒（回 6）重交正文+标题，复审一轮后成；rounds 写实际第 2 轮', async () => {
     const { db, store } = seededStore()
-    const first: string[] = [...DEFAULT_STEP_TEXTS]
-    first[8] = '结论：不过：改正文第 2 处'
-    const later: string[] = [...DEFAULT_STEP_TEXTS]
-    later[6] = `【正文】\n${'改'.repeat(220)}`
-    later[7] = '【标题】算力新高，成本线抬升压价\n候选1（惊）：算力新高，成本线抬升压价'
-    later[8] = '结论：过\n理由：改后对错齐'
-    setGroupTaskRooms(fakeRooms(1, first, undefined, later).client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 500, pollMs: 20 })
+    setGroupTaskRooms(scriptedFinalRooms((round) => round === 0 ? '不过：改正文第 2 处' : '过'))
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 2_000, pollMs: 20 })
     const result = await runner()
     expect(result.ok, result.detail).toBe(true)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect((payload.post as Record<string, string>).body).toContain('改'.repeat(200))
+    expect((payload.post as Record<string, string>).title).toBe('标题第2版')
+    expect((payload.reviews as Record<string, Record<string, unknown>>).final!.rounds).toBe(2)
+    expect((payload.review as Record<string, unknown>).rounds).toBe(2)
     expect(String(payload.detail)).not.toContain('不过')
   })
 
-  it('终审不过：改标题 → 退回标题（回 7）重交，最多一轮，复审过才成', async () => {
+  it('终审不过：改标题 → 8 棒也退回正文棒（回 6）同次重交正文+标题，复审过才成', async () => {
     const { db, store } = seededStore()
-    const first: string[] = [...DEFAULT_STEP_TEXTS]
-    first[7] = '【标题】旧标题\n候选1（惊）：完了，旧标题\n情绪：惊｜词：完了\n选定：候选1'
-    first[8] = '结论：不过：改标题'
-    const later: string[] = [...DEFAULT_STEP_TEXTS]
-    later[7] = '【标题】新标题更有情绪\n候选1（惊）：完了，新标题更有情绪\n情绪：惊｜词：完了\n选定：候选1'
-    later[8] = '结论：过\n理由：标题成品且与正文一致\n改稿轮次：2'
-    setGroupTaskRooms(fakeRooms(1, first, undefined, later).client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 500, pollMs: 20 })
+    setGroupTaskRooms(scriptedFinalRooms((round) => round === 0 ? '不过：改标题' : '过'))
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 2_000, pollMs: 20 })
     const result = await runner()
     expect(result.ok, result.detail).toBe(true)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    // 标题取写手第二次给的那句（终审没改标题，只判过）。
-    expect((payload.post as Record<string, string>).title).toBe('新标题更有情绪')
+    // 8 棒改标题也回正文棒 6；标题取写手第二次同次交的那句（终审没改标题，只判过）。
+    expect((payload.post as Record<string, string>).title).toBe('标题第2版')
+    expect((payload.reviews as Record<string, Record<string, unknown>>).final!.rounds).toBe(2)
     expect(String(payload.detail)).not.toContain('不过')
   })
-})
 
-describe('改一轮仍打回 → 当场认输，原因写成「为什么」（用户 2026-12-14 真机：失败行只写「卡在谁」）', () => {
-  it('终审连续两轮打回：detail 写「打回 + 2 轮 + 审稿人」，不以「卡在」开头，记录同样一句', async () => {
+  it('退回改稿 3 轮后第 4 次终审通过：成功收口，reviews.final.rounds 写实际第 4 轮', async () => {
     const { db, store } = seededStore()
-    const first: string[] = [...DEFAULT_STEP_TEXTS]
-    first[8] = '结论：不过：改正文第 2 处'
-    const later: string[] = [...DEFAULT_STEP_TEXTS]
-    later[6] = `【正文】\n${'改'.repeat(220)}`
-    later[7] = '【标题】算力新高，成本线抬升压价\n候选1（惊）：算力新高，成本线抬升压价'
-    later[8] = '结论：不过：打回，还是第 2 处'
-    setGroupTaskRooms(fakeRooms(1, first, undefined, later).client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20 })
+    setGroupTaskRooms(scriptedFinalRooms((round) => round < 3 ? '不过：改正文第 2 处' : '过'))
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 2_000, pollMs: 20 })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(String((payload.post as Record<string, string>).body)).toContain('改'.repeat(200))
+    expect((payload.reviews as Record<string, Record<string, unknown>>).final!.rounds).toBe(4)
+    expect((payload.review as Record<string, unknown>).rounds).toBe(4)
+  })
+
+  it('退回改稿 3 轮后第 4 次终审仍不过：才终局 failed，detail 具名轮次/原因/审稿人，且只推一次失败', async () => {
+    const { db, store } = seededStore()
+    const sent: Array<Record<string, unknown>> = []
+    setGroupTaskRooms(scriptedFinalRooms(() => '不过：打回，还是正文第 2 处'))
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 2_000, pollMs: 20,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
     const result = await runner()
     expect(result.ok).toBe(false)
-    // 原因在句首、轮次与审稿人在句里（不再只写「卡在 X」）。
+    expect(result.detail).toContain('终审退回改稿 3 轮后仍未通过')
     expect(result.detail).toContain('打回')
-    expect(result.detail).toContain('2 轮')
     expect(result.detail).toContain('审稿人：')
     expect(result.detail).toContain('巳蛇')
     expectHumanFailureOf(result.detail)
+    expect(sent).toHaveLength(1)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('failed')
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    // 记录里那句同样是「为什么」，不是「卡在谁」。
-    expect(String(payload.detail)).toContain('打回')
-    expect(String(payload.detail)).toContain('2 轮')
+    expect(String(payload.detail)).toContain('终审退回改稿 3 轮后仍未通过')
+    expect((payload.reviews as Record<string, Record<string, unknown>>).final!.rounds).toBe(4)
+  })
+
+  it('同轮终审不过后误报 failed：平台按 redoPending 拒收 redo-pending，不关单不写失败；改稿重审过', async () => {
+    const { store } = seededStore()
+    const reportTool = createReportFinishedTool({})
+    let reportResult: Awaited<ReturnType<typeof reportTool.call>> | undefined
+    let reported = false
+    setGroupTaskRooms(scriptedFinalRooms((round) => round === 0 ? '不过：改正文第 2 处' : '过', {
+      afterDelivery: async (step, content) => {
+        if (step !== '终审' || reported || !content.includes('不过')) return
+        reported = true
+        const order = runningGroupTaskOrders().filter((entry) => entry.workKey.startsWith('postgen:')).at(-1)
+        if (order === undefined) return
+        reportResult = await reportTool.call({
+          status: 'failed', detail: '终审不过误报', order: order.workKey, reportedBy: '巳蛇 · 新闻编辑部'
+        })
+      }
+    }))
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 2_000, pollMs: 20 })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    expect(reportResult?.isError).toBe(true)
+    expect(reportResult?.structuredContent as Record<string, unknown>).toMatchObject({
+      ok: false, reason: 'redo-pending', redo: { stepIndex: 6, stepName: '正文' }
+    })
+    expect(reportResult?.structuredContent as Record<string, unknown>).toMatchObject({ redo: { reason: expect.stringContaining('打回') } })
   })
 })
 
@@ -1475,7 +1553,7 @@ describe('同一份记录多写者：写这一刻以最新一版为底合并', (
     ).get(workKey) as { payload_json: string }
     const payload = JSON.parse(latest.payload_json) as Record<string, unknown>
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
-    expect(Array.isArray(payload.steps) ? (payload.steps as unknown[]).length : -1).toBe(9)
+    expect(Array.isArray(payload.steps) ? (payload.steps as unknown[]).length : -1).toBe(8)
     expect((payload.plan as Record<string, unknown>).form).toBe('opinion-comment')
     expect((payload.revise as Record<string, unknown>).delivery).toMatchObject({ state: 'sent' })
     expect((payload.reviseChannel as Record<string, unknown>).conversationKey).toBe('conv-777')
@@ -1580,7 +1658,8 @@ describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话
     const steps = payload.steps as Array<Record<string, unknown>>
     expect(steps.find((step) => step.index === 6)?.actor).toBe(MOLIN_SPEAKER.name)
     expect(String(steps.find((step) => step.index === 6)?.data)).toContain('稿'.repeat(220))
-    expect(String(steps.find((step) => step.index === 7)?.data)).toContain('算力新高不是利好')
+    expect(String(steps.find((step) => step.index === 6)?.data)).toContain('算力新高不是利好')
+    expect(String(steps.find((step) => step.index === 7)?.data)).toContain('结论：过')
     expect(payload.post).toMatchObject({ title: '算力新高不是利好，是成本线在抬' })
     expect(String((payload.post as Record<string, unknown>).body)).toContain('稿'.repeat(220))
   })
@@ -1611,7 +1690,7 @@ describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话
     const rooms = fakeRooms(
       1,
       DEFAULT_STEP_TEXTS,
-      { resubmit: [{ step: '正文', content: `【正文】\n${'新'.repeat(220)}` }] },
+      { resubmit: [{ step: '正文', content: `【标题】新标题成品\n【正文】\n${'新'.repeat(220)}` }] },
       undefined,
       STEP_SPEAKERS
     )
@@ -1624,6 +1703,7 @@ describe('§9.35 成品步保护（主理人带标记派工话 / 同棒交接话
     const steps = payload.steps as Array<Record<string, unknown>>
     expect(String(steps.find((step) => step.index === 6)?.data)).toContain('新'.repeat(220))
     expect(String((payload.post as Record<string, unknown>).body)).toContain('新'.repeat(220))
+    expect((payload.post as Record<string, unknown>).title).toBe('新标题成品')
   })
 })
 
@@ -1782,7 +1862,7 @@ describe('§9.34 成稿写口', () => {
   it('终审「不发」：成功收口、不落成稿（写口 0 次）、不自动发布', async () => {
     const { db, store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[8] = '结论：不发\n理由：不可发'
+    texts[7] = '结论：不发\n理由：不可发'
     setGroupTaskRooms(fakeRooms(1, texts).client)
     const writes: unknown[] = []
     setPostReadyWriter((input) => { writes.push(input); return 'ready' })

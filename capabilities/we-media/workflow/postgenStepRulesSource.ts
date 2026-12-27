@@ -1,5 +1,5 @@
 /**
- * §9.38.1 R1：从既有发帖技能（唯一内容源）拼出 9 棒规则文件与两份常驻核心。
+ * §9.38.1 R1：从既有发帖技能（唯一内容源）拼出 8 棒规则文件与两份常驻核心。
  *
  * 产物在 `capabilities/we-media/skills/postgen/**`，由 `scripts/generate-postgen-step-rules.mts`
  * 写出；不许手改。本模块是纯函数（读源文件 → 返回路径→内容），守卫直接拿它比对磁盘。
@@ -74,7 +74,7 @@ function writerCore(src: SourceReader): string {
   const text = [
     '# 写手常驻核心（postgen-writer-core）',
     '',
-    '你是本单写手（墨鳞 · 观点评论），只写观点评论，一轮 9 棒：初判 → 素材单 → 三候选 → 选观点 → 开工卡 → 逻辑大纲 → 正文 → 标题 → 终审。',
+    '你是本单写手（墨鳞 · 观点评论），只写观点评论，一轮 8 棒：初判 → 素材单 → 三候选 → 选观点 → 开工卡 → 逻辑大纲 → 正文（同次交成品正文与成品标题）→ 终审。',
     '本棒要做什么以随开场/交接消息给出的本棒规则全文和常驻核心为准；两者已随消息直接给出，直接执行。',
     '',
     '## 本单怎么读规则与用工具',
@@ -85,7 +85,7 @@ function writerCore(src: SourceReader): string {
     '## 交付与回执',
     '- 每棒先调一次 `submit_delivery`：`order` 可不填（工具会回本单单号），`room` 写本群名原样，`step` 用本棒标记，`content` 只放本棒交付物（逐字、不摘要、不改写、不截断），结构化字段放 `fields`。只发一句「做完了」不算交；工具回 `ok` 才算交上；每棒只调一次 `submit_delivery`。',
     '- 交付物和交付话术分开：`content` 只放干净交付物（不夹「已交：…」、不夹改稿说明/小标题）；每棒只调一次 `submit_delivery`，群里如需说明可发简短一句（不带 `【…】` 标记、不靠它推进或留痕），不要重复交一遍。',
-    '- 正文那一棒：`fields.正文` 放整篇干净正文（逐字），`fields.回执` 可选；回执六项（① 爆点 ② 判断 ③ 依据 ④ 反证 ⑤ 失效条件 ⑥ 身份）放 `fields.回执`，不进正文，缺任一项会被退。',
+    '- 正文那一棒：`fields.正文` 放整篇干净正文（逐字），**同次交成品标题**：`fields.title` 放成品标题并在交付里另起一行 `【标题】<成品>`（不再有独立标题棒/三候选轮）；`fields.回执` 可选；回执六项（① 爆点 ② 判断 ③ 依据 ④ 反证 ⑤ 失效条件 ⑥ 身份）放 `fields.回执`，不进正文，缺任一项会被退。最后一段随正文一次成文、不单拆、不单独生成。',
     '- 交完停，下一棒由平台换干净段并发送本棒交接包后叫醒；不要用 delegate_work 派下一棒、不要 @ 下一位；不自己另起结构、不改观点方向、不补判断。',
     '',
     src.section(WRITE, '三条铁律（先读这段，它们管着后面所有规则）'),
@@ -98,7 +98,7 @@ function editorCore(src: SourceReader): string {
   const text = [
     '# 编辑常驻核心（postgen-editor-core）',
     '',
-    '你是本单编辑（巳蛇 · 新闻编辑部），本单 9 棒里你出三棒：初判（第 0 棒）、选观点（第 3 棒）、终审（第 8 棒）；其余棒交写手与苍鳞。',
+    '你是本单编辑（巳蛇 · 新闻编辑部），本单 8 棒里你出三棒：初判（第 0 棒）、选观点（第 3 棒）、终审（第 7 棒）；其余棒交写手与苍鳞。',
     '本棒要做什么以随开场/交接消息给出的本棒规则全文和常驻核心为准；两者已随消息直接给出，直接执行。',
     '',
     '## 本单怎么读规则与用工具',
@@ -109,14 +109,14 @@ function editorCore(src: SourceReader): string {
     '## 三棒怎么读',
     '- **初判（第 0 棒）**：先看开场有没有已落库的「巳蛇初读结论」——有就接初判结论、定写作角度，不重判能不能写/时效/评分；没有（频道 A 原始素材、旧池无结论）才做本单唯一一次完整初判。',
     '- **选观点（第 3 棒）**：写手交 3 个候选，你只选一条 + 一句为什么；只选不改、不给候选加码确定性，选不到就这条不出、不降级事实帖。',
-    '- **终审（第 8 棒）**：只审对错，不审风格/AI 味，不改稿代笔；事实、数字、来源、逻辑、身份、合规、交付格式、六段齐、标题成品逐项查。',
+    '- **终审（第 7 棒）**：只审对错，不审风格/AI 味，不改稿代笔；事实、数字、来源、逻辑、身份、合规、交付格式、六段齐、标题成品逐项查（标题随正文棒同次交）。',
     '',
     src.section(REVIEW, '审正文只审对错（2026-12-25 用户定）'),
     '',
     '## 交付与回执',
     '- 每棒先调一次 `submit_delivery`：`order` 可不填（工具会回本单单号），`room` 写本群名原样，`step` 用本棒标记，`content` 只放本棒交付物（逐字、不摘要、不改写、不截断），结构化字段放 `fields`。只发一句「做完了」不算交；工具回 `ok` 才算交上；每棒只调一次 `submit_delivery`。',
-    '- 终审结论只有三个值：过 / 不过：改正文第 N 处 或 改标题 / 不发（成功收口不落成稿）；只审对错、不因风格/情绪/粗话/表情/口头禅退回，退回只点一处。',
-    '- 终审判过：在群里说「本单完成：<标题>，已交稿」并调 `report_finished({ status:\'succeeded\', detail:\'成稿（待发送）：<标题>\' })` 收成稿；不要调 `publish_channel_post`；终审不过/失败照旧报 `failed`，且 `report_finished({ status:\'failed\', detail:\'<一句原因>\', reportedBy:\'<你的规范角色名>\' })` 必带 `reportedBy`（缺了回 `reporter-missing`）；规范全名：`巳蛇 · 新闻编辑部` / `苍鳞 · 素材` / `墨鳞 · 观点评论`（短名平台也归一认，优先全名）；各角色只报自己、不替别人报；负责人巳蛇报 failed 即收口，其它角色要实际参与者都报齐才收口。',
+    '- 终审结论只有三个值：过 / 不过：改正文第 N 处 或 改标题 / 不发（成功收口不落成稿）；只审对错、不因风格/情绪/粗话/表情/口头禅退回，退回只点一处。**不过只交审稿结论，绝不报 `failed`**：平台退回正文棒改稿重审，最多退回改稿 3 轮（平台计数）；3 轮后仍不过由平台收终局 failed。',
+    '- 终审判过：在群里说「本单完成：<标题>，已交稿」并调 `report_finished({ status:\'succeeded\', detail:\'成稿（待发送）：<标题>\' })` 收成稿；不要调 `publish_channel_post`；只有真正走不下去/不可恢复故障才按 A126 调 `report_finished({ status:\'failed\', detail:\'<一句原因>\', reportedBy:\'<你的规范角色名>\' })`（必带 `reportedBy`，缺了回 `reporter-missing`）；规范全名：`巳蛇 · 新闻编辑部` / `苍鳞 · 素材` / `墨鳞 · 观点评论`（短名平台也归一认，优先全名）；各角色只报自己、不替别人报；负责人巳蛇报 failed 即收口，其它角色要实际参与者都报齐才收口。',
     '- 交完停，下一棒由平台换干净段并发送本棒交接包后叫醒；不要用 delegate_work 派下一棒、不要 @ 下一位。',
   ].join('\n')
   return ensureLimit(text, CORE_LIMIT, POSTGEN_EDITOR_CORE_REF)
@@ -298,10 +298,8 @@ function stepGroups(src: SourceReader, stepIndex: number): readonly Group[] {
         g('playbook-tone', src.section(PLAYBOOK, '8. 语气')),
         g('playbook-checklist', src.section(PLAYBOOK, '9. 一页检查单')),
         g('playbook-codes', src.section(PLAYBOOK, '10. 终审对错码与写手自查')),
-        g('plain-speech', whole(src, PLAIN))
-      ]
-    case 7:
-      return [
+        g('plain-speech', whole(src, PLAIN)),
+        // §9.47.3：标题并入正文棒同次交；标题规则与正文规则一起给写手（不再有独立标题棒）。
         g('write-title', src.section(WRITE, '标题：谁 + 做了什么 + 代价/冲突')),
         g('write-emotion', src.section(WRITE, '情绪清单')),
         g('write-recent', src.section(WRITE, '写稿前看群开场「最近已发」块')),
@@ -312,7 +310,7 @@ function stepGroups(src: SourceReader, stepIndex: number): readonly Group[] {
         g('playbook-tone', src.section(PLAYBOOK, '8. 语气')),
         g('playbook-checklist', src.section(PLAYBOOK, '9. 一页检查单'))
       ]
-    case 8:
+    case 7:
       return [
         g('review-goal', src.section(REVIEW, '目标')),
         g('review-only-correctness', src.section(REVIEW, '审正文只审对错')),
@@ -346,7 +344,7 @@ function stepHeader(stepIndex: number): string {
 }
 
 function stepLimit(stepIndex: number): number {
-  return stepIndex === 8 ? FINAL_REVIEW_LIMIT : WRITER_LIMIT
+  return stepIndex === 7 ? FINAL_REVIEW_LIMIT : WRITER_LIMIT
 }
 
 function renderStep(stepIndex: number, groups: readonly Group[]): Readonly<Record<string, string>> {

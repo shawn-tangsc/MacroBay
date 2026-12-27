@@ -28,7 +28,7 @@ export function tokenStepsOf(payload: unknown): readonly PostTokenStep[] | undef
   return out.length === 0 ? undefined : out
 }
 
-/** 把逐次调用事件按「交付时刻」切进 9 棒：事件落在 (上一步交付, 本步交付] 就归本步。 */
+/** 把逐次调用事件按「交付时刻」切进 8 棒：事件落在 (上一步交付, 本步交付] 就归本步。 */
 function stepUsageOf(
   events: readonly (DshUsageEvent & Readonly<{ botId?: string }>)[],
   steps: readonly PostTokenStep[] | undefined

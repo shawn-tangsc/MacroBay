@@ -8,7 +8,8 @@
  * 认到标记就按标记落位；标记缺失或不在全集里就回落 actor 顺序（运行时记 `step-matched-by-order`），
  * 绝不因为「内容不像这一步」拒收或判失败。
  *
- * 全集只有这 9 个（§9.32）：【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【标题】【终审】
+ * 全集只有这 8 个（§9.47.3）：【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【正文】【终审】
+ * （【标题】原为独立一棒；v74 起并入正文棒，是棒内小节标记，不再是提交标记/一步。）
  */
 import { stepNameOf } from '@platform/ai/agent/capabilities/groupTask'
 import type { GroupTaskStepSpec } from '@platform/ai/agent/capabilities/groupTask'
@@ -22,11 +23,10 @@ const MARKER_TO_STEP: Readonly<Record<string, string>> = Object.freeze({
   开工卡: '开工卡',
   逻辑大纲: '逻辑大纲',
   正文: '正文',
-  标题: '标题',
   终审: '终审'
 })
 
-/** 标记 → 步骤名（`submit_delivery` 的 `step` 入参也是这 9 个标记，工具按这里换名）。 */
+/** 标记 → 步骤名（`submit_delivery` 的 `step` 入参也是这 8 个标记，工具按这里换名）。 */
 export function stepNameOfMarker(marker: string): string | undefined {
   return MARKER_TO_STEP[marker.replace(/^【|】$/gu, '').trim()]
 }

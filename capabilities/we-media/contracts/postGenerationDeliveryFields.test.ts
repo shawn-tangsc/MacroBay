@@ -57,9 +57,9 @@ describe('正文那一棒：交付物与交付话术分开', () => {
     expect(parsed).toMatchObject({ 正文: '正文一段。' })
     expect(String(parsed?.['回执'])).toContain('依据：y')
     expect(normalizeDeliveryFields('正文', { 正文: '正文一段。', 回执: '爆点：x', 私货: 'y' }))
-      .toEqual({ 正文: '正文一段。', 回执: '爆点：x' })
+      .toEqual({ 正文: '正文一段。', 回执: '爆点：x', title: null })
     // 缺的键照样在，值为 null（键全在、缺为 null）。
-    expect(normalizeDeliveryFields('正文', {})).toEqual({ 正文: null, 回执: null })
+    expect(normalizeDeliveryFields('正文', {})).toEqual({ 正文: null, 回执: null, title: null })
   })
 })
 
@@ -80,7 +80,7 @@ describe('§9.36.2 原文/素材包只进「素材单」一棒', () => {
       items: [expect.objectContaining({ ref: 'news:n1', status: 'ok', content: '全文' })]
     })
     expect(normalizeDeliveryFields('三候选', { sourcePack: pack })).toBeUndefined()
-    expect(normalizeDeliveryFields('正文', { 正文: 'x', sourcePack: pack })).toEqual({ 正文: 'x', 回执: null })
+    expect(normalizeDeliveryFields('正文', { 正文: 'x', sourcePack: pack })).toEqual({ 正文: 'x', 回执: null, title: null })
     expect(parsedDeliveryFieldsOf('素材单', '事实句：A')).toMatchObject({ sourcePack: null })
   })
 })

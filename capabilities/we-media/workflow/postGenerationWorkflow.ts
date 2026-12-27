@@ -1,6 +1,6 @@
 /**
  * 「生成帖子」新线（2026-12-13）：另起一条走群任务运行时，不碰旧发帖链路。
- * 9 棒（§9.32）：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 正文 → 标题 → 终审（唯一一次审：只审对错）→ 收口推手机。
+ * 8 棒（§9.47.3）：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 正文（同次交成品正文+成品标题）→ 终审（唯一一次审：只审对错）→ 收口推手机。
  * 写手五步固定同一只（墨鳞）；留痕挂巳蛇名下（zodiac-snake），steps 存每步原文。
  */
 export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
@@ -36,23 +36,24 @@ import { POST_WRITER_ID_BY_STYLE } from '../agents/writerStyles'
 import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf, recentPublishedForPrompt, type RecentPublishedPromptPost } from './postGenerationGoal'
-import { seedCandidatesPayloadOf } from './postGenerationSeeds'
 import { frozenAnalysisEvidenceOfRequest } from './postGenerationFrozenEvidence'
 import { originSetupOf, postgenStepDeliverablesOf } from './postGenerationOriginSteps'
 import { appendRunRevisionOf, settleFinishPushOf, type TerminalDeferState } from './postGenerationPublishAtFinish'
 import { appendPostOutcomeStreamLineOf, streamNewStepsOf } from './postGenerationStepStream'
 import { settleFailedPostOrderEffects } from '../candidates/candidateToolPorts'
-import { PUBLISH_VERDICT_PATTERN, finalReadyOf, finalReviewRedoTargetOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
-import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
+import {
+  FINAL_REVIEW_MAX_REDO_ROUNDS, PUBLISH_VERDICT_PATTERN, finalReadyOf, finalReviewRedoCountOf,
+  finalReviewRedoPendingOf, publishedReceiptOf, reviewVerdictOf
+} from './postGenerationReview'
+import { channelMaterialOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
-import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
+import { prepOfCardAndOutline, stepNamedOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
 import { PREP_REQUIRED_NAMES } from '../contracts/postGenerationItems'
-import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
-import { sourcePackOfSteps } from '../contracts/postSourcePack'
 import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
   finalNotReadyFailureOf,
+  finalReviewRoundsFailureOf,
   noReasonFailureOf,
   prepMissingFailureOf,
   reviewFailureOf,
@@ -62,22 +63,21 @@ import {
 import { markerStepOf } from './postGenerationStepMarkers'
 import {
   initialVerdictOf,
-  parseReviewOf,
   prepMissingOf,
   refusalReasonOf,
   type PrepItemName
 } from '../contracts/postGenerationItems'
-import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
-import { deliveredTitleOf, draftBodyOfStep, postBodyMeetsMinOf, postTitleOf } from '../contracts/postGenerationPost'
-import { clockLabelOf, memberNameOf, objectOfMaterial, preBusinessFailureOf, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
+import { postSnapshotOfRunStepsOf, postTitleOfRunStepsOf } from './postGenerationPostOf'
+import { draftBodyOfStep, postBodyMeetsMinOf, postTitleOf, titleMarkerOf } from '../contracts/postGenerationPost'
+import { clockLabelOf, memberNameOf, objectOfMaterial, preBusinessFailureOf, readableFailureOf, sanitizeObject, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion, refreshTerminalTokensOf } from './postGenerationRecordWrite'
 import { readyAtFinishOf } from './postGenerationReadyAtFinish'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
 import { recordAfterRunOf } from './postGenerationAfterRun'
-import { currentStepPayloadOf } from './postGenerationCurrentStep'
 import { publishedConfirmedOf, publishedOutcomeOf, writingStartedOf } from './postGenerationPublished'
 import { postgenWakeNextStepHookOf } from './postStepHandoff'
+import { postGenerationRecordPayloadOf } from './postGenerationRecordPayload'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
@@ -142,7 +142,7 @@ export function createPostGenerationRunner(input: Readonly<{
       postBodyMeetsMinOf(draftBodyOfStep(step))
     const validTitleStepOf = (step: Readonly<{ data: string; fields?: Readonly<Record<string, unknown>> }>): boolean => {
       const field = typeof step.fields?.title === 'string' ? postTitleOf(step.fields.title) : undefined
-      return field !== undefined || deliveredTitleOf(step.data) !== undefined
+      return field !== undefined || titleMarkerOf(step.data) !== undefined
     }
     /** 第 ⓪ 步：取申猴已落库的判读；观点主内容走固定来源说明，不调 readJudgementOf。 */
     const origin = originSetupOf(request, input.dataDir, material)
@@ -164,14 +164,16 @@ export function createPostGenerationRunner(input: Readonly<{
     const card: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
         name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
-      // R3a：建群时平台一次拉齐 9 棒流程成员；小道童不参与 9 棒，只在平台升级/收口时临时拉入。
+      // R3a：建群时平台一次拉齐 8 棒流程成员；小道童不参与 8 棒，只在平台升级/收口时临时拉入。
       members: [stepActor(snake), stepActor(canglin), stepActor(molin)],
       // 认步先认交付首行标记（路由，不是内容审查）；认不到回落 actor 顺序。
       markerStepOf,
       canReplaceStepOf: ({ spec, previous, next }) => {
         const stepName = (spec.deliverable.split('：')[0] ?? '').trim()
-        if (stepName === '正文' && validBodyStepOf(previous) && !validBodyStepOf(next)) return false
-        if (stepName === '标题' && validTitleStepOf(previous) && !validTitleStepOf(next)) return false
+        if (stepName === '正文') {
+          if (validBodyStepOf(previous) && !validBodyStepOf(next)) return false
+          if (validTitleStepOf(previous) && !validTitleStepOf(next)) return false
+        }
         return true
       },
       steps: [
@@ -184,8 +186,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: writerSlot, deliverable: stepDeliverables[4]!, minChars: 60 },
         { actor: writerSlot, deliverable: stepDeliverables[5]!, minChars: 30 },
         { actor: writerSlot, deliverable: stepDeliverables[6]!, minChars: MIN_DRAFT_CHARS },
-        { actor: writerSlot, deliverable: stepDeliverables[7]!, minChars: 30 },
-        { actor: stepActor(snake), deliverable: stepDeliverables[8]!, minChars: 4 }
+        { actor: stepActor(snake), deliverable: stepDeliverables[7]!, minChars: 4 }
       ],
       wakeNextStep: postgenWakeNextStepHookOf({ material, judgement, originPool, recentPosts, now: nowDate, ...(request?.readerMessage === undefined ? {} : { readerMessage: request.readerMessage }), ...(request?.seedCandidates === undefined ? {} : { seedCandidates: request.seedCandidates }), frozenAnalysisEvidence: frozenAnalysisEvidenceOfRequest(request) }),
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
@@ -203,7 +204,6 @@ export function createPostGenerationRunner(input: Readonly<{
     const workflow: GroupTaskWorkflow = { ...card, deliverables: postGenerationDeliverableListOf(card.steps ?? []) }
     const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     // 认步与字段取值一律按步名（见 postGenerationNaming）。
-    const stepAt = stepAtOf
     const textAt = textAtOf
     const textOfNamed = textOfNamedOf
     /** 本单写手（真名）：固定一只，不再按版面选。 */
@@ -224,7 +224,11 @@ export function createPostGenerationRunner(input: Readonly<{
     }
     /** 关键项（除心情）缺了哪些：缺就不许进写手那一步。 */
     const missingPrepOf = (run: GroupTaskRun): readonly string[] => prepMissingOf(prepOf(run))
-    const ledger: GroupTaskLedger = {
+    let lastRevision = 0
+    type RedoLedger = GroupTaskLedger & {
+      redoPending?: (run: GroupTaskRun) => Readonly<{ stepIndex: number; stepName?: string; reason?: string }> | undefined
+    }
+    const ledger: RedoLedger = {
       actorKeyOf: () => SNAKE_ACTOR_KEY,
       /** 第 ① 步判「不能出」＝驳回：立刻收口，不走第 ② 步（用户 2026-12-13）。 */
       settledEarly: (run) => !gatedOrigin && initialVerdictOf(textAt(run, 0)) === 'refused',
@@ -260,15 +264,23 @@ export function createPostGenerationRunner(input: Readonly<{
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('逻辑大纲', writer) }
         }
-        if (textAt(run, 6).length < MIN_DRAFT_CHARS) {
+        const bodyText = textOfNamed(run, '正文')
+        if (bodyText.length < MIN_DRAFT_CHARS) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('正文', writer) }
         }
-        if (deliveredTitleOf(textAt(run, 7)) === undefined) {
+        if (postTitleOfRunStepsOf(run.steps) === '') {
           return { status: 'failed' as const, summary: undeliveredFailureOf('标题', writer) }
         }
-        const finalVerdict = reviewVerdictOf(textAt(run, 8))
+        const finalStep = stepNamedOf(run.steps, '终审')
+        const finalVerdict = reviewVerdictOf(finalStep?.data ?? '')
         if (!finalVerdict.final) {
-          return { status: 'failed' as const, summary: reviewFailureOf('终审', finalVerdict.reason, run.redos + 1, snake) }
+          const rounds = finalReviewRedoCountOf(run)
+          return {
+            status: 'failed' as const,
+            summary: /打回/u.test(finalVerdict.reason)
+              ? finalReviewRoundsFailureOf(finalVerdict.reason, rounds, snake)
+              : reviewFailureOf('终审', finalVerdict.reason, rounds + 1, snake)
+          }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(finalVerdict.reason)) {
           return { status: 'succeeded' as const, summary: `终审判不发（${finalVerdict.reason}），没有推稿` }
@@ -288,7 +300,7 @@ export function createPostGenerationRunner(input: Readonly<{
         if (settled !== undefined) settledFinish = settled
         return settled
       },
-      /** 结算判据（9 棒）：正文、标题都出来后唯一一次终审；不过按问题退回 6/7，最多一轮。 */
+      /** 结算判据（8 棒，§9.50）：正文、标题都出来后唯一一次终审；不过退回正文棒改稿（最多 3 轮）；结论没写清按等待。 */
       settled: (run) => {
         if (publishedConfirmedOf(run)) return { settled: true }
         if (run.seconds >= hardLimitSeconds) { // 兜底上限：唯一按总时长认输的地方（不是 10 分钟判死）
@@ -315,99 +327,54 @@ export function createPostGenerationRunner(input: Readonly<{
           if (!writingStartedOf(run) && !publishedConfirmedOf(run)) return run.redos === 0 ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 } : { settled: false, reason: `开工卡缺项：${missing.join('、')}（等补齐）` }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交逻辑大纲` }
-        if (textAt(run, 6).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${writer} 还没交正文` }
-        if (deliveredTitleOf(textAt(run, 7)) === undefined) return { settled: false, reason: `${writer} 还没交标题` }
-        const finalReview = stepAt(run, 8)
+        if (textOfNamed(run, '正文').length < MIN_DRAFT_CHARS) return { settled: false, reason: `${writer} 还没交正文` }
+        if (postTitleOfRunStepsOf(run.steps) === '') return { settled: false, reason: `${writer} 还没交标题` }
+        const finalReview = stepNamedOf(run.steps, '终审')
         if (finalReview === undefined) return { settled: false, reason: `${snake} 还没终审` }
         const finalVerdict = reviewVerdictOf(finalReview.data)
         if (!finalVerdict.final) {
-          if (run.redos === 0) return { settled: false, reason: finalVerdict.reason, redo: finalReviewRedoTargetOf(finalReview.data) }
-          return /打回/u.test(finalVerdict.reason)
-            ? { settled: false, giveUp: true, reason: reviewRejectFailureOf('终审', run.redos + 1, snake) }
-            : { settled: false, reason: `终审改了一轮仍不过：${finalVerdict.reason}` }
+          const pending = finalReviewRedoPendingOf(run)
+          if (pending !== undefined) return { settled: false, reason: pending.reason, redo: pending.stepIndex }
+          const rounds = finalReviewRedoCountOf(run)
+          if (/打回/u.test(finalVerdict.reason) && rounds >= FINAL_REVIEW_MAX_REDO_ROUNDS) {
+            return { settled: false, giveUp: true, reason: finalReviewRoundsFailureOf(finalVerdict.reason, rounds, snake) }
+          }
+          // 结论没写清/没落定：继续等（不 redo、不预扣轮次、不推失败）。
+          return { settled: false, reason: finalVerdict.reason }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(finalVerdict.reason)) return { settled: true }
-        const bodyStep = stepAt(run, 6)
-        const titleStep = stepAt(run, 7)
-        for (const earlier of [bodyStep, titleStep]) {
-          if (earlier !== undefined && Date.parse(finalReview.at) < Date.parse(earlier.at)) {
-            return { settled: false, reason: `${snake} 还没终审` }
-          }
+        const bodyStep = stepNamedOf(run.steps, '正文')
+        if (bodyStep !== undefined && Date.parse(finalReview.at) < Date.parse(bodyStep.at)) {
+          return { settled: false, reason: `${snake} 还没终审` }
         }
         if (!finalReadyOf(run)) return { settled: false, reason: `${writer} 还没交标题` }
         return { settled: true }
+      },
+      /** §9.50.2 平台防误报的结构钩子：终审退回/开工卡退回等改稿期间为 true（纯查询，与 settled 同一判定）。 */
+      redoPending: (run) => {
+        if (publishedConfirmedOf(run)) return undefined
+        const finalPending = finalReviewRedoPendingOf(run)
+        if (finalPending !== undefined) return finalPending
+        const settlement = ledger.settled?.(run)
+        if (settlement !== undefined && settlement.settled !== true && settlement.giveUp !== true
+          && settlement.redo !== undefined) {
+          const stepName = settlement.redo === 4 ? '开工卡' : settlement.redo === 6 ? '正文' : settlement.redo === 7 ? '标题' : undefined
+          return {
+            stepIndex: settlement.redo,
+            ...(stepName === undefined ? {} : { stepName }),
+            ...(settlement.reason === undefined ? {} : { reason: settlement.reason })
+          }
+        }
+        return undefined
       }
     }
-    let lastRevision = 0
     const payloadOf = (
       current: GroupTaskRun,
       extra: Readonly<Record<string, unknown>> = {},
       status: 'running' | 'succeeded' | 'failed' | 'refused' = 'running'
-    ): Readonly<Record<string, unknown>> => ({
-      kind: 'post-generation',
-      /** 当前棒：平台 cursor 已给才有；running 写 {index,name}，终态/无 cursor 写 null 清旧值（S1 收尾）。 */
-      currentStep: currentStepPayloadOf(current, status),
-      news: {
-        itemId: judgement.itemId !== '' ? judgement.itemId : material.itemId, // 匹配出来的那条也要落记录
-        title: material.title,
-        // 引用的原文逐字落库（零处理）；读者原话单独一个键，见下面的 reader。
-        body: material.body,
-        publishedAt: material.publishedAt,
-        ...(material.url === undefined ? {} : { url: material.url }),
-        source: materialSourceOf(material, request?.source),
-        ...(materialNote === '' ? {} : { note: materialNote }) // 卡名当标题时如实标一句
-      },
-      // 一单一份的留痕键（用户 2026-12-14）：完整单号、群 id、每次交付的原文与结构化字段。
-      requestKey: current.workKey,
-      roomId: current.roomId, roomName: current.roomName,
-      steps: current.steps.map((step) => {
-        // 结构化字段：显式提交带来的优先；回落认步的按同一张表解析（取不到 null）。
-        const fields = fieldsOf(step)
-        return {
-          at: step.at, actor: step.actor, name: step.name, data: step.data, ms: step.ms, index: step.index,
-          ...(fields === undefined ? {} : { fields }),
-          // 这一棒交过几次（改稿、退回重交都留着）：谁来交的、什么时候、哪一轮。
-          ...(step.submissions === undefined ? {} : { submissions: step.submissions })
-        }
-      }),
-      // 开工前 15 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
-      prep: prepOf(current),
-      schema: 3, // 记录形状：老行没有这个键 → 详情画「字段未落」；新单 9 棒
-      /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
-      plan: textOfNamed(current, '初判') === '' ? null : { form: 'opinion-comment', writer: molin, defaulted: false },
-      materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
-      // §9.36.2 原文/素材包：只从「素材单」步的 fields.sourcePack 取；旧单没有这个键，回退旧路径、不回写。
-      ...(() => {
-        const sourcePack = sourcePackOfSteps(current.steps)
-        return sourcePack === undefined ? {} : { sourcePack }
-      })(),
-      outline: outlineOf(textOfNamed(current, '逻辑大纲')),
-      reviews: {
-        // 旧 11 棒记录兼容；新 9 棒只写 final。
-        ...(textOfNamed(current, '审卡与大纲') === '' ? {} : { card: reviewRecordOf('card', textOfNamed(current, '审卡与大纲')) }),
-        ...(textOfNamed(current, '审正文') === '' ? {} : { draft: reviewRecordOf('draft', textOfNamed(current, '审正文')) }),
-        ...(textOfNamed(current, '审标题') === '' ? {} : { title: reviewRecordOf('title', textOfNamed(current, '审标题')) }),
-        ...(textOfNamed(current, '终审') === '' ? {} : { final: reviewRecordOf('final', textOfNamed(current, '终审')) })
-      },
-      // 回执六项快照（契约 §4.2）：按步名从「正文」棒取 fields.回执；没有正文步 null，没交六键全 null。
-      receipt: receiptSnapshotOfStep(stepNamedOf(current.steps, '正文')),
-      /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 四值原因码，不编）。 */
-      judgement: judgementPayloadOf(judgement),
-      ...((parsedReview) => (Object.keys(parsedReview).length === 0 ? {} : { review: parsedReview }))(parseReviewOf(stepAt(current, 8)?.data ?? '')),
-      members: workflow.members.map((member) => member.name),
-      // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
-      ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),
-      // 候选池来源（S4）：主素材/补充素材/观点与各自 userRequest 原话；旧入口没有这个键。
-      ...seedCandidatesPayloadOf(request?.seedCandidates),
-      // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序；写手那几步写真名，不写占位。
-      handover: (workflow.steps ?? []).map((step) => step.actor.name).join(' → '),
-      // 成品快照（契约 §4.3）：只从结构化字段来，老记录回落旧解析（详见 postGenerationPostOf）。
-      post: postSnapshotOfRunStepsOf(current.steps),
-      ok: current.ok,
-      detail: current.detail,
-      seconds: current.seconds,
-      nudges: current.nudges,
-      ...extra
+    ): Readonly<Record<string, unknown>> => postGenerationRecordPayloadOf({
+      current, extra, status, material, judgement, materialNote, workflow, molin, fieldsOf, prepOf,
+      ...(request === undefined ? {} : { request })
     })
     /**
      * 逐版落记录。**写这一刻**读库里最新一版为底合并（不是内存 run 快照重拼）：

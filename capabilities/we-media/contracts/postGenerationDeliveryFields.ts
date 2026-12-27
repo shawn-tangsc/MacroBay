@@ -50,7 +50,7 @@ export const DELIVERY_FIELD_KEYS: Readonly<Record<string, readonly string[]>> = 
   开工卡: Object.freeze(['prep']),
   逻辑大纲: Object.freeze(['outline']),
   审卡与大纲: Object.freeze(['verdict', 'reason', 'round']),
-  正文: Object.freeze(['正文', '回执']),
+  正文: Object.freeze(['正文', '回执', 'title']),
   审正文: Object.freeze(['verdict', 'reason', 'round']),
   标题: Object.freeze(['title']),
   审标题: Object.freeze(['verdict', 'reason', 'round', 'title']),
@@ -114,6 +114,8 @@ export function parsedDeliveryFieldsOf(step: string, data: string): Readonly<Rec
     const body = postBodyOfStep(data)
     out.正文 = body.trim() === '' ? null : body
     out.回执 = receiptOf(data)
+    // 新 8 棒标题随正文同次交（§9.47.1）：按同一 `【标题】` 成品行回读；不认评语/标题：泛行。
+    out.title = deliveredTitleOf(data) ?? null
   } else if (step === '标题') {
     out.title = deliveredTitleOf(data) ?? null
   }

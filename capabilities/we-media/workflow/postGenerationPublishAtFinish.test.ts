@@ -49,9 +49,8 @@ const stepsOf = (input?: Readonly<{ finalReview?: string; withFields?: boolean }
     stepOf(3, '选观点', '选观点：选第 1 条'),
     stepOf(4, '开工卡', '开工卡：素材'),
     stepOf(5, '逻辑大纲', '逻辑大纲：① 判断'),
-    stepOf(6, '正文', BODY, withFields ? { 正文: '正'.repeat(220) } : undefined),
-    stepOf(7, '标题', `【标题】${TITLE}`, withFields ? { title: TITLE } : undefined),
-    stepOf(8, '终审', input?.finalReview ?? '结论：过\n理由：对错齐')
+    stepOf(6, '正文', `【标题】${TITLE}\n${BODY}`, withFields ? { 正文: '正'.repeat(220), title: TITLE } : undefined),
+    stepOf(7, '终审', input?.finalReview ?? '结论：过\n理由：对错齐')
   ] as unknown as GroupTaskRun['steps']
 }
 
@@ -155,12 +154,16 @@ describe('§9.15/§9.32 同步：开场词 / 终审交付要求 / 技能 / 工�
     expect(goal).not.toContain('先调 publish_channel_post')
   })
 
-  it('第 9 棒「终审」交付要求只审对错并收成稿、不调 publish_channel_post', () => {
+  it('第 8 棒「终审」交付要求只审对错、不过只交结论不报 failed、过才收成稿、不调 publish_channel_post', () => {
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('只审对错')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('report_finished')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('成稿')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('不要调 `publish_channel_post`')
     expect(FINAL_REVIEW_DELIVERABLE_TEXT).not.toContain('sent/unconfirmed')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('不要调 `report_finished(failed)`')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).toContain('最多退回改稿 3 轮')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).not.toContain('只退一轮')
+    expect(FINAL_REVIEW_DELIVERABLE_TEXT).not.toContain('不过/失败照旧报 failed')
   })
 
   it('publish-review 技能：稿定稿→收成稿→上报；旧「不能发帖/没有发布接口」清零', () => {

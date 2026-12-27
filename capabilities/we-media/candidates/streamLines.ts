@@ -109,7 +109,6 @@ export function stepActionKeyOf(stepName: string): WeMediaStreamActionKey | unde
     case '开工卡': return 'step.kickoff'
     case '逻辑大纲': return 'step.outline'
     case '正文': return 'step.draft'
-    case '标题': return 'step.title'
     case '终审': return 'step.finalReview'
     default: return undefined
   }
@@ -119,7 +118,7 @@ export function stepActorKeyOf(actorName: string): string | undefined {
   return postAgentIdByTitle(actorName)
 }
 
-/** 9 棒结果词：初判/终审用现有解析器取「过/不过/能/不能」；其它步骤「已交」。 */
+/** 8 棒结果词：初判/终审用现有解析器取「过/不过/能/不能」；其它步骤「已交」。 */
 export function stepResultKeyOf(stepName: string, data: string): WeMediaStreamResultKey {
   if (stepName === '初判') {
     const verdict = initialVerdictOf(data)

@@ -13,7 +13,7 @@ const gatedSeed = {
   title: '素材标题', text: '素材正文',
   gateConclusion: { canWrite: 'writable' as const, validityKind: 'none' as const, reason: '可写', decidedAt: 1 }
 }
-const EXPECTED_STEPS = ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审'] as const
+const EXPECTED_STEPS = ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '终审'] as const
 
 function specsOf(originPool: 'material' | 'view', gated: boolean): readonly Readonly<{ deliverable: string }>[] {
   const setup = originSetupOf(
@@ -30,13 +30,13 @@ function specsOf(originPool: 'material' | 'view', gated: boolean): readonly Read
   }).map((deliverable) => ({ deliverable }))
 }
 
-describe('9 棒交付说明步名（P0：gated 第 0 棒必须叫初判）', () => {
+describe('8 棒交付说明步名（P0：gated 第 0 棒必须叫初判）', () => {
   for (const originPool of ['material', 'view'] as const) {
     for (const gated of [false, true]) {
-      it(`${originPool} / gatedOrigin=${String(gated)}：workflow 9 步 stepNameOf 逐项等于标准 9 名，9 个标记都命中`, () => {
+      it(`${originPool} / gatedOrigin=${String(gated)}：workflow 8 步 stepNameOf 逐项等于标准 8 名，8 个标记都命中`, () => {
         const specs = specsOf(originPool, gated)
         expect(specs.map((spec) => stepNameOf(spec as never))).toEqual([...EXPECTED_STEPS])
-        expect(POSTGEN_STEP_MARKERS).toHaveLength(9)
+        expect(POSTGEN_STEP_MARKERS).toHaveLength(8)
         for (const marker of POSTGEN_STEP_MARKERS) {
           expect(markerStepExistsIn(specs as never, marker), marker).toBe(true)
         }

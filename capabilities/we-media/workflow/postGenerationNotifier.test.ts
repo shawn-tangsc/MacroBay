@@ -49,7 +49,7 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
         ms: 60_000,
         index: 1
       },
-      { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发\n\n五段都在，数字照原文。\n\n标题：优先层也不保本，先看这一刀', ms: 60_000, index: 2 }
+      { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发\n\n五段都在，数字照原文。\n\n标题：优先层也不保本，先看这一刀', ms: 60_000, index: 2, fields: { title: '优先层也不保本，先看这一刀' } }
     ],
     ok: true,
     detail: '通过',
@@ -252,12 +252,12 @@ describe('生成帖子：推手机', () => {
 })
 
 describe('推送标题与结论（用户 2026-12-13）', () => {
-  it('① 标题只从审稿那一棒取，正文首行是整句也留在正文里', () => {
+  it('① 标题只从审稿明确最终标题取，正文首行是整句也留在正文里；通用「标题：」评语不取', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ steps: [
         { at: 't1', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 1_000, index: 0 },
         { at: 't2', actor: '青鳞 · 快讯', name: '正文', data: '【正文】\n第一段就是正文。\n\n第二段。', ms: 2_000, index: 1 },
-        { at: 't3', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：发\n标题：先看这一刀', ms: 3_000, index: 2 }
+        { at: 't3', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：发\n最终标题：先看这一刀', ms: 3_000, index: 2 }
       ] }),
       material,
       at: '2026-12-13T02:04:30.000Z',

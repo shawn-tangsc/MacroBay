@@ -77,13 +77,24 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     expect(post.source).toBe('legacy')
   })
 
-  it('⑥c 标题.fields.title 是「已交（单号…）」交接话、审标题原文有最终标题 → 忽略交接话，优先取审标题最终标题', () => {
+  it('⑥c 旧 11 棒审标题原文的引文标题不取（§9.47.1：只认 fields.title 或明确「最终标题：」）；交接话也不当标题', () => {
     const draftStep = step('正文', '【正文】\n正文。', { 正文: '正文。' })
     const titleStep = step('标题', '【标题】已交（单号 postgen:巳蛇 · 生成帖子 · 🐶 戌狗 永续持仓 10:20:36@2026-12-25T02:20:36.268Z）。\n候选 1：第一条\n候选 2：完了，涨着加杠杆，强平带贴脸了 😨\n自选候选 2：「完了」把急直接喊出来', { title: '已交（单号 postgen:巳蛇 · 生成帖子 · 🐶 戌狗 永续持仓 10:20:36@2026-12-25T02:20:36.268Z）。' })
     const reviewStep = step('审标题', '标题我审的是选定的那句「完了，涨着加杠杆，强平带贴脸了 😨」：13 个汉字，过。', { verdict: null, reason: null, round: null, title: null })
     const post = postSnapshotOfRunStepsOf([draftStep, titleStep, reviewStep])
-    expect(post.title).toBe('完了，涨着加杠杆，强平带贴脸了 😨')
+    expect(post.title).toBe('')
     expect(post.body).toBe('正文。')
+  })
+
+  it('⑥d 旧 11 棒审标题只认 fields.title 或明确「最终标题：…」；通用「标题：」评语不取', () => {
+    const draftStep = step('正文', '【正文】\n正文。', { 正文: '正文。' })
+    const titleStep = step('标题', '【标题】标题步成品', { title: '标题步成品' })
+    const fieldReview = step('审标题', '结论：过', { verdict: '过', title: '审标题字段标题' })
+    expect(postSnapshotOfRunStepsOf([draftStep, titleStep, fieldReview]).title).toBe('审标题字段标题')
+    const markerReview = step('审标题', '结论：过\n最终标题：最终标题行成品', { verdict: '过', title: null })
+    expect(postSnapshotOfRunStepsOf([draftStep, titleStep, markerReview]).title).toBe('最终标题行成品')
+    const commentReview = step('审标题', '结论：过\n标题：标题步成品（38 字符）→ 过。评语', { verdict: '过', title: null })
+    expect(postSnapshotOfRunStepsOf([draftStep, titleStep, commentReview]).title).toBe('标题步成品')
   })
 
   it('⑦ 推送正文来自 post 快照（notifier 不再自己解析 steps）', async () => {
@@ -137,7 +148,20 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     expect(postSnapshotOfRunStepsOf([draftStep, titleStep, commentary]).title).toBe('标题步成品')
     const explicit = step('终审', '结论：过\n最终标题：终审明确标注的成品标题', { verdict: '过', title: null })
     expect(postSnapshotOfRunStepsOf([draftStep, titleStep, explicit]).title).toBe('终审明确标注的成品标题')
+    const quoted = step('终审', '结论：过\n最终标题：「终审明确标注的带引号标题」', { verdict: '过', title: null })
+    expect(postSnapshotOfRunStepsOf([draftStep, titleStep, quoted]).title).toBe('终审明确标注的带引号标题')
     const noStepTitle = step('标题', '【标题】')
     expect(postSnapshotOfRunStepsOf([draftStep, noStepTitle, commentary] as never).title).toBe('')
+  })
+
+  it('⑩ 旧 9 棒 Bitcoin 真形状：标题步【标题】真成品、终审「标题：过（成品标题…）」评语不覆盖；8 棒正文棒同次交标题优先于终审评语', () => {
+    const realTitle = '圣诞日 5 万没守住，BTC 隔天跌回 49,100'
+    const oldTitleStep = step('标题', `候选1：${realTitle}\n\n【标题】${realTitle}`, { title: null })
+    const oldFinalStep = step('终审', '结论：过\n标题：过（成品标题，与正文同一件事，数字与正文一致）', { verdict: '过', title: null })
+    expect(postSnapshotOfRunStepsOf([step('正文', '【正文】\n正文。', { 正文: '正文。' }), oldTitleStep, oldFinalStep]).title).toBe(realTitle)
+    const bodyStep = step('正文', `【标题】${realTitle}\n【正文】\n正文。`, { 正文: '正文。', title: realTitle })
+    expect(postSnapshotOfRunStepsOf([bodyStep, oldFinalStep]).title).toBe(realTitle)
+    const bodyMarkerOnly = step('正文', `【标题】${realTitle}\n【正文】\n正文。`)
+    expect(postSnapshotOfRunStepsOf([bodyMarkerOnly, oldFinalStep]).title).toBe(realTitle)
   })
 })

@@ -18,8 +18,8 @@ export function publishedConfirmedOf(run: GroupTaskRun): boolean {
   return publishedReceiptOf(run.steps) !== undefined || publishedOutcomeOf(run)
 }
 
-/** 写作阶段边界（9 棒）：正文/标题/终审已交或成稿已齐后不得退回开工卡清空步骤。 */
+/** 写作阶段边界（8 棒，标题并入正文棒）：正文/终审已交或成稿已齐后不得退回开工卡清空步骤。 */
 export function writingStartedOf(run: GroupTaskRun): boolean {
-  return textAtOf(run, 6).length > 0 || textAtOf(run, 7).length > 0 || textAtOf(run, 8).length > 0
+  return textAtOf(run, 6).length > 0 || textAtOf(run, 7).length > 0
     || finalReadyOf(run)
 }

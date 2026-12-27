@@ -45,9 +45,17 @@ describe('从群消息拼成品：只认【正文】那一棒', () => {
     expect(post?.body).toContain('改过之后的正文第二版')
   })
 
-  it('审稿改了标题时以审稿为准（与生产同一条切法）', () => {
+  it('审稿里的引文/候选不再当标题（§9.47.1 只认明确最终标题）；写手【标题】成品保留', () => {
     const review = '【审标题】\n结论：过，选候选 2「第二条成品句，够长也算标题」。'
     const two = titleStep.replace('候选2：卧槽，BitMart 那三条赎回方案被法院叫停', '候选2：第二条成品句，够长也算标题')
-    expect(postFromGroupMessagesOf([two, draftStep, review])?.title).toBe('第二条成品句，够长也算标题')
+    expect(postFromGroupMessagesOf([two, draftStep, review])?.title).toBe('麻了，卡在 BitMart 的钱被清算人接管')
+  })
+
+  it('8 棒同一段正文棒里带【标题】【正文】：标题取【标题】行、正文不含标题行', () => {
+    const combined = `【标题】新的成品标题\n【正文】\n正文第一段。\n\n正文第二段。\n【回执】\n爆点：x`
+    const post = postFromGroupMessagesOf([combined, '【终审】\n结论：过\n标题：新的成品标题（38 字符）→ 过。评语'])
+    expect(post?.title).toBe('新的成品标题')
+    expect(post?.body).toContain('正文第一段。')
+    expect(post?.body).not.toContain('新的成品标题')
   })
 })

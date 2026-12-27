@@ -14,8 +14,7 @@ const run = {
   workflow: { workKeyPrefix: 'postgen', name: 'x', members: [], goal: '' },
   roomId: 'room-1', roomName: '巳蛇 · 生成帖子 · 某新闻 12:00:00',
   steps: [
-    { at: '2026-12-26T00:00:00.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '【正文】\n正文第一段。', ms: 1, index: 6 },
-    { at: '2026-12-26T00:00:01.000Z', actor: '墨鳞 · 观点评论', name: '标题', data: '【标题】某成品标题', ms: 1, index: 7 }
+    { at: '2026-12-26T00:00:00.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '【标题】某成品标题\n【正文】\n正文第一段。', ms: 1, index: 6 }
   ],
   ok: true, detail: '成稿', seconds: 10, nudges: 0, redos: 0, stuckAt: null
 } as unknown as GroupTaskRun

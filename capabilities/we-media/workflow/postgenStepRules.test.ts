@@ -57,8 +57,8 @@ function stepText(stepIndex: number): string {
     .join('\n')
 }
 
-const writerSteps = [2, 4, 5, 6, 7]
-const allSteps = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+const writerSteps = [2, 4, 5, 6]
+const allSteps = [0, 1, 2, 3, 4, 5, 6, 7]
 
 describe('§9.38.1 R1：按棒规则文件生成与确定性', () => {
   it('脚本重跑逐字节一致；磁盘产物与渲染结果完全相同、没有手改或多余文件', () => {
@@ -72,10 +72,10 @@ describe('§9.38.1 R1：按棒规则文件生成与确定性', () => {
     }
   })
 
-  it('9 棒各有一份 SKILL.md 入口；常驻核心两份存在；映射索引与路径一一对应', () => {
+  it('8 棒各有一份 SKILL.md 入口；常驻核心两份存在；映射索引与路径一一对应', () => {
     expect(POSTGEN_STEP_RULES.map((entry) => entry.index)).toEqual(allSteps)
     expect(POSTGEN_STEP_RULES.map((entry) => entry.stepName)).toEqual([
-      '初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审'
+      '初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '终审'
     ])
     for (const rule of POSTGEN_STEP_RULES) {
       expect(existsSync(resolve(repoRoot, rule.rulesRef)), rule.rulesRef).toBe(true)
@@ -130,7 +130,7 @@ describe('§9.38.1 R1：按棒规则文件生成与确定性', () => {
   })
 })
 
-describe('§9.38.1 R1：规则覆盖锚点与 9 棒映射', () => {
+describe('§9.38.1 R1：规则覆盖锚点与 8 棒映射', () => {
   it('写手/审稿/初判关键必留条目在对应步骤规则中命中', () => {
     const anchors: ReadonlyArray<readonly [number, readonly string[]]> = [
       [0, ['你自己判，不套固定门槛', '未来预期', '评分表与「最合适」', '受众面 20', '同题三层', '初判之前，先算时效', '巳蛇初读结论']],
@@ -139,9 +139,8 @@ describe('§9.38.1 R1：规则覆盖锚点与 9 棒映射', () => {
       [3, ['选哪一条', '先答钱', '只选不改', 'B3', '这条不出', 'B6']],
       [4, ['开工卡', '痛点', '痒点', '爽点', '传导链', '经济价值', 'R133', '写之前五问']],
       [5, ['逻辑大纲', '判断', '数据', '换算', '行动', '成本与门槛', '情绪落点', '第 0.5 步', 'R132']],
-      [6, ['六段骨架', 'R84', 'R88', 'R106', 'R120', '合规括注', '回执', 'R114', '自拟观点', '别把话说满', 'R127', 'sourcePack', 'R119', '模板腔']],
-      [7, ['标题', 'R84', '≤20 字', '候选1', '【标题】', '固定感叹', '最近已发']],
-      [8, ['终审', '只审对错', '不审风格', '平台形态', 'argument-unsound', 'number-unsourced', '稿定稿 → 收成稿 → 上报', 'report_finished', '成稿', '审稿的八条检查', '素材以《梳理素材》那份为准']]
+      [6, ['六段骨架', 'R84', 'R88', 'R106', 'R120', '合规括注', '回执', 'R114', '自拟观点', '别把话说满', 'R127', 'sourcePack', 'R119', '模板腔', '标题', '≤20 字', '【标题】', '固定感叹', '最近已发', '不再拟三候选轮']],
+      [7, ['终审', '只审对错', '不审风格', '平台形态', 'argument-unsound', 'number-unsourced', '稿定稿 → 收成稿 → 上报', 'report_finished', '成稿', '审稿的八条检查', '素材以《梳理素材》那份为准', '最多退回改稿 3 轮']]
     ]
     for (const [index, list] of anchors) {
       const text = stepText(index)
@@ -150,7 +149,7 @@ describe('§9.38.1 R1：规则覆盖锚点与 9 棒映射', () => {
   })
 
   it('终审规则只带终审：不带旧初判/派活/时效重判段', () => {
-    const finalReview = stepText(8)
+    const finalReview = stepText(7)
     expect(finalReview).not.toContain('初判那一棒')
     expect(finalReview).not.toContain('派活的是你')
     expect(finalReview).not.toContain('初判之前，先算时效')

@@ -26,10 +26,31 @@ export function postBodyOfStep(text: string): string {
   const cleaned = plainPostText(text)
   const marker = '【正文】'
   const start = cleaned.indexOf(marker)
-  if (start < 0) return cleaned.trim()
+  const sectionAt = (value: string, extra: readonly string[]): number => {
+    const markers = ['【回执】', ...extra]
+    let earliest = -1
+    for (const item of markers) {
+      let from = 0
+      for (;;) {
+        const at = value.indexOf(item, from)
+        if (at < 0) break
+        const lineStart = at === 0 || value[at - 1] === '\n'
+        if (lineStart) {
+          if (earliest < 0 || at < earliest) earliest = at
+          break
+        }
+        from = at + item.length
+      }
+    }
+    return earliest
+  }
+  if (start < 0) {
+    const end = sectionAt(cleaned, ['【标题】'])
+    return stripDeliveryNotesOf(end >= 0 ? cleaned.slice(0, end) : cleaned)
+  }
   const rest = cleaned.slice(start + marker.length)
-  const receiptAt = rest.indexOf('【回执】')
-  return stripDeliveryNotesOf(receiptAt >= 0 ? rest.slice(0, receiptAt) : rest)
+  const end = sectionAt(rest, ['【标题】'])
+  return stripDeliveryNotesOf(end >= 0 ? rest.slice(0, end) : rest)
 }
 
 /** `【回执】` 之后那一段（逐字，去掉标记）；没有这一节就是 null（不编）。 */
@@ -140,37 +161,67 @@ export function postTitleOf(raw: string | null | undefined): string | undefined 
   if (/^[（(][^（）()]*[）)]$/u.test(cleaned)) return undefined
   // §9.35/#83 交付形状：通用标签/占位（「标题候选」「标题」「候选」及编号形式）不是成品标题；不是内容词表。
   if (/^(?:标题(?:候选)?|候选)(?:\s*[#＃]?\s*[0-9一二三四五六七八九十]+)?\s*[：:]?$/u.test(cleaned)) return undefined
+  // §9.47.1 只认评审结论结构形状（不是标题好坏词表）：过/通过/不过/打回起头的结论、箭头结论、字符数注记。
+  if (TITLE_REVIEW_RESULT_PATTERNS.some((pattern) => pattern.test(cleaned))) return undefined
   if (TITLE_META_OR_PLAN_PATTERNS.some((pattern) => pattern.test(cleaned))) return undefined
   return cleaned
 }
 const cleanPostTitleOf = (value: string): string => postTitleOf(value) ?? ''
 
+/** 评审结论/批注的结构形状（§9.47.1）：不是标题词表，按结论行结构与箭头结论拒收。 */
+const TITLE_REVIEW_RESULT_PATTERNS: readonly RegExp[] = [
+  /^(?:结论|审稿结论|最终结论|标题核对)\s*[：:]/u,
+  /^(?:过|通过|不过|打回)(?:$|[（(。.:：，,\s])/u,
+  /(?:→|->)\s*(?:过|通过|不过|打回)(?:$|[（(。.:：，,\s])/u,
+  /[（(]\s*\d+\s*字符\s*[）)]/u
+]
+
+function stripTitleQuotes(value: string): string {
+  const matched = /^([「『“"])([\s\S]*)([」』”"])$/u.exec(value.trim())
+  return matched === null ? value.trim() : (matched[2] ?? '').trim()
+}
+
 /**
  * A107 终审原文里只认明确标注「最终标题：…」的这一行作为标题来源；「标题：<原题>（38 字符）→ 过…」
- * 是审稿评语，不是成品标题。仍须过 postTitleOf（交接/计划话/占位拒收）。
+ * 是审稿评语，不是成品标题；明确「最终标题：「…」」引用也认。仍须过 postTitleOf。
  */
 export function finalReviewTitleOf(text: string): string | undefined {
   const cleaned = plainPostText(text)
   for (const line of cleaned.split('\n').map((raw) => raw.trim())) {
     const matched = /(?:^|[^一-龥])最终标题\s*[：:]\s*(.+)$/u.exec(line)
     if (matched === null) continue
-    const value = cleanPostTitleOf(matched[1] ?? '')
+    const value = cleanPostTitleOf(stripTitleQuotes(matched[1] ?? ''))
     if (value !== '') return value
   }
   return undefined
 }
 
+/** §9.47.1 成品标题行只认 `【标题】<成品>`（或下一行成品句）；`标题：`/候选/评语行都不认。 */
+export function titleMarkerOf(text: string): string | undefined {
+  const lines = plainPostText(text).split('\n').map((raw) => raw.trim())
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    if (!line.startsWith('【标题】')) continue
+    const inline = line.slice('【标题】'.length).trim()
+    const inlineValue = cleanPostTitleOf(inline)
+    if (inlineValue !== '' && !LOOKS_LIKE_CANDIDATES.test(inlineValue)) return inlineValue
+    if (inline === '') {
+      const next = lines.slice(index + 1).find((entry) => entry !== '')
+      if (next !== undefined && !next.startsWith('【') && !LOOKS_LIKE_CANDIDATES.test(next) && !/^[（(]情绪/u.test(next)) {
+        const nextValue = cleanPostTitleOf(next)
+        if (nextValue !== '') return nextValue
+      }
+    }
+  }
+  return undefined
+}
+
 /**
- * §9.31 单点「标题步交付」判据：从标题棒/审标题棒原文取最终标题并过 postTitleOf；
- * 交接/计划话、没有成品标题的候选表一律 undefined（不拿正文首句顶替）。
+ * §9.47.1 单点「标题成品行」判据：只认 `【标题】<成品>` 行（或下一行成品句）并过 postTitleOf；
+ * 交接/计划话、候选表、评语/`标题：`泛行一律 undefined（不拿正文首句顶替）。
  */
 export function deliveredTitleOf(text: string): string | undefined {
-  const cleaned = plainPostText(text)
-  const extracted = titleOfReviewStep(cleaned, { allowCandidateFallback: false })
-  const fromExtracted = postTitleOf(extracted)
-  if (fromExtracted !== undefined) return fromExtracted
-  const lines = cleaned.split('\n').map((line) => line.trim()).filter((line) => line !== '')
-  return lines.length === 1 ? postTitleOf(lines[0]) : undefined
+  return titleMarkerOf(text)
 }
 
 export function titleOfReviewStep(text: string, options: TitleOptions = {}): string {

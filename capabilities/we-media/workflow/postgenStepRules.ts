@@ -1,5 +1,5 @@
 /**
- * §9.38.1 R1：9 棒 → 本棒规则文件的单一映射表与提示词注入。
+ * §9.38.1 R1：8 棒（§9.47.3，标题并入正文棒）→ 本棒规则文件的单一映射表与提示词注入。
  *
  * 规则文件由 `scripts/generate-postgen-step-rules.mts` 从既有技能唯一内容源生成；
  * 本文件放路径映射、构建期规则/核心读入与提示词，供开场词、各棒交付要求、R2 交接包和守卫共用。
@@ -15,7 +15,7 @@ export const POSTGEN_NEVER_SKILL_READ =
 
 export type PostgenStepRule = Readonly<{
   index: number
-  /** 9 棒交付步名（「三候选」「开工卡」等）。 */
+  /** 8 棒交付步名（「三候选」「开工卡」等）。 */
   stepName: string
   /** 本棒规则文件（分段时为索引 SKILL.md）。 */
   rulesRef: string
@@ -106,7 +106,7 @@ export function postgenRuleEmbedTextOf(stepIndex: number): string {
   return parts.join('\n')
 }
 
-/** 步名与 `postGenerationWorkflow.ts` 的 9 棒顺序一一对应。 */
+/** 步名与 `postGenerationWorkflow.ts` 的 8 棒顺序一一对应（标题并入正文棒，终审 index 7）。 */
 export const POSTGEN_STEP_RULES: readonly PostgenStepRule[] = Object.freeze([
   {
     index: 0, stepName: '初判',
@@ -143,12 +143,7 @@ export const POSTGEN_STEP_RULES: readonly PostgenStepRule[] = Object.freeze([
     coreRef: POSTGEN_WRITER_CORE_REF
   },
   {
-    index: 7, stepName: '标题',
-    rulesRef: 'capabilities/we-media/skills/postgen/7-title/SKILL.md',
-    coreRef: POSTGEN_WRITER_CORE_REF
-  },
-  {
-    index: 8, stepName: '终审',
+    index: 7, stepName: '终审',
     rulesRef: 'capabilities/we-media/skills/postgen/8-final-review/SKILL.md',
     coreRef: POSTGEN_EDITOR_CORE_REF
   }
@@ -158,7 +153,7 @@ export function postgenStepRuleOf(index: number): PostgenStepRule | undefined {
   return POSTGEN_STEP_RULES.find((rule) => rule.index === index)
 }
 
-/** 每棒交付要求末尾的规则读取提示（单一文案，顺序与 9 棒一致）。 */
+/** 每棒交付要求末尾的规则读取提示（单一文案，顺序与 8 棒一致）。 */
 export function postgenRulesHintOf(stepIndex: number): string {
   const rule = postgenStepRuleOf(stepIndex)
   if (rule === undefined) throw new Error(`postgen step rule missing: ${String(stepIndex)}`)

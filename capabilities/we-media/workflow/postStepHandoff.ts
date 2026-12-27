@@ -184,10 +184,10 @@ function explanationFor(stepIndex: number): string {
     '本棒只处理这一棒：交接包已给的不再调工具重取，不重放旧群消息或旧工具返回；交接包里的必留原文完整不截断，缺项如实 null 不编；交完停，下一棒由平台叫醒。'
   ]
   if (stepIndex === 6) {
-    lines.push('回执格式：正文放 `fields.正文`（整篇干净正文，逐字）；回执六项（爆点／判断／依据／反证／失效条件／身份）放 `fields.回执`，不写进正文。')
+    lines.push('本棒同次交成品正文与成品标题：正文放 `fields.正文`（整篇干净正文，逐字）；成品标题放 `fields.title`，并在交付里另起一行 `【标题】<成品>`；回执六项（爆点／判断／依据／反证／失效条件／身份）放 `fields.回执`，不写进正文。最后一段随正文一次成文、不单拆、不单独生成。')
   }
-  if (stepIndex === 8) {
-    lines.push('本棒只审对错、不审风格/AI 味；不改稿代笔，结论只给过 / 不过 / 不发。')
+  if (stepIndex === 7) {
+    lines.push('本棒只审对错、不审风格/AI 味；不改稿代笔，结论只给过 / 不过（改正文或改标题，只交审稿结论）/ 不发；不过等平台退回正文棒改稿（最多 3 轮），不要报 failed。')
   }
   return `${lines.join('\n')}\n`
 }
@@ -234,8 +234,6 @@ function requiredSections(
         initial(), material(), reader(), seeds(), judgement(), gate(), recent()
       ]
     case 7:
-      return [body(), prep(), recent()]
-    case 8:
       return [
         body(), title(), materialSheet(), sourcePack(), initial(),
         material(), reader(), seeds(), judgement(), gate(), receipt()
@@ -287,7 +285,7 @@ export function postStepWakeOf(input: Readonly<{
   run: GroupTaskRun
   context: PostStepHandoffContext
 }>): Readonly<{ text: string }> | undefined {
-  if (!Number.isInteger(input.stepIndex) || input.stepIndex < 0 || input.stepIndex > 8) return undefined
+  if (!Number.isInteger(input.stepIndex) || input.stepIndex < 0 || input.stepIndex > 7) return undefined
   const handoff = postStepHandoffOf(input)
   return Object.freeze({ text: handoff.text })
 }

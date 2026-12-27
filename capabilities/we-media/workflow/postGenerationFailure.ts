@@ -28,6 +28,11 @@ export function reviewRejectFailureOf(what: string, rounds: number, reviewer: st
   return `${reviewLabelOf(what)}连续 ${String(Math.max(1, Math.round(rounds)))} 轮打回，仍未通过（审稿人：${reviewer}）`
 }
 
+/** §9.50 终审退回改稿到上限仍不过的终局原因（写清卡在哪一句 + 审稿人）。 */
+export function finalReviewRoundsFailureOf(verdictReason: string, rounds: number, reviewer: string): string {
+  return `终审退回改稿 ${String(Math.max(1, Math.round(rounds)))} 轮后仍未通过：${verdictReason}（审稿人：${reviewer}）`
+}
+
 /**
  * 审稿结论二选一：写了「打回 / 不过」才是打回（带轮次）；只写了别的（或空）＝没落定，
  * 不替审稿编一个「不过」（用户 2026-12-14：失败文案不许模型临场编理由）。

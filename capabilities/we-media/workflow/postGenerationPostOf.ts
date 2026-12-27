@@ -14,7 +14,7 @@
 import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { reportedFinishOf } from '@platform/ai/agent/capabilities/postGeneration'
-import { finalReviewTitleOf, postOf, postTitleOf, titleOfReviewStep, validPostProductOf } from '../contracts/postGenerationPost'
+import { finalReviewTitleOf, postTitleOf, titleMarkerOf, validPostProductOf } from '../contracts/postGenerationPost'
 
 type StepLike = Readonly<{ name: string; data: string; fields?: Readonly<Record<string, unknown>> }>
 
@@ -42,44 +42,53 @@ const parsedFieldOf = (step: StepLike | undefined, key: string): string => {
 /** 结构化标题：去掉首尾 `【标题】`、空白与把交接话当标题的情况（技能要求成品行带标记时也能取干净）。 */
 const titleTextOf = (value: string): string => postTitleOf(value) ?? ''
 
+/**
+ * §9.47.1 唯一标题提取器（快照 / 成稿就绪 / 通知 / 群回退共用）：
+ * ① 终审（或旧 11 棒审标题/审稿）fields.title 或终审原文明确「最终标题：…」；
+ * ② 写手成品标题：正文棒或旧 9 棒标题棒的 fields.title / `【标题】<成品>` 行；
+ * 审稿结论、评语、`标题：…` 泛行、`→ 过`、字符数注记一律不取；旧 11 棒不再读通用 `标题：`。
+ */
+export function postTitleOfRunStepsOf(steps: readonly StepLike[]): string {
+  const finalStep = stepNamedOf(steps, '终审')
+  const legacyTitleReview = stepNamedOf(steps, '审标题') ?? stepNamedOf(steps, '审稿')
+  for (const step of [finalStep, legacyTitleReview]) {
+    if (step === undefined) continue
+    const field = titleTextOf(textFieldOf(step, 'title'))
+    if (field !== '') return field
+    const explicit = finalReviewTitleOf(step.data) ?? ''
+    if (explicit !== '') return explicit
+  }
+  for (const name of ['标题', '正文']) {
+    const step = stepNamedOf(steps, name)
+    if (step === undefined) continue
+    const field = titleTextOf(textFieldOf(step, 'title'))
+    if (field !== '') return field
+    const marker = titleMarkerOf(step.data)
+    if (marker !== undefined) return marker
+  }
+  return ''
+}
+
 export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapshot {
   const draftStep = stepNamedOf(steps, '正文')
   const titleStep = stepNamedOf(steps, '标题')
-  const finalStep = stepNamedOf(steps, '终审')
-  const legacyTitleReviewStep = stepNamedOf(steps, '审标题')
-  const reviewStep = finalStep ?? legacyTitleReviewStep
   const structuredBody = textFieldOf(draftStep, '正文')
   const parsedBody = structuredBody === '' ? parsedFieldOf(draftStep, '正文') : ''
-  // §9.28/§9.32/§9.34/A107 标题来源优先级（收紧）：① 终审 fields.title → ② 标题步 fields.title → ③ 标题步原文成品行；
-  // 终审原文只认明确标注「最终标题：…」（「标题：<原题>（38 字符）→ 过…」是评语，不当标题）。
-  // 旧 11 棒「审标题」记录按旧口径只读兼容：审标题 fields → 审标题原文 → 标题 fields → 标题原文。
-  const reviewFieldTitle = titleTextOf(textFieldOf(reviewStep, 'title'))
-  const finalRawTitle = finalStep === undefined ? '' : (finalReviewTitleOf(finalStep.data) ?? '')
-  const legacyReviewRawTitle = legacyTitleReviewStep === undefined
-    ? ''
-    : titleTextOf(titleOfReviewStep(legacyTitleReviewStep.data, { allowCandidateFallback: false }))
+  // §9.47.1 标题只从唯一提取器取（终审 fields/明确「最终标题：」→ 正文/旧标题棒 fields 或【标题】行）。
+  const title = postTitleOfRunStepsOf(steps)
   const titleFieldTitle = titleTextOf(textFieldOf(titleStep, 'title'))
-  const titleRawTitle = titleStep === undefined ? '' : titleTextOf(titleOfReviewStep(titleStep.data, { allowCandidateFallback: false }))
-  // 旧解析只作回落：没有正文步时连它也不用（不许拿标题棒原文当稿子）。
-  // 旧记录里审稿那一步可能还叫「审稿」（2026-12-13 之前）：legacy 回落时一并认。
-  const legacyReview = legacyTitleReviewStep?.data ?? stepNamedOf(steps, '审稿')?.data ?? ''
-  // 旧记录「审稿」步里点名的标题也认（只从审稿原文取，不拿正文首句顶替）。
-  const legacyReviewTitle = legacyReview === '' ? '' : titleTextOf(titleOfReviewStep(legacyReview, { allowCandidateFallback: false }))
-  const titleFromFields = reviewFieldTitle || titleFieldTitle
-  const reviewTitle = finalStep !== undefined
-    ? (reviewFieldTitle || finalRawTitle)
-    : (reviewFieldTitle || legacyReviewRawTitle)
-  const structuredTitle = reviewTitle || titleFieldTitle || titleRawTitle || legacyReviewTitle
-  const legacy = draftStep === undefined ? undefined : postOf(`${titleStep?.data ?? ''}\n${draftStep.data}`, legacyReview)
+  const finalStep = stepNamedOf(steps, '终审')
+  const legacyTitleReview = stepNamedOf(steps, '审标题') ?? stepNamedOf(steps, '审稿')
+  const reviewFieldTitle = titleTextOf(textFieldOf(finalStep, 'title'))
+  const legacyReviewFieldTitle = titleTextOf(textFieldOf(legacyTitleReview, 'title'))
+  const bodyFieldTitle = titleTextOf(textFieldOf(draftStep, 'title'))
+  const titleFromFields = reviewFieldTitle || legacyReviewFieldTitle || titleFieldTitle || bodyFieldTitle
   if (draftStep === undefined) {
     // 没有正文步（驳回/早停）：正文空；标题只认结构化那条，不去原文里切。
-    return { title: structuredTitle, body: '', source: 'structured' }
+    return { title, body: '', source: 'structured' }
   }
-  const body = structuredBody !== '' ? structuredBody : (parsedBody !== '' ? parsedBody : (legacy?.body ?? ''))
+  const body = structuredBody !== '' ? structuredBody : parsedBody
   const usedLegacyBody = structuredBody === ''
-  // §9.31：标题只认上文经 postTitleOf 的有效标题；全部无效 → 空串。
-  // 不再从 `postOf` 旧回落里拿正文第一句/首行充当标题（`splitPostOf` 只用于正文切分）。
-  const title = structuredTitle
   // 正文或标题任一来自原文回读/旧解析＝legacy；全从结构化字段来＝structured。
   const titleFromContent = title !== '' && titleFromFields === ''
   const source: PostSnapshot['source'] = usedLegacyBody || titleFromContent ? 'legacy' : 'structured'

@@ -133,7 +133,7 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     const { db, store } = storeOf()
     const pushed: Array<Record<string, unknown>> = []
     const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
-    const titleStep = ['【标题】', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
+    const titleStep = ['【标题】麻了，卡在 BitMart 的钱被清算人接管', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
     const draftStep = '【正文】\n卡在 BitMart 的钱已经进了清算程序，三条赎回方案被法院叫停。\n\n第二段。'
     port({ roomName: room, status: 'succeeded', detail: '完', body: '', bodySource: 'group', groupMessages: [titleStep, draftStep], at: 10 })
     expect(pushed).toHaveLength(0)

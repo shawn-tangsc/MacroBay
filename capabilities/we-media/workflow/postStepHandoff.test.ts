@@ -39,7 +39,7 @@ const SEEDS: readonly PostGenerationSeedCandidate[] = [{
   }
 } as unknown as PostGenerationSeedCandidate]
 
-const STEP_NAMES = ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审'] as const
+const STEP_NAMES = ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '终审'] as const
 const STEP_TEXTS: readonly string[] = [
   '初判：能。判断是成本抬升压价，钱上是先别加仓。',
   '素材单：\n事实句：算力创高\n原文引句：「算力 1,050 EH/s」\n读数明细：成本 48,000 美元\n来源与链接：https://example.com/news-1\n发布时间：2026-12-13T01:00:00.000Z\n传导：算力→成本→价格\n失效条件：算力跌破 800 EH/s',
@@ -47,8 +47,7 @@ const STEP_TEXTS: readonly string[] = [
   '选观点：选第 2 条，理由是价格与成本背离最直接。',
   '开工卡：素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n体裁：观点评论\n痛点：怕成本线一到就被迫减仓\n痒点：别人提前动手\n爽点：一句话知道该不该加仓',
   '逻辑大纲：\n判断：还不到卖的时候\n数据：算力 1,050 EH/s，成本 48,000 美元\n换算：每枚浮亏约 3,000 美元\n行动：窗口 1 月；触发 48,000 跌破；不满足就不动\n成本与门槛：费率 0.3%\n情绪落点：成本线就在脚下',
-  `【正文】\n${BODY_TEXT}`,
-  `【标题】${TITLE}\n候选1（惊）：完了，算力新高是成本线在抬\n候选2（悟）：算力新高，其实是矿工在替算力买单\n候选3（痛）：算力新高，白白多掏了多少电费\n选定：候选1`,
+  `【标题】${TITLE}\n【正文】\n${BODY_TEXT}`,
   '【终审】\n结论：过\n理由：事实、数字、来源、逻辑、身份、合规、六段齐；标题成品且与正文一致'
 ]
 
@@ -80,13 +79,13 @@ const stepFields: Readonly<Record<number, Readonly<Record<string, unknown>>>> = 
   3: { pickedIndex: '2', pickedReason: '价格与成本背离最直接' },
   6: {
     正文: BODY_TEXT,
+    title: TITLE,
     回执: {
       爆点: '爆点原句：9 点前再看一眼', 判断: '判断原句：先别加仓', 依据: '依据原句：算力 1,050',
       反证: '反证原句：同业扩产', 失效条件: '失效条件原句：算力跌破 800', 身份: '身份原句：做空的人'
     }
   },
-  7: { title: TITLE },
-  8: { verdict: '过', reason: '只审对错全过', round: 1, title: TITLE }
+  7: { verdict: '过', reason: '只审对错全过', round: 1 }
 }
 
 function stepOf(index: number): Readonly<{ index: number; name: string; actor: string; data: string; at: string; ms: number; fields: Readonly<Record<string, unknown>> }> {
@@ -134,9 +133,9 @@ const context = (overrides?: Partial<PostStepHandoffContext>): PostStepHandoffCo
 const handoffAt = (stepIndex: number, overrides?: Readonly<{ withoutSourcePack?: boolean }>) =>
   postStepHandoffOf({ stepIndex, run: runBefore(stepIndex, overrides), context: context() })
 
-describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () => {
-  it('1→8 每一棒的 seed 含本棒规则全文与常驻核心全文（逐字节）、无 read 路径指令、说明 ≤8KB；第 8 棒后不调', () => {
-    for (let stepIndex = 1; stepIndex <= 8; stepIndex += 1) {
+describe('§9.38.2 R2 we-media 按棒结构化交接（8 步白名单）', () => {
+  it('1→7 每一棒的 seed 含本棒规则全文与常驻核心全文（逐字节）、无 read 路径指令、说明 ≤8KB；第 7 棒后不调', () => {
+    for (let stepIndex = 1; stepIndex <= 7; stepIndex += 1) {
       const handoff = handoffAt(stepIndex)
       const rule = POSTGEN_STEP_RULES.find((entry) => entry.index === stepIndex)!
       const bundle = postgenRuleBundleOf(stepIndex)
@@ -165,7 +164,7 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
       expect(handoff.text, String(stepIndex)).toContain('不要 read 规则/核心文件')
       expect(handoff.text, String(stepIndex)).not.toContain('capabilities/we-media/skills/postgen')
     }
-    expect(postStepWakeOf({ stepIndex: 9, run: runBefore(1), context: context() })).toBeUndefined()
+    expect(postStepWakeOf({ stepIndex: 8, run: runBefore(1), context: context() })).toBeUndefined()
     expect(postStepWakeOf({ stepIndex: -1, run: runBefore(1), context: context() })).toBeUndefined()
     const wake = postStepWakeOf({ stepIndex: 6, run: runBefore(6), context: context() })
     expect(wake).toBeDefined()
@@ -217,29 +216,20 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     expect(handoff.text).not.toContain('三候选：')
   })
 
-  it('5 逻辑大纲 → 6 正文：带开工卡、大纲、选观点、素材单/必留原文、最近已发块、回执格式与规则', () => {
+  it('5 逻辑大纲 → 6 正文：带开工卡、大纲、选观点、素材单/必留原文、最近已发块、标题/回执格式与规则', () => {
     const handoff = handoffAt(6)
     for (const needle of [
       STEP_TEXTS[4]!, STEP_TEXTS[5]!, STEP_TEXTS[3]!, STEP_TEXTS[1]!, MATERIAL_BODY,
       READER, SOURCE_LONG, '【最近已发', '旧标题', '回执', 'fields.回执', '爆点', '身份',
+      'fields.title', '【标题】',
       '【本棒规则全文（正文，随本条给出，直接执行）】'
     ]) {
       expect(handoff.text, needle).toContain(needle)
     }
   })
 
-  it('6 正文 → 7 标题：带正文全文、开工卡（可选）、最近已发块；不带三候选/大纲/素材单', () => {
+  it('6 正文 → 7 终审：带正文全文、成品标题、素材单/必留原文、必要回执与终审规则；不重发已判步原文', () => {
     const handoff = handoffAt(7)
-    expect(handoff.text).toContain(BODY_TEXT)
-    expect(handoff.text).toContain(STEP_TEXTS[4]!)
-    expect(handoff.text).toContain('【最近已发')
-    expect(handoff.text).not.toContain('三候选：')
-    expect(handoff.text).not.toContain('逻辑大纲：')
-    expect(handoff.text).toContain('【本棒规则全文（标题，随本条给出，直接执行）】')
-  })
-
-  it('7 标题 → 8 终审：带正文全文、标题、素材单/必留原文、必要回执与终审规则；不重发已判步原文', () => {
-    const handoff = handoffAt(8)
     for (const needle of [
       BODY_TEXT, TITLE, STEP_TEXTS[1]!, STEP_TEXTS[0]!, MATERIAL_BODY, SOURCE_LONG,
       '爆点原句：9 点前再看一眼', '失效条件原句：算力跌破 800', '身份原句：做空的人',
@@ -273,15 +263,13 @@ describe('§9.38.2 R2 we-media 按棒结构化交接（9 步白名单）', () =>
     expect(old.text).toContain('【本棒规则全文（正文，随本条给出，直接执行）】')
   })
 
-  it('同执行者连续棒（正文→标题→终审）也各自构建；hook 形状只返回 { text }', () => {
+  it('同执行者连续棒（正文→终审）也各自构建；hook 形状只返回 { text }', () => {
     const hook = postgenWakeNextStepHookOf(context())
     const a = hook({ stepIndex: 6, run: runBefore(6) })
     const b = hook({ stepIndex: 7, run: runBefore(7) })
-    const c = hook({ stepIndex: 8, run: runBefore(8) })
-    expect(a).toBeDefined(); expect(b).toBeDefined(); expect(c).toBeDefined()
-    for (const wake of [a!, b!, c!]) expect(Object.keys(wake).sort()).toEqual(['text'])
+    expect(a).toBeDefined(); expect(b).toBeDefined()
+    for (const wake of [a!, b!]) expect(Object.keys(wake).sort()).toEqual(['text'])
     expect(a!.text).not.toBe(b!.text)
-    expect(b!.text).not.toBe(c!.text)
     // 重做目标步也走同一纯函数（run 里该步及之后被清空；0–5 已判步骤仍在）
     const redo = postStepHandoffOf({ stepIndex: 6, run: runBefore(6), context: context() })
     expect(redo.text).toContain(STEP_TEXTS[4]!)
@@ -312,12 +300,12 @@ describe('§9.38.2/R3 we-media 文案：交完停、平台叫醒、删旧派活�
     expect(goal).toContain('平台按步骤表')
     expect(goal).toContain('已由平台拉齐')
     expect(goal).toContain('小道童')
-    expect(goal).toContain('不参与本单 9 棒')
+    expect(goal).toContain('不参与本单 8 棒')
   })
 
-  it('9 棒交付要求提示写明规则/核心随交接全文给出、无 read 路径指令，也不靠旧 @ / delegate_work', async () => {
+  it('8 棒交付要求提示写明规则/核心随交接全文给出、无 read 路径指令，也不靠旧 @ / delegate_work', async () => {
     const hint = (await import('./postgenStepRules')).postgenRulesHintOf
-    for (let index = 0; index <= 8; index += 1) {
+    for (let index = 0; index <= 7; index += 1) {
       const text = hint(index)
       expect(text, String(index)).toContain('交完停，下一棒由平台叫醒')
       expect(text, String(index)).toContain('已随本条开场/交接消息给出')

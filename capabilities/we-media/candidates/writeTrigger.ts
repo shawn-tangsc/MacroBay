@@ -6,7 +6,7 @@
  * - `defer`：缺关键内容，等补齐再起（当前能从已存字段判出的只有热点解读未到）。
  *
  * 判定只读候选状态、可写性、有效期/时效派生、内容有无、来源键与文本段数，不读正文做内容判断。
- * `start` 之后仍走固定 9 棒，本函数不跳棒、不换角色、不调模型。
+ * `start` 之后仍走固定 8 棒（§9.47.3），本函数不跳棒、不换角色、不调模型。
  */
 import type { CandidateStatus, CandidateCanWrite, CandidateValidityState } from '../contracts/candidate'
 

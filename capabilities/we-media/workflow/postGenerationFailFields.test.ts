@@ -30,10 +30,10 @@ describe('§9.42.4 失败四件 payload.fail', () => {
     })).toEqual({ code: 'no-progress', group: ROOM, step: '选观点', last: quiet })
   })
 
-  it('业务失败：终审打回、终审没落定、上报失败、上报成功无稿各有固定短码且 step 为标准 9 棒名', () => {
+  it('业务失败：终审打回、终审没落定、上报失败、上报成功无稿各有固定短码且 step 为标准 8 棒名', () => {
     expect(postFailureFieldsOf({
       run: runOf(),
-      summary: '审正文连续 2 轮打回，仍未通过（审稿人：巳蛇 · 新闻编辑部）'
+      summary: '终审退回改稿 3 轮后仍未通过：审稿打回（不过：改正文第 2 处），等改稿后再审（审稿人：巳蛇 · 新闻编辑部）'
     })).toMatchObject({ code: 'review-rejected', step: '终审', group: ROOM })
     expect(postFailureFieldsOf({
       run: runOf(),
