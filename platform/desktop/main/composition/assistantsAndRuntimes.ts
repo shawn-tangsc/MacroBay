@@ -17,9 +17,9 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   const { webSearchService } = ports
   const isAgentWebSearchProviderReady = async (): Promise<boolean> => {
     const [settings, providers] = await Promise.all([webSearchService.getSettings(), webSearchService.listProviderViews()])
-    const search = providers.find((provider) => provider.id === settings.defaultSearchProviderId)
+    const searchReady = providers.some((provider) => provider.search?.inChain === true)
     const fetch = providers.find((provider) => provider.id === settings.defaultFetchProviderId)
-    return Boolean(search?.enabled && (search.id === 'fetch' || search.hasApiKey) && fetch?.enabled)
+    return searchReady && Boolean(fetch?.enabled)
   }
   return { isAgentWebSearchProviderReady }
 }

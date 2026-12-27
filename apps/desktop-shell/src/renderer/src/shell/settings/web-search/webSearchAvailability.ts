@@ -15,7 +15,7 @@ import type { PlatformText } from '../../../i18n/platformText'
  */
 export type WebSearchAvailability =
   | { available: true }
-  | { available: false; providerId: WebSearchProviderId; message: string }
+  | { available: false; providerId?: WebSearchProviderId; message: string }
 
 const resolver = createWebSearchProviderResolver()
 
@@ -25,8 +25,12 @@ export function resolveWebSearchAvailability(
   providers: SafeWebSearchProviderView[],
   capability: WebSearchCapability
 ): WebSearchAvailability {
+  if (capability === 'searchKeywords') {
+    if (providers.some((item) => item.search?.inChain === true)) return { available: true }
+    return { available: false, message: labels.searchChainEmpty }
+  }
   const providerId =
-    capability === 'searchKeywords' ? settings.defaultSearchProviderId : settings.defaultFetchProviderId
+    settings.defaultFetchProviderId
   const provider = providers.find((item) => item.id === providerId)
   const result = resolver.resolve({
     providerId,
@@ -37,10 +41,10 @@ export function resolveWebSearchAvailability(
   })
   if (result.ok) return { available: true }
 
-  const messages =
-    capability === 'searchKeywords'
-      ? { disabled: labels.searchUnavailableDisabled, missingKey: labels.searchUnavailableMissingKey }
-      : { disabled: labels.fetchUnavailableDisabled, missingKey: labels.fetchUnavailableMissingKey }
+  const messages = {
+    disabled: labels.fetchUnavailableDisabled,
+    missingKey: labels.fetchUnavailableMissingKey
+  }
 
   if (result.errorCode === 'provider_disabled') {
     return { available: false, providerId, message: messages.disabled }

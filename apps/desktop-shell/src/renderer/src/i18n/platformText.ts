@@ -1550,6 +1550,19 @@ export type PlatformText = {
     capabilityJoin: string
     searchUnavailableDisabled: string
     searchUnavailableMissingKey: string
+    searchChainTitle: string
+    searchChainEmpty: string
+    searchStatusAvailable: string
+    searchStatusFreeQuotaExhausted: string
+    searchStatusTemporarilyUnavailable: string
+    searchStatusCredentialUnavailable: string
+    searchStatusPaidBalanceInsufficient: string
+    searchStatusInactive: string
+    searchStatusUnconfigured: string
+    searchStatusDisabled: string
+    searchResetAt: (time: string) => string
+    searchInactiveHint: string
+    credentialManagedByModel: string
     fetchUnavailableDisabled: string
     fetchUnavailableMissingKey: string
     compression: string
@@ -3084,6 +3097,19 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       capabilityJoin: ' · ',
       searchUnavailableDisabled: '搜索不可用：默认供应商未启用',
       searchUnavailableMissingKey: '搜索不可用：缺少 API Key',
+      searchChainTitle: '搜索链',
+      searchChainEmpty: '还没有可用的搜索提供方',
+      searchStatusAvailable: '可用',
+      searchStatusFreeQuotaExhausted: '免费额度用尽',
+      searchStatusTemporarilyUnavailable: '暂时不可用',
+      searchStatusCredentialUnavailable: '凭据不可用',
+      searchStatusPaidBalanceInsufficient: '余额不足',
+      searchStatusInactive: '未激活',
+      searchStatusUnconfigured: '未配置',
+      searchStatusDisabled: '未启用',
+      searchResetAt: (time) => `恢复时间：${time}`,
+      searchInactiveHint: '去模型设置启用',
+      credentialManagedByModel: '由模型设置管理',
       fetchUnavailableDisabled: '网页读取不可用：默认供应商未启用',
       fetchUnavailableMissingKey: '网页读取不可用：缺少 API Key',
       compression: '内容压缩',
@@ -4608,6 +4634,19 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       capabilityJoin: ' · ',
       searchUnavailableDisabled: 'Search unavailable: the default provider is disabled',
       searchUnavailableMissingKey: 'Search unavailable: missing API key',
+      searchChainTitle: 'Search chain',
+      searchChainEmpty: 'No search provider is available yet',
+      searchStatusAvailable: 'Available',
+      searchStatusFreeQuotaExhausted: 'Free quota exhausted',
+      searchStatusTemporarilyUnavailable: 'Temporarily unavailable',
+      searchStatusCredentialUnavailable: 'Credential unavailable',
+      searchStatusPaidBalanceInsufficient: 'Insufficient balance',
+      searchStatusInactive: 'Inactive',
+      searchStatusUnconfigured: 'Unconfigured',
+      searchStatusDisabled: 'Disabled',
+      searchResetAt: (time) => `Restores at: ${time}`,
+      searchInactiveHint: 'Enable it in Model settings',
+      credentialManagedByModel: 'Managed in Model settings',
       fetchUnavailableDisabled: 'Page reading unavailable: the default provider is disabled',
       fetchUnavailableMissingKey: 'Page reading unavailable: missing API key',
       compression: 'Content compression',

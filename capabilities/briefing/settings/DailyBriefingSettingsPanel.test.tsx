@@ -36,6 +36,10 @@ type BridgeOptions = Readonly<{
   schedules?: 'missing' | 'registered' | 'none' | 'orphan'
   webSearchSupported?: boolean
   periodWriteRejects?: boolean
+  webSearch?: {
+    settings: { defaultSearchProviderId: string; defaultFetchProviderId: string }
+    providers: readonly { id: string; enabled: boolean; hasApiKey: boolean; search?: { inChain: boolean } }[]
+  }
 }>
 
 const aiView = {
@@ -85,7 +89,15 @@ function stubBridge(options: BridgeOptions = {}): void {
         })))
   vi.stubGlobal('platform', {
     products: { invoke },
-    ...(listSchedules === undefined ? {} : { jobs: { listSchedules } })
+    ...(listSchedules === undefined ? {} : { jobs: { listSchedules } }),
+    ...(options.webSearch === undefined
+      ? {}
+      : {
+          webSearch: {
+            getSettings: async () => options.webSearch!.settings,
+            listProviders: async () => options.webSearch!.providers
+          }
+        })
   })
 }
 
@@ -375,6 +387,26 @@ describe('the period list’s criteria, moved from the retired block', () => {
 })
 
 describe('the AI block’s warnings are one banner each, with a real jump', () => {
+  it('accepts a save when any provider reports search.inChain even if the old default search provider is disabled', async () => {
+    const { host, last } = await mount({
+      webSearch: {
+        settings: { defaultSearchProviderId: 'tavily', defaultFetchProviderId: 'fetch' },
+        providers: [
+          { id: 'tavily', enabled: false, hasApiKey: true, search: { inChain: false } },
+          { id: 'exa', enabled: true, hasApiKey: true, search: { inChain: true } },
+          { id: 'fetch', enabled: true, hasApiKey: false }
+        ]
+      }
+    })
+    const webSearchSwitch = switches(host)[1]
+    await act(async () => webSearchSwitch?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(last()?.dirty).toBe(true)
+    await act(async () => { last()?.save() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(last()?.failure).toBeUndefined()
+    expect(host.querySelector('[data-inline-notice="caution"]')).toBeNull()
+  })
+
   it('keeps the search-provider sentence on the caution banner and offers 去配置', async () => {
     const { host, last } = await mount({ webSearchSupported: false })
     // 打开「允许补查」再保存：没有可用搜索源 → 被拒绝并留一条阻塞状态。

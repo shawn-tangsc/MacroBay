@@ -115,9 +115,9 @@ async function webSearchReady(): Promise<boolean> {
   if (!api) return false
   try {
     const [settings, providers] = await Promise.all([api.getSettings(), api.listProviders()])
-    const rows = providers as Array<{ id: string; enabled: boolean; hasApiKey: boolean }>
-    const search = rows.find((row) => row.id === settings.defaultSearchProviderId)
+    const rows = providers as Array<{ id: string; enabled: boolean; hasApiKey: boolean; search?: { inChain?: boolean } }>
+    const searchReady = rows.some((row) => row.search?.inChain === true)
     const fetch = rows.find((row) => row.id === settings.defaultFetchProviderId)
-    return Boolean(search?.enabled && (search.id === 'fetch' || search.hasApiKey) && fetch?.enabled)
+    return searchReady && Boolean(fetch?.enabled)
   } catch { return false }
 }
