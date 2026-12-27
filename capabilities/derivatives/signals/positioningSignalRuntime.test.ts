@@ -228,42 +228,63 @@ describe('positioning trigger state and signals', () => {
     expect(reentered[0]!.signal.values.stateChanged).toBe(1)
   })
 
-  it('跨档信号按 crossed 组合+结果档位签名去重：同签名不重发、不再无条件发 stateChanged；组合变化/无跨档后重入再发', async () => {
+  it('跨档按一般状态变化：不带 stateChanged；同资产 6h 最短间隔内不重发；纯距离档变化不触发', async () => {
     const store = createMemoryPositioningTriggerSignatureStore()
     const { state } = await readPositioningGateState(readsOf(), asOf)
     const current = evaluateDailyTiers(state)
-    const firstPrevious: PositioningTierSnapshot = {
+    const differingState: PositioningTierSnapshot = {
       BTC: { ...current.BTC, positionState: { state: 'short-covering' as const, missing: [], inputs: {} } },
       ETH: { ...current.ETH }
     }
-    let previous = firstPrevious
+    let currentNow = '2026-12-24T01:15:00.000Z'
+    let previous = differingState
     const producer = createPositioningSignalProducer({
-      reads: readsOf(), now: () => asOf, readPreviousTiers: async () => previous, signatureStore: store
+      reads: readsOf(), now: () => currentNow, readPreviousTiers: async () => previous, signatureStore: store
     })
-    const first = await producer.query({ asOf })
+    const first = await producer.query({ asOf: currentNow })
     const firstCross = first.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
     expect(firstCross.map(entry => entry.signal.asset)).toEqual(['btc'])
-    expect(firstCross[0]!.signal.values.stateChanged).toBe(1)
+    expect(firstCross[0]!.signal.values).not.toHaveProperty('stateChanged')
 
-    // 同 crossed 组合、同结果档位重算：不再发（也不带 stateChanged）。
-    expect(await producer.query({ asOf })).toEqual([])
+    // 同签名同桶重算：不重发。
+    expect((await producer.query({ asOf: currentNow })).filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toEqual([])
 
-    // crossed 组合变了（再加一个费率档变化）：签名变化，重发并带 stateChanged。
+    // 同一资产 6h 内即使 crossed 组合变了（再加一个费率档变化）也不重发。
     previous = {
-      ...firstPrevious,
-      BTC: { ...firstPrevious.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const }
+      ...differingState,
+      BTC: { ...differingState.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const }
     }
-    const comboChanged = await producer.query({ asOf })
+    const comboChanged = await producer.query({ asOf: currentNow })
     const comboCross = comboChanged.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
-    expect(comboCross).toHaveLength(1)
-    expect(comboCross[0]!.signal.values.stateChanged).toBe(1)
+    expect(comboCross).toEqual([])
 
-    // 无跨档（previous == current）：清掉 cross 签名；再进入同一组合可再发。
-    previous = current
-    expect(await producer.query({ asOf })).toEqual([])
-    previous = firstPrevious
-    const reentered = await producer.query({ asOf })
-    expect(reentered.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toHaveLength(1)
+    // 间隔按资产各算：BTC 刚发过（1h 前），ETH 首次跨档仍可发。
+    currentNow = '2026-12-24T02:15:00.000Z'
+    const ethPreviousState = current.ETH.positionState.state === 'short-covering' ? 'new-long' as const : 'short-covering' as const
+    previous = {
+      BTC: { ...current.BTC, positionState: { state: 'short-covering' as const, missing: [], inputs: {} } },
+      ETH: { ...current.ETH, positionState: { state: ethPreviousState, missing: [], inputs: {} } }
+    }
+    const ethFirst = await producer.query({ asOf: currentNow })
+    expect(ethFirst.filter(entry => entry.signal.ruleId === 'positioning-reading-cross').map(entry => entry.signal.asset)).toEqual(['eth'])
+
+    // 满 6h 后组合变化才重发；仍不带 stateChanged。
+    currentNow = '2026-12-24T07:15:00.000Z'
+    previous = {
+      ...differingState,
+      BTC: { ...differingState.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const }
+    }
+    const after = await producer.query({ asOf: currentNow })
+    const afterCross = after.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
+    expect(afterCross.map(entry => entry.signal.asset)).toEqual(['btc'])
+    expect(afterCross[0]!.signal.values).not.toHaveProperty('stateChanged')
+
+    // 只有距离档变化（close↔far）不再触发跨档信号。
+    currentNow = '2026-12-24T14:00:00.000Z'
+    const otherDistance = current.BTC.distanceTier === 'close' ? 'far' as const : 'close' as const
+    previous = { BTC: { ...current.BTC, distanceTier: otherDistance }, ETH: { ...current.ETH } }
+    const distanceOnly = await producer.query({ asOf: currentNow })
+    expect(distanceOnly.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toEqual([])
   })
 
   it('producer 输出经 queryModuleSignals 聚合后与 planSignalScan 兼容：每条有 signal.moduleId，不抛错、能分批', async () => {

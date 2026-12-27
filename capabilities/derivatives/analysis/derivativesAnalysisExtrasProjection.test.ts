@@ -81,6 +81,32 @@ describe('X4 derivatives 分析读数投影：带 as-of、估算 caveat、缺不
     expect(caveats.has('derivatives-liquidation-bands-mark-price-unavailable')).toBe(false)
   })
 
+  it('现价落在强平带内：该带不被丢弃，上下两侧都给这条带并记到近侧边的距离', () => {
+    const base = extras()
+    const btc = base.liquidationBands.btc
+    if (btc?.state !== 'available') throw new Error('fixture-unavailable')
+    const inside = { state: 'available' as const, observedAt, value: {
+      levels: btc.value.levels,
+      totalNotionalUsd: btc.value.totalNotionalUsd,
+      markPrice: 99_000
+    } }
+    const { facts } = project(extras({
+      liquidationBands: { state: 'available', btc: inside, eth: inside }
+    }))
+    const btcFacts = facts.filter(entry => entry.subject === 'BTC' && entry.metric.startsWith('liquidation-band-'))
+    const metric = (name: string) => btcFacts.find(entry => entry.metric === name)
+    // 99_000 落在 98_850–99_450（150M）这条带内；近侧边是 98_850，距离 150 / 99_000。
+    const edgeDistance = ((99_000 - 98_850) / 99_000) * 100
+    for (const side of ['below', 'above']) {
+      expect(metric(`liquidation-band-${side}-low-usd`)?.value).toBeCloseTo(98_850)
+      expect(metric(`liquidation-band-${side}-high-usd`)?.value).toBeCloseTo(99_450)
+      expect(metric(`liquidation-band-${side}-notional-usd`)?.value).toBe(150_000_000)
+      expect(metric(`liquidation-band-${side}-distance-pct`)?.value).toBeCloseTo(edgeDistance)
+    }
+    // 不再因为现价在带内而把上方带跳到 100_850–101_150。
+    expect(metric('liquidation-band-above-low-usd')?.value).not.toBeCloseTo(100_850)
+  })
+
   it('缺标记价：不写距离事实（也不拿快照 last_price 顶），只留合计并记具名 caveat', () => {
     const value = extras()
     const noMark = { state: 'available' as const, observedAt, value: {

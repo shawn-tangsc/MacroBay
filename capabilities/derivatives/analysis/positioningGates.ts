@@ -131,7 +131,10 @@ export const positioningGatePolicy = Object.freeze({
     cadenceMs: 15 * MINUTE_MS,
     modelCall: false,
     push: false,
-    /** 跨档才调一次模型并推：象限变化 / 费率换档 / 距离跨 3% 或 1.5% / OI 分位跨 90 或 10 / 多空比跨 P90 或 P10。 */
+    /**
+     * 日常读数记录的跨档：象限变化 / 费率换档 / 距离跨 3% 或 1.5% / OI 分位跨 90 或 10 / 多空比跨 P90 或 P10。
+     * 其中 distance-tier-change 只进日常读数；跨档信号触发忽略它（强平带规则自己负责必达/12h 一般档）。
+     */
     crossTier: Object.freeze([
       'position-state-change',
       'funding-tier-change',

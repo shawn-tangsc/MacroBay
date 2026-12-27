@@ -21,20 +21,25 @@ describe('戌狗状态签名文件持久化', () => {
     await store.updateSeen(current => ({ next: { ...current, 'liq-band-near|BTC': 'btc-sig-1' }, result: true }))
     await store.updateEmitted(current => ({ next: { ...current, 'new-long|ETH': 'eth-sig-2' }, result: true }))
     await store.updateAttention(current => ({ next: { ...current, 'liq-band-near|BTC': 'strict' }, result: true }))
+    await store.updateCross(current => ({ next: { ...current, 'positioning-reading-cross|BTC': '{"lastPushAt":1798166700000}' }, result: true }))
 
     const raw = JSON.parse(readFileSync(path, 'utf8')) as {
       emitted?: Record<string, string>; seen?: Record<string, string>; attention?: Record<string, string>
+      cross?: Record<string, string>
     }
     expect(raw.emitted).toEqual({ 'liq-band-near|BTC': 'btc-sig-1', 'new-long|ETH': 'eth-sig-2' })
     expect(raw.seen).toEqual({ 'liq-band-near|BTC': 'btc-sig-1' })
     expect(raw.attention).toEqual({ 'liq-band-near|BTC': 'strict' })
+    expect(raw.cross).toEqual({ 'positioning-reading-cross|BTC': '{"lastPushAt":1798166700000}' })
 
     const reopened = createPositioningTriggerStateStore(path)
     const emitted = await reopened.updateEmitted(current => ({ next: current, result: { ...current } }))
     const seen = await reopened.updateSeen(current => ({ next: current, result: { ...current } }))
     const attention = await reopened.updateAttention(current => ({ next: current, result: { ...current } }))
+    const cross = await reopened.updateCross(current => ({ next: current, result: { ...current } }))
     expect(emitted['liq-band-near|BTC']).toBe('btc-sig-1')
     expect(seen['liq-band-near|BTC']).toBe('btc-sig-1')
     expect(attention['liq-band-near|BTC']).toBe('strict')
+    expect(cross['positioning-reading-cross|BTC']).toBe('{"lastPushAt":1798166700000}')
   })
 })

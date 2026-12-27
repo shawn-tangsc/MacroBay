@@ -5,8 +5,9 @@ import type { PositioningTriggerSignatureStore } from '../signals/positioningTri
 /**
  * 戌狗持续状态签名的文件持久化（与 `positioning-reading-tiers.json` 同目录、同风格）。
  *
- * 一个文件里三个字段：`emitted`（producer 真正产的一般信号）、`seen`（zsh 已记的命中）与
- * `attention`（必达档滞回状态：strict/band）；
+ * 一个文件里几个字段：`emitted`（producer 真正产的一般信号）、`seen`（zsh 已记的命中）、
+ * `attention`（必达档滞回状态：strict/band）、`liquidation`（非必达强平带档位与上次推送）与
+ * `cross`（跨档信号按资产记上次真正发出的桶，6h 最短间隔）；
  * 写入经同一串行队列，读改写不会互相覆盖。读不到/坏文件按空 map 起（fail-open，宁可多一次，
  * 不静默丢信号）。
  */
@@ -16,6 +17,7 @@ type PositioningTriggerStateFile = Readonly<{
   seen?: Readonly<Record<string, string>>
   attention?: Readonly<Record<string, string>>
   liquidation?: Readonly<Record<string, string>>
+  cross?: Readonly<Record<string, string>>
 }>
 
 function signatureMapOf(value: unknown): Record<string, string> {
@@ -34,6 +36,7 @@ export function createPositioningTriggerStateStore(path: string): PositioningTri
     seen: Record<string, string>
     attention: Record<string, string>
     liquidation: Record<string, string>
+    cross: Record<string, string>
   }>> => {
     try {
       const raw = await readFile(path, 'utf8')
@@ -43,16 +46,17 @@ export function createPositioningTriggerStateStore(path: string): PositioningTri
         emitted: signatureMapOf(parsed.emitted),
         seen: signatureMapOf(parsed.seen),
         attention: signatureMapOf(parsed.attention),
-        liquidation: signatureMapOf(parsed.liquidation)
+        liquidation: signatureMapOf(parsed.liquidation),
+        cross: signatureMapOf(parsed.cross)
       }
     } catch {
-      return { emitted: {}, seen: {}, attention: {}, liquidation: {} }
+      return { emitted: {}, seen: {}, attention: {}, liquidation: {}, cross: {} }
     }
   }
 
   let queue: Promise<void> = Promise.resolve()
   const update = <T>(
-    field: 'emitted' | 'seen' | 'attention' | 'liquidation',
+    field: 'emitted' | 'seen' | 'attention' | 'liquidation' | 'cross',
     updater: (current: Readonly<Record<string, string>>) => Readonly<{
       next: Readonly<Record<string, string>>
       result: T
@@ -73,6 +77,7 @@ export function createPositioningTriggerStateStore(path: string): PositioningTri
     updateEmitted: updater => update('emitted', updater),
     updateSeen: updater => update('seen', updater),
     updateAttention: updater => update('attention', updater),
-    updateLiquidation: updater => update('liquidation', updater)
+    updateLiquidation: updater => update('liquidation', updater),
+    updateCross: updater => update('cross', updater)
   }
 }

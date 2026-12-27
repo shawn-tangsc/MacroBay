@@ -32,7 +32,8 @@ export {
  *   方向单独翻转不构成新的风险状态；仓位档变化由 new-long/new-short/short-covering 与跨档规则各自负责；
  * - 结算前费率只看自身规则状态：符号（预估/上次）+ 预估费率档 + 强度（窗口推进本身不再触发）；
  * - 拥挤看多空边 + 强度；象限类看强度；背离看两边符号 + 强度；
- * - 确认规则看规则方向/drop 档/翻转符号 + 强度；跨档按 crossed 组合 + 结果档位签名；
+ * - 确认规则看规则方向/drop 档/翻转符号 + 强度；跨档按 crossed 组合 + 结果档位签名，
+ *   并按资产记 6h 最短间隔（纯距离档变化不触发跨档，强平带规则自己负责）；
  * - 条件离开（不再命中）时清掉该 rule+asset 签名，下一次重新进入会再发。
  *
  * 持久化只有两个字段：`emitted`（producer 真正产的信号）与 `seen`（zsh 流水已记的命中），
@@ -65,6 +66,13 @@ export type PositioningTriggerSignatureStore = Readonly<{
       result: T
     }>
   ) => Promise<T>
+  /** 跨档信号按资产记上次真正发出的桶（6h 最短间隔）。 */
+  updateCross: <T>(
+    update: (current: Readonly<Record<string, string>>) => Readonly<{
+      next: Readonly<Record<string, string>>
+      result: T
+    }>
+  ) => Promise<T>
 }>
 
 export type PositioningTriggerStateGate = Readonly<{
@@ -89,10 +97,11 @@ export function createMemoryPositioningTriggerSignatureStore(
     emitted: { ...(initial.emitted ?? {}) } as Record<string, string>,
     seen: { ...(initial.seen ?? {}) } as Record<string, string>,
     attention: {} as Record<string, string>,
-    liquidation: {} as Record<string, string>
+    liquidation: {} as Record<string, string>,
+    cross: {} as Record<string, string>
   }
   const update = <T>(
-    field: 'emitted' | 'seen' | 'attention' | 'liquidation',
+    field: 'emitted' | 'seen' | 'attention' | 'liquidation' | 'cross',
     updater: (current: Readonly<Record<string, string>>) => Readonly<{
       next: Readonly<Record<string, string>>
       result: T
@@ -106,7 +115,8 @@ export function createMemoryPositioningTriggerSignatureStore(
     updateEmitted: updater => update('emitted', updater),
     updateSeen: updater => update('seen', updater),
     updateAttention: updater => update('attention', updater),
-    updateLiquidation: updater => update('liquidation', updater)
+    updateLiquidation: updater => update('liquidation', updater),
+    updateCross: updater => update('cross', updater)
   }
 }
 
@@ -120,6 +130,17 @@ export const POSITIONING_LEADING_TRIGGER_RULE_IDS = Object.freeze([
   'divergence',
   'positioning-reading-cross'
 ] as const)
+
+/**
+ * 跨档日常读数按一般状态变化处理（用户 2026-12-27「感觉很重复」）：
+ * - 不再无条件带 `stateChanged=1`，交给平台 1h 冷却；
+ * - 同资产最少 6h 才再发（48h 全桶回放：2h 15.5/天、4h 10.5/天、6h 6.5/天）；
+ * - 纯距离档 close↔far 摆动不再单独触发跨档（由 liq-band-near 的必达/12h 一般档负责）。
+ */
+export const positioningReadingCrossPolicy = Object.freeze({
+  minimumIntervalMs: 6 * 60 * 60 * 1_000,
+  excludedCrosses: Object.freeze(['distance-tier-change'] as const)
+})
 
 export const POSITIONING_OI_CONFIRM_RULE_IDS = Object.freeze([
   'oi-liquidation-proxy',

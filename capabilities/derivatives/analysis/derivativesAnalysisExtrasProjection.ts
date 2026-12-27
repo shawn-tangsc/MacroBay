@@ -2,7 +2,7 @@ import type { AgentFact } from '@platform/ai/analysis-run'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { fact } from '@capabilities/shared-contracts'
 
-import { clusterLiquidationBands } from '../contracts/cockpitRisk'
+import { clusterLiquidationBands, type CockpitLiquidationBand } from '../contracts/cockpitRisk'
 import {
   DERIVATIVES_ANALYSIS_FACT_METRICS as METRIC,
   type DerivativesAnalysisAssetReading,
@@ -119,19 +119,39 @@ function projectLiquidationBands(
     caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.derivativesLiquidationBandsMarkPriceUnavailable)
     return
   }
-  const below = bands.filter((band) => band.highPrice <= markPrice).at(-1)
-  const above = bands.find((band) => band.lowPrice >= markPrice)
+  /**
+   * 现价落在某条带内时，这条带不能因为「既不在下方也不在上方」被丢掉再跳到远带。
+   * 多条带重叠且都含现价时取带厚最大的那条；距离记到该带近侧边（min(现价−low, high−现价)）。
+   * 带内取整段 0 会让「距带 ≤0.05%」的必达档在厚带里连续成立（回放 39 条/天、最长 7.25 小时），
+   * 取到近侧边则仍能命中这条带，同时必达只在贴近带边时触发。
+   */
+  const containing = bands
+    .filter((band) => band.lowPrice <= markPrice && markPrice <= band.highPrice)
+    .reduce<CockpitLiquidationBand | undefined>(
+      (best, band) => best === undefined || band.notionalUsd > best.notionalUsd ? band : best,
+      undefined
+    )
+  const below = containing ?? bands.filter((band) => band.highPrice <= markPrice).at(-1)
+  const above = containing ?? bands.find((band) => band.lowPrice >= markPrice)
+  const edgeDistanceOf = (band: CockpitLiquidationBand): number => {
+    if (containing !== undefined && band === containing) {
+      return (Math.min(markPrice - band.lowPrice, band.highPrice - markPrice) / markPrice) * 100
+    }
+    return Math.abs(markPrice - band.highPrice) / markPrice * 100
+  }
   if (below !== undefined) {
     pushFact(facts, subject, METRIC.liquidationBandBelowLowUsd, below.lowPrice, 'USD', sourceId, reading.observedAt, asOf)
     pushFact(facts, subject, METRIC.liquidationBandBelowHighUsd, below.highPrice, 'USD', sourceId, reading.observedAt, asOf)
     pushFact(facts, subject, METRIC.liquidationBandBelowNotionalUsd, below.notionalUsd, 'USD', sourceId, reading.observedAt, asOf)
-    pushFact(facts, subject, METRIC.liquidationBandBelowDistancePct, ((markPrice - below.highPrice) / markPrice) * 100, 'percent', sourceId, reading.observedAt, asOf)
+    pushFact(facts, subject, METRIC.liquidationBandBelowDistancePct, edgeDistanceOf(below), 'percent', sourceId, reading.observedAt, asOf)
   }
   if (above !== undefined) {
     pushFact(facts, subject, METRIC.liquidationBandAboveLowUsd, above.lowPrice, 'USD', sourceId, reading.observedAt, asOf)
     pushFact(facts, subject, METRIC.liquidationBandAboveHighUsd, above.highPrice, 'USD', sourceId, reading.observedAt, asOf)
     pushFact(facts, subject, METRIC.liquidationBandAboveNotionalUsd, above.notionalUsd, 'USD', sourceId, reading.observedAt, asOf)
-    pushFact(facts, subject, METRIC.liquidationBandAboveDistancePct, ((above.lowPrice - markPrice) / markPrice) * 100, 'percent', sourceId, reading.observedAt, asOf)
+    pushFact(facts, subject, METRIC.liquidationBandAboveDistancePct,
+      containing !== undefined ? edgeDistanceOf(above) : ((above.lowPrice - markPrice) / markPrice) * 100,
+      'percent', sourceId, reading.observedAt, asOf)
   }
 }
 
