@@ -6,6 +6,7 @@ import {
   isPositioningHighAttentionHit,
   isPositioningHighAttentionSignal,
   positioningHighAttentionPolicy,
+  positioningReadingCrossPolicy,
   positioningTriggerSignatureOf
 } from './positioningTriggerStateGate'
 import type { PositioningTriggerHit } from '../analysis/positioningTriggerEvaluation'
@@ -95,6 +96,19 @@ describe('必达/高关注档门槛与滞回退出', () => {
     for (const type of ['short-covering', 'divergence'] as const) {
       expect(isPositioningHighAttentionHit(hit(type, { strength: 'high' })), type).toBe(false)
     }
+  })
+})
+
+describe('跨档收紧策略', () => {
+  it('只保留仓位档与费率档跨档；同资产最短 18h', () => {
+    expect(positioningReadingCrossPolicy).toEqual({
+      minimumIntervalMs: 18 * 60 * 60 * 1_000,
+      excludedCrosses: [
+        'distance-tier-change',
+        'open-interest-percentile-tier-change',
+        'ratio-percentile-tier-change'
+      ]
+    })
   })
 })
 

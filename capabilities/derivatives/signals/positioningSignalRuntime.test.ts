@@ -228,7 +228,7 @@ describe('positioning trigger state and signals', () => {
     expect(reentered[0]!.signal.values.stateChanged).toBe(1)
   })
 
-  it('跨档按一般状态变化：不带 stateChanged；同资产 6h 最短间隔内不重发；纯距离档变化不触发', async () => {
+  it('跨档只保留仓位/费率档：不带 stateChanged；同资产 18h 最短间隔内不重发', async () => {
     const store = createMemoryPositioningTriggerSignatureStore()
     const { state } = await readPositioningGateState(readsOf(), asOf)
     const current = evaluateDailyTiers(state)
@@ -249,7 +249,7 @@ describe('positioning trigger state and signals', () => {
     // 同签名同桶重算：不重发。
     expect((await producer.query({ asOf: currentNow })).filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toEqual([])
 
-    // 同一资产 6h 内即使 crossed 组合变了（再加一个费率档变化）也不重发。
+    // 同一资产 18h 内即使 crossed 组合变了（再加一个费率档变化）也不重发。
     previous = {
       ...differingState,
       BTC: { ...differingState.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const }
@@ -268,23 +268,53 @@ describe('positioning trigger state and signals', () => {
     const ethFirst = await producer.query({ asOf: currentNow })
     expect(ethFirst.filter(entry => entry.signal.ruleId === 'positioning-reading-cross').map(entry => entry.signal.asset)).toEqual(['eth'])
 
-    // 满 6h 后组合变化才重发；仍不带 stateChanged。
+    // 6h 后仍不到 18h：不重发。
     currentNow = '2026-12-24T07:15:00.000Z'
     previous = {
       ...differingState,
       BTC: { ...differingState.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const }
+    }
+    expect((await producer.query({ asOf: currentNow })).filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toEqual([])
+
+    // 满 18h：只有费率档变化也仍触发跨档；不带 stateChanged。
+    currentNow = '2026-12-24T19:15:00.000Z'
+    previous = {
+      BTC: { ...current.BTC, fundingTier: current.BTC.fundingTier === 'neutral' ? 'crowded' as const : 'neutral' as const },
+      ETH: { ...current.ETH }
     }
     const after = await producer.query({ asOf: currentNow })
     const afterCross = after.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')
     expect(afterCross.map(entry => entry.signal.asset)).toEqual(['btc'])
     expect(afterCross[0]!.signal.values).not.toHaveProperty('stateChanged')
 
-    // 只有距离档变化（close↔far）不再触发跨档信号。
-    currentNow = '2026-12-24T14:00:00.000Z'
-    const otherDistance = current.BTC.distanceTier === 'close' ? 'far' as const : 'close' as const
-    previous = { BTC: { ...current.BTC, distanceTier: otherDistance }, ETH: { ...current.ETH } }
-    const distanceOnly = await producer.query({ asOf: currentNow })
-    expect(distanceOnly.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toEqual([])
+    // 满 18h：仓位档变化仍触发跨档。
+    currentNow = '2026-12-24T20:15:00.000Z'
+    previous = {
+      BTC: { ...current.BTC },
+      ETH: { ...current.ETH, positionState: { state: ethPreviousState, missing: [], inputs: {} } }
+    }
+    const stateCross = await producer.query({ asOf: currentNow })
+    expect(stateCross.filter(entry => entry.signal.ruleId === 'positioning-reading-cross').map(entry => entry.signal.asset)).toEqual(['eth'])
+  })
+
+  it('分位档与距离档单独跨档不产 cross（跨档只保留仓位档与费率档）', async () => {
+    const store = createMemoryPositioningTriggerSignatureStore()
+    const { state } = await readPositioningGateState(readsOf(), asOf)
+    const current = evaluateDailyTiers(state)
+    const previous: PositioningTierSnapshot = {
+      BTC: {
+        ...current.BTC,
+        distanceTier: current.BTC.distanceTier === 'close' ? 'far' as const : 'close' as const,
+        openInterestPercentileTier: current.BTC.openInterestPercentileTier === 'low' ? 'high' as const : 'low' as const,
+        ratioPercentileTier: current.BTC.ratioPercentileTier === 'low' ? 'high' as const : 'low' as const
+      },
+      ETH: { ...current.ETH }
+    }
+    const producer = createPositioningSignalProducer({
+      reads: readsOf(), now: () => asOf, readPreviousTiers: async () => previous, signatureStore: store
+    })
+    const out = await producer.query({ asOf })
+    expect(out.filter(entry => entry.signal.ruleId === 'positioning-reading-cross')).toEqual([])
   })
 
   it('producer 输出经 queryModuleSignals 聚合后与 planSignalScan 兼容：每条有 signal.moduleId，不抛错、能分批', async () => {

@@ -134,12 +134,18 @@ export const POSITIONING_LEADING_TRIGGER_RULE_IDS = Object.freeze([
 /**
  * 跨档日常读数按一般状态变化处理（用户 2026-12-27「感觉很重复」）：
  * - 不再无条件带 `stateChanged=1`，交给平台 1h 冷却；
- * - 同资产最少 6h 才再发（48h 全桶回放：2h 15.5/天、4h 10.5/天、6h 6.5/天）；
- * - 纯距离档 close↔far 摆动不再单独触发跨档（由 liq-band-near 的必达/12h 一般档负责）。
+ * - 同资产最少 18h 才再发（192 桶回放：只留仓位/费率档且 18h → 2.0 条/天）；
+ * - 跨档只保留仓位档（position-state-change）与费率档（funding-tier-change）：
+ *   距离档 close↔far 由 liq-band-near 的必达/12h 一般档负责，OI/多空比分位档只作慢变量，
+ *   三类都不再单独触发跨档 AI 推送。
  */
 export const positioningReadingCrossPolicy = Object.freeze({
-  minimumIntervalMs: 6 * 60 * 60 * 1_000,
-  excludedCrosses: Object.freeze(['distance-tier-change'] as const)
+  minimumIntervalMs: 18 * 60 * 60 * 1_000,
+  excludedCrosses: Object.freeze([
+    'distance-tier-change',
+    'open-interest-percentile-tier-change',
+    'ratio-percentile-tier-change'
+  ] as const)
 })
 
 export const POSITIONING_OI_CONFIRM_RULE_IDS = Object.freeze([

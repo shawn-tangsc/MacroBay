@@ -8,7 +8,7 @@
  *   通知，一个命中只由 AI 结论推一条；
  * - 日常读数：每 15 分钟一行；落在结算点后 15 分钟内的是完整版；**不调模型、不推手机、不写工作记录**
  *   （只进 zsh 例行流水）；只有跨档（`crossedTiers`）才在信号侧产一条 `positioning-reading-cross`，由扫描调一次模型；
- *   跨档按一般状态变化（不带 stateChanged、同资产 6h 间隔、忽略纯距离档摆动）；
+ *   跨档按一般状态变化（不带 stateChanged、同资产 18h 间隔、只保留仓位档与费率档）；
  * - 失败：只进 zsh 例行流水（带失败原因），不写工作记录、不推；超过新鲜期的信号不推（`freshnessMs`）。
  *
  * 本文件不自己读外网：所有读数由 `PositioningSignalReads` 注入；调度只经 `platform/jobs`。
