@@ -39,8 +39,24 @@ import { stepNameOfMarker } from './postGenerationStepMarkers'
 import { registerPostRecordReader } from '@capabilities/we-media'
 import { planFormOf, prepOfCardAndOutline, setPostReadyWriter } from '@capabilities/we-media'
 
-const createPostGenerationRunner: typeof createPostGenerationRunnerRaw = (input) =>
-  createPostGenerationRunnerRaw({ ...input, pollMs: input.pollMs ?? 20 })
+/** 本文件守旧 8 棒行为：缺省请求在本测试夹具里显式走 legacy-8（生产默认已切 three-step）。 */
+const createPostGenerationRunner: typeof createPostGenerationRunnerRaw = (input) => {
+  const runner = createPostGenerationRunnerRaw({ ...input, pollMs: input.pollMs ?? 20 })
+  return (request) => {
+    if (request !== undefined) return runner({ ...request, flowVersion: request.flowVersion ?? 'legacy-8' })
+    const injected = input.material
+    if (injected === undefined) return runner(undefined)
+    return runner({
+      title: injected.title,
+      body: injected.body,
+      ...(injected.itemId === undefined || injected.itemId === '' ? {} : { itemId: injected.itemId }),
+      ...(injected.publishedAt === undefined || injected.publishedAt === '' ? {} : { publishedAt: injected.publishedAt }),
+      ...(injected.url === undefined || injected.url === '' ? {} : { url: injected.url }),
+      source: 'quoted',
+      flowVersion: 'legacy-8'
+    })
+  }
+}
 
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：

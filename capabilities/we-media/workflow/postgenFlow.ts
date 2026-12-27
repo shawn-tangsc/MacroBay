@@ -12,8 +12,8 @@ import { normalizeSourcePack, type PostSourcePack } from '../contracts/postSourc
 
 export type { PostgenFlow }
 
-/** 默认流程：A/B 通过且用户/Chief 点头后另提交切 `three-step`；这里保持旧 8 棒。 */
-export const POSTGEN_DEFAULT_FLOW: PostgenFlow = 'legacy-8'
+/** 默认流程：用户 2026-12-27 拍板切默认三棒（旧 8 棒读取/执行分支保留，旧单不回溯）。 */
+export const POSTGEN_DEFAULT_FLOW: PostgenFlow = 'three-step'
 
 /** §9.60.4 trial-only：对照单旧初判结论 + plan（只读冻结，不补造 score/validity/评分维度）。 */
 export type PostgenFrozenInitialPlan = Readonly<{

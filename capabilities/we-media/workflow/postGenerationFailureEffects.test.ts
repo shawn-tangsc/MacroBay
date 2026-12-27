@@ -99,7 +99,7 @@ describe('§9.42 自动失败终态副作用：关闭在编行并释放 picked �
       deadlineMs: 20, pollMs: 5, stallMs: 20, hardLimitSeconds: 1
     })
     const result = await runner({
-      title: material.title, body: material.body, source: 'quoted',
+      title: material.title, body: material.body, source: 'quoted', flowVersion: 'legacy-8',
       onStart: (key) => {
         workKey = key
         attachPicked(board, db, key, candidateId, state.now)

@@ -25,14 +25,14 @@ import {
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../../..')
 
-describe('§9.60.1 流程版本与试跑请求字段：默认旧 8 棒，三棒显式传', () => {
-  it('POSTGEN_DEFAULT_FLOW=legacy-8；显式 three-step 认；缺省/非法回落默认', () => {
-    expect(POSTGEN_DEFAULT_FLOW).toBe('legacy-8')
-    expect(flowVersionOfRequest(undefined)).toBe('legacy-8')
-    expect(flowVersionOfRequest({})).toBe('legacy-8')
+describe('§9.60.1 流程版本与试跑请求字段：默认三棒，旧 8 棒显式传', () => {
+  it('POSTGEN_DEFAULT_FLOW=three-step；显式 legacy-8 认；缺省/非法回落默认', () => {
+    expect(POSTGEN_DEFAULT_FLOW).toBe('three-step')
+    expect(flowVersionOfRequest(undefined)).toBe('three-step')
+    expect(flowVersionOfRequest({})).toBe('three-step')
     expect(flowVersionOfRequest({ flowVersion: 'three-step' })).toBe('three-step')
     expect(flowVersionOfRequest({ flowVersion: 'legacy-8' })).toBe('legacy-8')
-    expect(flowVersionOfRequest({ flowVersion: 'bogus' })).toBe('legacy-8')
+    expect(flowVersionOfRequest({ flowVersion: 'bogus' })).toBe('three-step')
   })
 
   it('trial 只认带非空 controlWorkKey 的对象（trim）；trialSourcePack 按 PostSourcePack 归一', () => {
