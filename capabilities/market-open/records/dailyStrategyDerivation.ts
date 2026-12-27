@@ -31,6 +31,7 @@ import type {
 } from '../contracts/verdictRecord'
 import { marketOpenRecordIdOf, verdictExpiresAtOf } from '../contracts/verdictRecord'
 import { CALENDAR_CARD_METRICS, readingsBlockOf } from './dailyStrategyReadingsBlock'
+import { runTimelineOf, type DailyStrategyRunIdentity } from './dailyStrategyDerivationTimeline'
 import { dailyOpenInstantFor } from '../jobs/dailyOpenSlot'
 import { slotDedupeDay } from '../jobs/sessionSlotCoverage'
 import { marketOpenSchedulePolicy } from '../jobs/sessionSlotSchedule'
@@ -41,13 +42,7 @@ export type DerivationSnapshot = Pick<EvidenceSnapshot, 'id' | 'snapshotHash' | 
   caveats?: readonly string[]
 }>
 
-export type DailyStrategyRunIdentity = Readonly<{
-  id: string
-  triggerKey: string
-  queuedAt: string
-  startedAt?: string | null
-  completedAt?: string | null
-}>
+export type { DailyStrategyRunIdentity } from './dailyStrategyDerivationTimeline'
 
 const INSTRUMENTS: readonly VerdictInstrument[] = Object.freeze(['btc', 'eth'])
 const EVIDENCE_DOMAINS = ['cross-asset', 'rates', 'derivatives', 'capital', 'sentiment', 'calendar'] as const
@@ -425,15 +420,7 @@ export function deriveDailyStrategyRevision(input: Readonly<{
     instruments,
     ...(manualRefresh ? { manualRefresh: true } : {}),
     transmission: strategyCall.transmission,
-    timeline: {
-      schemaVersion: 1,
-      queuedAt: run.queuedAt,
-      startedAt: run.startedAt ?? null,
-      snapshotFrozenAt: snapshot.createdAt,
-      validatedAt: publishedAt,
-      publishedAt,
-      ...(run.completedAt === undefined ? {} : { completedAt: run.completedAt })
-    }
+    timeline: runTimelineOf(run, snapshot, publishedAt)
   }
   const readings = readingsBlockOf(snapshot)
   const charts: ChartSeriesBlock = {

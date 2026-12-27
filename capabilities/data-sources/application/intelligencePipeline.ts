@@ -1,6 +1,5 @@
 import { createRuntimeStateStore } from '@platform/jobs'
 import type { RuntimeStateRecord } from '@platform/jobs'
-
 import {
   appendRuntimeStateRevision,
   resolveRuntimeStatesAsOf,

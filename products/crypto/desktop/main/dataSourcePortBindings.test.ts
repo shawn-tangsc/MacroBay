@@ -4,11 +4,14 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  createRawRecordStore,
   metricWindowSinkKeys,
+  registerMetricWindowSink,
   registeredMetricSourceParserOf,
   resetMetricSourceParserRegistryForTests,
   resetMetricWindowSinksForTests
 } from '@capabilities/data-sources'
+import { createIntelligencePipeline } from '../../../../tools/test-setup/intelligencePipelineTestSupport'
 import {
   installDataSourcePortBindings,
   resetDataSourcePortBindingsInstalledForTests
@@ -40,5 +43,32 @@ describe('生产数据源端口装配（§0）', () => {
     const source = readFileSync(join(process.cwd(), 'products/crypto/desktop/main/analysisRuntimeEntry.ts'), 'utf8')
     expect(source).toContain("import { installDataSourcePortBindings } from './dataSourcePortBindings'")
     expect(source).toContain('installDataSourcePortBindings()')
+  })
+
+  it('不传 onMetricWindow 时采集管线默认分发到已注册的 coingecko-global sink（回退默认桥会红）', async () => {
+    installDataSourcePortBindings()
+    expect(metricWindowSinkKeys()).toContain('coingecko-global')
+    const seen: Array<Readonly<{ sourceId: string; payloadBody?: string; payloadMetaJson?: string }>> = []
+    registerMetricWindowSink('coingecko-global', (input) => { seen.push(input) })
+    const rawRecordStore = createRawRecordStore()
+    const pipeline = createIntelligencePipeline({ rawRecordStore })
+    const updatedAt = Date.parse('2026-12-27T07:27:04.000Z') / 1000
+    const payloadBody = JSON.stringify({
+      data: {
+        updated_at: updatedAt,
+        total_market_cap: { usd: 3_210_000_000_000 },
+        market_cap_change_percentage_24h_usd: 2.1,
+        market_cap_percentage: { btc: 55.4 }
+      }
+    })
+    const record = rawRecordStore.appendRawRecord({
+      sourceId: 'coingecko-market', runId: 'run-coingecko', sourceDedupeKey: 'coingecko-global-1',
+      payloadFormat: 'json', payloadRefType: 'inline', payloadBody, payloadHash: 'coingecko-global-hash',
+      parserVersion: 'metric-rest-api-v1'
+    })
+    expect(record).toBeDefined()
+    const result = await pipeline.normalizeRawRecords({ sourceId: 'coingecko-market' })
+    expect(result.processedCount).toBe(1)
+    expect(seen).toEqual([{ sourceId: 'coingecko-market', payloadBody }])
   })
 })

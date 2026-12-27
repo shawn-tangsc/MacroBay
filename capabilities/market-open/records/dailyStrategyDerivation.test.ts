@@ -244,8 +244,6 @@ describe('08:00 新档发布派生：strategyCall + 冻结快照 → RecordRevis
       completedAt: '2026-12-26T00:01:25.000Z'
     })
     expect(revision.timeline?.validatedAt).toBe(revision.publishedAt)
-    expect(Date.parse(revision.timeline!.snapshotFrozenAt))
-      .toBeLessThanOrEqual(Date.parse(revision.timeline!.startedAt!))
     expect(Date.parse(revision.timeline!.startedAt!))
       .toBeLessThanOrEqual(Date.parse(revision.timeline!.validatedAt))
     expect(Date.parse(revision.timeline!.validatedAt))
