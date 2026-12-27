@@ -101,6 +101,39 @@ describe('§9.51.5 启动补推：仅 Form A 修复记录、只推一次、失�
     expect(readHallLines().some((line) => line.text.includes('已推送手机'))).toBe(true)
   })
 
+  it('§9.55 收口误判修复记录（final-ready-auto-failed）同样补推一次；其它 correction.kind 不推', async () => {
+    const { store, workKeyOf } = seeded()
+    const corrected = workKeyOf('auto-failed-corrected')
+    seedRecord(store, corrected, {
+      payload: {
+        kind: 'post-generation',
+        post: { title: TITLE, body: BODY },
+        correction: { kind: 'final-ready-auto-failed', fromRevision: 22 },
+        detail: `成稿（待发送）：${TITLE}`
+      }
+    })
+    const other = workKeyOf('other-correction')
+    seedRecord(store, other, {
+      payload: {
+        kind: 'post-generation',
+        post: { title: TITLE, body: BODY },
+        correction: { kind: 'title-final-review-comment', fromRevision: 2 },
+        detail: `成稿（待发送）：${TITLE}`
+      }
+    })
+    const calls: PostNotificationDraft[] = []
+    const appended = await pushCorrectionReadyOnStartup({
+      workLog: store,
+      push: async (draft) => { calls.push(draft) },
+      log: () => {}
+    })
+    expect(appended).toEqual([corrected])
+    expect(calls).toHaveLength(1)
+    expect(latestOf(store, corrected).status).toBe('succeeded')
+    expect((latestOf(store, corrected).payload as Record<string, unknown>).readyPush).toMatchObject({ state: 'sent', channel: 'phone' })
+    expect(store.detail(other).items).toHaveLength(1)
+  })
+
   it('第二次 0 推：已有 readyPush 的修复记录启动扫描跳过，记录与推送都不再增加', async () => {
     const { store, workKeyOf } = seeded()
     const workKey = workKeyOf('second')

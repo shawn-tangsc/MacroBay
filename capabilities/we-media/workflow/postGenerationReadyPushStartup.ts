@@ -1,7 +1,8 @@
 /**
- * §9.51.5 一次性启动补推：只处理经 Form A 补齐的「收口缺终审」修复记录。
+ * §9.51.5 一次性启动补推：只处理经修复记录（Form A 补终审 / §9.55 收口误判修复）补齐的成稿。
  *
- * 启动时扫一遍最近 postgen 记录：最新版 succeeded、带 `correction.kind='finish-snapshot-missing-final'`、
+ * 启动时扫一遍最近 postgen 记录：最新版 succeeded、带白名单内的 `correction.kind`
+ * （`finish-snapshot-missing-final` / `final-ready-auto-failed`）、
  * 有成品 title/body、尚无 `readyPush`、未发布 → 走既有成稿即推手机出口 `pushReadyPhoneOf` 补推一次，
  * 并按实态（sent/failed）追加同一 workKey 一版 succeeded 记录写 `readyPush`。
  * 普通 ready、已有 readyPush（含 failed/no-channel）、已发布、无端口、缺 post、非 succeeded 一律不推；
@@ -17,7 +18,10 @@ import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import type { PostNotificationDraft } from './postGenerationNotifier'
 import { pushReadyPhoneOf, type ReadyPushLog } from './postGenerationReadyPush'
 
-export const CORRECTION_READY_PUSH_KIND = 'finish-snapshot-missing-final'
+export const CORRECTION_READY_PUSH_KINDS = Object.freeze([
+  'finish-snapshot-missing-final',
+  'final-ready-auto-failed'
+] as const)
 
 type StartupWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog' | 'detail' | 'list'>
 
@@ -54,9 +58,11 @@ export async function pushCorrectionReadyOnStartup(input: Readonly<{
       if (latest === undefined || latest.status !== 'succeeded') continue
       const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
       const correction = payload.correction
+      const kind = correction !== null && typeof correction === 'object'
+        ? (correction as Readonly<Record<string, unknown>>).kind
+        : undefined
       if (
-        correction === null || typeof correction !== 'object'
-        || (correction as Readonly<Record<string, unknown>>).kind !== CORRECTION_READY_PUSH_KIND
+        !CORRECTION_READY_PUSH_KINDS.includes(kind as (typeof CORRECTION_READY_PUSH_KINDS)[number])
       ) continue
       if (Object.prototype.hasOwnProperty.call(payload, 'readyPush')) continue
       if (wasPostPublishedOf(workKey) || persistedPostPublishedOf(workKey) !== undefined) continue
