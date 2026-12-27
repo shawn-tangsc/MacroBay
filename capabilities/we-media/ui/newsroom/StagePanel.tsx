@@ -51,9 +51,10 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const { runtime, resolveText: t, reducedMotion, paused = false, onRetryRuntime, workLogs, onRetryWorkLogs, time } = props
   const running = runtime.state === 'running'
   const latest = running ? runtime.latest : undefined
+  const flow = latest?.flow ?? 'legacy-8'
   const stepIndex = latest?.currentStep?.index
   const hasStep = running && stepIndex !== undefined
-  const step = hasStep ? stepOf(stepIndex) : undefined
+  const step = hasStep ? stepOf(stepIndex, flow) : undefined
   const snakeStep = running && step?.who === 'snake'
 
   const previousStepRef = useRef<number | undefined>(undefined)
@@ -69,7 +70,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   }, [hasStep, stepIndex, latest?.workKey])
 
   const status = hasStep
-    ? snakeStatusParts(stepIndex, t)
+    ? snakeStatusParts(stepIndex, t, flow)
     : undefined
   const editorStatus = runtime.state === 'loading'
     ? <LoadingState label={t(newsroomKey('loading'))} size="sm" layout="inline" />
@@ -91,7 +92,7 @@ export function StagePanel(props: StagePanelProps): ReactElement {
   const dispatchLine = runtime.state === 'loading'
     ? ''
     : runtime.state === 'running'
-      ? hasStep ? dispatchLineText(stepIndex, t) : t(newsroomKey('dispatch.currentStepMissingLine'))
+      ? hasStep ? dispatchLineText(stepIndex, t, flow) : t(newsroomKey('dispatch.currentStepMissingLine'))
       : runtime.state === 'idle'
         ? t(newsroomKey('dispatch.idleLine'))
         : t(newsroomKey('dispatch.unavailableLine'))
@@ -115,11 +116,11 @@ export function StagePanel(props: StagePanelProps): ReactElement {
               className={`card ${whoClassOf(step.who)}${animate ? ` ${passClassOf(step.who)}` : ''}`}
             >
               <div className="hc-top">
-                <span className="hc-step">{handoffStepText(stepIndex, t)}</span>
+                <span className="hc-step">{handoffStepText(stepIndex, t, flow)}</span>
                 <span className="hc-who">{whoTextOf(step.who, t)}</span>
               </div>
               <div className="hc-title">{latest.title ?? t(newsroomKey('detail.titleEmpty'))}</div>
-              <div className="hc-arrow">{handoffArrowText(stepIndex, t)}</div>
+              <div className="hc-arrow">{handoffArrowText(stepIndex, t, flow)}</div>
             </div>
           </div>
         ) : null}

@@ -78,6 +78,53 @@ describe('新闻编辑部读口', () => {
     expect(result.orders[0]?.title).toBe('标题')
   })
 
+  it('三棒（schema 5）运行单：flow=three-step、当前棒按三棒表 0/1/2 验收；工作记录执行者按三棒负责人（正文=墨鳞、终审=巳蛇）', async () => {
+    const list = vi.fn(async () => page([
+      item({
+        seq: 5, workKey: 'postgen:three-body', status: 'running',
+        payload: {
+          kind: 'post-generation', schema: 5, news: { title: '三棒正文单' },
+          currentStep: { index: 1, name: '正文' }, steps: [{ index: 0, name: '初判' }]
+        }
+      }),
+      item({
+        seq: 4, workKey: 'postgen:three-final', status: 'running', occurredAt: '2026-12-22T10:01:00.000Z',
+        payload: {
+          kind: 'post-generation', schema: 5, news: { title: '三棒终审单' },
+          currentStep: { index: 2, name: '终审' }, steps: []
+        }
+      }),
+      item({
+        seq: 3, workKey: 'postgen:three-overflow', status: 'running', occurredAt: '2026-12-22T10:02:00.000Z',
+        payload: {
+          kind: 'post-generation', schema: 5, news: { title: '三棒越界单' },
+          currentStep: { index: 3, name: '越界' }, steps: []
+        }
+      })
+    ]))
+    const hall: NewsroomHallHost = { list, detail: vi.fn() }
+    const runtime = await createNewsroomReadClient({ hall }).listRuntime()
+    expect(runtime.state).toBe('available')
+    if (runtime.state !== 'available') return
+    const orders = new Map(runtime.orders.map((order) => [order.workKey, order]))
+    expect(orders.get('postgen:three-body')).toMatchObject({
+      flow: 'three-step', currentStep: { index: 1, name: '正文' }
+    })
+    expect(orders.get('postgen:three-final')).toMatchObject({
+      flow: 'three-step', currentStep: { index: 2, name: '终审' }
+    })
+    expect(orders.get('postgen:three-overflow')?.flow).toBe('three-step')
+    expect(orders.get('postgen:three-overflow')?.currentStep).toBeUndefined()
+
+    const logs = await createNewsroomReadClient({ hall }).listWorkLogs?.('zh-CN')
+    expect(logs).toMatchObject({ state: 'available' })
+    if (logs?.state !== 'available') return
+    const rows = new Map(logs.items.map((row) => [row.workKey, row]))
+    expect(rows.get('postgen:three-body')?.executor).toBe('墨鳞 · 观点评论')
+    expect(rows.get('postgen:three-final')?.executor).toBe('巳蛇 · 新闻编辑部')
+    expect(rows.get('postgen:three-overflow')?.executorUnknown).toBe(true)
+  })
+
   it('运行读口失败（抛错/回 unavailable/unavailable）→ unavailable，不写成空闲', async () => {
     const hall: NewsroomHallHost = {
       list: vi.fn(async () => { throw new Error('bridge down') }),

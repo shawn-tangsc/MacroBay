@@ -21,6 +21,7 @@ export function newsroomKey(path: string): string {
 }
 
 export type NewsroomStepWho = 'snake' | 'cang' | 'mo'
+export type NewsroomFlow = 'legacy-8' | 'three-step'
 
 export type NewsroomStep = Readonly<{
   key: string
@@ -41,24 +42,45 @@ export const NEWSROOM_STEPS: readonly NewsroomStep[] = Object.freeze([
   Object.freeze({ key: 'finalReview', who: 'snake' as const, whoClass: 'si' as const })
 ])
 
-export function stepOf(index: number): NewsroomStep {
-  return NEWSROOM_STEPS[((index % NEWSROOM_STEPS.length) + NEWSROOM_STEPS.length) % NEWSROOM_STEPS.length] as NewsroomStep
+/** §9.60 三棒：初判 → 正文 → 终审（沿用旧 8 棒里的这三个步名/负责人）。 */
+export const NEWSROOM_THREE_STEPS: readonly NewsroomStep[] = Object.freeze([
+  Object.freeze({ key: 'initial', who: 'snake' as const, whoClass: 'si' as const }),
+  Object.freeze({ key: 'body', who: 'mo' as const, whoClass: 'mo' as const }),
+  Object.freeze({ key: 'finalReview', who: 'snake' as const, whoClass: 'si' as const })
+])
+
+export const NEWSROOM_STEPS_BY_FLOW: Readonly<Record<NewsroomFlow, readonly NewsroomStep[]>> = Object.freeze({
+  'legacy-8': NEWSROOM_STEPS,
+  'three-step': NEWSROOM_THREE_STEPS
+})
+
+export function stepsOfFlow(flow: NewsroomFlow = 'legacy-8'): readonly NewsroomStep[] {
+  return NEWSROOM_STEPS_BY_FLOW[flow] ?? NEWSROOM_STEPS
+}
+
+export function stepCountOf(flow: NewsroomFlow = 'legacy-8'): number {
+  return stepsOfFlow(flow).length
+}
+
+export function stepOf(index: number, flow: NewsroomFlow = 'legacy-8'): NewsroomStep {
+  const steps = stepsOfFlow(flow)
+  return steps[((index % steps.length) + steps.length) % steps.length] as NewsroomStep
 }
 
 export function stepNameOf(step: NewsroomStep, resolveText: NewsroomResolveText): string {
   return resolveText(newsroomKey(`steps.${step.key}.name`))
 }
 
-export function stepActionOf(step: NewsroomStep, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey(`steps.${step.key}.action`))
+export function stepActionOf(step: NewsroomStep, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
+  return resolveText(newsroomKey(flow === 'three-step' ? `stepsThree.${step.key}.action` : `steps.${step.key}.action`))
 }
 
 export function whoTextOf(who: NewsroomStepWho | 'bai' | 'qing' | 'jin' | 'yin', resolveText: NewsroomResolveText): string {
   return resolveText(newsroomKey(`role.${who}`))
 }
 
-export function stepNoText(index: number, resolveText: NewsroomResolveText): string {
-  return resolveText(newsroomKey('stepNo'), { n: index + 1, total: NEWSROOM_STEPS.length })
+export function stepNoText(index: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
+  return resolveText(newsroomKey('stepNo'), { n: index + 1, total: stepCountOf(flow) })
 }
 
 /** 列表行（读口形状，界面只读不改）：在编只 drafting；成稿与已发混排 ready / published。 */
@@ -79,6 +101,8 @@ export type NewsroomRunningOrder = Readonly<{
   occurredAt: string
   title?: string
   currentStep?: NewsroomCurrentStep
+  /** §9.60 三棒运行单由读口按 schema:5 标出；缺省按旧 8 棒。 */
+  flow?: NewsroomFlow
   payloadUnavailable?: true
 }>
 
@@ -209,18 +233,18 @@ export function defaultSelectionOf(rows: readonly NewsroomBoardRow[]): NewsroomS
 }
 
 /** 交接卡顶部步号：`【初判】1/11`。 */
-export function handoffStepText(stepIndex: number, resolveText: NewsroomResolveText): string {
+export function handoffStepText(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
   return resolveText(newsroomKey('handoff.step'), {
-    step: stepNameOf(stepOf(stepIndex), resolveText),
-    n: stepNoText(stepIndex, resolveText)
+    step: stepNameOf(stepOf(stepIndex, flow), resolveText),
+    n: stepNoText(stepIndex, resolveText, flow)
   })
 }
 
 /** 交接卡底部：下一棒（含负责人）或收口。 */
-export function handoffArrowText(stepIndex: number, resolveText: NewsroomResolveText): string {
+export function handoffArrowText(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
   const nextIndex = stepIndex + 1
-  if (nextIndex >= NEWSROOM_STEPS.length) return resolveText(newsroomKey('handoff.done'))
-  const next = stepOf(nextIndex)
+  if (nextIndex >= stepCountOf(flow)) return resolveText(newsroomKey('handoff.done'))
+  const next = stepOf(nextIndex, flow)
   return resolveText(newsroomKey('handoff.next'), {
     who: whoTextOf(next.who, resolveText),
     step: stepNameOf(next, resolveText)
@@ -234,11 +258,11 @@ export type NewsroomSnakeStatusParts = Readonly<{
 }>
 
 /** 巳蛇状态行：按当前棒负责人给「正在审拍 / 盯单」两套句式（只在真实当前棒有值时用）。 */
-export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolveText): NewsroomSnakeStatusParts {
-  const step = stepOf(stepIndex)
+export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): NewsroomSnakeStatusParts {
+  const step = stepOf(stepIndex, flow)
   const name = stepNameOf(step, resolveText)
-  const n = stepNoText(stepIndex, resolveText)
-  const action = stepActionOf(step, resolveText)
+  const n = stepNoText(stepIndex, resolveText, flow)
+  const action = stepActionOf(step, resolveText, flow)
   if (step.who === 'snake') {
     return {
       prefix: resolveText(newsroomKey('editor.snakePrefix')),
@@ -256,7 +280,25 @@ export function snakeStatusParts(stepIndex: number, resolveText: NewsroomResolve
 }
 
 /** 小道童调度行：随真实当前棒切换（只在有当前棒时用）。 */
-export function dispatchLineText(stepIndex: number, resolveText: NewsroomResolveText): string {
+export function dispatchLineText(stepIndex: number, resolveText: NewsroomResolveText, flow: NewsroomFlow = 'legacy-8'): string {
+  if (flow === 'three-step') {
+    if (stepIndex === 0) return resolveText(newsroomKey('dispatch.threeGroupOpening'))
+    const total = stepCountOf(flow)
+    if (stepIndex + 1 >= total) return resolveText(newsroomKey('dispatch.wrapUp'))
+    const step = stepOf(stepIndex, flow)
+    const next = stepOf(stepIndex + 1, flow)
+    if (step.who === 'snake') {
+      return resolveText(newsroomKey('dispatch.snakeCall'), {
+        who: whoTextOf(next.who, resolveText),
+        step: stepNameOf(next, resolveText)
+      })
+    }
+    return resolveText(newsroomKey('dispatch.handoff'), {
+      who: whoTextOf(step.who, resolveText),
+      step: stepNameOf(step, resolveText),
+      next: stepNameOf(next, resolveText)
+    })
+  }
   if (stepIndex === 0) return resolveText(newsroomKey('dispatch.groupOpening'))
   if (stepIndex === 1) return resolveText(newsroomKey('dispatch.materialRunning'))
   const nextIndex = stepIndex + 1

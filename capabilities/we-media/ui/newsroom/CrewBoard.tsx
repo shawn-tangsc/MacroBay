@@ -23,8 +23,9 @@ export type CrewBoardProps = Readonly<{
 export function CrewBoard(props: CrewBoardProps): ReactElement {
   const { runtime, resolveText: t } = props
   const running = runtime.state === 'running'
+  const flow = running ? runtime.latest.flow ?? 'legacy-8' : 'legacy-8'
   const currentStep = running ? runtime.latest.currentStep : undefined
-  const owner = currentStep === undefined ? undefined : stepOf(currentStep.index).who
+  const owner = currentStep === undefined ? undefined : stepOf(currentStep.index, flow).who
   const chainOwner = owner === 'cang' || owner === 'mo' ? owner : undefined
   const busyCount = chainOwner === undefined ? 0 : 1
   const live = runtime.state === 'loading'
@@ -60,6 +61,7 @@ export function CrewBoard(props: CrewBoardProps): ReactElement {
               busy={busy}
               onChain={running && chainOwner === member.id}
               showChainSuffix={running && member.kind === 'chain'}
+              chainSuffixKey={flow === 'three-step' ? 'crew.chainSuffixThree' : 'crew.chainSuffix'}
               resolveText={t}
             />
           )

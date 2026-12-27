@@ -9,8 +9,9 @@ import { createPostRunSourceClient } from './postRunSourceClient'
 import { createCandidateClient } from './candidateClient'
 import { createPostGenDetailClient, type PostGenDetailClient } from './postGenDetailClient'
 import { weMediaRoleRows } from '../../agents/roles'
+import { flowOfPayload } from '../../workflow/postgenFlow'
 import {
-  NEWSROOM_STEPS,
+  stepCountOf,
   stepOf,
   type NewsroomCurrentStep,
   type NewsroomRunningOrder,
@@ -107,7 +108,7 @@ function currentStepOf(payload: Record<string, unknown>): NewsroomCurrentStep | 
   if (raw === undefined) return undefined
   const index = raw.index
   const name = textOf(raw.name)
-  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= NEWSROOM_STEPS.length) return undefined
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= stepCountOf(flowOfPayload(payload))) return undefined
   if (name === undefined) return undefined
   return Object.freeze({ index, name })
 }
@@ -119,11 +120,13 @@ function orderOf(workKey: string, occurredAt: string, payload: Record<string, un
   const news = objectOf(payload.news)
   const title = news === undefined ? undefined : textOf(news.title)
   const currentStep = currentStepOf(payload)
+  const flow = flowOfPayload(payload)
   return Object.freeze({
     workKey,
     occurredAt,
     ...(title === undefined ? {} : { title }),
     ...(currentStep === undefined ? {} : { currentStep }),
+    ...(flow === 'three-step' ? { flow } : {})
   })
 }
 
@@ -264,9 +267,10 @@ async function readWorkLog(host: NewsroomHallHost, language: 'zh-CN' | 'en-US'):
       const steps = isPostgen && Array.isArray(row.payload?.steps) ? row.payload.steps : []
       const runningPostgen = isPostgen && row.status === 'running'
       const currentStep = runningPostgen && row.payload !== undefined ? currentStepOf(row.payload) : undefined
+      const flow = row.payload === undefined ? 'legacy-8' : flowOfPayload(row.payload)
       const currentRole = currentStep === undefined
         ? undefined
-        : STEP_ROLE_ACTOR_ID[stepOf(currentStep.index).who]
+        : STEP_ROLE_ACTOR_ID[stepOf(currentStep.index, flow).who]
       const currentExecutor = currentRole === undefined
         ? undefined
         : weMediaRoleRows.find((role) => role.agentId === currentRole)?.title

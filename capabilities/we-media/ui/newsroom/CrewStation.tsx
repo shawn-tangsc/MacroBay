@@ -11,6 +11,7 @@ export type CrewStationProps = Readonly<{
   busy: boolean
   onChain: boolean
   showChainSuffix: boolean
+  chainSuffixKey: string
   resolveText: NewsroomResolveText
 }>
 
@@ -19,7 +20,7 @@ export type CrewStationProps = Readonly<{
  * 两行文字区与进度条已删；忙态只保留头像/状态点既有动效。
  */
 export function CrewStation(props: CrewStationProps): ReactElement {
-  const { member, memberIndex, status, busy, onChain, showChainSuffix, resolveText: t } = props
+  const { member, memberIndex, status, busy, onChain, showChainSuffix, chainSuffixKey, resolveText: t } = props
   return (
     <div
       className={`ws t-${member.id}${onChain ? ' on-chain' : ''}${busy ? ' is-busy' : ''}`}
@@ -37,7 +38,7 @@ export function CrewStation(props: CrewStationProps): ReactElement {
           </div>
           <div className="ws-role">
             <b>{t(newsroomKey(`crew.post.${member.id}`))}</b>
-            {showChainSuffix ? t(newsroomKey('crew.chainSuffix')) : ''}
+            {showChainSuffix ? t(newsroomKey(chainSuffixKey)) : ''}
           </div>
         </div>
       </div>
