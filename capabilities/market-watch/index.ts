@@ -276,9 +276,11 @@ export * from './ipc/marketWatchIpcRuntime'
 export * from './contracts/marketWatchIpcMethods'
 export * from './contracts/priceBasisSeriesContracts'
 export * from './contracts/indexPriceSeriesContracts'
+export * from './contracts/coingeckoGlobalSeriesContracts'
 export * from './public-query/priceBasisReads'
 export * from './public-query/macroMarketSeriesReads'
 export * from './public-query/indexPriceSeriesReads'
+export * from './public-query/coingeckoGlobalSeriesReads'
 
 export { registerTraceabilityOwners } from './analysis/traceabilityOwners'
 
@@ -286,3 +288,6 @@ export {
   wireCrossAssetFromRuntimePorts,
   type CrossAssetCapabilityPorts
 } from './cross-asset/crossAssetWiring'
+
+export * from './store/coingeckoGlobalSeriesStore'
+export * from './store/coingeckoGlobalSeriesSink'

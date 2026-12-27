@@ -18,6 +18,7 @@ import { marketWatchRetentionStores } from './marketWatchRetentionPorts'
 import { readPriceBasisSnapshot, readPriceSeries, readSigma20d } from './priceBasisReads'
 import { readMacroMarketSeries } from './macroMarketSeriesReads'
 import { readIndexPriceSeries } from './indexPriceSeriesReads'
+import { queryCoingeckoGlobalSeries } from './coingeckoGlobalSeriesReads'
 import { readMarketWatchBtcDayClose } from './marketWatchRuntimeAccess'
 import { queryMarketWatchModuleSignals } from '../signals/marketWatchSignalProducers'
 import { getBoundPriceCandlesAccess } from '../tools/priceCandlesTool'
@@ -105,7 +106,9 @@ export const marketWatchReadPorts = Object.freeze({
   /** 宏观行情序列（美元真值/合成、黄金）：读本能力自建宏库，只读原值。 */
   readMacroMarketSeries,
   /** 纳指（NDX/QQQ）价格级序列：读已采集的跨资产 store，代理/真指数如实标。 */
-  readIndexPriceSeries
+  readIndexPriceSeries,
+  /** CoinGecko 全球读数时间序列（总市值 / BTC 市占率）：读本能力自有 10 分钟序列库。 */
+  queryCoingeckoGlobalSeries
 })
 
 /**

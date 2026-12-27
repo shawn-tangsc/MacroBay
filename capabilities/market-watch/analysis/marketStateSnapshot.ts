@@ -184,7 +184,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   configuredDispose = wired.dispose
   configuredUnregisterDisposer = ports.registerDisposer?.(async () => { wired.dispose() })
   configureMarketWatchRuntimeAccess({
-    productId: ports.productId,
+    productId: ports.productId, dataDir: ports.dataDir,
     ...(wired.crossAssetRuntime === undefined ? {} : { runtime: wired.crossAssetRuntime }),
     configuration: wired.crossAssetConfiguration,
     ...(wired.crossAssetStore === undefined ? {} : { store: wired.crossAssetStore }),

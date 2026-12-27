@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { closeAtUtcDay } from '../cross-asset/closesAtUtcDay'
 import type { createCrossAssetRuntime } from '../cross-asset/crossAssetRuntime'
 import type { createCrossAssetSourceConfiguration } from '../cross-asset/crossAssetSourceConfiguration'
@@ -5,6 +7,10 @@ import type { createCrossAssetStore } from '../cross-asset/crossAssetStore'
 import type { createBinanceXauLive } from '../macro-market/binanceXauLive'
 import type { createMacroMarketRuntime } from '../macro-market/macroMarketRuntime'
 import type { createMacroMarketStore } from '../macro-market/macroMarketStore'
+import {
+  coingeckoGlobalSeriesStoragePolicy, createCoingeckoGlobalSeriesStore,
+  type CoingeckoGlobalSeriesStore
+} from '../store/coingeckoGlobalSeriesStore'
 
 /**
  * 统一 `configureMarketWatchRuntime(ports)` 建好的跨资产运行期句柄的晚绑定访问口。
@@ -37,6 +43,8 @@ export type MarketWatchMacroMarketAccess = Readonly<{
 type RuntimeHandle = Readonly<{
   /** 当前前端产品 id：configure 时由平台统一端口注入，拒绝通知的 settingsDrawer 落点靠它。 */
   productId: string
+  /** 本能力数据库目录（CoinGecko 全球序列等自有库按需在这里打开）。 */
+  dataDir?: string
   runtime?: ReturnType<typeof createCrossAssetRuntime>
   configuration: ReturnType<typeof createCrossAssetSourceConfiguration>
   store?: ReturnType<typeof createCrossAssetStore>
@@ -44,10 +52,31 @@ type RuntimeHandle = Readonly<{
 }>
 
 let current: RuntimeHandle | undefined
+let coingeckoGlobalSeries: CoingeckoGlobalSeriesStore | undefined
 
-/** 由 `configureMarketWatchRuntime` 登记；传 `undefined` 清空。 */
+/** 由 `configureMarketWatchRuntime` 登记；传 `undefined` 清空。换一次运行期就关掉旧序列库句柄。 */
 export function configureMarketWatchRuntimeAccess(next: RuntimeHandle | undefined): void {
+  if (next !== current && coingeckoGlobalSeries !== undefined) {
+    try { coingeckoGlobalSeries.close() } catch { /* 旧句柄关不掉不影响新运行期 */ }
+    coingeckoGlobalSeries = undefined
+  }
   current = next
+}
+
+/**
+ * CoinGecko 全球读数序列库（行情带总市值 / 市占率）：按当前运行期目录懒打开一次。
+ * 未配置或库打不开时返回 undefined，由读口/写手按 not-wired / store-unavailable 表达。
+ */
+export function marketWatchCoingeckoGlobalSeriesStore(): CoingeckoGlobalSeriesStore | undefined {
+  const dataDir = current?.dataDir
+  if (dataDir === undefined) return undefined
+  if (coingeckoGlobalSeries !== undefined) return coingeckoGlobalSeries
+  try {
+    coingeckoGlobalSeries = createCoingeckoGlobalSeriesStore(join(dataDir, coingeckoGlobalSeriesStoragePolicy.fileName))
+  } catch {
+    return undefined
+  }
+  return coingeckoGlobalSeries
 }
 
 /** 宏观行情运行期访问口：产品过渡期共享能力建好的那一份，未配置时返回 undefined。 */

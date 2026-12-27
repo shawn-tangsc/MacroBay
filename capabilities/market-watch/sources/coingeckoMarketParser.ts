@@ -23,7 +23,7 @@ type CoingeckoGlobalPayload = {
  */
 export function parseCoingeckoGlobalPayload(
   payload: unknown,
-  config: IntelligenceSourceConfig
+  config: Pick<IntelligenceSourceConfig, 'sourceId'>
 ): MetricIntelligenceEventDraft[] {
   const body = payload as CoingeckoGlobalPayload
   const data = body?.data
