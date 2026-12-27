@@ -9,14 +9,16 @@ import { createNotificationDelivery } from '@platform/notifications/runtime/noti
 import {
   bloggerHighGrowthActions,
   bloggerHighGrowthExcerptsOf,
+  bloggerHighGrowthIdentityOf,
   bloggerHighGrowthRendered,
+  bloggerHighGrowthRoleOf,
   bloggerPostFirstParagraphOf,
   bloggerPostExcerptOf
 } from './bloggerHighGrowthCopy'
 
 describe('博主帖高增速手机成句：reason 标 internal，不进手机正文', () => {
   it('zh/en 两格都声明 reasonKind internal；平台投递按声明跳过 reason，中心/留档保留理由句', async () => {
-    const rendered = bloggerHighGrowthRendered('EmberCN', 6_000)
+    const rendered = bloggerHighGrowthRendered({ role: '链上数据分析博主', name: '余烬' }, 6_000)
     expect(rendered['zh-CN']?.reasonKind).toBe('internal')
     expect(rendered['en-US']?.reasonKind).toBe('internal')
     const record = {
@@ -46,8 +48,9 @@ describe('博主帖高增速手机成句：reason 标 internal，不进手机正
     expect(content.reasonInternal).toBe(true)
     expect(content.reason).toBe('有一条博主帖的浏览增速达到了推送门槛。')
     const pushText = formatPushText(content)
-    expect(pushText).toBe('🐵 申猴 · 博主帖浏览增速提醒\n\n@EmberCN 的帖子浏览增速约 6,000 次/小时')
+    expect(pushText).toBe('🐵 申猴 · 博主帖浏览增速提醒\n\n链上数据分析博主 余烬的帖子浏览增速约 6,000 次/小时')
     expect(pushText).not.toContain('推送门槛')
+    expect(pushText).not.toContain('@EmberCN')
   })
 
   it('摘要：按空行取第一段非空文字、段内折叠空白、空/全空白省略、不拼 URL', () => {
@@ -101,30 +104,87 @@ describe('博主帖高增速手机成句：reason 标 internal，不进手机正
     expect(bloggerPostExcerptOf('第一段\u3000内容\n\n第二段')).toBe('第一段 内容')
   })
 
+  it('身份句：角色取 description 首短句；名字优先 label，其次 displayName；只有 handle 时视为无名', () => {
+    expect(bloggerHighGrowthRoleOf('币安创始人')).toBe('币安创始人')
+    expect(bloggerHighGrowthRoleOf('美国总统；关税、贸易和加密政策表态影响美股和比特币')).toBe('美国总统')
+    expect(bloggerHighGrowthRoleOf('Castle Island Ventures 合伙人、比特币评论者')).toBe('Castle Island Ventures 合伙人、比特币评论者')
+    expect(bloggerHighGrowthRoleOf('a, b')).toBe('a')
+    expect(bloggerHighGrowthRoleOf('  ')).toBeUndefined()
+    expect(bloggerHighGrowthRoleOf(undefined)).toBeUndefined()
+
+    expect(bloggerHighGrowthIdentityOf({
+      handle: 'cz_binance',
+      whitelist: { label: 'CZ', description: '币安创始人' }
+    })).toEqual({ role: '币安创始人', name: 'CZ' })
+    // label 与 handle 相同 → 用 raw.displayName；role 仍取 description
+    expect(bloggerHighGrowthIdentityOf({
+      handle: 'EmberCN',
+      whitelist: { label: 'EmberCN', description: '链上数据分析博主' },
+      displayName: '余烬'
+    })).toEqual({ role: '链上数据分析博主', name: '余烬' })
+    // 无 description、有 label → 只有名字
+    expect(bloggerHighGrowthIdentityOf({
+      handle: 'saylor',
+      whitelist: { label: 'Michael Saylor' }
+    })).toEqual({ name: 'Michael Saylor' })
+    // 只有 handle / 与 handle 相同的显示名 → 无名，无角色
+    expect(bloggerHighGrowthIdentityOf({
+      handle: 'saylor',
+      whitelist: { label: 'saylor' },
+      displayName: '@saylor'
+    })).toEqual({})
+    expect(bloggerHighGrowthIdentityOf({ handle: 'saylor' })).toEqual({})
+    // 白名单缺失 → 仍可用 raw.displayName
+    expect(bloggerHighGrowthIdentityOf({ handle: 'EmberCN', displayName: '余烬' })).toEqual({ name: '余烬' })
+  })
+
   it('成品句：两语各用自己的摘要（增速句+空行+摘要）；无摘要只增速句；未知/空摘要不追加', () => {
-    const withExcerpt = bloggerHighGrowthRendered('EmberCN', 3_000, {
+    const identity = { role: '链上数据分析博主', name: '余烬' }
+    const withExcerpt = bloggerHighGrowthRendered(identity, 3_000, {
       'zh-CN': '交易所被盗，主流资产承压',
       'en-US': 'Exchange hacked, major assets under pressure'
     })
     expect(withExcerpt['zh-CN']).toMatchObject({
-      body: '@EmberCN 的帖子浏览增速约 3,000 次/小时\n\n交易所被盗，主流资产承压',
+      body: '链上数据分析博主 余烬的帖子浏览增速约 3,000 次/小时\n\n交易所被盗，主流资产承压',
       title: '🐵 申猴 · 博主帖浏览增速提醒',
       reasonKind: 'internal'
     })
     expect(withExcerpt['en-US']).toMatchObject({
-      body: "@EmberCN's post is gaining about 3,000 views per hour\n\nExchange hacked, major assets under pressure",
+      body: "链上数据分析博主 余烬's post is gaining about 3,000 views per hour\n\nExchange hacked, major assets under pressure",
       title: '🐵 Monkey · Blogger post view-growth alert',
       reasonKind: 'internal'
     })
     for (const excerpts of [undefined, {}, { 'zh-CN': '', 'en-US': '' }]) {
-      const rendered = bloggerHighGrowthRendered('EmberCN', 3_000, excerpts)
-      expect(rendered['zh-CN']?.body).toBe('@EmberCN 的帖子浏览增速约 3,000 次/小时')
-      expect(rendered['en-US']?.body).toBe("@EmberCN's post is gaining about 3,000 views per hour")
+      const rendered = bloggerHighGrowthRendered(identity, 3_000, excerpts)
+      expect(rendered['zh-CN']?.body).toBe('链上数据分析博主 余烬的帖子浏览增速约 3,000 次/小时')
+      expect(rendered['en-US']?.body).toBe("链上数据分析博主 余烬's post is gaining about 3,000 views per hour")
     }
     const longText = '长'.repeat(70)
-    const split = bloggerHighGrowthRendered('EmberCN', 3_000, bloggerHighGrowthExcerptsOf(longText))
-    expect(split['zh-CN']?.body).toBe(`@EmberCN 的帖子浏览增速约 3,000 次/小时\n\n${'长'.repeat(59)}…`)
-    expect(split['en-US']?.body).toBe(`@EmberCN's post is gaining about 3,000 views per hour\n\n${longText}`)
+    const split = bloggerHighGrowthRendered(identity, 3_000, bloggerHighGrowthExcerptsOf(longText))
+    expect(split['zh-CN']?.body).toBe(`链上数据分析博主 余烬的帖子浏览增速约 3,000 次/小时\n\n${'长'.repeat(59)}…`)
+    expect(split['en-US']?.body).toBe(`链上数据分析博主 余烬's post is gaining about 3,000 views per hour\n\n${longText}`)
+  })
+
+  it('身份句组合：角色+名字、仅角色、仅名字、都没有用泛称；绝不出现 @handle', () => {
+    expect(bloggerHighGrowthRendered({ role: '币安创始人', name: 'CZ' }, 2_678)['zh-CN']?.body)
+      .toBe('币安创始人 CZ的帖子浏览增速约 2,678 次/小时')
+    expect(bloggerHighGrowthRendered({ role: '币安创始人', name: 'CZ' }, 2_678)['en-US']?.body)
+      .toBe("币安创始人 CZ's post is gaining about 2,678 views per hour")
+    expect(bloggerHighGrowthRendered({ role: '链上数据分析博主' }, 2_678)['zh-CN']?.body)
+      .toBe('链上数据分析博主的帖子浏览增速约 2,678 次/小时')
+    expect(bloggerHighGrowthRendered({ name: 'Michael Saylor' }, 2_678)['zh-CN']?.body)
+      .toBe('Michael Saylor的帖子浏览增速约 2,678 次/小时')
+    expect(bloggerHighGrowthRendered({ name: 'Michael Saylor' }, 2_678)['en-US']?.body)
+      .toBe("Michael Saylor's post is gaining about 2,678 views per hour")
+    expect(bloggerHighGrowthRendered(undefined, 2_678)['zh-CN']?.body)
+      .toBe('一位博主的帖子浏览增速约 2,678 次/小时')
+    expect(bloggerHighGrowthRendered({}, 2_678)['en-US']?.body)
+      .toBe("A blogger's post is gaining about 2,678 views per hour")
+    for (const identity of [{ role: '币安创始人', name: 'CZ' }, { name: 'Michael Saylor' }, undefined]) {
+      const rendered = bloggerHighGrowthRendered(identity, 2_678)
+      expect(rendered['zh-CN']?.body).not.toContain('@')
+      expect(rendered['en-US']?.body).not.toContain('@')
+    }
   })
 
   it('看原帖动作：仅合法 https、带主机名；其余原样空动作；labelRef 用产品动作键', () => {

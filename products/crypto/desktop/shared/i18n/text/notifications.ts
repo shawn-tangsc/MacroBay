@@ -203,7 +203,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.monkeyDailyDigest)]: '这是今天申猴情报的小结。',
     // 博主帖浏览增速提醒（r55 §8.3.4，2026-12-25 产品定稿）：只推手机+中心，无动作无链接。
     [TITLE(IDS.xBloggersHighGrowth)]: '🐵 申猴 · 博主帖浏览增速提醒',
-    [BODY(IDS.xBloggersHighGrowth)]: '@{handle} 的帖子浏览增速约 {n} 次/小时',
+    [BODY(IDS.xBloggersHighGrowth)]: '一位博主的帖子浏览增速约 {n} 次/小时',
     [REASON(IDS.xBloggersHighGrowth)]: '有一条博主帖的浏览增速达到了推送门槛。',
     // 事件交易（辰龙）五类通知（技术契约 §5 / §10.3，2026-12-24 晚定）。
     // 只用已本地化的参数（eventName / instrument / directionProbability / conditionIndex），
@@ -334,7 +334,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.monkeyDailyDigest)]: "A short roundup of today's intelligence from Monkey.",
     // Blogger post view-growth alert (r55 §8.3.4, product final 2026-12-25): phone + center only, no actions/links.
     [TITLE(IDS.xBloggersHighGrowth)]: '🐵 Monkey · Blogger post view-growth alert',
-    [BODY(IDS.xBloggersHighGrowth)]: "@{handle}'s post is gaining about {n} views per hour",
+    [BODY(IDS.xBloggersHighGrowth)]: "A blogger's post is gaining about {n} views per hour",
     [REASON(IDS.xBloggersHighGrowth)]: "A blogger post's view growth reached the alert threshold.",
     // Event-trade notifications for Dragon (contract §5 / §10.3, decided 2026-12-24 evening).
     // Only localized params are used; raw enum codes (action / confidence / outcome) are never printed.

@@ -82,12 +82,65 @@ export function bloggerHighGrowthActions(url: string | undefined): readonly Noti
 
 export type BloggerHighGrowthExcerpts = Readonly<{ 'zh-CN'?: string; 'en-US'?: string }>
 
+/** 高增速手机通知的博主身份：role 为白名单 description 的首个短句，name 为显示名（绝不放 handle）。 */
+export type BloggerHighGrowthIdentity = Readonly<{ role?: string; name?: string }>
+
+/** description 的第一个短句（按 `；` `;` `，` `,` 取第一段）；空/缺返回 undefined。设置页仍显示完整描述。 */
+export function bloggerHighGrowthRoleOf(description: string | undefined): string | undefined {
+  if (description === undefined) return undefined
+  const trimmed = description.trim()
+  if (trimmed === '') return undefined
+  const first = trimmed.split(/[；;，,]/u)[0]?.trim() ?? ''
+  return first === '' ? undefined : first
+}
+
+function nameWithoutHandle(value: string | undefined, handle: string): string | undefined {
+  if (value === undefined) return undefined
+  const trimmed = value.trim().replace(/^@+/u, '').trim()
+  if (trimmed === '') return undefined
+  if (trimmed.toLowerCase() === handle.trim().replace(/^@+/u, '').toLowerCase()) return undefined
+  return trimmed
+}
+
 /**
- * 手机高增速通知的成品句（产品 4566dc1fb / 3fb2180 终审三格；{handle} 不带 @）。
- * 两语各自带自己的摘要（zh 60 / en 120）；空/缺省略，不追加空行。
+ * 身份取值（用户 2026-12-27）：role 取当前白名单 description 首短句；name 优先白名单 label，
+ * 其次 raw.displayName；两者与 handle 相同或为空时视为无名（绝不把 handle 当名字）。
+ */
+export function bloggerHighGrowthIdentityOf(input: Readonly<{
+  handle: string
+  whitelist?: Readonly<{ label?: string; description?: string }>
+  displayName?: string
+}>): BloggerHighGrowthIdentity {
+  const role = bloggerHighGrowthRoleOf(input.whitelist?.description)
+  const name = nameWithoutHandle(input.whitelist?.label, input.handle)
+    ?? nameWithoutHandle(input.displayName, input.handle)
+  return Object.freeze({
+    ...(role === undefined ? {} : { role }),
+    ...(name === undefined ? {} : { name })
+  })
+}
+
+function highGrowthLeadZh(identity: BloggerHighGrowthIdentity | undefined, formatted: string): string {
+  const role = identity?.role?.trim() ?? ''
+  const name = identity?.name?.trim() ?? ''
+  const subject = role !== '' && name !== '' ? `${role} ${name}` : role !== '' ? role : name !== '' ? name : '一位博主'
+  return `${subject}的帖子浏览增速约 ${formatted} 次/小时`
+}
+
+function highGrowthLeadEn(identity: BloggerHighGrowthIdentity | undefined, formatted: string): string {
+  const role = identity?.role?.trim() ?? ''
+  const name = identity?.name?.trim() ?? ''
+  if (role === '' && name === '') return `A blogger's post is gaining about ${formatted} views per hour`
+  const subject = role !== '' && name !== '' ? `${role} ${name}` : role !== '' ? role : name
+  return `${subject}'s post is gaining about ${formatted} views per hour`
+}
+
+/**
+ * 手机高增速通知的成品句（产品 4566dc1fb / 3fb2180 终审三格；2026-12-27 用户纠正：
+ * 正文只写身份与显示名，不出现 @handle）。两语各自带自己的摘要（zh 60 / en 120）；空/缺省略，不追加空行。
  */
 export function bloggerHighGrowthRendered(
-  handle: string,
+  identity: BloggerHighGrowthIdentity | undefined,
   speedPerHour: number,
   excerpts?: BloggerHighGrowthExcerpts
 ): NotificationContentByLanguage {
@@ -100,13 +153,13 @@ export function bloggerHighGrowthRendered(
   return {
     'zh-CN': {
       title: '🐵 申猴 · 博主帖浏览增速提醒',
-      body: `@${handle} 的帖子浏览增速约 ${zhN} 次/小时${zhSuffix}`,
+      body: `${highGrowthLeadZh(identity, zhN)}${zhSuffix}`,
       reason: '有一条博主帖的浏览增速达到了推送门槛。',
       reasonKind: 'internal'
     },
     'en-US': {
       title: '🐵 Monkey · Blogger post view-growth alert',
-      body: `@${handle}'s post is gaining about ${enN} views per hour${enSuffix}`,
+      body: `${highGrowthLeadEn(identity, enN)}${enSuffix}`,
       reason: "A blogger post's view growth reached the alert threshold.",
       reasonKind: 'internal'
     }

@@ -100,8 +100,11 @@ describe('market intelligence notification copy', () => {
     const reason = notificationEventReasonKey(IDS.xBloggersHighGrowth)
     expect(lookup('zh-CN', title)).toBe('🐵 申猴 · 博主帖浏览增速提醒')
     expect(lookup('en-US', title)).toBe('🐵 Monkey · Blogger post view-growth alert')
-    expect(lookup('zh-CN', body)).toBe('@{handle} 的帖子浏览增速约 {n} 次/小时')
-    expect(lookup('en-US', body)).toBe("@{handle}'s post is gaining about {n} views per hour")
+    // 成品句由能力侧 rendered 覆盖（带身份与显示名）；这张表只做兜底，不得再出现 @handle。
+    expect(lookup('zh-CN', body)).toBe('一位博主的帖子浏览增速约 {n} 次/小时')
+    expect(lookup('en-US', body)).toBe("A blogger's post is gaining about {n} views per hour")
+    expect(lookup('zh-CN', body)).not.toContain('@')
+    expect(lookup('en-US', body)).not.toContain('@')
     expect(lookup('zh-CN', reason)).toBe('有一条博主帖的浏览增速达到了推送门槛。')
     expect(lookup('en-US', reason)).toBe("A blogger post's view growth reached the alert threshold.")
   })

@@ -11,6 +11,7 @@ import {
   bloggerMetricsPolicy,
   computeBloggerPushSpeed
 } from '../contracts/bloggerMetrics'
+import type { XBloggerWhitelistResolved } from '../contracts/xBloggerWhitelist'
 import {
   INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   INTELLIGENCE_PRODUCT_ID,
@@ -23,6 +24,7 @@ import type {
 import {
   bloggerHighGrowthActions,
   bloggerHighGrowthExcerptsOf,
+  bloggerHighGrowthIdentityOf,
   bloggerHighGrowthRendered
 } from './bloggerHighGrowthCopy'
 
@@ -33,8 +35,15 @@ export type BloggerHighGrowthSources = Readonly<{
   metricsStore: () => BloggerMetricsStore | undefined
   visibility: () => BloggerValueVisibility
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
-  /** 当前 raw 博主帖正文/URL（摘要与看原帖动作用）；raw 不在/不可读返回 undefined。 */
-  readRawBloggerPost?: (postId: string) => Readonly<{ text: string; textState: 'available' | 'unreadable'; url: string }> | undefined
+  /** 当前 raw 博主帖正文/URL/显示名（摘要、看原帖动作与身份句用）；raw 不在/不可读返回 undefined。 */
+  readRawBloggerPost?: (postId: string) => Readonly<{
+    text: string
+    textState: 'available' | 'unreadable'
+    url: string
+    displayName?: string
+  }> | undefined
+  /** 当前有效白名单（文件 ok / missing→defaults）；读失败/不可用返回 undefined 或 error，不阻断提醒。 */
+  readWhitelist?: () => XBloggerWhitelistResolved | undefined
   log?: BloggerHighGrowthLog
 }>
 
@@ -226,6 +235,25 @@ export async function runBloggerHighGrowth(sources: BloggerHighGrowthSources): P
     postedFromIso: new Date(nowMs - bloggerGrowthThresholds.maxPostAgeMs).toISOString(),
     postedToIso: now
   })
+  // 白名单本轮只读一次；读失败或拿不到时按「无白名单」继续，身份句回退到 raw.displayName / 泛称。
+  let whitelistResolved: XBloggerWhitelistResolved | undefined
+  let whitelistRead = false
+  const whitelistAccountOf = (handle: string) => {
+    if (!whitelistRead) {
+      whitelistRead = true
+      try {
+        whitelistResolved = sources.readWhitelist?.()
+      } catch (error) {
+        whitelistResolved = undefined
+        log('warn', 'Blogger high-growth whitelist read failed', {
+          marker: 'mi.blogger-growth-push', reason: errorMessage(error)
+        })
+      }
+    }
+    if (whitelistResolved === undefined || whitelistResolved.state !== 'ok') return undefined
+    const key = handle.trim().toLowerCase()
+    return whitelistResolved.accounts.find((account) => account.handle.toLowerCase() === key)
+  }
   for (const latest of latestRows) {
     const postedMs = Date.parse(latest.postedAt)
     const ageMs = nowMs - postedMs
@@ -276,7 +304,12 @@ export async function runBloggerHighGrowth(sources: BloggerHighGrowthSources): P
         })
       }
       const actions = bloggerHighGrowthActions(raw?.url ?? latest.url)
-      const rendered = bloggerHighGrowthRendered(latest.handle, speed.speedPerHour, excerpts)
+      const identity = bloggerHighGrowthIdentityOf({
+        handle: latest.handle,
+        whitelist: whitelistAccountOf(latest.handle),
+        displayName: raw?.displayName
+      })
+      const rendered = bloggerHighGrowthRendered(identity, speed.speedPerHour, excerpts)
       const claimed = store.claimGrowthPush({
         postKey: latest.postKey, channel, state: 'pending',
         speedPerHour: speed.speedPerHour, ageBand: band.ageBand, thresholdPerHour: band[channel],

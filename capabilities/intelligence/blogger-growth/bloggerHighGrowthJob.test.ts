@@ -3,15 +3,23 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { BloggerValueVisibility } from '../blogger-value/bloggerValueVisibility'
+import { contentSigOfText } from '../contracts/bloggerValueVerdict'
+import type { XBloggerWhitelistResolved } from '../contracts/xBloggerWhitelist'
 import { createBloggerMetricsStore } from '../store/bloggerMetricsStore'
 import { runBloggerHighGrowth, type BloggerHighGrowthSources } from './bloggerHighGrowthJob'
 import { INTELLIGENCE_BLOGGER_GROWTH_JOB } from '../jobs/jobIds'
 import { registerBloggerHighGrowthRuntime } from './bloggerHighGrowthWiring'
 
-function observation(observedAt: string, views: number, postedAt = '2026-12-25T06:00:00.000Z') {
+function observation(
+  observedAt: string,
+  views: number,
+  postedAt = '2026-12-25T06:00:00.000Z',
+  handle = 'EmberCN',
+  postId = '100'
+) {
   return {
-    postKey: 'x-post:100', postId: '100', handle: 'EmberCN',
-    url: 'https://x.com/EmberCN/status/100', postedAt,
+    postKey: `x-post:${postId}`, postId, handle,
+    url: `https://x.com/${handle}/status/${postId}`, postedAt,
     observedAt, source: 'media' as const, counts: { views, likes: 1 }
   }
 }
@@ -28,18 +36,29 @@ function sources(store: ReturnType<typeof createBloggerMetricsStore>, options: {
   now: string
   keep?: boolean
   submit?: (request: NotificationSubmitRequest) => Promise<never>
-  rawPost?: Readonly<{ text: string; textState: 'available' | 'unreadable'; url: string }>
+  rawPost?: Readonly<{ text: string; textState: 'available' | 'unreadable'; url: string; displayName?: string }>
+  whitelist?: XBloggerWhitelistResolved | (() => XBloggerWhitelistResolved | undefined)
 }) {
   const submit = vi.fn(options.submit ?? (async (request: NotificationSubmitRequest) => ({
     kind: 'accepted' as const, recordId: 'rec-1', levels: ['center', 'channel'] as const,
     suppressedLevels: [], _request: request
   }) as never))
+  const defaultWhitelist: XBloggerWhitelistResolved = {
+    state: 'ok',
+    accounts: [{ restId: '1499656309565657089', handle: 'EmberCN', label: 'EmberCN', description: '链上数据分析博主', tier: 'kol' }],
+    isDefault: false
+  }
+  const whitelistOption = options.whitelist
+  const readWhitelist: () => XBloggerWhitelistResolved | undefined = typeof whitelistOption === 'function'
+    ? whitelistOption
+    : () => (whitelistOption === undefined ? defaultWhitelist : whitelistOption)
   const deps: BloggerHighGrowthSources = {
     now: () => options.now,
     metricsStore: () => store,
     visibility: () => visibility(options.keep ?? true),
     submitNotification: submit as never,
     ...(options.rawPost === undefined ? {} : { readRawBloggerPost: () => options.rawPost }),
+    readWhitelist,
     log: vi.fn()
   }
   return { deps, submit }
@@ -73,13 +92,13 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     expect(store.growthPushOf('x-post:100', 'phone')?.actionsJson).toBe(JSON.stringify(request.actions))
     expect(request.rendered?.['zh-CN']).toEqual({
       title: '🐵 申猴 · 博主帖浏览增速提醒',
-      body: '@EmberCN 的帖子浏览增速约 6,000 次/小时',
+      body: '链上数据分析博主的帖子浏览增速约 6,000 次/小时',
       reason: '有一条博主帖的浏览增速达到了推送门槛。',
       reasonKind: 'internal'
     })
     expect(request.rendered?.['en-US']).toEqual({
       title: '🐵 Monkey · Blogger post view-growth alert',
-      body: "@EmberCN's post is gaining about 6,000 views per hour",
+      body: "链上数据分析博主's post is gaining about 6,000 views per hour",
       reason: "A blogger post's view growth reached the alert threshold.",
       reasonKind: 'internal'
     })
@@ -95,6 +114,87 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     expect(submit).toHaveBeenCalledTimes(1)
     expect(store.growthPushOf('x-post:100', 'phone')?.state).toBe('sent')
     expect(store.growthPushOf('x-post:100', 'we-media')?.state).toBe('triggered')
+  })
+
+  it('身份句：CZ 用身份+名字；无 description 只用名字；白名单读失败回退 raw.displayName/泛称且不阻断；全程不含 @handle', async () => {
+    const runCase = async (input: {
+      handle: string
+      postId: string
+      whitelist: XBloggerWhitelistResolved | (() => XBloggerWhitelistResolved | undefined)
+      rawPost?: Readonly<{ text: string; textState: 'available' | 'unreadable'; url: string; displayName?: string }>
+    }) => {
+      const store = createBloggerMetricsStore(':memory:')
+      const postedAt = '2026-12-25T06:00:00.000Z'
+      store.recordObservation(observation('2026-12-25T06:10:00.000Z', 0, postedAt, input.handle, input.postId))
+      store.recordObservation(observation('2026-12-25T06:20:00.000Z', 1_000, postedAt, input.handle, input.postId))
+      const run = sources(store, {
+        now: '2026-12-25T06:30:00.000Z',
+        whitelist: input.whitelist,
+        ...(input.rawPost === undefined ? {} : { rawPost: input.rawPost })
+      })
+      expect(await runBloggerHighGrowth(run.deps)).toMatchObject({ phoneSent: 1 })
+      const request = run.submit.mock.calls[0]![0] as NotificationSubmitRequest
+      return { request, log: run.deps.log as ReturnType<typeof vi.fn> }
+    }
+
+    const cz = await runCase({
+      handle: 'cz_binance',
+      postId: '200',
+      whitelist: {
+        state: 'ok',
+        accounts: [{ restId: '902926941413453824', handle: 'cz_binance', label: 'CZ', description: '币安创始人', tier: 'kol' }],
+        isDefault: false
+      }
+    })
+    expect(cz.request.rendered?.['zh-CN']?.body).toBe('币安创始人 CZ的帖子浏览增速约 6,000 次/小时')
+    expect(cz.request.rendered?.['en-US']?.body).toBe("币安创始人 CZ's post is gaining about 6,000 views per hour")
+
+    const noDescription = await runCase({
+      handle: 'saylor',
+      postId: '300',
+      whitelist: {
+        state: 'ok',
+        accounts: [{ restId: '244647486', handle: 'saylor', label: 'Michael Saylor', tier: 'kol' }],
+        isDefault: false
+      }
+    })
+    expect(noDescription.request.rendered?.['zh-CN']?.body).toBe('Michael Saylor的帖子浏览增速约 6,000 次/小时')
+    expect(noDescription.request.rendered?.['en-US']?.body).toBe("Michael Saylor's post is gaining about 6,000 views per hour")
+
+    const errorState = await runCase({
+      handle: 'EmberCN',
+      postId: '400',
+      whitelist: { state: 'error', reason: 'unreadable' },
+      rawPost: { text: '', textState: 'unreadable', url: 'https://x.com/EmberCN/status/400', displayName: '余烬' }
+    })
+    expect(errorState.request.rendered?.['zh-CN']?.body).toBe('余烬的帖子浏览增速约 6,000 次/小时')
+
+    const readThrows = await runCase({
+      handle: 'EmberCN',
+      postId: '500',
+      whitelist: () => { throw new Error('disk down') }
+    })
+    expect(readThrows.request.rendered?.['zh-CN']?.body).toBe('一位博主的帖子浏览增速约 6,000 次/小时')
+    expect(readThrows.request.rendered?.['en-US']?.body).toBe("A blogger's post is gaining about 6,000 views per hour")
+    expect(readThrows.log).toHaveBeenCalledWith(
+      'warn',
+      'Blogger high-growth whitelist read failed',
+      expect.objectContaining({ marker: 'mi.blogger-growth-push', reason: 'disk down' })
+    )
+
+    const cases = [
+      { handle: 'cz_binance', request: cz.request },
+      { handle: 'saylor', request: noDescription.request },
+      { handle: 'EmberCN', request: errorState.request },
+      { handle: 'EmberCN', request: readThrows.request }
+    ]
+    for (const { handle, request } of cases) {
+      for (const language of ['zh-CN', 'en-US'] as const) {
+        const body = request.rendered?.[language]?.body ?? ''
+        expect(body).not.toContain('@')
+        expect(body).not.toContain(`@${handle}`)
+      }
+    }
   })
 
   it('两通道互不阻塞：先触发 we-media，手机未达阈值；之后手机达线仍独立推一次', async () => {
@@ -164,18 +264,20 @@ describe('博主帖高增速提醒判定与手机通道', () => {
     const rawText = 'EmberCN says the   new   ETF approval clears the way.\n\nSecond paragraph must not appear.'
     const withRaw = sources(store, {
       now: '2026-12-25T06:30:00.000Z',
-      rawPost: { text: rawText, textState: 'available', url: 'https://x.com/EmberCN/status/100' }
+      rawPost: { text: rawText, textState: 'available', url: 'https://x.com/EmberCN/status/100', displayName: '余烬' }
     })
     await runBloggerHighGrowth(withRaw.deps)
     const request = withRaw.submit.mock.calls[0]![0] as NotificationSubmitRequest
     expect(request.rendered?.['zh-CN']?.body).toBe(
-      '@EmberCN 的帖子浏览增速约 6,000 次/小时\n\nEmberCN says the new ETF approval clears the way.'
+      '链上数据分析博主 余烬的帖子浏览增速约 6,000 次/小时\n\nEmberCN says the new ETF approval clears the way.'
     )
     expect(request.rendered?.['en-US']?.body).toBe(
-      "@EmberCN's post is gaining about 6,000 views per hour\n\nEmberCN says the new ETF approval clears the way."
+      "链上数据分析博主 余烬's post is gaining about 6,000 views per hour\n\nEmberCN says the new ETF approval clears the way."
     )
     expect(request.rendered?.['zh-CN']?.body).not.toContain('Second paragraph')
     expect(request.rendered?.['zh-CN']?.body).not.toContain('https://x.com')
+    expect(request.rendered?.['zh-CN']?.body).not.toContain('@EmberCN')
+    expect(request.rendered?.['en-US']?.body).not.toContain('@EmberCN')
     expect(request.actions).toHaveLength(1)
 
     // 旧 pending 行（actions_json 缺失）：重试传 actions: []，rendered_json 原样不重算。
@@ -306,5 +408,66 @@ describe('registerBloggerHighGrowthRuntime 装配守卫', () => {
     })
     handle.dispose()
     expect(schedules.has(INTELLIGENCE_BLOGGER_GROWTH_JOB)).toBe(false)
+  })
+
+  it('wiring 读当前有效白名单与 raw displayName：白名单文件缺失走默认名单，推送句带身份与名字且不含 @handle', async () => {
+    const store = createBloggerMetricsStore(':memory:')
+    const postedAt = '2026-12-25T06:00:00.000Z'
+    store.recordObservation(observation('2026-12-25T06:10:00.000Z', 0, postedAt))
+    store.recordObservation(observation('2026-12-25T06:20:00.000Z', 1_000, postedAt))
+    const text = 'EmberCN says the ETF approval clears the way.'
+    const rawRecord = {
+      rawRecordId: 'raw-1',
+      externalId: '100',
+      sourceUrl: 'https://x.com/EmberCN/status/100',
+      publishedAt: postedAt,
+      payloadMetaJson: JSON.stringify({ handle: 'EmberCN', displayName: '余烬' })
+    }
+    const rawStore = {
+      listBySourceId: () => [rawRecord],
+      findBySourceDedupeKey: () => rawRecord,
+      readPayloadBody: () => ({
+        state: 'inline' as const,
+        body: JSON.stringify({
+          kind: 'x-blogger-post',
+          id: '100',
+          handle: 'EmberCN',
+          displayName: '余烬',
+          url: 'https://x.com/EmberCN/status/100',
+          postedAt,
+          text
+        })
+      })
+    }
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({
+      kind: 'accepted' as const, recordId: 'rec-wiring', levels: ['center', 'channel'] as const, suppressedLevels: []
+    }))
+    const handle = registerBloggerHighGrowthRuntime({
+      jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
+      ports: { now: () => '2026-12-25T06:30:00.000Z', log: vi.fn(), notifications: { submit } } as never,
+      self: () => ({
+        bloggerMetricsStore: store,
+        bloggerValueStore: { getVerdict: () => ({ verdict: 'keep', contentSig: contentSigOfText(text) }) },
+        rawRecordStore: rawStore,
+        ipc: {
+          xBloggerWhitelist: {
+            readResult: () => ({ state: 'missing' as const }),
+            defaults: () => [{
+              restId: '1499656309565657089', handle: 'EmberCN', label: 'EmberCN', description: '链上数据分析博主', tier: 'kol' as const
+            }],
+            resolve: vi.fn(),
+            save: vi.fn()
+          }
+        }
+      }) as never
+    })
+    expect(await handle.run()).toMatchObject({ evaluated: 1, phoneSent: 1 })
+    const request = submit.mock.calls[0]![0] as NotificationSubmitRequest
+    expect(request.rendered?.['zh-CN']?.body).toBe(
+      `链上数据分析博主 余烬的帖子浏览增速约 6,000 次/小时\n\n${text}`
+    )
+    expect(request.rendered?.['zh-CN']?.body).not.toContain('@EmberCN')
+    expect(request.rendered?.['en-US']?.body).not.toContain('@EmberCN')
+    expect(request.actions).toEqual([expect.objectContaining({ url: 'https://x.com/EmberCN/status/100' })])
   })
 })

@@ -4,6 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntimeTypes'
 import { createBloggerValueVisibility } from '../blogger-value/bloggerValueVisibility'
 import { bloggerGrowthThresholds } from '../contracts/bloggerMetrics'
+import { resolveXBloggerWhitelist } from '../contracts/xBloggerWhitelist'
 import { INTELLIGENCE_BLOGGER_GROWTH_JOB } from '../jobs/jobIds'
 import { xBloggerDedupeKey } from '../x-bloggers/xBloggersParser'
 import { bloggerRawPostOf } from '../x-bloggers/bloggerRawPost'
@@ -36,10 +37,23 @@ export function registerBloggerHighGrowthRuntime(input: Readonly<{
         const record = self.rawRecordStore.findBySourceDedupeKey('x-bloggers', xBloggerDedupeKey(postId))
         if (record === undefined) return undefined
         const post = bloggerRawPostOf(record, (entry) => self.rawRecordStore.readPayloadBody(entry))
-        return post === undefined ? undefined : { text: post.text, textState: post.textState, url: post.url }
+        return post === undefined
+          ? undefined
+          : {
+              text: post.text,
+              textState: post.textState,
+              url: post.url,
+              ...(post.displayName === undefined ? {} : { displayName: post.displayName })
+            }
       } catch {
         return undefined
       }
+    },
+    readWhitelist: () => {
+      const self = input.self()
+      const whitelist = self?.ipc.xBloggerWhitelist
+      if (whitelist === undefined) return undefined
+      return resolveXBloggerWhitelist({ read: whitelist.readResult(), defaults: whitelist.defaults() })
     },
     log
   })
