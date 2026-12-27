@@ -23,6 +23,18 @@ export type WebSearchProviderId = (typeof webSearchProviderIds)[number]
 
 export type WebSearchProviderPhase = 0 | 1 | 2 | 3
 
+export const webSearchProviderStatuses = [
+  'available',
+  'free_quota_exhausted',
+  'temporarily_unavailable',
+  'credential_unavailable',
+  'paid_balance_insufficient',
+  'inactive',
+  'unconfigured',
+  'disabled'
+] as const
+export type WebSearchProviderStatus = (typeof webSearchProviderStatuses)[number]
+
 export type WebSearchProviderCapabilityPreset = {
   feature: WebSearchCapability
   apiHost?: string
@@ -78,6 +90,14 @@ export type SafeWebSearchProviderView = {
   defaultForCapabilities: WebSearchCapability[]
   phase: WebSearchProviderPhase
   implemented: boolean
+  /** 仅支持 searchKeywords 且已实现的提供方有；抓取与未接入不填。 */
+  search?: Readonly<{
+    inChain: boolean
+    position?: number
+    status: WebSearchProviderStatus
+    resetAt?: string
+    autoManaged: boolean
+  }>
 }
 
 export type WebSearchCompressionMethod = 'none' | 'cutoff' | 'rag'
@@ -208,6 +228,7 @@ export type WebSearchErrorCode =
   | 'provider_quota_exhausted'
   | 'provider_balance_insufficient'
   | 'provider_rate_limited'
+  | 'provider_managed_elsewhere'
   | 'provider_response_invalid'
   | 'network_error'
   | 'partial_failure'

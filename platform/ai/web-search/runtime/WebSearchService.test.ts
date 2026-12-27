@@ -209,7 +209,7 @@ describe('WebSearchService', () => {
       enabled: true,
       hasApiKey: true,
       apiKeyPreview: 'tvly**********7890',
-      defaultForCapabilities: ['searchKeywords']
+      defaultForCapabilities: []
     })
     expect((savedSettings as unknown as Record<string, unknown>).webSearch).toBeUndefined()
     expect(savedSettings.providerOverrides.tavily).toEqual({

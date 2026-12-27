@@ -1,36 +1,49 @@
+import type { DeepSeekActivationResult } from '@platform/ai/providers/deepseekActivation'
 import type {
   SafeWebSearchProviderView,
   UpdateWebSearchProviderInput,
-  WebSearchCapability,
   WebSearchCheckProviderRequest,
   WebSearchCheckProviderResponse,
   WebSearchFetchUrlsRequest,
   WebSearchProviderId,
   WebSearchResponse,
-  WebSearchResult,
   WebSearchRunOptions,
   WebSearchSearchKeywordsRequest,
   WebSearchSettings
 } from '../contracts/webSearchContracts'
 import { createDefaultWebSearchSettings, normalizeWebSearchSettings } from '../contracts/webSearchSettings'
-import { isWebSearchCapability, isWebSearchProviderId, normalizeWebSearchApiHost } from '../contracts/webSearchProviderSchemas'
+import { isWebSearchProviderId } from '../contracts/webSearchProviderSchemas'
 import { createWebSearchProviderRegistry } from '../providers/WebSearchProviderRegistry'
-import { filterWebSearchBlacklist } from './webSearchBlacklist'
 import {
   createWebSearchCredentialStore,
-  type WebSearchCredentialStore
+  type WebSearchCredentialStore,
+  type WebSearchProviderSecretView
 } from './WebSearchCredentialStore'
 import { createWebSearchError, getWebSearchErrorCode, getWebSearchErrorStatus } from './webSearchErrors'
-import { normalizeWebSearchKeywords, normalizeWebSearchUrls } from './webSearchInputNormalization'
 import { createWebSearchProviderResolver } from './WebSearchProviderResolver'
-import { applyWebSearchPostProcessing } from './webSearchPostProcessing'
-import { validateWebFetchUrl } from './webSearchUrlSafety'
+import { buildSearchProviderChain } from './searchProviderChain'
+import { buildSearchProviderView } from './searchProviderViews'
+import {
+  getProviderCheckProbeInput,
+  normalizeDefaultProviderPatch,
+  normalizeProviderCapabilityHosts,
+  normalizeStringList,
+  providerConfigurationChanged
+} from './searchProviderUpdates'
+import {
+  createWebSearchProviderStateStore,
+  type WebSearchProviderStateStore
+} from './webSearchProviderStateStore'
+import { runWebSearchFetchUrls, runWebSearchKeywords } from './webSearchServiceRuns'
 
 export type WebSearchServiceDependencies = {
   getSettings?: () => Promise<WebSearchSettings>
   updateSettings?: (settings: WebSearchSettings) => Promise<void>
   credentialStore?: WebSearchCredentialStore
+  stateStore?: WebSearchProviderStateStore
   fetch?: typeof fetch
+  resolveDeepSeekActivation?: () => Promise<DeepSeekActivationResult>
+  now?: () => string
 }
 
 export type WebSearchService = {
@@ -44,11 +57,30 @@ export type WebSearchService = {
   fetchUrls: (input: WebSearchFetchUrlsRequest, options?: WebSearchRunOptions) => Promise<WebSearchResponse>
 }
 
+const EMPTY_SAFE_SECRETS: WebSearchProviderSecretView = {
+  hasApiKey: false,
+  apiKeyPreview: '',
+  apiKeyLength: 0,
+  hasBasicAuth: false
+}
+
+function keyFingerprint(apiKey: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < apiKey.length; index += 1) {
+    hash ^= apiKey.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return `${(hash >>> 0).toString(16)}-${apiKey.length}`
+}
+
 export function createWebSearchService(dependencies: WebSearchServiceDependencies = {}): WebSearchService {
   const registry = createWebSearchProviderRegistry()
   const resolver = createWebSearchProviderResolver()
   const credentialStore = dependencies.credentialStore ?? createWebSearchCredentialStore()
+  const now = dependencies.now ?? (() => new Date().toISOString())
+  const stateStore = dependencies.stateStore ?? createWebSearchProviderStateStore({ now })
   let settingsState = createDefaultWebSearchSettings()
+  let lastDeepSeekFingerprint: string | undefined
 
   async function getSettings(): Promise<WebSearchSettings> {
     const next = dependencies.getSettings ? await dependencies.getSettings() : settingsState
@@ -56,38 +88,73 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
     return settingsState
   }
 
+  async function currentDeepSeekActivation(): Promise<DeepSeekActivationResult> {
+    if (dependencies.resolveDeepSeekActivation === undefined) return { active: false, reason: 'no-provider' }
+    try {
+      return await dependencies.resolveDeepSeekActivation()
+    } catch {
+      return { active: false, reason: 'state-error' }
+    }
+  }
+
+  async function syncDeepSeekRuntimeState(activation: DeepSeekActivationResult): Promise<void> {
+    if (!activation.active) {
+      if (lastDeepSeekFingerprint !== undefined) await stateStore.clear('deepseek')
+      lastDeepSeekFingerprint = undefined
+      return
+    }
+    const fingerprint = keyFingerprint(activation.apiKey)
+    if (lastDeepSeekFingerprint !== undefined && lastDeepSeekFingerprint !== fingerprint) {
+      await stateStore.clear('deepseek')
+    }
+    lastDeepSeekFingerprint = fingerprint
+  }
+
+  async function collectSafeSecrets(): Promise<Map<WebSearchProviderId, WebSearchProviderSecretView>> {
+    const map = new Map<WebSearchProviderId, WebSearchProviderSecretView>()
+    await Promise.all(
+      registry.listPresets()
+        .filter((preset) => preset.autoManagedByModelProvider === undefined)
+        .map(async (preset) => {
+          map.set(preset.id, await credentialStore.toSafeView(preset.id))
+        })
+    )
+    return map
+  }
+
+  async function buildCurrentViews(
+    settings: WebSearchSettings,
+    activation: DeepSeekActivationResult
+  ): Promise<SafeWebSearchProviderView[]> {
+    await syncDeepSeekRuntimeState(activation)
+    const safeSecrets = await collectSafeSecrets()
+    const presets = registry.listPresets()
+    const chain = buildSearchProviderChain({
+      settings,
+      hasApiKey: (providerId) => safeSecrets.get(providerId)?.hasApiKey === true,
+      deepSeekActive: activation.active,
+      presets
+    })
+    const positions = new Map(chain.map((member) => [member.providerId, member.position]))
+    const runtimeStates = await stateStore.list()
+    return presets.map((preset) => {
+      const runtimeEntry = runtimeStates.get(preset.id)
+      const chainPosition = positions.get(preset.id)
+      return buildSearchProviderView({
+        preset,
+        settings,
+        safeSecrets: safeSecrets.get(preset.id) ?? EMPTY_SAFE_SECRETS,
+        deepSeekActivation: activation,
+        ...(runtimeEntry === undefined ? {} : { runtimeEntry }),
+        ...(chainPosition === undefined ? {} : { chainPosition })
+      })
+    })
+  }
+
   async function listProviderViews(): Promise<SafeWebSearchProviderView[]> {
     const settings = await getSettings()
-    const views = await Promise.all(
-      registry.listPresets().map(async (preset) => {
-        const safeSecrets = await credentialStore.toSafeView(preset.id)
-        const override = settings.providerOverrides[preset.id]
-        return {
-          id: preset.id,
-          name: preset.name,
-          type: preset.type,
-          capabilities: preset.capabilities,
-          enabled: override?.enabled ?? false,
-          apiHostByCapability: Object.fromEntries(
-            preset.capabilities.map((capability) => [
-              capability.feature,
-              override?.capabilities?.[capability.feature]?.apiHost ?? capability.apiHost ?? ''
-            ])
-          ),
-          hasApiKey: safeSecrets.hasApiKey,
-          apiKeyPreview: safeSecrets.apiKeyPreview,
-          apiKeyLength: safeSecrets.apiKeyLength,
-          hasBasicAuth: safeSecrets.hasBasicAuth,
-          defaultForCapabilities: [
-            ...(settings.defaultSearchProviderId === preset.id ? (['searchKeywords'] as const) : []),
-            ...(settings.defaultFetchProviderId === preset.id ? (['fetchUrls'] as const) : [])
-          ],
-          phase: preset.phase,
-          implemented: preset.phase === 0
-        }
-      })
-    )
-    return views
+    const activation = await currentDeepSeekActivation()
+    return buildCurrentViews(settings, activation)
   }
 
   async function updateSettings(patch: Partial<WebSearchSettings>): Promise<WebSearchSettings> {
@@ -98,12 +165,33 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
   }
 
   async function revealProviderApiKey(providerId: WebSearchProviderId): Promise<string | null> {
+    if (providerId === 'deepseek') {
+      throw createWebSearchError(
+        'provider_managed_elsewhere',
+        'DeepSeek search credentials are managed by model provider settings.'
+      )
+    }
     return credentialStore.getProviderApiKey(providerId)
+  }
+
+  async function createProviderView(providerId: WebSearchProviderId): Promise<SafeWebSearchProviderView> {
+    const views = await listProviderViews()
+    const view = views.find((candidate) => candidate.id === providerId)
+    if (view === undefined) {
+      throw createWebSearchError('provider_not_configured', 'Web Search provider is not configured.')
+    }
+    return view
   }
 
   async function updateProvider(input: UpdateWebSearchProviderInput): Promise<SafeWebSearchProviderView> {
     if (!isWebSearchProviderId(input.providerId)) {
       throw createWebSearchError('provider_not_configured', 'Web Search provider is not configured.')
+    }
+    if (input.providerId === 'deepseek') {
+      throw createWebSearchError(
+        'provider_managed_elsewhere',
+        'DeepSeek search is managed by model provider settings.'
+      )
     }
 
     const preset = registry.getPreset(input.providerId)
@@ -113,6 +201,8 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
 
     const currentSettings = await getSettings()
     const existingOverride = currentSettings.providerOverrides[input.providerId] ?? {}
+    const currentSecrets = await credentialStore.getProviderSecrets(input.providerId)
+    const configurationChanged = providerConfigurationChanged(input, existingOverride, currentSecrets)
     const nextOverride = {
       ...existingOverride,
       ...(typeof input.enabled === 'boolean' ? { enabled: input.enabled } : {})
@@ -139,7 +229,7 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
     }
 
     const defaultPatch = normalizeDefaultProviderPatch(input, currentSettings)
-    const nextSettings = await updateSettings({
+    await updateSettings({
       ...defaultPatch,
       providerOverrides: {
         ...currentSettings.providerOverrides,
@@ -154,14 +244,21 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
         preserveExisting: true
       })
     }
+    if (configurationChanged) await stateStore.clear(input.providerId)
 
-    const safeSecrets = await credentialStore.toSafeView(input.providerId)
-    return createProviderView(preset, nextSettings, safeSecrets)
+    return createProviderView(input.providerId)
   }
 
   async function checkProvider(input: WebSearchCheckProviderRequest, signal?: AbortSignal): Promise<WebSearchCheckProviderResponse> {
     if (signal?.aborted) {
       throw createWebSearchError('abort', 'Web Search request was aborted.')
+    }
+    if (input.providerId === 'deepseek') {
+      return {
+        valid: false,
+        errorCode: 'provider_managed_elsewhere',
+        message: 'DeepSeek search is managed by model provider settings.'
+      }
     }
     if (!dependencies.fetch) {
       return {
@@ -220,6 +317,7 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
         searchWithDate: false,
         fetch: dependencies.fetch
       }, signal)
+      await stateStore.clear(input.providerId)
       return { valid: true }
     } catch (error) {
       return {
@@ -231,91 +329,17 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
     }
   }
 
-  async function runSearch(
-    capability: WebSearchCapability,
-    inputs: string[],
-    providerId: WebSearchSearchKeywordsRequest['providerId'] | WebSearchFetchUrlsRequest['providerId'],
-    options?: WebSearchRunOptions
-  ): Promise<WebSearchResponse> {
-    if (options?.signal?.aborted) {
-      throw createWebSearchError('abort', 'Web Search request was aborted.')
-    }
-
-    const settings = await getSettings()
-    const normalizedInputs =
-      capability === 'searchKeywords'
-        ? normalizeWebSearchKeywords(inputs, settings.maxResults)
-        : normalizeWebSearchUrls(inputs, settings.maxResults)
-    if (capability === 'fetchUrls') {
-      validateWebFetchInputs(normalizedInputs)
-    }
-    const effectiveProviderId = providerId ?? (capability === 'searchKeywords' ? settings.defaultSearchProviderId : settings.defaultFetchProviderId)
-    const secrets = await credentialStore.getProviderSecrets(effectiveProviderId)
-    const resolution = resolver.resolve({
-      providerId: effectiveProviderId,
-      capability,
-      settings,
-      secrets
-    })
-    if (!resolution.ok) {
-      throw createWebSearchError(resolution.errorCode, resolution.message)
-    }
-
-    const driver = registry.createDriver(resolution.provider)
-    const runner = capability === 'searchKeywords' ? driver.searchKeywords : driver.fetchUrls
-    if (!runner) {
-      throw createWebSearchError('provider_unsupported_capability', 'Web Search provider does not support this capability.')
-    }
-    if (!dependencies.fetch) {
-      throw createWebSearchError('provider_not_configured', 'Web Search requires a platform fetch adapter.')
-    }
-    const platformFetch = dependencies.fetch
-
-    const settled = await Promise.allSettled(
-      normalizedInputs.map((input) =>
-        runner(input, {
-          ...resolution.provider,
-          maxResults: settings.maxResults,
-          searchWithDate: settings.searchWithDate,
-          fetch: platformFetch
-        }, options?.signal)
-      )
-    )
-
-    const successes = settled
-      .filter((result): result is PromiseFulfilledResult<WebSearchResponse> => result.status === 'fulfilled')
-      .map((result) => result.value)
-    if (successes.length === 0) {
-      const firstError = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected')
-      const errorCode = firstError && getWebSearchErrorCode(firstError.reason) === 'abort' ? 'abort' : 'partial_failure'
-      throw createWebSearchError(errorCode, 'Web Search failed.', firstError?.reason)
-    }
-
-    const merged: WebSearchResponse = {
-      query: capability === 'searchKeywords' ? normalizedInputs.join(' ') : undefined,
-      providerId: resolution.provider.providerId,
-      capability,
-      inputs: normalizedInputs,
-      results: successes.flatMap((response) => response.results),
-      status:
-        successes.length === normalizedInputs.length
-          ? []
-          : [
-              {
-                phase: 'partial_failure',
-                countBefore: normalizedInputs.length,
-                countAfter: successes.length
-              }
-            ]
-    }
-
-    const blacklistFiltered = filterWebSearchBlacklist(merged.results, settings.excludeDomains)
-    const withBlacklist = {
-      ...merged,
-      results: blacklistFiltered.results,
-      status: [...(merged.status ?? []), ...(blacklistFiltered.status ? [blacklistFiltered.status] : [])]
-    }
-    return applyWebSearchPostProcessing(withBlacklist, settings.compression)
+  const runContext = {
+    registry,
+    resolver,
+    credentialStore,
+    stateStore,
+    ...(dependencies.fetch === undefined ? {} : { fetch: dependencies.fetch }),
+    now,
+    getSettings,
+    currentDeepSeekActivation,
+    syncDeepSeekRuntimeState,
+    collectSafeSecrets
   }
 
   return {
@@ -326,93 +350,10 @@ export function createWebSearchService(dependencies: WebSearchServiceDependencie
     revealProviderApiKey,
     checkProvider,
     searchKeywords(input, options) {
-      return runSearch('searchKeywords', input.keywords, input.providerId, options)
+      return runWebSearchKeywords(runContext, input, options)
     },
     fetchUrls(input, options) {
-      return runSearch('fetchUrls', input.urls, input.providerId, options)
-    }
-  }
-}
-
-function createProviderView(
-  preset: ReturnType<ReturnType<typeof createWebSearchProviderRegistry>['getPreset']> extends infer T ? NonNullable<T> : never,
-  settings: WebSearchSettings,
-  safeSecrets: Awaited<ReturnType<WebSearchCredentialStore['toSafeView']>>
-): SafeWebSearchProviderView {
-  const override = settings.providerOverrides[preset.id]
-  return {
-    id: preset.id,
-    name: preset.name,
-    type: preset.type,
-    capabilities: preset.capabilities,
-    enabled: override?.enabled ?? false,
-    apiHostByCapability: Object.fromEntries(
-      preset.capabilities.map((capability) => [
-        capability.feature,
-        override?.capabilities?.[capability.feature]?.apiHost ?? capability.apiHost ?? ''
-      ])
-    ),
-    hasApiKey: safeSecrets.hasApiKey,
-    apiKeyPreview: safeSecrets.apiKeyPreview,
-    apiKeyLength: safeSecrets.apiKeyLength,
-    hasBasicAuth: safeSecrets.hasBasicAuth,
-    defaultForCapabilities: [
-      ...(settings.defaultSearchProviderId === preset.id ? (['searchKeywords'] as const) : []),
-      ...(settings.defaultFetchProviderId === preset.id ? (['fetchUrls'] as const) : [])
-    ],
-    phase: preset.phase,
-    implemented: preset.phase === 0
-  }
-}
-
-function normalizeProviderCapabilityHosts(
-  apiHostByCapability: UpdateWebSearchProviderInput['apiHostByCapability']
-): NonNullable<NonNullable<WebSearchSettings['providerOverrides'][WebSearchProviderId]>['capabilities']> {
-  if (!apiHostByCapability || typeof apiHostByCapability !== 'object') return {}
-  const normalized: NonNullable<NonNullable<WebSearchSettings['providerOverrides'][WebSearchProviderId]>['capabilities']> = {}
-  for (const [capability, apiHost] of Object.entries(apiHostByCapability)) {
-    if (!isWebSearchCapability(capability)) continue
-    const normalizedApiHost = normalizeWebSearchApiHost(apiHost)
-    if (normalizedApiHost) normalized[capability] = { apiHost: normalizedApiHost }
-  }
-  return normalized
-}
-
-function normalizeDefaultProviderPatch(
-  input: UpdateWebSearchProviderInput,
-  settings: WebSearchSettings
-): Partial<WebSearchSettings> {
-  if (!Array.isArray(input.defaultForCapabilities)) return {}
-  const patch: Partial<WebSearchSettings> = {}
-  if (input.defaultForCapabilities.includes('searchKeywords')) {
-    patch.defaultSearchProviderId = input.providerId
-  } else if (settings.defaultSearchProviderId === input.providerId) {
-    patch.defaultSearchProviderId = createDefaultWebSearchSettings().defaultSearchProviderId
-  }
-
-  if (input.defaultForCapabilities.includes('fetchUrls')) {
-    patch.defaultFetchProviderId = input.providerId
-  } else if (settings.defaultFetchProviderId === input.providerId) {
-    patch.defaultFetchProviderId = createDefaultWebSearchSettings().defaultFetchProviderId
-  }
-
-  return patch
-}
-
-function normalizeStringList(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return Array.from(new Set(value.flatMap((item) => (typeof item === 'string' && item.trim() ? [item.trim()] : []))))
-}
-
-function getProviderCheckProbeInput(capability: WebSearchCapability): string {
-  return capability === 'searchKeywords' ? 'web search check' : 'https://example.com'
-}
-
-function validateWebFetchInputs(inputs: string[]): void {
-  for (const input of inputs) {
-    const safety = validateWebFetchUrl(input)
-    if (!safety.ok) {
-      throw createWebSearchError(safety.code, safety.message)
+      return runWebSearchFetchUrls(runContext, input, options)
     }
   }
 }
