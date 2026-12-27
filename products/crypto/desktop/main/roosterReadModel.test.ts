@@ -73,6 +73,17 @@ function depsOf(port: MarketOpenReadPortShape): RoosterReadDeps {
 type RecordsResult = Awaited<ReturnType<NonNullable<MarketOpenReadPortShape['listMarketOpenRecords']>>>
 const recordsPort = (result: RecordsResult): MarketOpenReadPortShape => ({ listMarketOpenRecords: async () => result })
 
+function revisionPortOf(rev: RecordRevision): MarketOpenReadPortShape {
+  return {
+    queryMarketOpenRecord: async () => ({ state: 'available', record: { recordId: 'rec-1', scheduledFor: at, latestPublishedVersion: 1, versions: [{ version: 1, publishedAt: at, manualRefresh: false }] } }),
+    queryMarketOpenRevision: async () => ({ state: 'available', revision: rev, invalidations: [], invalidationChecks: [], intradayReviews: [] }),
+    queryMarketOpenPreviousRevision: async () => ({ state: 'none' }),
+    queryMarketOpenReadings: async () => ({ state: 'missing' }),
+    queryMarketOpenChartSeries: async () => ({ state: 'missing' }),
+    queryMarketOpenIntradayReviews: async () => ({ state: 'available', count: 0, anomalies: [], reviews: [] })
+  }
+}
+
 describe('酉鸡产品读模型', () => {
   it('今天已发布：按读者时区找今天的记录与最新版', async () => {
     const view = await readRoosterToday(depsOf(recordsPort({
@@ -1010,4 +1021,104 @@ describe('酉鸡产品读模型', () => {
     expect(view.tape.tiles.find((entry) => entry.key === 'dom')).toMatchObject({ valueText: '55.4%', changeText: '—', tone: 'neutral' })
   })
 
+  it('工作记录时间线：带 timeline 的新冻结版本五步用真实时刻（数据三步共用 dataCutoff、定调 startedAt、发布 publishedAt）', async () => {
+    const timeline = {
+      schemaVersion: 1 as const,
+      queuedAt: '2026-12-25T23:59:50.000Z',
+      startedAt: '2026-12-26T00:00:24.000Z',
+      snapshotFrozenAt: '2026-12-25T23:59:55.000Z',
+      validatedAt: '2026-12-26T00:02:09.000Z',
+      publishedAt: '2026-12-26T00:02:09.000Z',
+      completedAt: '2026-12-26T00:02:09.000Z'
+    }
+    const view = await readRoosterRevision(depsOf(revisionPortOf(revision({
+      timeline, dataCutoff: '2026-12-26T00:00:00.000Z'
+    }))), { recordId: 'rec-1', version: 1 })
+    expect(view?.meeting.state).toBe('available')
+    if (view?.meeting.state !== 'available') return
+    expect(view.meeting.steps.map((step) => step.status)).toEqual(['snapshot', 'snapshot', 'snapshot', 'runStart', 'published'])
+    expect(view.meeting.steps.map((step) => step.at)).toEqual([
+      '2026-12-26T00:00:00.000Z', '2026-12-26T00:00:00.000Z', '2026-12-26T00:00:00.000Z',
+      '2026-12-26T00:00:24.000Z', '2026-12-26T00:02:09.000Z'
+    ])
+    expect(view.meeting.steps.map((step) => step.label)).toEqual(['隔夜盘面', '今日日程', '各腿证据', '定调', '发布留档'])
+    expect(view.meeting.steps.map((step) => step.detail)).toEqual([
+      '取自本版冻结快照', '取自本版冻结快照', '取自本版冻结快照', '模型运行开始', '实际发布时刻'
+    ])
+    const text = view.meeting.steps.map((step) => `${step.at ?? ''} ${step.status} ${step.label} ${step.detail}`).join('\n')
+    for (const forbidden of ['07:40', '07:45', '07:50', '07:55', '完成']) expect(text).not.toContain(forbidden)
+  })
+
+  it('工作记录时间线：startedAt 为空 → 定调「未记录」而非完成；其余步照常显示', async () => {
+    const view = await readRoosterRevision(depsOf(revisionPortOf(revision({
+      dataCutoff: '2026-12-26T00:00:00.000Z',
+      timeline: {
+        schemaVersion: 1 as const,
+        queuedAt: '2026-12-25T23:59:50.000Z',
+        startedAt: null,
+        snapshotFrozenAt: '2026-12-25T23:59:55.000Z',
+        validatedAt: '2026-12-26T00:02:09.000Z',
+        publishedAt: '2026-12-26T00:02:09.000Z',
+        completedAt: '2026-12-26T00:02:09.000Z'
+      }
+    }))), { recordId: 'rec-1', version: 1 })
+    if (view?.meeting.state !== 'available') throw new Error('expected available')
+    expect(view.meeting.steps[3]).toMatchObject({ at: null, status: 'notRecorded', label: '定调', detail: '模型运行开始' })
+    expect(view.meeting.steps[0]?.status).toBe('snapshot')
+    expect(view.meeting.steps[4]).toMatchObject({ at: '2026-12-26T00:02:09.000Z', status: 'published' })
+  })
+
+  it('工作记录时间线：dataCutoff 缺失 → 数据三步「未记录」，定调与发布照常显示', async () => {
+    const view = await readRoosterRevision(depsOf(revisionPortOf(revision({
+      dataCutoff: 'not-a-time',
+      timeline: {
+        schemaVersion: 1 as const,
+        queuedAt: '2026-12-25T23:59:50.000Z',
+        startedAt: '2026-12-26T00:00:24.000Z',
+        snapshotFrozenAt: '2026-12-25T23:59:55.000Z',
+        validatedAt: '2026-12-26T00:02:09.000Z',
+        publishedAt: '2026-12-26T00:02:09.000Z',
+        completedAt: '2026-12-26T00:02:09.000Z'
+      }
+    }))), { recordId: 'rec-1', version: 1 })
+    if (view?.meeting.state !== 'available') throw new Error('expected available')
+    for (const index of [0, 1, 2]) {
+      expect(view.meeting.steps[index]).toMatchObject({ at: null, status: 'notRecorded' })
+    }
+    expect(view.meeting.steps[3]?.status).toBe('runStart')
+    expect(view.meeting.steps[4]?.status).toBe('published')
+  })
+
+  it('工作记录时间线：旧版冻结记录无 timeline → 保持空态，不编时间线', async () => {
+    const view = await readRoosterRevision(depsOf(revisionPortOf(revision())), { recordId: 'rec-1', version: 1 })
+    expect(view?.meeting).toEqual({ state: 'empty' })
+  })
+
+  it('工作记录时间线：timeline 形状读不了 → unavailable + 原因族，不显示为空态', async () => {
+    const bad = JSON.parse(JSON.stringify({ ...revision(), timeline: { schemaVersion: 2 } })) as RecordRevision
+    const view = await readRoosterRevision(depsOf(revisionPortOf(bad)), { recordId: 'rec-1', version: 1 })
+    expect(view?.meeting).toEqual({ state: 'unavailable', reasonCode: 'timeline-unavailable', reasonText: '这一次没读到' })
+  })
+
+  it('工作记录时间线英文：步骤名与说明走英文键，状态仍是固定枚举', async () => {
+    const view = await readRoosterRevision({
+      ...depsOf(revisionPortOf(revision({
+        dataCutoff: '2026-12-26T00:00:00.000Z',
+        timeline: {
+          schemaVersion: 1 as const,
+          queuedAt: '2026-12-25T23:59:50.000Z',
+          startedAt: '2026-12-26T00:00:24.000Z',
+          snapshotFrozenAt: '2026-12-25T23:59:55.000Z',
+          validatedAt: '2026-12-26T00:02:09.000Z',
+          publishedAt: '2026-12-26T00:02:09.000Z',
+          completedAt: '2026-12-26T00:02:09.000Z'
+        }
+      }))),
+      getLanguage: async () => 'en-US'
+    }, { recordId: 'rec-1', version: 1 })
+    if (view?.meeting.state !== 'available') throw new Error('expected available')
+    expect(view.meeting.steps.map((step) => step.label)).toEqual(['Overnight tape', 'Today’s calendar', 'Evidence by leg', 'The call', 'Publish & record'])
+    expect(view.meeting.steps[0]?.detail).toBe('taken from this version’s frozen snapshot')
+    expect(view.meeting.steps.map((step) => step.status)).toEqual(['snapshot', 'snapshot', 'snapshot', 'runStart', 'published'])
+  })
 })

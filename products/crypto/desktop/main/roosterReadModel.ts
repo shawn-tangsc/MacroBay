@@ -18,6 +18,7 @@ import type {
 import { mapCalls } from './roosterReadModelCalls'
 import { mainlineDomainLabel, readableSources, readingSourceLabelOf } from './roosterReadModelLabels'
 import { mapCharts, mapIntraday, mapReadings } from './roosterReadModelMap'
+import { mapMeeting } from './roosterMeetingReadModel'
 import { revisionDiffLinesOf } from './roosterRevisionDiff'
 import {
   localDayKey,
@@ -255,7 +256,7 @@ export async function readRoosterRevision(
     calls,
     mainline,
     tape,
-    meeting: { state: 'empty' },
+    meeting: mapMeeting(revision, language),
     readings,
     charts,
     intraday,

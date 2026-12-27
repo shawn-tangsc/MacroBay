@@ -205,6 +205,7 @@ html[data-theme="light"] .rooster-analysis .wlog { background: rgba(255, 255, 25
 .rooster-analysis .wl-row--empty { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .rooster-analysis .wl-t { color: var(--rooster-wlog-muted); }
 .rooster-analysis .wl-ok { color: var(--rooster-lime); }
+.rooster-analysis .wl-ok--notRecorded { color: var(--rooster-wlog-muted); }
 .rooster-analysis .wl-e { color: var(--rooster-text); }
 .rooster-analysis .wl-d { color: var(--rooster-muted); }
 

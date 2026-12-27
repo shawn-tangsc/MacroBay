@@ -172,6 +172,7 @@ function Hit({ summary, resolveText }: Readonly<{ summary: RoosterReviewSummaryV
 function Meeting({ meeting, resolveText }: Readonly<{ meeting: RoosterMeetingView; resolveText: ResolveText }>): ReactElement {
   const time = useRoosterTime()
   const emptyText = resolveText(`${BASE}.meeting.empty`)
+  const dash = resolveText(`${BASE}.common.dash`)
   return (
     <section className="panel">
       <div className="panel-h">
@@ -182,18 +183,22 @@ function Meeting({ meeting, resolveText }: Readonly<{ meeting: RoosterMeetingVie
       </div>
       <div className="panel-b">
         {meeting.state === 'unavailable' ? (
-          <div className="miss">{resolveText(`${BASE}.common.notAvailable`)}</div>
+          <div className="miss">{resolveText(`${BASE}.meeting.unavailable`, { reason: meeting.reasonText ?? resolveText(`${BASE}.common.notAvailable`) })}</div>
         ) : (
           <div className="wlog">
             <div className="wl-head" aria-hidden="true">{resolveText(`${BASE}.meeting.head`)}</div>
             {meeting.state === 'available' ? (
               meeting.steps.map((step, index) => {
-                const at = time.time(step.at)
-                const done = resolveText(`${BASE}.meeting.done`)
+                const at = step.at === null
+                  ? dash
+                  : step.status === 'runStart' || step.status === 'published'
+                    ? time.seconds(step.at)
+                    : time.time(step.at)
+                const statusText = resolveText(`${BASE}.meeting.status.${step.status}`)
                 return (
-                  <div className="wl-row" key={index} title={`${at} ${done} ${step.label} · ${step.detail}`}>
+                  <div className="wl-row" key={index} data-status={step.status} title={`${at} ${statusText} ${step.label} · ${step.detail}`}>
                     <span className="wl-t">{at}</span>{' '}
-                    <span className="wl-ok">{done}</span>{' '}
+                    <span className={`wl-ok wl-ok--${step.status}`}>{statusText}</span>{' '}
                     <span className="wl-e">{step.label}</span>
                     <span className="wl-d"> · {step.detail}</span>
                   </div>

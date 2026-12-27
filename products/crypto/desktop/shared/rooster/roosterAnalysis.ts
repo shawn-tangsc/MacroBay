@@ -152,17 +152,19 @@ export type RoosterTapeView =
   | Readonly<{ state: 'available'; asOf: string | null; sourceLabel: string | null; tiles: readonly RoosterTapeTileView[] }>
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
 
+export type RoosterMeetingStepStatus = 'snapshot' | 'runStart' | 'published' | 'notRecorded'
+
 export type RoosterMeetingStepView = Readonly<{
-  at: string
+  at: string | null
   label: string
   detail: string
-  status: 'done' | 'running' | 'failed'
+  status: RoosterMeetingStepStatus
 }>
 
 export type RoosterMeetingView =
   | Readonly<{ state: 'available'; steps: readonly RoosterMeetingStepView[] }>
   | Readonly<{ state: 'empty' }>
-  | Readonly<{ state: 'unavailable'; reasonCode: string }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string; reasonText?: string }>
 
 export type RoosterPriceSeriesView = Readonly<{
   state: RoosterDataState

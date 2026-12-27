@@ -589,6 +589,85 @@ describe('酉鸡 · 完整分析页', () => {
     expect(cards[1]?.querySelector('svg')).not.toBeNull()
   })
 
+  it('工作记录真实五步：数据三步共用 dataCutoff（HH:mm）、定调与发布带秒，不出现完成/设计稿时刻', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        dataCutoff: '2026-12-26T23:30:00.000Z',
+        meeting: {
+          state: 'available',
+          steps: [
+            { at: '2026-12-26T23:30:00.000Z', label: '隔夜盘面', detail: '取自本版冻结快照', status: 'snapshot' },
+            { at: '2026-12-26T23:30:00.000Z', label: '今日日程', detail: '取自本版冻结快照', status: 'snapshot' },
+            { at: '2026-12-26T23:30:00.000Z', label: '各腿证据', detail: '取自本版冻结快照', status: 'snapshot' },
+            { at: '2026-12-27T00:00:24.000Z', label: '定调', detail: '模型运行开始', status: 'runStart' },
+            { at: '2026-12-27T00:02:09.000Z', label: '发布留档', detail: '实际发布时刻', status: 'published' }
+          ]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const panel = [...dom.querySelectorAll('.rooster-analysis .panel')]
+      .find((node) => node.querySelector('.panel-h h2')?.textContent?.startsWith('工作记录'))
+    const rows = [...(panel?.querySelectorAll('.wlog .wl-row') ?? [])]
+    expect(rows).toHaveLength(5)
+    expect(rows[0]?.textContent).toContain('07:30')
+    expect(rows[0]?.textContent).toContain('随快照')
+    expect(rows[0]?.textContent).toContain('隔夜盘面')
+    expect(rows[0]?.textContent).toContain('取自本版冻结快照')
+    expect(rows[2]?.textContent).toContain('各腿证据')
+    expect(rows[3]?.textContent).toContain('08:00:24')
+    expect(rows[3]?.textContent).toContain('运行开始')
+    expect(rows[3]?.textContent).toContain('定调')
+    expect(rows[4]?.textContent).toContain('08:02:09')
+    expect(rows[4]?.textContent).toContain('已发布')
+    expect(rows[4]?.textContent).toContain('发布留档')
+    expect(panel?.textContent).not.toContain('完成')
+    for (const forbidden of ['07:40', '07:45', '07:50', '07:55']) expect(panel?.textContent).not.toContain(forbidden)
+    expect(panel?.querySelector('.wl-head')?.textContent).toBe('zsh · live')
+    expect(panel?.querySelector('.panel-h h2')?.textContent).not.toContain('晨会五步')
+  })
+
+  it('工作记录缺步：未记录步显示 — 与「未记录」，其他有记录步照常显示', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({
+        meeting: {
+          state: 'available',
+          steps: [
+            { at: '2026-12-26T23:30:00.000Z', label: '隔夜盘面', detail: '取自本版冻结快照', status: 'snapshot' },
+            { at: '2026-12-26T23:30:00.000Z', label: '今日日程', detail: '取自本版冻结快照', status: 'snapshot' },
+            { at: '2026-12-26T23:30:00.000Z', label: '各腿证据', detail: '取自本版冻结快照', status: 'snapshot' },
+            { at: null, label: '定调', detail: '模型运行开始', status: 'notRecorded' },
+            { at: '2026-12-27T00:02:09.000Z', label: '发布留档', detail: '实际发布时刻', status: 'published' }
+          ]
+        }
+      })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const rows = [...dom.querySelectorAll('.rooster-analysis .wlog .wl-row')]
+    expect(rows).toHaveLength(5)
+    expect(rows[3]?.textContent).toContain('—')
+    expect(rows[3]?.textContent).toContain('未记录')
+    expect(rows[3]?.textContent).not.toContain('完成')
+    expect(rows[4]?.textContent).toContain('已发布')
+  })
+
+  it('工作记录时间线读不到：显示「工作记录没读到：原因」，不显示为空态', async () => {
+    const client = fakeClient({
+      today: { state: 'published', recordId: 'rec-1', latestVersion: 1, generating: false },
+      revision: revision({ meeting: { state: 'unavailable', reasonCode: 'timeline-unavailable', reasonText: '这一次没读到' } })
+    })
+    const dom = mount(createElement(RoosterAnalysisPage, { resolveText: zh, active: true, client }))
+    await flush()
+    const panel = [...dom.querySelectorAll('.rooster-analysis .panel')]
+      .find((node) => node.querySelector('.panel-h h2')?.textContent?.startsWith('工作记录'))
+    expect(panel?.textContent).toContain('工作记录没读到：这一次没读到')
+    expect(panel?.querySelector('.wl-row--empty')).toBeNull()
+  })
+
   it('价格与关键位：两张价格卡结构、价位签贴线端、无重复说明行与起止时刻', async () => {
     const chart = (instrument: 'btc' | 'eth', symbol: string) => ({
       instrument, symbol,

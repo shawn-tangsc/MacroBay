@@ -192,8 +192,14 @@ export const roosterAnalysisText = {
       groupRule: '每组样本不足 20 条，只显示条数。', unavailable: '复盘统计没读到'
     },
     meeting: {
-      title: '工作记录', tip: '晨会五步（隔夜盘面、今日日程、各腿证据、定调、发布留档）常规节奏是 07:40 起、08:00 发布；本版还没有可核的真实五步记录。', head: 'zsh · live', empty: '这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。',
-      step1: '隔夜盘面', step2: '今日日程', step3: '各腿证据', step4: '定调', step5: '发布留档', done: '完成'
+      title: '工作记录',
+      tip: '晨会五步按真实运行记录显示：隔夜盘面、今日日程、各腿证据共用本版冻结快照时刻（数据到 HH:mm）；定调用运行开始时刻；发布留档用实际发布时刻。没有真实记录的一步写「未记录」，不套用设计稿的 07:40–08:00；旧版本没有时间线时只显示空态。',
+      head: 'zsh · live',
+      empty: '这一版没有可核的五步记录；真实运行时间线接上后会按时间列在这里。',
+      unavailable: '工作记录没读到：{reason}',
+      step1: '隔夜盘面', step2: '今日日程', step3: '各腿证据', step4: '定调', step5: '发布留档',
+      status: { snapshot: '随快照', runStart: '运行开始', published: '已发布', notRecorded: '未记录' },
+      detail: { snapshot: '取自本版冻结快照', runStart: '模型运行开始', published: '实际发布时刻' }
     },
     more: {
       title: '更多内容',
@@ -483,8 +489,14 @@ export const roosterAnalysisText = {
       groupRule: 'Each group is below 20 samples, so only counts are shown.', unavailable: 'Review statistics could not be read'
     },
     meeting: {
-      title: 'Work log', tip: 'The morning five steps (overnight markets, today’s calendar, evidence by leg, the call, archive on publish) normally run from 07:40 to 08:00; this version has no verifiable five-step record yet.', head: 'zsh · live', empty: 'No verifiable five-step record for this version; real run times will be listed here once the timeline is connected.',
-      step1: 'Overnight tape', step2: 'Today’s calendar', step3: 'Evidence by leg', step4: 'The call', step5: 'Publish & record', done: 'DONE'
+      title: 'Work log',
+      tip: 'The five steps use real run records: overnight markets, today’s calendar and evidence legs share the version’s snapshot freeze time (data as of HH:mm); the call uses the run start time; publishing uses the actual publish time. A step with no real record says “Not recorded” — the mock 07:40–08:00 times are not used. Older versions without a timeline show only the empty state.',
+      head: 'zsh · live',
+      empty: 'No verifiable five-step record for this version; real run times will be listed here once the timeline is connected.',
+      unavailable: 'Work log could not be read: {reason}',
+      step1: 'Overnight tape', step2: 'Today’s calendar', step3: 'Evidence by leg', step4: 'The call', step5: 'Publish & record',
+      status: { snapshot: 'With snapshot', runStart: 'Run started', published: 'Published', notRecorded: 'Not recorded' },
+      detail: { snapshot: 'taken from this version’s frozen snapshot', runStart: 'model run started', published: 'actual publish time' }
     },
     more: {
       title: 'More',

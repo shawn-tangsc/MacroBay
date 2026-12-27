@@ -16,6 +16,8 @@ export type RoosterTimeFormat = Readonly<{
   date: (instant: string) => string
   /** `08:00`（显示时区，只有墙钟时刻）。 */
   time: (instant: string) => string
+  /** `08:00:24`（显示时区，带秒；只用于有秒的真实记录）。 */
+  seconds: (instant: string) => string
   /** `MM-DD HH:mm` + 时区。 */
   compact: (instant: string) => string
   /** `YYYY-MM-DD HH:mm` + 时区。 */
@@ -36,6 +38,7 @@ export function useRoosterTime(): RoosterTimeFormat {
       }
     },
     time: (instant: string) => formatShellTimeOfDay(instant, { timeZone }) ?? instant,
+    seconds: (instant: string) => formatShellTimeOfDay(instant, { timeZone, precision: 'second' }) ?? instant,
     compact: (instant: string) => formatShellCompactInstant(instant, { timeZone, locale }),
     full: (instant: string) => formatShellInstant(instant, { timeZone, locale })
   }), [locale, timeZone])
