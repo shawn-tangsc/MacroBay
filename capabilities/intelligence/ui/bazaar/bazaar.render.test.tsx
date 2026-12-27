@@ -121,7 +121,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('真实抓取')
     expect(el.querySelector('.top')?.textContent ?? '').not.toContain('自动交给申猴')
     expect(el.querySelector('.brand h1')?.textContent).toContain('申猴 · 情报黑市')
-    expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 8 个新闻源 · 热点另榜')
+    expect(el.querySelector('.brand .sub')?.textContent).toBe('观潮 / MacroBay · 9 个新闻源 · 热点另榜')
 
     expect(el.querySelectorAll('.hot-card')).toHaveLength(10)
     expect(el.querySelector('.hot-card .rank')?.textContent).toBe('#1')
@@ -332,7 +332,7 @@ describe('申猴 · 情报黑市 v2 静态还原', () => {
       resolveText: resolveEn, as: 'div', onOpenSettings: () => undefined
     }))
     expect(barHost.querySelector('.brand .sub')?.textContent)
-      .toBe('MacroBay · 8 news sources · hot topics on a separate board')
+      .toBe('MacroBay · 9 news sources · hot topics on a separate board')
     expect(barHost.querySelector('button.icon-button')?.getAttribute('aria-label')).toBe('Intelligence settings')
   })
 
