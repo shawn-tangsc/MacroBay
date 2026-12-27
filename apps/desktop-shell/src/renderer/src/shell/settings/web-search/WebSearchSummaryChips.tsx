@@ -32,19 +32,15 @@ export function WebSearchSummaryChips({
 
   return (
     <div className="web-search-summary" data-web-search-summary>
-      {search.available ? (
-        <SummaryChip label={labels.summaryDefaultSearch} value={providerName(providers, settings.defaultSearchProviderId)} />
-      ) : (
-        <SummaryWarning
-          capability="searchKeywords"
-          message={search.message}
-          onClick={() => onSelectProvider(search.providerId)}
-        />
-      )}
+      {search.available ? null : <SummaryWarning capability="searchKeywords" message={search.message} />}
       {fetch.available ? (
         <SummaryChip label={labels.summaryFetch} value={providerName(providers, settings.defaultFetchProviderId)} />
       ) : (
-        <SummaryWarning capability="fetchUrls" message={fetch.message} onClick={() => onSelectProvider(fetch.providerId)} />
+        <SummaryWarning
+          capability="fetchUrls"
+          message={fetch.message}
+          onClick={() => onSelectProvider(fetch.providerId ?? settings.defaultFetchProviderId)}
+        />
       )}
       <SummaryChip label={labels.summaryMaxResults} value={`${settings.maxResults} ${labels.summaryResultUnit}`} />
       <SummaryChip label={labels.summaryCutoff} value={`${settings.compression.cutoffLimit} ${unit}`} />
@@ -75,8 +71,19 @@ function SummaryWarning({
 }: {
   capability: WebSearchCapability
   message: string
-  onClick: () => void
+  onClick?: () => void
 }): React.ReactElement {
+  if (onClick === undefined) {
+    return (
+      <span
+        className="web-search-summary-chip web-search-summary-warning web-search-summary-warning-static"
+        data-web-search-summary-chip
+        data-web-search-summary-warning={capability}>
+        <AlertTriangle size={12} aria-hidden="true" />
+        {message}
+      </span>
+    )
+  }
   return (
     <button
       type="button"

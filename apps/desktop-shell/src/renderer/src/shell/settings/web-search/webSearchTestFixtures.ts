@@ -1,5 +1,6 @@
 import type {
   SafeWebSearchProviderView,
+  WebSearchProviderStatus,
   WebSearchSettings
 } from '@platform/ai/web-search/contracts/webSearchContracts'
 import { createDefaultWebSearchSettings } from '@platform/ai/web-search/contracts/webSearchSettings'
@@ -26,7 +27,7 @@ const tavilyProvider: SafeWebSearchProviderView = {
   hasApiKey: true,
   apiKeyPreview: 'tvly**********7890',
   hasBasicAuth: false,
-  defaultForCapabilities: ['searchKeywords'],
+  defaultForCapabilities: [],
   phase: 0,
   implemented: true
 }
@@ -48,41 +49,36 @@ const fetchProvider: SafeWebSearchProviderView = {
 
 const deferredProviders: SafeWebSearchProviderView[] = [
   {
-    id: 'exa',
-    name: 'Exa',
+    id: 'zhipu',
+    name: 'Zhipu',
     type: 'api',
-    capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.exa.ai' }],
+    capabilities: [{ feature: 'searchKeywords', apiHost: 'https://open.bigmodel.cn' }],
     enabled: false,
-    apiHostByCapability: { searchKeywords: 'https://api.exa.ai' },
+    apiHostByCapability: { searchKeywords: 'https://open.bigmodel.cn' },
     hasApiKey: false,
     apiKeyPreview: '',
     hasBasicAuth: false,
     defaultForCapabilities: [],
     phase: 1,
     implemented: false
-  },
-  {
-    id: 'bocha',
-    name: 'Bocha',
-    type: 'api',
-    capabilities: [{ feature: 'searchKeywords', apiHost: 'https://api.bochaai.com' }],
-    enabled: false,
-    apiHostByCapability: { searchKeywords: 'https://api.bochaai.com' },
-    hasApiKey: false,
-    apiKeyPreview: '',
-    hasBasicAuth: false,
-    defaultForCapabilities: [],
-    phase: 2,
-    implemented: false
   }
 ]
 
+function tavilySearch(enabled: boolean, hasApiKey: boolean): NonNullable<SafeWebSearchProviderView['search']> {
+  if (!enabled) return { inChain: false, status: 'disabled' satisfies WebSearchProviderStatus, autoManaged: false }
+  if (!hasApiKey) return { inChain: false, status: 'unconfigured', autoManaged: false }
+  return { inChain: true, position: 1, status: 'available', autoManaged: false }
+}
+
 export function createTestProviders(state: TestProviderState = {}): SafeWebSearchProviderView[] {
+  const tavilyEnabled = state.tavilyEnabled ?? true
+  const tavilyHasApiKey = state.tavilyHasApiKey ?? true
   return [
     {
       ...tavilyProvider,
-      enabled: state.tavilyEnabled ?? true,
-      hasApiKey: state.tavilyHasApiKey ?? true
+      enabled: tavilyEnabled,
+      hasApiKey: tavilyHasApiKey,
+      search: tavilySearch(tavilyEnabled, tavilyHasApiKey)
     },
     { ...fetchProvider, enabled: state.fetchEnabled ?? true },
     ...deferredProviders

@@ -26,26 +26,41 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-function provider(id: 'tavily' | 'jina' | 'searxng' | 'fetch' | 'exa', enabled = true): SafeWebSearchProviderView {
-  const implemented = id !== 'exa'
+type TestProviderId = 'tavily' | 'jina' | 'searxng' | 'fetch' | 'exa' | 'bocha' | 'deepseek' | 'zhipu'
+
+function provider(id: TestProviderId, enabled = true): SafeWebSearchProviderView {
+  const implemented = id !== 'zhipu'
+  const autoManaged = id === 'deepseek'
+  const hasApiKey = id === 'tavily' || id === 'jina' || id === 'exa' || id === 'bocha'
   const capabilities: SafeWebSearchProviderView['capabilities'] =
     id === 'jina'
       ? [{ feature: 'searchKeywords' }, { feature: 'fetchUrls' }]
       : [{ feature: id === 'fetch' ? 'fetchUrls' : 'searchKeywords' }]
+  const search: SafeWebSearchProviderView['search'] =
+    !implemented || id === 'fetch'
+      ? undefined
+      : autoManaged
+        ? { inChain: false, status: 'inactive', autoManaged: true }
+        : !enabled
+          ? { inChain: false, status: 'disabled', autoManaged: false }
+          : id !== 'searxng' && !hasApiKey
+            ? { inChain: false, status: 'unconfigured', autoManaged: false }
+            : { inChain: true, position: 1, status: 'available', autoManaged: false }
   return {
     id,
-    name: id === 'tavily' ? 'Tavily' : id === 'jina' ? 'Jina' : id === 'searxng' ? 'Searxng' : id === 'fetch' ? 'Fetch' : 'Exa',
+    name: id === 'tavily' ? 'Tavily' : id === 'jina' ? 'Jina' : id === 'searxng' ? 'Searxng' : id === 'fetch' ? 'Fetch' : id === 'exa' ? 'Exa' : id === 'bocha' ? 'Bocha' : id === 'deepseek' ? 'DeepSeek' : 'Zhipu',
     type: 'api',
     capabilities,
     enabled,
     apiHostByCapability: {},
-    hasApiKey: id === 'tavily' || id === 'jina',
+    hasApiKey,
     apiKeyPreview: '',
-    apiKeyLength: id === 'jina' ? 65 : undefined,
+    ...(id === 'jina' ? { apiKeyLength: 65 } : {}),
     hasBasicAuth: false,
-    defaultForCapabilities: [],
+    defaultForCapabilities: id === 'fetch' ? ['fetchUrls'] : [],
     phase: implemented ? 0 : 1,
-    implemented
+    implemented,
+    ...(search === undefined ? {} : { search })
   }
 }
 
@@ -64,7 +79,16 @@ function settings(): WebSearchSettings {
 }
 
 function providers(): SafeWebSearchProviderView[] {
-  return [provider('tavily'), provider('jina'), provider('searxng', false), provider('fetch', false), provider('exa', false)]
+  return [
+    provider('tavily'),
+    provider('jina'),
+    provider('searxng', false),
+    provider('fetch', false),
+    provider('exa', false),
+    provider('bocha', false),
+    provider('deepseek', false),
+    provider('zhipu', false)
+  ]
 }
 
 async function mountPage(): Promise<{ container: HTMLElement; updateSettings: ReturnType<typeof vi.fn> }> {
@@ -180,7 +204,7 @@ describe('PLAT-60 settings page shell', () => {
     expect(saveButtons).toHaveLength(1)
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2)
     // 两个面板都挂载（平台 `Tabs` 的既定行为），摘要只在可见的那一块里数。
-    expect(visiblePanel(container)?.querySelectorAll('[data-web-search-summary-chip]')).toHaveLength(6)
+    expect(visiblePanel(container)?.querySelectorAll('[data-web-search-summary-chip]')).toHaveLength(5)
   })
 
   it('switches tabs without writing the tab state into settings', async () => {
@@ -211,20 +235,20 @@ describe('PLAT-60 settings page shell', () => {
     expect(container.querySelector('.web-search-filter-chip')).toBeNull()
     expect(chips).toHaveLength(4)
     for (const chip of chips) expect(chip.classList.contains('filter-chip')).toBe(true)
-    expect(chipText(chips[0]!)).toEqual([labels.providerFilterAll, '4'])
+    expect(chipText(chips[0]!)).toEqual([labels.providerFilterAll, '7'])
     expect(chipText(chips[1]!)).toEqual([labels.providerFilterSearch, null])
     expect(chipText(chips[2]!)).toEqual([labels.providerFilterFetch, null])
-    expect(chipText(chips[3]!)).toEqual([labels.providerFilterDisabled, '2'])
+    expect(chipText(chips[3]!)).toEqual([labels.providerFilterDisabled, '4'])
     // 单选组：只有当前筛选项是按下态。
     expect(chips[0]!.getAttribute('aria-pressed')).toBe('true')
     expect(chips.slice(1).every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
 
     await press(chips[3]!)
-    expect(rows(container)).toEqual(['Searxng', 'Fetch'])
+    expect(rows(container)).toEqual(['Searxng', 'Fetch', 'Exa', 'Bocha'])
     expect(pressedFilterChip(container)).toBe('disabled')
 
     await press(chips[1]!)
-    expect(rows(container)).toEqual(['Tavily', 'Jina', 'Searxng'])
+    expect(rows(container)).toEqual(['Tavily', 'Jina', 'Searxng', 'Exa', 'Bocha', 'DeepSeek'])
     expect(pressedFilterChip(container)).toBe('searchKeywords')
 
     await press(chips[2]!)
@@ -239,12 +263,12 @@ describe('PLAT-60 settings page shell', () => {
     const more = container.querySelector('[data-web-search-more-providers]') as HTMLButtonElement
     expect(more.textContent).toContain(labels.moreProviders(1))
     expect(more.getAttribute('aria-expanded')).toBe('false')
-    expect(container.textContent).not.toContain('Exa')
+    expect(container.textContent).not.toContain('Zhipu')
 
     await click(container, '[data-web-search-more-providers]')
     expect(more.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('[data-web-search-deferred-row="exa"]')?.textContent).toContain('Exa')
-    expect(container.querySelector('[data-web-search-deferred-row="exa"]')?.textContent).toContain(labels.deferredBadge)
+    expect(container.querySelector('[data-web-search-deferred-row="zhipu"]')?.textContent).toContain('Zhipu')
+    expect(container.querySelector('[data-web-search-deferred-row="zhipu"]')?.textContent).toContain(labels.deferredBadge)
   })
 
   it('draws only the loading state before the first read resolves', async () => {
@@ -292,12 +316,14 @@ describe('PLAT-60 settings page shell', () => {
     const { container } = await mountPage()
     await clickTab(container, labels.providersTab)
 
-    expect(rows(container)).toEqual(['Tavily', 'Jina', 'Searxng', 'Fetch'])
+    expect(rows(container)).toEqual(['Tavily', 'Jina', 'Searxng', 'Fetch', 'Exa', 'Bocha', 'DeepSeek'])
     const jina = container.querySelector('[data-web-search-provider-row="jina"]') as HTMLElement
     expect(jina.textContent).toContain(
       `${labels.capabilitySearchShort}${labels.capabilityJoin}${labels.capabilityFetchShort}`
     )
     expect(jina.querySelector('[data-web-search-default-cell]')?.textContent).toContain(labels.defaultFetchBadge)
+    expect(container.querySelector('[data-web-search-provider-row="tavily"] [data-web-search-default-cell]')?.textContent)
+      .not.toContain(labels.defaultSearchBadge)
     expect(jina.querySelector('select')).toBeNull()
     expect(jina.querySelector('.ant-select')).toBeNull()
   })

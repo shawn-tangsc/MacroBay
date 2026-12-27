@@ -22,7 +22,7 @@ afterEach(async () => {
 })
 
 describe('PLAT-60 summary chips', () => {
-  it('renders six chips in prototype order from saved settings', () => {
+  it('renders five chips in prototype order from saved settings', () => {
     const markup = renderToStaticMarkup(
       createElement(WebSearchSummaryChips, {
         labels,
@@ -39,9 +39,8 @@ describe('PLAT-60 summary chips', () => {
     )
     const chipCount = (markup.match(/data-web-search-summary-chip/g) ?? []).length
 
-    expect(chipCount).toBe(6)
-    expect(markup).toContain(labels.summaryDefaultSearch)
-    expect(markup).toContain('>Tavily<')
+    expect(chipCount).toBe(5)
+    expect(markup).not.toContain(labels.summaryDefaultSearch)
     expect(markup).toContain(labels.summaryFetch)
     expect(markup).toContain('8 条')
     expect(markup).toContain('3000 字符')
@@ -63,7 +62,7 @@ describe('PLAT-60 summary chips', () => {
     expect(providerChips).toEqual(policyChips)
   })
 
-  it('warns in both locales when the default provider is disabled', () => {
+  it('warns in both locales when the search chain is empty', () => {
     const zh = renderToStaticMarkup(
       createElement(WebSearchSummaryChips, {
         labels,
@@ -81,16 +80,16 @@ describe('PLAT-60 summary chips', () => {
       })
     )
 
-    expect(zh).toContain(labels.searchUnavailableDisabled)
+    expect(zh).toContain(labels.searchChainEmpty)
     expect(zh).toContain('data-web-search-summary-warning="searchKeywords"')
-    expect(en).toContain(enLabels.searchUnavailableDisabled)
+    expect(en).toContain(enLabels.searchChainEmpty)
   })
 
   it('clicking a summary warning switches to Providers and opens that provider drawer', async () => {
-    stubPlatform(createTestSettings({ tavilyEnabled: false }), createTestProviders({ tavilyEnabled: false }))
+    stubPlatform(createTestSettings({ fetchEnabled: false }), createTestProviders({ fetchEnabled: false }))
     const container = await mountPage()
 
-    const warning = container.querySelector('[data-web-search-summary-warning="searchKeywords"]')
+    const warning = container.querySelector('[data-web-search-summary-warning="fetchUrls"]')
     expect(warning).not.toBeNull()
     await act(async () => warning?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     await settle()
@@ -99,10 +98,10 @@ describe('PLAT-60 summary chips', () => {
     expect(tabs.find((tab) => tab.textContent?.trim() === labels.providersTab)?.getAttribute('aria-selected')).toBe('true')
     const drawer = document.querySelector('.web-search-provider-drawer')
     expect(drawer).not.toBeNull()
-    expect(drawer?.textContent).toContain(labels.drawerTitle('Tavily'))
+    expect(drawer?.textContent).toContain(labels.drawerTitle('Fetch'))
   })
 
-  it('renders the six chips off default settings without inventing values', () => {
+  it('renders the five chips off default settings without inventing values', () => {
     const defaults = createDefaultWebSearchSettings()
     const markup = renderToStaticMarkup(
       createElement(WebSearchSummaryChips, {

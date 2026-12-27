@@ -229,14 +229,15 @@ describe('PLAT-60 two-dimension web search settings', () => {
     expect(table?.querySelector('select')).toBeNull()
     expect(table?.querySelector('.ant-select')).toBeNull()
     expect(table?.textContent).not.toContain(labels.defaultCapabilities)
-    expect(table?.textContent).toContain(labels.defaultSearchBadge)
+    expect(table?.textContent).not.toContain(labels.defaultSearchBadge)
     expect(table?.textContent).toContain(labels.defaultFetchBadge)
     expect(table?.querySelector('[data-web-search-default-cell]')).not.toBeNull()
   })
 
-  it('⑤ 默认下拉里未启用的供应商置灰、注明原因且不可选', async () => {
+  it('⑤ 搜索默认下拉已移除，抓取默认下拉仍把未启用的供应商置灰并注明原因', async () => {
     const container = await mountPage()
-    const wrapper = container.querySelector('[data-web-search-default-select="searchKeywords"]')
+    expect(container.querySelector('[data-web-search-default-select="searchKeywords"]')).toBeNull()
+    const wrapper = container.querySelector('[data-web-search-default-select="fetchUrls"]')
     expect(wrapper).not.toBeNull()
 
     const selector = wrapper?.querySelector('.ant-select-selector')
@@ -244,11 +245,11 @@ describe('PLAT-60 two-dimension web search settings', () => {
     await settle()
 
     const disabledOptions = [...document.querySelectorAll('.ant-select-item-option-disabled')]
-    const searxng = disabledOptions.find((option) => (option.textContent ?? '').includes('Searxng'))
-    expect(searxng).not.toBeUndefined()
-    expect(searxng?.textContent).toContain(labels.disabled)
+    const fetch = disabledOptions.find((option) => (option.textContent ?? '').includes('Fetch'))
+    expect(fetch).not.toBeUndefined()
+    expect(fetch?.textContent).toContain(labels.disabled)
     const enabledOption = [...document.querySelectorAll('.ant-select-item-option')].find((option) =>
-      (option.textContent ?? '').includes('Tavily')
+      (option.textContent ?? '').includes('Jina')
     )
     expect(enabledOption?.className).not.toContain('ant-select-item-option-disabled')
   })

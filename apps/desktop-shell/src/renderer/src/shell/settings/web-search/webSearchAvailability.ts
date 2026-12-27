@@ -2,8 +2,10 @@ import type {
   SafeWebSearchProviderView,
   WebSearchCapability,
   WebSearchProviderId,
+  WebSearchProviderStatus,
   WebSearchSettings
 } from '@platform/ai/web-search/contracts/webSearchContracts'
+import type { StatusPillTone } from '@platform/ui/components/status-pill'
 import { createWebSearchProviderResolver } from '@platform/ai/web-search/runtime/WebSearchProviderResolver'
 import type { PlatformText } from '../../../i18n/platformText'
 
@@ -18,6 +20,44 @@ export type WebSearchAvailability =
   | { available: false; providerId?: WebSearchProviderId; message: string }
 
 const resolver = createWebSearchProviderResolver()
+
+export const WEB_SEARCH_STATUS_KEYS: Readonly<Record<WebSearchProviderStatus, string>> = {
+  available: 'webSearch.searchStatusAvailable',
+  free_quota_exhausted: 'webSearch.searchStatusFreeQuotaExhausted',
+  temporarily_unavailable: 'webSearch.searchStatusTemporarilyUnavailable',
+  credential_unavailable: 'webSearch.searchStatusCredentialUnavailable',
+  paid_balance_insufficient: 'webSearch.searchStatusPaidBalanceInsufficient',
+  inactive: 'webSearch.searchStatusInactive',
+  unconfigured: 'webSearch.searchStatusUnconfigured',
+  disabled: 'webSearch.searchStatusDisabled'
+}
+
+export const WEB_SEARCH_STATUS_TONES: Readonly<Record<WebSearchProviderStatus, StatusPillTone>> = {
+  available: 'ok',
+  free_quota_exhausted: 'warn',
+  temporarily_unavailable: 'warn',
+  credential_unavailable: 'bad',
+  paid_balance_insufficient: 'bad',
+  inactive: 'muted',
+  unconfigured: 'warn',
+  disabled: 'muted'
+}
+
+export function resolveWebSearchStatusText(labels: PlatformText['webSearch'], key: string): string {
+  switch (key) {
+    case 'webSearch.searchStatusAvailable': return labels.searchStatusAvailable
+    case 'webSearch.searchStatusFreeQuotaExhausted': return labels.searchStatusFreeQuotaExhausted
+    case 'webSearch.searchStatusTemporarilyUnavailable': return labels.searchStatusTemporarilyUnavailable
+    case 'webSearch.searchStatusCredentialUnavailable': return labels.searchStatusCredentialUnavailable
+    case 'webSearch.searchStatusPaidBalanceInsufficient': return labels.searchStatusPaidBalanceInsufficient
+    case 'webSearch.searchStatusInactive': return labels.searchStatusInactive
+    case 'webSearch.searchStatusUnconfigured': return labels.searchStatusUnconfigured
+    case 'webSearch.searchStatusDisabled': return labels.searchStatusDisabled
+    case 'webSearch.enabled': return labels.enabled
+    case 'webSearch.disabled': return labels.disabled
+    default: return ''
+  }
+}
 
 export function resolveWebSearchAvailability(
   labels: PlatformText['webSearch'],

@@ -43,7 +43,8 @@ export function WebSearchProviderDrawer({
   const draft = useProviderSettingsDraft({ labels, provider, onSave, onCheck })
   const isSearxng = provider.id === 'searxng'
   const isFetch = provider.id === 'fetch'
-  const showApiKeyField = provider.id === 'tavily' || provider.id === 'jina'
+  const showApiKeyField =
+    provider.id === 'tavily' || provider.id === 'jina' || provider.id === 'exa' || provider.id === 'bocha'
   const capabilities = provider.capabilities
     .map((capability) => formatCapabilityShort(labels, capability.feature))
     .join(labels.capabilityJoin)

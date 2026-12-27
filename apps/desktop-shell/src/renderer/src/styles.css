@@ -1544,6 +1544,50 @@ h1 {
   background: color-mix(in srgb, var(--danger) 10%, var(--surface));
 }
 
+.web-search-summary-warning-static {
+  cursor: default;
+}
+
+.web-search-summary-warning-static:hover {
+  background: var(--web-search-panel-bg);
+}
+
+.web-search-chain {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.web-search-chain-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.web-search-chain-item:last-child {
+  border-bottom: 0;
+}
+
+.web-search-chain-name {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.web-search-chain-reset {
+  color: var(--muted);
+}
+
+.web-search-chain-empty {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--muted);
+}
+
 /* PLAT-55 R4：统一三列网格（标签 132px / 控件 260px / 提示自适应） */
 .web-search-form {
   display: grid;
@@ -1780,6 +1824,13 @@ h1 {
 .web-search-provider-name {
   color: var(--text);
   font-weight: 500;
+}
+
+.web-search-provider-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .web-search-provider-actions-head,

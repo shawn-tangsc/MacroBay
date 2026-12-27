@@ -6,12 +6,17 @@ import type {
   WebSearchProviderId,
   WebSearchSettings
 } from '@platform/ai/web-search/contracts/webSearchContracts'
+import { StatusPill } from '@platform/ui/components/status-pill'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { PlatformText } from '../../../i18n/platformText'
 import { WebSearchBlacklistSettings } from './WebSearchBlacklistSettings'
 import { WebSearchCompressionSettings } from './WebSearchCompressionSettings'
 import { WebSearchFormRow } from './WebSearchFormGrid'
 import {
   resolveWebSearchProviderOption,
+  resolveWebSearchStatusText,
+  WEB_SEARCH_STATUS_KEYS,
+  WEB_SEARCH_STATUS_TONES,
   type WebSearchProviderOptionReason
 } from './webSearchAvailability'
 
@@ -38,27 +43,50 @@ export function WebSearchPolicyPage({
   providers,
   onChange
 }: WebSearchPolicyPageProps): React.ReactElement {
-  const searchOptions = providerOptions(labels, settings, providers, 'searchKeywords')
+  const formatTime = useShellTimeFormat()
   const fetchOptions = providerOptions(labels, settings, providers, 'fetchUrls')
+  const chain = providers
+    .filter((provider) => provider.search?.inChain === true)
+    .sort((left, right) =>
+      (left.search?.position ?? Number.MAX_SAFE_INTEGER) - (right.search?.position ?? Number.MAX_SAFE_INTEGER)
+    )
 
   return (
     <div className="web-search-policy" data-web-search-policy>
+      <section className="web-search-settings-card" data-web-search-chain-card>
+        <div className="section-heading" data-web-search-chain-title>
+          <span>{labels.searchChainTitle}</span>
+        </div>
+        {chain.length === 0
+          ? <p className="web-search-chain-empty" data-web-search-chain-empty>{labels.searchChainEmpty}</p>
+          : <ol className="web-search-chain" data-web-search-chain>
+              {chain.map((provider) => {
+                const search = provider.search
+                if (search === undefined) return null
+                return <li
+                  className="web-search-chain-item"
+                  data-web-search-chain-position={search.position}
+                  data-web-search-chain-provider={provider.id}
+                  key={provider.id}>
+                  <span className="web-search-chain-name">{provider.name}</span>
+                  <StatusPill
+                    tone={WEB_SEARCH_STATUS_TONES[search.status]}
+                    labelKey={WEB_SEARCH_STATUS_KEYS[search.status]}
+                    resolveText={(key) => resolveWebSearchStatusText(labels, key)}
+                  />
+                  {search.resetAt === undefined
+                    ? null
+                    : <span className="web-search-chain-reset">{labels.searchResetAt(formatTime(search.resetAt))}</span>}
+                </li>
+              })}
+            </ol>}
+      </section>
+
       <section className="web-search-settings-card">
         <div className="section-heading">
           <span>{labels.defaultProvidersSection}</span>
         </div>
         <div className="web-search-form">
-          <WebSearchFormRow label={labels.defaultSearchRow} hint={labels.defaultProvidersHint}>
-            <div data-web-search-default-select="searchKeywords">
-              <Select
-                value={settings.defaultSearchProviderId}
-                options={searchOptions}
-                onChange={(defaultSearchProviderId: WebSearchProviderId) =>
-                  onChange({ defaultSearchProviderId })
-                }
-              />
-            </div>
-          </WebSearchFormRow>
           <WebSearchFormRow label={labels.defaultFetchRow} hint={labels.defaultFetchProviderHint}>
             <div data-web-search-default-select="fetchUrls">
               <Select

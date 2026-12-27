@@ -19,12 +19,16 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-type TestProviderId = 'tavily' | 'jina' | 'searxng' | 'fetch'
+type TestProviderId = 'tavily' | 'jina' | 'searxng' | 'fetch' | 'exa' | 'bocha'
 
 function provider(id: TestProviderId): SafeWebSearchProviderView {
   const apiHost =
     id === 'tavily'
       ? 'https://api.tavily.com'
+      : id === 'exa'
+        ? 'https://api.exa.ai'
+        : id === 'bocha'
+          ? 'https://api.bocha.cn'
       : id === 'searxng'
         ? 'http://localhost:8080'
         : id === 'jina'
@@ -41,7 +45,7 @@ function provider(id: TestProviderId): SafeWebSearchProviderView {
         : [{ feature: 'searchKeywords', apiHost }]
   return {
     id,
-    name: id === 'tavily' ? 'Tavily' : id === 'jina' ? 'Jina' : id === 'searxng' ? 'Searxng' : 'Fetch',
+    name: id === 'tavily' ? 'Tavily' : id === 'jina' ? 'Jina' : id === 'searxng' ? 'Searxng' : id === 'exa' ? 'Exa' : id === 'bocha' ? 'Bocha' : 'Fetch',
     type: 'api',
     capabilities,
     enabled: true,
@@ -228,8 +232,8 @@ describe('PLAT-60 provider drawer', () => {
     expect(drawer().textContent).toContain(labels.engines)
   })
 
-  it('shows API key only for tavily/jina', async () => {
-    for (const id of ['tavily', 'jina'] as const) {
+  it('shows API key for keyed search providers but not searxng/fetch', async () => {
+    for (const id of ['tavily', 'jina', 'exa', 'bocha'] as const) {
       await act(async () => root?.unmount())
       document.body.replaceChildren()
       await mount(provider(id))

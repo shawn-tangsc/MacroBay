@@ -87,6 +87,7 @@ describe('PLAT-60 policy page', () => {
     const headings = [...policy.querySelectorAll('.section-heading > span')].map((item) => item.textContent)
 
     expect(headings).toEqual([
+      labels.searchChainTitle,
       labels.defaultProvidersSection,
       labels.resultsSection,
       labels.compression,
@@ -198,4 +199,3 @@ async function settle(): Promise<void> {
     })
   }
 }
-

@@ -12,7 +12,13 @@ import type {
 } from '@platform/ai/web-search/contracts/webSearchContracts'
 import type { PlatformText } from '../../../i18n/platformText'
 import { FilterChip } from '@platform/ui/components/filter-chip'
+import { StatusPill } from '@platform/ui/components/status-pill'
 import { WebSearchProviderDrawer } from './WebSearchProviderDrawer'
+import {
+  resolveWebSearchStatusText,
+  WEB_SEARCH_STATUS_KEYS,
+  WEB_SEARCH_STATUS_TONES
+} from './webSearchAvailability'
 
 type ProviderFilter = 'all' | WebSearchCapability | 'disabled'
 
@@ -50,9 +56,10 @@ export function WebSearchProvidersPage({
     // 原型顺序：已启用的在前，未启用的在后（组内保持供应商预设顺序）。
     .sort((left, right) => Number(right.enabled) - Number(left.enabled))
   const deferred = providers.filter((provider) => !provider.implemented)
-  const disabledCount = implemented.filter((provider) => !provider.enabled).length
+  const disabledCount = implemented.filter((provider) => !provider.enabled && provider.search?.autoManaged !== true).length
   const rows = implemented.filter((provider) => matchesFilter(provider, filter))
   const openProvider = providers.find((provider) => provider.id === openProviderId) ?? null
+  const drawerProvider = openProvider?.search?.autoManaged === true ? null : openProvider
   const resolveChipText = (key: string): string => chipLabel(labels, key)
 
   return (
@@ -106,20 +113,24 @@ export function WebSearchProvidersPage({
                 <td className="web-search-provider-name">{provider.name}</td>
                 <td>{capabilityText(labels, provider)}</td>
                 <td>
-                  <span className={provider.enabled ? 'web-search-badge web-search-badge-on' : 'web-search-badge'}>
-                    {provider.enabled ? labels.enabled : labels.disabled}
-                  </span>
+                  <div
+                    className="web-search-provider-status"
+                    title={provider.search?.status === 'inactive' ? labels.searchInactiveHint : undefined}>
+                    <ProviderStatusPill labels={labels} provider={provider} />
+                  </div>
                 </td>
                 <td data-web-search-default-cell>{defaultBadges(labels, settings, provider)}</td>
                 <td>{credentialText(labels, provider)}</td>
                 <td className="web-search-provider-row-actions">
-                  <Button
-                    className="ant-secondary-button"
-                    size="small"
-                    data-web-search-configure={provider.id}
-                    onClick={() => onOpenProvider(provider.id)}>
-                    {labels.configureProvider}
-                  </Button>
+                  {provider.search?.autoManaged === true
+                    ? null
+                    : <Button
+                        className="ant-secondary-button"
+                        size="small"
+                        data-web-search-configure={provider.id}
+                        onClick={() => onOpenProvider(provider.id)}>
+                        {labels.configureProvider}
+                      </Button>}
                 </td>
               </tr>
             ))}
@@ -152,10 +163,10 @@ export function WebSearchProvidersPage({
         ) : null}
       </div>
 
-      {openProvider ? (
+      {drawerProvider ? (
         <WebSearchProviderDrawer
           labels={labels}
-          provider={openProvider}
+          provider={drawerProvider}
           onClose={onCloseProvider}
           onSave={onSaveProvider}
           onCheck={onCheckProvider}
@@ -179,7 +190,7 @@ function chipLabel(labels: PlatformText['webSearch'], key: string): string {
 
 function matchesFilter(provider: SafeWebSearchProviderView, filter: ProviderFilter): boolean {
   if (filter === 'all') return true
-  if (filter === 'disabled') return !provider.enabled
+  if (filter === 'disabled') return !provider.enabled && provider.search?.autoManaged !== true
   return provider.capabilities.some((capability) => capability.feature === filter)
 }
 
@@ -197,7 +208,6 @@ function defaultBadges(
   provider: SafeWebSearchProviderView
 ): React.ReactNode {
   const badges: string[] = []
-  if (settings.defaultSearchProviderId === provider.id) badges.push(labels.defaultSearchBadge)
   if (settings.defaultFetchProviderId === provider.id) badges.push(labels.defaultFetchBadge)
   if (badges.length === 0) return <span className="web-search-default-none">—</span>
   return badges.map((badge) => (
@@ -208,9 +218,33 @@ function defaultBadges(
 }
 
 function credentialText(labels: PlatformText['webSearch'], provider: SafeWebSearchProviderView): string {
+  if (provider.search?.autoManaged === true) return labels.credentialManagedByModel
   if (provider.id === 'fetch') return labels.credentialNone
   if (provider.id === 'searxng') {
     return provider.hasBasicAuth ? labels.credentialBasicSaved : labels.credentialBasicMissing
   }
   return provider.hasApiKey ? labels.credentialKeySaved(provider.apiKeyLength) : labels.credentialKeyMissing
+}
+
+function ProviderStatusPill({
+  labels,
+  provider
+}: {
+  labels: PlatformText['webSearch']
+  provider: SafeWebSearchProviderView
+}): React.ReactElement {
+  const search = provider.search
+  if (search !== undefined) {
+    return <StatusPill
+      tone={WEB_SEARCH_STATUS_TONES[search.status]}
+      labelKey={WEB_SEARCH_STATUS_KEYS[search.status]}
+      resolveText={(key) => resolveWebSearchStatusText(labels, key)}
+    />
+  }
+  const labelKey = provider.enabled ? 'webSearch.enabled' : 'webSearch.disabled'
+  return <StatusPill
+    tone={provider.enabled ? 'ok' : 'muted'}
+    labelKey={labelKey}
+    resolveText={(key) => resolveWebSearchStatusText(labels, key)}
+  />
 }
