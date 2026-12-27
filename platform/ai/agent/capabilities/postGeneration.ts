@@ -70,6 +70,12 @@ export type {
 } from '../frameworks/dsh/registerDshIpc'
 export { setPostCandidateDirectStart } from '../frameworks/dsh/registerDshIpc'
 export type {
+  PostCandidatePoolDelete,
+  PostCandidatePoolDeleteCode,
+  PostCandidatePoolDeleteResult
+} from '../frameworks/dsh/registerDshIpc'
+export { POST_CANDIDATE_POOL_DELETE_CODES, setPostCandidatePoolDelete } from '../frameworks/dsh/registerDshIpc'
+export type {
   PostCandidatePickCode,
   PostCandidatePickInput,
   PostCandidatePickRequest,

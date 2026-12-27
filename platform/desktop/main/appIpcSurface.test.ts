@@ -81,6 +81,26 @@ const registerIpcHandlersCall = [
 ].join('\n')
 
 describe('desktop main IPC surface', () => {
+  it('adds exactly one candidate delete channel in the post-generation family and wires main/preload halves', () => {
+    expect(IpcChannels.agentPostGenerationCandidateDelete).toBe('platform:agent-post-generation-candidate-delete')
+    expect(Object.keys(IpcChannels).filter((key) => key.startsWith('agentPostGeneration')).sort()).toEqual([
+      'agentPostGeneration',
+      'agentPostGenerationCandidate',
+      'agentPostGenerationCandidateDelete'
+    ])
+    const dshIpcSource = readSource('../../ai/agent/frameworks/dsh/registerDshIpc.ts')
+    expect(dshIpcSource).toContain('ipcMain.handle(IpcChannels.agentPostGenerationCandidateDelete')
+    expect(dshIpcSource).toContain('setPostCandidatePoolDelete')
+    const dshPreloadSource = readSource('../preload/namespaces/dsh.ts')
+    expect(dshPreloadSource).toContain('deletePostGenerationCandidate: (candidateId: string) =>')
+    expect(dshPreloadSource).toContain('ipcRenderer.invoke(IpcChannels.agentPostGenerationCandidateDelete, { candidateId })')
+    expect(preloadSource).toContain('dsh: createDshNamespace(ipcRenderer)')
+    // app.ts 不为这条业务接缝新增 handler/逻辑。
+    expect(appSource).not.toContain('agentPostGenerationCandidateDelete')
+  })
+})
+
+describe('desktop main IPC surface', () => {
   it('bootstraps without importing products into the platform', () => {
     expect(appSource).not.toMatch(/from ['"][^'"]*products\//)
   })

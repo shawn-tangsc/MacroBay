@@ -45,6 +45,27 @@ export function setPostCandidateDirectStart(next: PostCandidateDirectStart | und
   directStart = next
 }
 
+/**
+ * 候选卡右键「删除」端口（§9.53.2）：用户手动移出池，固定码。
+ * 固定码：discarded / using / gone / expired / failed / not-wired；ok 仅 discarded 为 true。
+ */
+export const POST_CANDIDATE_POOL_DELETE_CODES = Object.freeze([
+  'discarded', 'using', 'gone', 'expired', 'failed', 'not-wired'
+] as const)
+export type PostCandidatePoolDeleteCode = typeof POST_CANDIDATE_POOL_DELETE_CODES[number]
+export type PostCandidatePoolDeleteResult = Readonly<{
+  ok: boolean
+  code: PostCandidatePoolDeleteCode
+  detail?: string
+}>
+export type PostCandidatePoolDelete = (candidateId: string) => Promise<PostCandidatePoolDeleteResult>
+
+let poolDelete: PostCandidatePoolDelete | undefined
+
+export function setPostCandidatePoolDelete(next: PostCandidatePoolDelete | undefined): void {
+  poolDelete = next
+}
+
 export function registerDshIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   input: {
@@ -101,6 +122,29 @@ export function registerDshIpc(
         code: 'failed',
         detail: error instanceof Error ? error.message : String(error)
       }
+    }
+  })
+
+  // 候选卡右键「删除」：只转发候选 id，固定语义码；异常归 failed，不把内部原文当用户文案。
+  ipcMain.handle(IpcChannels.agentPostGenerationCandidateDelete, async (event, raw) => {
+    assertMainWindow(event)
+    const record = raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+      ? raw as Record<string, unknown>
+      : undefined
+    const candidateId = typeof record?.candidateId === 'string' ? record.candidateId.trim() : ''
+    if (candidateId === '') return { ok: false, code: 'failed', detail: 'candidateId' }
+    const remove = poolDelete
+    if (remove === undefined) return { ok: false, code: 'not-wired' }
+    try {
+      const result = await remove(candidateId)
+      const code = POST_CANDIDATE_POOL_DELETE_CODES.includes(result.code) ? result.code : 'failed'
+      return {
+        ok: code === 'discarded',
+        code,
+        ...(typeof result.detail === 'string' ? { detail: result.detail } : {})
+      }
+    } catch {
+      return { ok: false, code: 'failed' }
     }
   })
 }

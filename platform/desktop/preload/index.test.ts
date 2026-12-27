@@ -513,3 +513,23 @@ describe('desktop preload platform api', () => {
     expect(removeListener).toHaveBeenCalledWith(IpcChannels.productIpcEvent, listener)
   })
 })
+
+
+describe('desktop preload dsh 候选删除（§9.53.2）', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    invoke.mockReset()
+    exposeInMainWorld.mockReset()
+  })
+
+  it('dsh 只多一个 deletePostGenerationCandidate，调用新通道且只传 {candidateId}', async () => {
+    invoke.mockResolvedValueOnce({ ok: true, code: 'discarded' })
+    await import('./index')
+    const api = exposeInMainWorld.mock.calls[0]?.[1] as { dsh: Record<string, unknown> }
+    expect(Object.keys(api.dsh).sort()).toEqual(['deletePostGenerationCandidate', 'postGeneration', 'postGenerationCandidate'])
+    const remove = api.dsh.deletePostGenerationCandidate as (candidateId: string) => Promise<unknown>
+    await expect(remove('cand-1')).resolves.toEqual({ ok: true, code: 'discarded' })
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(invoke).toHaveBeenCalledWith(IpcChannels.agentPostGenerationCandidateDelete, { candidateId: 'cand-1' })
+  })
+})

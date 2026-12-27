@@ -321,6 +321,8 @@ export const IpcChannels = {
   agentPostGeneration: 'platform:agent-post-generation',
   /** 候选卡右键「生成帖子」：用户点名一条候选直接起单（§9.12；与按钮通道分开）。 */
   agentPostGenerationCandidate: 'platform:agent-post-generation-candidate',
+  /** 候选卡右键「删除」：用户手动把候选移出池（§9.53；只传候选 id）。 */
+  agentPostGenerationCandidateDelete: 'platform:agent-post-generation-candidate-delete',
   /** 花名册（智能体角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
   agentRolesList: 'platform:agent-roles-list',
   agentRolesApply: 'platform:agent-roles-apply',
