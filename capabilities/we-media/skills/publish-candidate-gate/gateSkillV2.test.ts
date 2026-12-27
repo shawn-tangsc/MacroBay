@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 const here = dirname(fileURLToPath(import.meta.url))
 const gate = readFileSync(resolve(here, './SKILL.md'), 'utf8')
 const initial = readFileSync(resolve(here, '../three-step/0-initial.md'), 'utf8')
+const body = readFileSync(resolve(here, '../three-step/1-body.md'), 'utf8')
 
 describe('选材 v2：publish-candidate-gate 与初判技能口径守卫', () => {
   it('硬门槛三条同时写在 gate 与初判', () => {
@@ -47,5 +48,16 @@ describe('选材 v2：publish-candidate-gate 与初判技能口径守卫', () =>
     expect(gate).toContain('追观点（判断）')
     expect(gate).toContain('链上数据先问归因')
     expect(gate).toContain('只有观望，没有动作')
+  })
+
+  it('一种写法一个小弟：初判定写法，三张写法卡存在，正文骨架指向写法卡', () => {
+    expect(initial).toContain('一种写法一个小弟')
+    expect(initial).toContain('快讯 → 青鳞')
+    expect(initial).toContain('盘口 → 金鳞')
+    expect(initial).toContain('观点评论 → 墨鳞')
+    for (const file of ['style-qinglin.md', 'style-jinlin.md', 'style-molin.md']) {
+      expect(existsSync(resolve(here, '../three-step', file)), file).toBe(true)
+      expect(body).toContain(file)
+    }
   })
 })
