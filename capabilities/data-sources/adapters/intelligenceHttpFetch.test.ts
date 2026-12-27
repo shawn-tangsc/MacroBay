@@ -227,4 +227,32 @@ describe('executeIntelligenceFetchTarget', () => {
       expect.any(Object)
     )
   })
+
+  it('injects the BlockBeats api-key header (never in URL/logs), disables in-round retries, and redacts api-key', async () => {
+    mockedHttpRequest.mockResolvedValueOnce(response('{"status":0,"data":[]}', 200))
+    const catalog = {
+      get: (id: string) => id === 'blockbeats-newsflash'
+        ? ({ sourceId: 'blockbeats-newsflash', authMode: 'api-key', adapterConfig: {} } as never)
+        : undefined,
+      list: () => []
+    }
+    await executeIntelligenceFetchTarget(
+      { url: 'https://api-pro.theblockbeats.info/v1/newsflash?page=1&size=50&lang=cn', method: 'GET' },
+      'blockbeats-newsflash',
+      {
+        catalog,
+        profileStore: profileStore(({
+          profileId: 'blockbeats-newsflash-profile', sourceId: 'blockbeats-newsflash', enabled: true,
+          credentialRef: 'blockbeats-newsflash-credentials'
+        })),
+        credentialStore: { getByRef: async () => ({ apiKey: 'bb-secret' }) } as never
+      }
+    )
+    const request = mockedHttpRequest.mock.calls.at(-1)?.[0]
+    const options = mockedHttpRequest.mock.calls.at(-1)?.[1] as { retryPolicy?: { maxAttempts?: number }; redactHeaders?: string[] }
+    expect(request?.headers?.['api-key']).toBe('bb-secret')
+    expect(request?.url).not.toContain('bb-secret')
+    expect(options.retryPolicy?.maxAttempts).toBe(1)
+    expect(options.redactHeaders).toContain('api-key')
+  })
 })

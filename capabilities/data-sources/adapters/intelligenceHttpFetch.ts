@@ -99,6 +99,10 @@ export async function executeIntelligenceFetchTarget(
         if (sourceId === 'github-releases') {
           headers.Authorization = `Bearer ${credential.apiKey}`
         }
+        // BlockBeats 律动快讯：api-key 走请求头（不放 URL、不落日志）；请求/响应日志统一脱敏。
+        if (sourceId === 'blockbeats-newsflash') {
+          headers['api-key'] = credential.apiKey
+        }
       }
     }
   }
@@ -112,8 +116,12 @@ export async function executeIntelligenceFetchTarget(
       timeoutMs: 30_000
     },
     {
-      retryPolicy: { maxAttempts: 3, retryableStatuses: [408, 429, 500, 502, 503, 504] },
-      redactHeaders: ['authorization', 'x-api-key']
+      retryPolicy: {
+        // 单轮只发 1 次请求；BlockBeats 429/5xx/超时不密集重试，下一轮调度自然重试。
+        maxAttempts: sourceId === 'blockbeats-newsflash' ? 1 : 3,
+        retryableStatuses: [408, 429, 500, 502, 503, 504]
+      },
+      redactHeaders: ['authorization', 'x-api-key', 'api-key']
     }
   )
 

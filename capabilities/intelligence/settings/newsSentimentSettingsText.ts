@@ -201,6 +201,7 @@ export const newsSentimentSourceNames: Readonly<Record<'zh-CN' | 'en-US', Readon
   "zh-CN": Object.freeze({
     "binance-announcements": "币安公告",
     "binance-square-news": "币安广场",
+    "blockbeats-newsflash": "BlockBeats 律动",
     "cftc-rss": "CFTC 监管公告",
     "coindesk-rss": "CoinDesk 新闻",
     "federal-reserve-rss": "美联储新闻稿",
@@ -211,6 +212,7 @@ export const newsSentimentSourceNames: Readonly<Record<'zh-CN' | 'en-US', Readon
   "en-US": Object.freeze({
     "binance-announcements": "Binance announcements",
     "binance-square-news": "Binance Square",
+    "blockbeats-newsflash": "BlockBeats",
     "cftc-rss": "CFTC regulatory notices",
     "coindesk-rss": "CoinDesk news",
     "federal-reserve-rss": "Federal Reserve press releases",

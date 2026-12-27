@@ -121,11 +121,13 @@ export const NEWS_SENTIMENT_SOURCE_IDS = [
   'federal-reserve-rss',
   'cftc-rss',
   // X 官方账号的 X 长文（Phase 1，r55）：与现有 7 源同路准入→评分→判读；x-accounts/x-bloggers 是 Phase 2，不在本表。
-  'x-articles'
+  'x-articles',
+  // BlockBeats 律动中文快讯（r59）：与现有源同路准入→评分→判读；3h 准入闸仍按现有口径。
+  'blockbeats-newsflash'
 ] as const
 
 /**
- * 正文可抓的源：全部八个舆情源。Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）；
+ * 正文可抓的源：全部舆情源（本表与准入清单同值）。Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）；
  * Fed 与 CFTC 的新闻稿页是普通 HTML（2026-11-26 实测分别 1728 / 1076 字符可读正文），
  * X 长文走公开只读接口的 status 详情（结构化 JSON，不抓 x.com 页面）；抓不到正文时判定退回
  * 「标题 + 摘要」，界面照实说「仅依据标题与摘要判断」。
@@ -139,7 +141,9 @@ export const NEWS_SENTIMENT_BODY_SOURCE_IDS = [
   'okx-latest-announcements',
   'federal-reserve-rss',
   'cftc-rss',
-  'x-articles'
+  'x-articles',
+  // BlockBeats 快讯正文直接来自列表 payload（已清洗为纯文本），不另抓网页。
+  'blockbeats-newsflash'
 ] as const
 
 /** OKX 只对这三类公告打分（采集与时间线不变）。 */

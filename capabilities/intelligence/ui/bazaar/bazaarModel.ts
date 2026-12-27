@@ -270,6 +270,7 @@ const SOURCE_KEYS: Readonly<Record<string, string>> = Object.freeze({
   'coindesk-rss': 'coindeskRss',
   'binance-announcements': 'binanceAnnouncements',
   'binance-square-news': 'binanceSquareNews',
+  'blockbeats-newsflash': 'blockbeatsNewsflash',
   'okx-latest-announcements': 'okxLatestAnnouncements',
   'federal-reserve-rss': 'federalReserveRss',
   'cftc-rss': 'cftcRss',

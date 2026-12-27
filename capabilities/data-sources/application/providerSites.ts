@@ -210,5 +210,11 @@ export const providerSites: readonly ProviderSiteDefinition[] = [
     "displayName": "X (Twitter)",
     "category": "crypto",
     "credential": "none"
+  },
+  {
+    "providerId": "blockbeats",
+    "displayName": "BlockBeats",
+    "category": "crypto",
+    "credential": "api-key"
   }
 ]

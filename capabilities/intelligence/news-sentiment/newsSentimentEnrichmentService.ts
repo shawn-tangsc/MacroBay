@@ -5,7 +5,8 @@ import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
   type NewsDocumentRecord
 } from '../schema/newsSentiment'
-import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_USABLE_MIN_CHARS } from './newsDocumentExtractor'
+import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_MIN_CHARS, NEWS_BODY_USABLE_MIN_CHARS } from './newsDocumentExtractor'
+import { NEWS_ENRICH_BODY_BUDGET } from '../schema/newsBodyBudget'
 import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from './binanceAnnouncementBody'
 import {
   binanceSquareContentDetailUrl,
@@ -112,6 +113,32 @@ export function createNewsSentimentEnrichmentService(deps: {
         // 补正文只给两次机会（入库一次、评分前一次，用户 2026-12-10）：试满就停，别每轮撞同一个坏链接。
         if (attemptsOf(existingDocument) >= NEWS_BODY_MAX_ATTEMPTS) {
           failed += 1
+          continue
+        }
+        // BlockBeats 律动快讯：正文已在列表 payload 里清洗成纯文本，不另抓网页、不加载配图。
+        if (item.sourceId === 'blockbeats-newsflash') {
+          const url = item.url?.trim() ?? ''
+          const content = item.summary?.trim() ?? ''
+          if (content.length === 0) {
+            deps.store.upsertDocument(failedDocument(item, url, 'list-content-missing', deps.now(), attemptsOf(existingDocument) + 1))
+            failed += 1
+            continue
+          }
+          const bodyText = content.slice(0, NEWS_ENRICH_BODY_BUDGET)
+          const state = bodyText.length >= NEWS_BODY_MIN_CHARS ? 'available' as const : 'too-short' as const
+          deps.store.upsertDocument({
+            itemId,
+            sourceId: item.sourceId,
+            url,
+            fetchedAt: deps.now(),
+            bodyText,
+            bodyChars: bodyText.length,
+            state,
+            bodySource: 'list-summary',
+            bodyAttempts: attemptsOf(existingDocument) + 1
+          })
+          if (isNewsBodyUsable({ state, bodyText, bodyChars: bodyText.length })) available += 1
+          else tooShort += 1
           continue
         }
         const url = item.url?.trim()

@@ -13,7 +13,7 @@ function newsCell(label: string, sourceId: string): DashboardCellShape {
   return Object.freeze({ label, cellKey: sourceId, sourceId })
 }
 
-/** 舆情这一个模块 → `NEWS_SENTIMENT_SOURCE_IDS` 里的全部新闻源（当前 8 个，含 x-articles）。 */
+/** 舆情这一个模块 → `NEWS_SENTIMENT_SOURCE_IDS` 里的全部新闻源（含 x-articles、blockbeats-newsflash）。 */
 export const newsSentimentSourceModule: DashboardSourceModuleShape = Object.freeze({
   id: 'news',
   labelKey: 'pages.intelligence.portal.newsSentiment.title',

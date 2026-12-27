@@ -93,7 +93,7 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
       policy: '政策·监管规则', marketMove: '行情波动', etfFlow: 'ETF 资金流',
       capitalFlow: '资金流', corporate: '公司动态', other: '其他'
     })
-    expect(Object.keys(bazaarText['zh-CN'].source)).toHaveLength(8)
+    expect(Object.keys(bazaarText['zh-CN'].source)).toHaveLength(9)
     const resolve = (key: string, params?: Readonly<Record<string, string | number>>): string =>
       resolveBazaarKeyText('zh-CN', key, params)
     // X 长文在读者内容面统一显示 X（产品 2026-12-23 终审）；配置面的「X 长文」不在这里。
@@ -677,7 +677,9 @@ describe('申猴 · 情报黑市：静态还原守卫', () => {
     expect(en.brand.sub).toBe('MacroBay · {count} news sources · hot topics on a separate board')
     // count 取配置的新闻源清单（与准入/评分同一真源），不取 availableSources。
     expect(BAZAAR_NEWS_SOURCE_COUNT).toBe(NEWS_SENTIMENT_SOURCE_IDS.length)
-    expect(BAZAAR_NEWS_SOURCE_COUNT).toBe(8)
+    expect(BAZAAR_NEWS_SOURCE_COUNT).toBe(9)
+    expect(bazaarText['zh-CN'].source.blockbeatsNewsflash).toBe('BlockBeats 律动')
+    expect(bazaarText['en-US'].source.blockbeatsNewsflash).toBe('BlockBeats')
     expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-accounts')
     expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')
     const css = readFileSync(join(BAZAAR_DIR, 'bazaar.css'), 'utf8')

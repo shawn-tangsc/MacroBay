@@ -46,6 +46,28 @@ describe('newsSentimentEnrichmentService', () => {
     expect(String(fetchArticle.mock.calls[1]?.[0])).toContain('articleCode=abc123')
   })
 
+  it('uses the cleaned BlockBeats list payload as the body without fetching the article page or loading images', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const fetchArticle = vi.fn(async () => ({ status: 200, bodyText: HTML }))
+    const summary = 'BlockBeats 快讯正文。'.repeat(20)
+    const service = createNewsSentimentEnrichmentService({
+      pipeline: {
+        listItems: () => [
+          item({ itemId: 'item-bb', sourceId: 'blockbeats-newsflash', title: 'BlockBeats 标题', summary, url: 'https://www.theblockbeats.info/news/1' }),
+          item({ itemId: 'item-bb-empty', sourceId: 'blockbeats-newsflash', title: '只有标题', summary: '', url: 'https://www.theblockbeats.info/news/2' })
+        ]
+      },
+      store, fetchArticle, now: () => '2026-12-27T10:00:00.000Z'
+    })
+    const result = await service.enrichItems({ itemIds: ['item-bb', 'item-bb-empty'] })
+    expect(fetchArticle).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ processed: 2, available: 1, failed: 1 })
+    expect(store.getDocument('item-bb')).toMatchObject({
+      sourceId: 'blockbeats-newsflash', bodyText: summary, bodySource: 'list-summary', state: 'available'
+    })
+    expect(store.getDocument('item-bb-empty')).toMatchObject({ state: 'failed', failureCode: 'list-content-missing' })
+  })
+
   it('fetches press-release bodies for the Fed and CFTC sources too', async () => {
     // 用户 2026-11-26：Fed 的条目只拿到标题与摘要。这两家是普通 HTML 新闻稿页，抓得下来，
     // 所以它们在 NEWS_SENTIMENT_BODY_SOURCE_IDS 里；从白名单里拿掉任何一个，这里就会变成 skipped。

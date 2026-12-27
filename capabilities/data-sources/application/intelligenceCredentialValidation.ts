@@ -41,12 +41,24 @@ export async function validateIntelligenceCredential(input: {
       },
       {
         retryPolicy: { maxAttempts: 1 },
-        redactHeaders: ['authorization', 'x-api-key']
+        redactHeaders: ['authorization', 'x-api-key', 'api-key']
       }
     )
 
     if (response.status >= 400) {
       return { ok: false, message: `Credential rejected by provider (HTTP ${response.status}).` }
+    }
+
+    if (input.sourceId === 'blockbeats-newsflash') {
+      // HTTP 200 但业务 status 非 0 / 坏 JSON 同样判凭据不可用，不把无效 key 当成功。
+      try {
+        const parsed = JSON.parse(response.bodyText) as { status?: unknown } | null
+        if (parsed === null || typeof parsed !== 'object' || parsed.status !== 0) {
+          return { ok: false, message: 'Credential rejected by provider.' }
+        }
+      } catch {
+        return { ok: false, message: 'Credential verification failed: invalid response.' }
+      }
     }
 
     return { ok: true, message: 'Credential verified with provider.' }
@@ -125,6 +137,14 @@ function buildValidationRequest(
       const url = new URL(endpointUrl)
       url.searchParams.set('access_token', apiKey)
       return { url: url.toString() }
+    }
+    case 'blockbeats-newsflash': {
+      if (!endpointUrl) return undefined
+      const url = new URL(endpointUrl)
+      url.searchParams.set('page', '1')
+      url.searchParams.set('size', '1')
+      url.searchParams.set('lang', 'cn')
+      return { url: url.toString(), headers: { 'api-key': apiKey } }
     }
     default:
       return endpointUrl ? { url: endpointUrl } : undefined

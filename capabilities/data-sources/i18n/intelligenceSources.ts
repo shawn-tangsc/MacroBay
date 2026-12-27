@@ -183,6 +183,7 @@ export const intelligenceSourcesText = {
     'binance-announcements': '币安公告：上币、下架与规则变更',
     'binance-api-updates': '维护备用，暂不向读者提供内容',
     'binance-square-news': '币安广场新闻流（Binance News）：加密与宏观快讯；读者会在舆情里看到它的条目',
+    'blockbeats-newsflash': 'BlockBeats 律动中文快讯（需密钥）；只收最近 6 小时的快讯；只接快讯，不含文章、数据接口与 Meme；按现有规则进入舆情评分与新闻链。',
     'x-articles': 'X 官方账号发布的 X 长文：标题、正文与原帖链接',
     'x-bloggers': '白名单博主的观点帖，只供阅读与观点素材；不评分、不分析、不推送',
     'binance-futures-positioning': '永续合约的持仓名义额与资金费率',
@@ -276,7 +277,8 @@ export const intelligenceSourcesText = {
     'kraken-system-status': 'Kraken 系统状态', 'solana-status': 'Solana 运行状态',
     'github-releases': 'GitHub 版本发布',
     'x-articles': 'X 长文',
-    'x-bloggers': 'X 博主帖'
+    'x-bloggers': 'X 博主帖',
+    'blockbeats-newsflash': 'BlockBeats 律动'
   },
   providerNames: {
     fed: '美联储', bea: '美国经济分析局', bls: '美国劳工统计局', fred: 'FRED', 'policy-path': 'Polymarket',
@@ -285,7 +287,7 @@ export const intelligenceSourcesText = {
     'alternative-me': 'Alternative.me', coindesk: 'CoinDesk', 'ethereum-foundation': '以太坊基金会', deribit: 'Deribit',
     cryptopanic: 'CryptoPanic', coinmarketcal: 'CoinMarketCal', '0xrouter': '0xRouter', narwhal: 'Narwhal', cryptoetf: 'CryptoETF',
     realmarketapi: 'RealMarketAPI', 'twelve-data': 'Twelve Data', coinbase: 'Coinbase',
-    kraken: 'Kraken', solana: 'Solana', github: 'GitHub', x: 'X（推特）'
+    kraken: 'Kraken', solana: 'Solana', github: 'GitHub', x: 'X（推特）', blockbeats: 'BlockBeats 律动'
   },
   readinessLabels: { live: '可用', 'fixture-ready': '测试数据', planned: '未接入' },
 
@@ -421,6 +423,7 @@ export const intelligenceSourcesText = {
     'github-releases': 'GitHub Releases',
     'x-articles': 'X 长文',
     'x-bloggers': 'X 博主帖',
+    'blockbeats-newsflash': 'BlockBeats 律动',
     'sec-rss': 'SEC RSS',
     'cftc-rss': 'CFTC RSS',
     'federal-reserve-rss': 'Federal Reserve RSS',
@@ -844,6 +847,7 @@ export const intelligenceSourcesText = {
     'binance-announcements': 'Binance announcements: listings, delistings and rule changes',
     'binance-api-updates': 'Maintenance only; nothing here is shown to readers yet',
     'binance-square-news': 'Binance Square news feed (Binance News): crypto and macro briefs; readers see its items in the Sentiment section',
+    'blockbeats-newsflash': 'BlockBeats Chinese newsflash (requires API key): only the last 6 hours; newsflash only, no articles, data APIs or Meme; runs through the existing sentiment scoring and news pipeline.',
     'x-articles': 'X Articles from official X accounts: title, body and a link to the original post',
     'x-bloggers': 'Opinion posts from whitelisted bloggers, for reading and commentary only; not scored, analysed or pushed.',
     'binance-futures-positioning': 'Perpetual open interest and the funding rate',
@@ -929,7 +933,8 @@ export const intelligenceSourcesText = {
     'kraken-system-status': 'Kraken system status', 'solana-status': 'Solana status',
     'github-releases': 'GitHub releases',
     'x-articles': 'X Articles',
-    'x-bloggers': 'X blogger posts'
+    'x-bloggers': 'X blogger posts',
+    'blockbeats-newsflash': 'BlockBeats'
   },
   providerNames: {
     fed: 'Federal Reserve', bea: 'Bureau of Economic Analysis', bls: 'Bureau of Labor Statistics', fred: 'FRED', 'policy-path': 'Polymarket',
@@ -938,7 +943,7 @@ export const intelligenceSourcesText = {
     'alternative-me': 'Alternative.me', coindesk: 'CoinDesk', 'ethereum-foundation': 'Ethereum Foundation', deribit: 'Deribit',
     cryptopanic: 'CryptoPanic', coinmarketcal: 'CoinMarketCal', '0xrouter': '0xRouter', narwhal: 'Narwhal', cryptoetf: 'CryptoETF',
     realmarketapi: 'RealMarketAPI', 'twelve-data': 'Twelve Data', coinbase: 'Coinbase',
-    kraken: 'Kraken', solana: 'Solana', github: 'GitHub', x: 'X (Twitter)'
+    kraken: 'Kraken', solana: 'Solana', github: 'GitHub', x: 'X (Twitter)', blockbeats: 'BlockBeats'
   },
   readinessLabels: { live: 'Available', 'fixture-ready': 'Fixture data', planned: 'Not connected' },
 
@@ -1063,6 +1068,7 @@ export const intelligenceSourcesText = {
     'github-releases': 'GitHub Releases',
     'x-articles': 'X Articles',
     'x-bloggers': 'X Blogger Posts',
+    'blockbeats-newsflash': 'BlockBeats',
     'sec-rss': 'SEC RSS',
     'cftc-rss': 'CFTC RSS',
     'federal-reserve-rss': 'Federal Reserve RSS',

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
+import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+
 import { intelligenceCapabilityManifest } from '../capability.manifest'
 import { NEWS_SENTIMENT_BODY_SOURCE_IDS, NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 import { newsSentimentSourceModule } from './newsSourcesModel'
@@ -12,7 +15,9 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(ids).not.toContain('x-accounts')
     expect(ids).not.toContain('x-bloggers')
     expect([...NEWS_SENTIMENT_BODY_SOURCE_IDS]).toContain('x-articles')
-    expect(NEWS_SENTIMENT_SOURCE_IDS).toHaveLength(8)
+    expect(NEWS_SENTIMENT_SOURCE_IDS).toHaveLength(9)
+    expect(ids).toContain('blockbeats-newsflash')
+    expect([...NEWS_SENTIMENT_BODY_SOURCE_IDS]).toContain('blockbeats-newsflash')
   })
 
   it('derives the settings grid cells and manifest settings sources from the same list', () => {
@@ -84,7 +89,7 @@ describe('news sources convergence (schema 唯一真源)', () => {
     expect(NEWS_SENTIMENT_SOURCE_IDS).not.toContain('x-bloggers')
   })
 
-  it('has zh/en setting names for every news source, with the approved X copy', () => {
+  it('has zh/en setting names for every news source, with the approved X and BlockBeats copy', () => {
     for (const language of ['zh-CN', 'en-US'] as const) {
       for (const sourceId of NEWS_SENTIMENT_SOURCE_IDS) {
         expect(newsSentimentSourceNames[language][sourceId], `${language}:${sourceId}`).toBeTruthy()
@@ -92,5 +97,38 @@ describe('news sources convergence (schema 唯一真源)', () => {
     }
     expect(newsSentimentSourceNames['zh-CN']['x-articles']).toBe('X 长文')
     expect(newsSentimentSourceNames['en-US']['x-articles']).toBe('X Articles')
+    expect(newsSentimentSourceNames['zh-CN']['blockbeats-newsflash']).toBe('BlockBeats 律动')
+    expect(newsSentimentSourceNames['en-US']['blockbeats-newsflash']).toBe('BlockBeats')
+  })
+
+  it('registers blockbeats-newsflash once: keyed, default enabled, live, rest-polled, 6h/50-item/1-page config', () => {
+    const sources = intelligenceCapabilityManifest.sources.filter((entry) => entry.sourceId === 'blockbeats-newsflash')
+    expect(sources).toHaveLength(1)
+    const entry = sources[0]!
+    expect(entry.providerId).toBe('blockbeats')
+    expect(entry.catalog).toMatchObject({
+      authMode: 'api-key', readiness: 'live', defaultEnabled: true, supportsRunNow: true,
+      supportsSentiment: true, adapterType: 'rest-api-poller', parserStrategy: 'blockbeats-newsflash-v1',
+      displayName: 'BlockBeats', displayNameZh: 'BlockBeats 律动', language: 'zh'
+    })
+    expect(entry.catalog?.adapterConfig).toMatchObject({
+      endpointUrl: 'https://api-pro.theblockbeats.info/v1/newsflash',
+      pageSize: 50, maxPages: 1, maxAgeDays: 0.25, maxResponseChars: 1_000_000, language: 'cn'
+    })
+    expect(entry.provider).toMatchObject({ displayName: 'BlockBeats', requiresProxy: true, purposes: ['sentiment'] })
+    expect(String(entry.catalog?.readinessNote)).toContain('只收最近 6 小时')
+    expect(String(entry.catalog?.readinessNote)).not.toMatch(/8 个|最新 \d+ 条/)
+  })
+
+  it('BlockBeats 默认开启但缺 key 时 missing-credential 不采；保存有效 key 后校验通过可采', () => {
+    const definition = sourceCatalogEntries.find((entry) => entry.sourceId === 'blockbeats-newsflash') as never
+    const sourceItems = { get: () => undefined, all: () => [] } as never
+    const noKey = resolveAndValidateRuntimeConfig({ definition, hasCredential: false }, sourceItems)
+    expect(noKey.config.enabled).toBe(true)
+    expect(noKey.issues.map((issue) => issue.code)).toContain('missing-credential')
+    const profile = { ...createDefaultSourceProfile(definition, sourceItems as never), credentialRef: 'blockbeats-newsflash-credentials' }
+    const withKey = resolveAndValidateRuntimeConfig({ definition, profile, hasCredential: true }, sourceItems)
+    expect(withKey.config.enabled).toBe(true)
+    expect(withKey.issues).toEqual([])
   })
 })

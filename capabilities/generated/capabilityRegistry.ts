@@ -335,7 +335,7 @@ export const capabilityRegistry = [
           "id": "news-sources",
           "title": { "zh-CN": "舆情源项配置", "en-US": "News source settings" },
           "component": "./settings/NewsSourcesSettings",
-          "sources": ["sec-rss", "coindesk-rss", "binance-announcements", "binance-square-news", "okx-latest-announcements", "federal-reserve-rss", "cftc-rss", "x-articles"]
+          "sources": ["sec-rss", "coindesk-rss", "binance-announcements", "binance-square-news", "okx-latest-announcements", "federal-reserve-rss", "cftc-rss", "x-articles", "blockbeats-newsflash"]
         },
         {
           "id": "content-processing",
