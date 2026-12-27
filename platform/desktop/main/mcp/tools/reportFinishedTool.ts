@@ -10,7 +10,7 @@
 import type { McpServerTool } from '../../../../mcp/server'
 import { lookupPostWorkKey } from './generatePostTool'
 import { fallbackFinishOf, finishStateOf, getPostLookup, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/capabilities/postGeneration'
-import { ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
+import { groupTaskRedoPendingOf, ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import { beginChiefWorkLog } from '../../chiefWorkLog'
 
@@ -36,6 +36,7 @@ export const REPORT_FINISHED_NO_LOCATOR = '给我单号或群名（roomId 也行
 export const REPORT_FINISHED_FALLBACK_NO_BODY = '已收口（正文未取到，记录里标了「未取到（业务侧未上报）」，没有推送）。单号：'
 export const REPORT_FINISHED_BAD_STATUS = '上报状态只能是 succeeded／failed／refused 之一。'
 export const REPORT_FINISHED_REPORTER_REQUIRED = '上报 failed 必须说明是谁报的：在 reportedBy 里写你的角色名（平台拿不到调用者身份，不替你编）。'
+export const REPORT_FINISHED_REDO_PENDING = '本单正在等改稿/复审；请继续改稿并等终审复看，不要上报结束。'
 
 /** §9.42：角色短名（「巳蛇」「墨鳞」）与运行时全名（「巳蛇 · 新闻编辑部」）归一匹配。 */
 function actorNameMatchesOf(declared: string, actor: string): boolean {
@@ -225,7 +226,8 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       + 'detail 写一句人话结论（驳回／失败时这句就是推给读者的正文）。**不要重贴正文**：成稿早在记录里，推送由平台取 payload.post。'
       + '**审核过稿齐就调 report_finished(succeeded) 收成稿（待用户点发送），不要调 publish_channel_post**：成稿不自动发、不推读者通道；发布由用户在列表点「发送」走发布核心。调了它，运行时立刻停轮询、写终态。order 可不传（当前在跑的那一单）。'
       + '**业务侧没上报、这一单在平台查不到时**：带 room 调它＝兜底收口——按群里最后一版稿子补一条记录并收口'
-      + '（标「小道童兜底补记（业务侧未上报）」，署名仍是业务线），同一群只补一次。',
+      + '（标「小道童兜底补记（业务侧未上报）」，署名仍是业务线），同一群只补一次。'
+      + '若本单正在等改稿/复审（redo-pending），本次上报会被拒收，请继续改稿并等终审复看；不要报结束。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -249,8 +251,6 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       const roomIdText = typeof input.roomId === 'string' ? input.roomId.trim() : ''
       const orderText = typeof input.order === 'string' ? input.order.trim() : ''
       const reportedBy = typeof input.reportedBy === 'string' ? input.reportedBy.trim() : ''
-      if (status === 'failed' && reportedBy === '') return fail(REPORT_FINISHED_REPORTER_REQUIRED, 'reporter-missing')
-      const detailOut = status === 'failed' && reportedBy !== '' ? `${detail === '' ? '走不下去' : detail}（报告人：${reportedBy}）` : (detail === '' ? '本单结束（没说原因）' : detail)
       // 显式成品：传了就按它发（用户 2026-12-14「自己总结好，发出去就行了」）。
       const explicitTitle = typeof input.title === 'string' ? input.title.trim() : ''
       const explicitBody = typeof input.body === 'string' ? input.body : ''
@@ -282,6 +282,24 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         return allLive.length === 0 ? [] : [allLive[allLive.length - 1]!]
       }
       const live = liveOf()
+      /**
+       * §9.50：定位到在跑单后、写入任何上报前，先查业务 redoPending（终审「不过」待改稿/复审）。
+       * 成立就拒收（成功/失败/驳回都一样）：不写报告、不记报告人、不收口、不推手机。
+       */
+      if (live.length > 0) {
+        const redoWorkKey = live[0]!.workKey
+        const redoPending = groupTaskRedoPendingOf(redoWorkKey)
+        if (redoPending !== undefined) {
+          log?.('post-generation-reported-finished-rejected', { workKey: redoWorkKey, status, reportedBy, redoStep: redoPending.stepIndex })
+          return {
+            content: [{ type: 'text' as const, text: REPORT_FINISHED_REDO_PENDING }],
+            structuredContent: { ok: false, reason: 'redo-pending', order: redoWorkKey, redo: redoPending },
+            isError: true
+          }
+        }
+      }
+      if (status === 'failed' && reportedBy === '') return fail(REPORT_FINISHED_REPORTER_REQUIRED, 'reporter-missing')
+      const detailOut = status === 'failed' && reportedBy !== '' ? `${detail === '' ? '走不下去' : detail}（报告人：${reportedBy}）` : (detail === '' ? '本单结束（没说原因）' : detail)
       /**
        * §102：找到在跑的单就绑定它（显式成品也一样）：显式内容写进上报里，由业务按它发；
        * 没显式内容按记录收口。绑定在跑单＝用它的真实 workKey／群名／roomId，绝不另造合成群记录。

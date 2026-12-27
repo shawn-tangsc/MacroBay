@@ -36,6 +36,17 @@ export function reportedFinishOf(workKey: string): ReportedFinish | undefined {
 }
 
 /**
+ * §9.50：redo pending 时丢弃已经登记的 failed 上报（保留 redo）。
+ * 返回被丢弃的 detail（没有 failed 上报返回 undefined）。
+ */
+export function discardReportedFinishForRedo(workKey: string): string | undefined {
+  const reported = reports.get(workKey)
+  if (reported === undefined || reported.status !== 'failed') return undefined
+  reports.delete(workKey)
+  return reported.detail
+}
+
+/**
  * 兜底收口（用户 2026-12-14：「report_finished 小道童也要兜底，如果前面业务调用没成功，
  * 小道童就要兜底调用」）：
  *

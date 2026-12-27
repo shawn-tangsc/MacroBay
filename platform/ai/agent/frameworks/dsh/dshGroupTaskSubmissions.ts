@@ -314,6 +314,8 @@ export function applyGroupTaskDeliveries(input: Readonly<{
   lastSeenAt: number
   canReplaceStepOf?: (input: Readonly<{ spec: GroupTaskStepSpec; previous: GroupTaskStep; next: GroupTaskStep }>) => boolean
   log?: LogFn | undefined
+  /** §9.50：只读快照（克隆 slots 调用）——不推进/不清拒绝计数/不清终态阻塞。 */
+  readOnly?: boolean
 }>): Readonly<{ cursor: number; applied: number }> {
   let applied = 0
   for (const delivery of groupTaskDeliveriesOf(input.workKey)) {
@@ -345,7 +347,7 @@ export function applyGroupTaskDeliveries(input: Readonly<{
     input.log?.('group-task-delivery-submitted', { workKey: input.workKey, step: index, name: delivery.step, attempt: delivery.history.length })
     applied += 1
   }
-  if (applied > 0) resetGroupTaskRejection(input.workKey)
+  if (applied > 0 && input.readOnly !== true) resetGroupTaskRejection(input.workKey)
   return {
     cursor: applied === 0 ? input.cursor : advanceOf(input.specs, input.cursor, input.slots),
     applied

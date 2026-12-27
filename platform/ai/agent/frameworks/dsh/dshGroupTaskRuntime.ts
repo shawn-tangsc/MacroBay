@@ -30,6 +30,8 @@ import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliver
 import { createRecordWithTokenRefresh } from './dshLateTokenRefresh.ts'
 import { wakeNextStepOf } from './dshGroupTaskWake.ts'
 import { groupTaskAutoFailOf } from './dshGroupTaskAutoFail.ts'
+import { discardReportedFinishForRedo } from './dshPostGenerationFinishReports.ts'
+import { pendingGroupTaskRunOf, registerGroupTaskRedoPending, unregisterGroupTaskRedoPending } from './dshGroupTaskRedo.ts'
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
@@ -39,7 +41,6 @@ export type GroupTaskStepSpec = Readonly<{
   deliverable: string
   minChars?: number
 }>
-
 export type GroupTaskWorkflow = Readonly<{
   /** 记录键前缀：`<前缀>:<群名>`。业务决定（自测是 `selftest`）。 */
   workKeyPrefix: string
@@ -73,7 +74,6 @@ export type GroupTaskWorkflow = Readonly<{
    */
   hardLimitMs?: number
 }>
-
 export type GroupTaskStep = Readonly<{
   at: string
   actor: string
@@ -91,7 +91,6 @@ export type GroupTaskStep = Readonly<{
   /** 这一棒交过几次（用户 2026-12-14：可覆盖、必留历史）：最后一次是当前版，前面都留着。 */
   submissions?: readonly GroupTaskStepSubmission[]
 }>
-
 export type GroupTaskRun = Readonly<{
   workKey: string
   workflow: GroupTaskWorkflow
@@ -111,14 +110,14 @@ export type GroupTaskRun = Readonly<{
   cursor?: number
   stuckAt: Readonly<{ who: string; step: string }> | null
 }>
-
 /** 业务唯一收口出口：状态/理由/推送内容全由业务给，运行时照办（同一单只执行一次）。 */
 export type GroupTaskFinish = Readonly<{
   status: 'succeeded' | 'failed' | 'refused'
   detail: string
   push?: Readonly<{ title: string; body: string }>
 }>
-
+/** §9.50：终审不过待改稿/复审的纯查询结果（redo 目标步 + 原因）。 */
+export type GroupTaskRedoPending = Readonly<{ stepIndex: number; stepName?: string; reason?: string }>
 /** 业务的留痕规格：运行时只调它，不认识里面的字段。 */
 export type GroupTaskLedger = Readonly<{
   actorKeyOf(run: GroupTaskRun): string
@@ -131,8 +130,9 @@ export type GroupTaskLedger = Readonly<{
   finish?(run: GroupTaskRun): GroupTaskFinish | undefined
   /** 提前结束：返回 true 立刻收口（只做提前结束，不参与 redo）。 */
   settledEarly?(run: GroupTaskRun): boolean
+  /** §9.50：终审「不过」待改稿/复审的纯查询（与 settled 共用同一判定；已结算/已发布/giveUp/等待不返回）。 */
+  redoPending?(run: GroupTaskRun): GroupTaskRedoPending | undefined
 }>
-
 /** 一次要写的版本（`revision` 递增，同一 `workKey` 折叠后只显示最新一版）。 */
 export type GroupTaskRecordRevision = Readonly<{
   revision: number
@@ -146,7 +146,6 @@ export type GroupTaskRecordRevision = Readonly<{
    */
   monitor?: GroupTaskMonitor
 }>
-
 export type GroupTaskDeps = Readonly<{
   rooms: HostRoomClient
   /** 写一行（产品侧 `mi_work_log`）。不传＝这次运行不留痕，运行仍照常。 */
@@ -162,14 +161,12 @@ export type GroupTaskDeps = Readonly<{
   /** 业务注入的一次性推送：`finish` 时运行时按业务给的内容原样发一次（不拼文案、不发第二次）。 */
   push?: (input: Readonly<{ finish: GroupTaskFinish; run: GroupTaskRun }>) => Promise<void> | void
 }>
-
 export const GROUP_TASK_DEADLINE_MS = 60_000
 const DEFAULT_POLL_MS = 1_500
 /** 通用静默上限 3 分钟：没有新消息、也没人在写才按机制收口；只判「多久没进展」。 */
 export const GROUP_TASK_STALL_MS = 3 * 60_000
 /** 兜底上限（60 分钟）：只有这一个用「总时长」收口，detail 必须写明是兜底上限。 */
 export const GROUP_TASK_HARD_LIMIT_MS = 60 * 60_000
-
 export async function runGroupTask(input: Readonly<{
   workflow: GroupTaskWorkflow
   ledger: GroupTaskLedger
@@ -218,6 +215,7 @@ export async function runGroupTask(input: Readonly<{
   /** 每次重来回到的步号（业务按步数「标题退了几次」这类判断要用）。 */
   const redoSteps: number[] = []
   const applyRedoOf = async (target: number, reason?: string): Promise<void> => {
+    const discardedFailed = discardReportedFinishForRedo(workKey); if (discardedFailed !== undefined) deps.log?.('group-task-finish-ignored-redo-pending', { workKey, step: target, reason: discardedFailed })
     for (let index = target; index < specs.length; index += 1) slots[index] = undefined; forgetGroupTaskDeliveries(workKey, actors.specs.slice(target).map((spec) => stepNameOf(spec)))
     cursor = target; redos += 1; redoSteps.push(target); progressAtMs = now(); lastActivityAt = progressAtMs; lastSettleReason = ''
     noteRunning(`回到这一步重来${reason === undefined ? '' : `：${reason}`}`)
@@ -239,7 +237,6 @@ export async function runGroupTask(input: Readonly<{
   let lastSpeaker = ''
   /** 宿主 `room-progress` 的 speaking：有人在写就等于「还在跑」，不能收口（2026-12-13 真机）。 */
   let speakingNow: readonly string[] = []
-
   /** 一次判定：把记录 / 真消息 / 状态行 / 正在写的人 / 此刻 一次给全，出一个结论。 */
   const judgeNow = (status: 'running' | 'succeeded' | 'failed' | 'refused') =>
     judgeGroupTaskMonitor({
@@ -250,7 +247,6 @@ export async function runGroupTask(input: Readonly<{
       now: now(),
       stallMs: stallLimitMs
     })
-
   /**
    * 监看一步（用户 2026-12-14）：按事实更新三态；到阈值就**进群唤醒主理人**（@主理人）。
    *
@@ -299,7 +295,6 @@ export async function runGroupTask(input: Readonly<{
     record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: lastSummary, monitor: monitorBlock })
     recordedVersions += 1
   }
-
   const record = createRecordWithTokenRefresh({ record: deps.record, refresh: deps.refreshTokens })
   /** 还没开跑就失败（成员解析不到 / 步骤表不对）：如实回一句，不建群、不留痕。 */
   const notStarted = (detail: string): GroupTaskRun => notStartedRunOf(workflow, roomName, detail)
@@ -327,7 +322,7 @@ export async function runGroupTask(input: Readonly<{
       }
     }
     // 收口即注销：这一单结束后再来的提交回「认不出这单」，不写进已结束的记录。
-    endGroupTaskDeliveries(workKey)
+    endGroupTaskDeliveries(workKey); unregisterGroupTaskRedoPending(workKey)
     const run: GroupTaskRun = Object.freeze({
       workKey,
       workflow,
@@ -362,20 +357,16 @@ export async function runGroupTask(input: Readonly<{
     })
     return run
   }
-
   const resolved = await resolveMemberIds(deps.rooms, members)
   if (!resolved.ok) return notStarted(resolved.detail)
   const late = await resolveLateJoinerMembers(deps.rooms, workflow)
   if (!late.ok) return notStarted(late.detail)
-
   // 步骤表为空/步骤里的人不在成员表：不建群不留痕直接说清。带 resolveActor 时占位不在成员表属正常。
   if (specs.length === 0) return notStarted('没有可执行的步骤（workflow.steps 为空）')
   // 步骤里的人要在成员表里（id 或名字命中其一即算）；后加进群的人放过——判据在 members 模块一处。
   const unknownActor = workflow.resolveActor === undefined ? specs.find((spec) => !stepActorKnown(workflow, resolved.members, spec.actor)) : undefined
   if (unknownActor !== undefined) return notStarted(`步骤里的成员不在成员表：${unknownActor.actor.name}`)
-
   const cardIssue = taskCardIssueOf(workflow); if (cardIssue !== null) return notStarted(cardIssue)
-
   /** 监工只在升级时临时拉群（R3a：不再建群就进）；不算任何一棒。 */
   const supervisor = await resolveMemberIds(deps.rooms, [{ id: '', name: CHIEF_NAME }])
   if (!supervisor.ok) deps.log?.('group-task-supervisor-not-found', { workKey, detail: supervisor.detail })
@@ -392,7 +383,6 @@ export async function runGroupTask(input: Readonly<{
     return await complete({ ok: false, detail: `建群失败：${created.reason}`, roomId: '', stuckAt: { who: lead.name, step: '建群' }, msFrom: started })
   }
   const roomId = created.value.roomId
-
   /** 这一单此刻的样子（中间版本、解析钩子、等待判定都复用它）。 */
   const snapshotOf = (detail: string, ok = false, withCursor = true): GroupTaskRun => Object.freeze({
     workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok, detail,
@@ -400,7 +390,22 @@ export async function runGroupTask(input: Readonly<{
     ...(withCursor && cursor < specs.length ? { cursor } : {}),
     stuckAt: null
   })
-
+  let lastSeenAt = now()
+  const pendingRunNow = (): GroupTaskRun => pendingGroupTaskRunOf({ workKey, workflow, roomId, roomName, specs: actors.specs, slots, cursor, lastSeenAt, elapsedSeconds: elapsed(), nudges, redos, redoSteps })
+  const redoPendingNow = (): GroupTaskRedoPending | undefined => {
+    if (ledger.redoPending === undefined) return undefined
+    try { return ledger.redoPending(pendingRunNow()) } catch { return undefined }
+  }
+  registerGroupTaskRedoPending(workKey, redoPendingNow)
+  /** §9.50：failed 上报与 redo pending 冲突时优先 redo（丢弃旧上报并退回改稿）；其他 finish 照常收口。 */
+  const finishOrKeepRedo = async (finish: GroupTaskFinish): Promise<GroupTaskRun | undefined> => {
+    const redo = finish.status === 'failed' ? redoPendingNow() : undefined
+    if (redo === undefined) return await finishNow(finish)
+    discardReportedFinishForRedo(workKey)
+    deps.log?.('group-task-finish-ignored-redo-pending', { workKey, step: redo.stepIndex, reason: finish.detail })
+    if (redo.stepIndex >= 0 && redo.stepIndex < specs.length && cursor > redo.stepIndex) await applyRedoOf(redo.stepIndex, redo.reason)
+    return undefined
+  }
   const wakeAt = async (target: number): Promise<void> => {
     if (workflow.wakeNextStep === undefined || target >= actors.specs.length) return
     const next = actors.specs[target]
@@ -415,7 +420,6 @@ export async function runGroupTask(input: Readonly<{
     wokenCursor = cursor
     await wakeAt(cursor)
   }
-
   const noteRunning = (detail: string): void => {
     lastSummary = detail
     const snapshot = snapshotOf(detail)
@@ -427,20 +431,16 @@ export async function runGroupTask(input: Readonly<{
   }
   // 设公告：谁、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。
   await deps.rooms.updateRoom({ roomId, notice: noticeOf(workflow, resolved.members) })
-
   /** 开场前先落一版「进行中」：读者点进去就能看见这一单已经开跑了；然后写「群已建好、已点名第一棒」。 */
   noteRunning('进行中')
   noteRunning(`群已建好，已点名 ${lead.name}`)
-
   const opener = await deps.rooms.postMessage({ sessionId: roomId, text: `@${lead.name} ${workflow.goal}` })
   if (!opener.ok) {
     return await complete({ ok: false, detail: `点名失败：${opener.reason}`, roomId, stuckAt: { who: lead.name, step: '点名' }, msFrom: started })
   }
-
   const memberById = new Map(resolved.members.map((member) => [member.id, member.name]))
   const order = resolved.members.map((member) => member.name)
   const seenRows = new Set<string>()
-  let lastSeenAt = now()
   const recentSaid: string[] = []
   let lastSaidAt = now(), assigned = '' // assigned：最近一次被 @ 的人（只有它能接走当前棒）
   /** `progress` 连续读失败次数（读不到群＝立刻收口，不怪 bot）。 */
@@ -451,18 +451,17 @@ export async function runGroupTask(input: Readonly<{
   let lastSpeakingKey = ''
   /** 第几轮：末步（审稿）第二次以后开口就进下一轮。 */
   let round = 1
-
-  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中', false, false), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
+  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (unregisterGroupTaskRedoPending(workKey), endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中', false, false), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
   for (;;) {
     const businessFinish = ledger.finish?.(snapshotOf('进行中'))
-    if (businessFinish !== undefined) return await finishNow(businessFinish)
+    if (businessFinish !== undefined) { const finished = await finishOrKeepRedo(businessFinish); if (finished !== undefined) return finished }
     const waitEnd = now() + deadlineMs
     let progressed = false
     while (now() < waitEnd) {
       await sleep(pollMs)
       // 轮询窗口中间也看一次上报（2026-12-14 真机：19:27:43 已受理，却等到 19:30:43 窗口走完才收口）。
       const reportedFinish = ledger.finish?.(snapshotOf('进行中'))
-      if (reportedFinish !== undefined) return await finishNow(reportedFinish)
+      if (reportedFinish !== undefined) { const finished = await finishOrKeepRedo(reportedFinish); if (finished !== undefined) return finished }
       const progress = await deps.rooms.progress(roomId)
       if (!progress.ok) {
         // 读不到群：连续 3 次就收口写「读不到群」，不判 bot 没干。
@@ -631,7 +630,6 @@ export async function runGroupTask(input: Readonly<{
       continue
     }
     if (progressed) continue
-
     /**
      * 没人开口：运行时**不往群里发任何催办**（用户 2026-12-14：守护归通用那条线巡检，本层只暴露状态）。
      * 只做两件机制上的事：把只读状态写日志给巡检取；业务认输或通用静默到上限就收口（判定在 settlement）。

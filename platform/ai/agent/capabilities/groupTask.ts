@@ -10,11 +10,13 @@ import { groupTaskRooms as dshGroupTaskRooms } from '../frameworks/dsh/dshGroupT
 export type {
   GroupTaskFinish,
   GroupTaskLedger,
+  GroupTaskRedoPending,
   GroupTaskRun,
   GroupTaskStep,
   GroupTaskStepSpec,
   GroupTaskWorkflow
 } from '../frameworks/dsh/dshGroupTaskRuntime'
+export { groupTaskRedoPendingOf } from '../frameworks/dsh/dshGroupTaskRedo'
 export const runGroupTask: typeof dshRunGroupTask = async (...args) => {
   requireAgentCapability('groupTask')
   return await dshRunGroupTask(...args)

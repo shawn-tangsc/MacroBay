@@ -19,6 +19,8 @@ import {
 } from './dshGroupTaskSubmissions.ts'
 import { replayStepsOf } from './dshGroupTaskReplay.ts'
 import { createSubmitDeliveryTool, setSubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
+import { createReportFinishedTool, REPORT_FINISHED_REDO_PENDING } from '@platform/desktop/main/mcp/tools/reportFinishedTool'
+import { forgetReportedFinishesForTest, reportGroupTaskFinished, reportedFinishOf } from '@platform/ai/agent/capabilities/postGeneration'
 
 /**
  * 群任务运行时的守卫（2026-12-13）：
@@ -2021,5 +2023,293 @@ describe('§9.42 走不下去自动判失败（PRD v67/A126）', () => {
     expect(rejectCount).toBeGreaterThanOrEqual(1)
     expect(result.ok).toBe(true)
     expect(result.detail).toBe(label)
+  })
+})
+
+
+describe('§9.50 终审不过待改稿：redoPending 拦截误报与运行时优先 redo', () => {
+  const redoWorkflow = (): GroupTaskWorkflow => ({
+    ...workflow,
+    each: undefined,
+    steps: [
+      { actor: lead, deliverable: '初判：能不能发', minChars: 1 },
+      { actor: second, deliverable: '正文：整篇', minChars: 1 },
+      { actor: lead, deliverable: '终审：过不过', minChars: 1 }
+    ]
+  })
+  const reviewDataOf = (run: GroupTaskRun): string => run.steps.find((step) => step.name === '终审')?.data ?? ''
+  const redoCountOf = (run: GroupTaskRun): number => (run.redoSteps ?? []).filter((index) => index === 1).length
+  const redoLedgerOf = (options: Readonly<{ settledGivesRedo: boolean; terminalFinishFailed?: boolean }>): GroupTaskLedger => ({
+    ...ledger,
+    redoPending: (run) => {
+      const review = reviewDataOf(run)
+      return review.includes('不过') && redoCountOf(run) < 3
+        ? { stepIndex: 1, stepName: '正文', reason: '审稿打回，等改稿后再审' }
+        : undefined
+    },
+    settled: (run) => {
+      const review = reviewDataOf(run)
+      if (review.includes('不过')) {
+        if (redoCountOf(run) < 3) {
+          return options.settledGivesRedo
+            ? { settled: false, redo: 1, reason: '审稿打回，等改稿后再审' }
+            : { settled: false, reason: '审稿打回，等改稿后再审' }
+        }
+        return { settled: false, reason: '终审退回改稿 3 轮后仍未通过' }
+      }
+      if (review.includes('过') || review.includes('不发')) return { settled: true }
+      return { settled: false, reason: '还没交齐' }
+    },
+    finish: (run) => {
+      if (options.terminalFinishFailed !== true) return undefined
+      if (!reviewDataOf(run).includes('不过') || redoCountOf(run) < 3) return undefined
+      return { status: 'failed', detail: '终审退回改稿 3 轮后仍未通过：改正文第 3 处（审稿人：巳蛇）' }
+    }
+  })
+
+  it('同轮终审不过→report_finished(failed) 被拒 redo-pending（不写报告/不记报告人/不收口），改稿重审过', async () => {
+    forgetReportedFinishesForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    const reportTool = createReportFinishedTool({})
+    let reportResult: Awaited<ReturnType<typeof reportTool.call>> | undefined
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '正文', content: '第一版正文' })
+        if (polls === 3) {
+          submitGroupTaskDelivery({ workKey, step: '终审', content: '不过：改正文第 3 段' })
+          // 同轮马上误报 failed（终审交付可能尚未被轮询落位）。
+          reportResult = await reportTool.call({ status: 'failed', detail: '走不下去', order: workKey, reportedBy: '巳蛇' })
+        }
+        if (polls === 4) submitGroupTaskDelivery({ workKey, step: '正文', content: '改好的正文' })
+        if (polls === 5) submitGroupTaskDelivery({ workKey, step: '终审', content: '过' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const pushed: GroupTaskFinish[] = []
+    const result = await runGroupTask({
+      workflow: redoWorkflow(),
+      ledger: redoLedgerOf({ settledGivesRedo: true }),
+      deps: {
+        rooms: client, onWorkKey: (key) => { workKey = key },
+        record: (_run, revision) => { revisions.push(revision) }, push: (finish) => { pushed.push(finish.finish) },
+        now: time.now, sleep: time.sleep, pollMs: 100
+      }
+    })
+    expect(reportResult?.isError).toBe(true)
+    expect(reportResult?.structuredContent as Record<string, unknown>).toMatchObject({
+      ok: false, reason: 'redo-pending', order: workKey, redo: { stepIndex: 1, stepName: '正文' }
+    })
+    const reportText = ((reportResult?.content as Array<{ text?: string }> | undefined)?.[0]?.text) ?? ''
+    expect(reportText).toContain(REPORT_FINISHED_REDO_PENDING)
+    // 不写报告、不收口：后续改稿能进、复审能过。
+    expect(reportedFinishOf(workKey)).toBeUndefined()
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.data)).toEqual(['能', '改好的正文', '过'])
+    expect(revisions.at(-1)?.status).toBe('succeeded')
+    expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
+    expect(pushed).toHaveLength(0)
+  })
+
+  it('已有 failed 上报与 redoPending 冲突：运行时丢弃旧 failed、优先退回改稿，改完复审过、不推失败', async () => {
+    forgetReportedFinishesForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '正文', content: '第一版正文' })
+        if (polls === 3) {
+          submitGroupTaskDelivery({ workKey, step: '终审', content: '不过：改正文第 3 段' })
+          // 模拟已登记的旧 failed 上报（拦截上线前/同轮旧报告）。
+          reportGroupTaskFinished(workKey, { status: 'failed', detail: '旧误报' })
+        }
+        if (polls === 4) submitGroupTaskDelivery({ workKey, step: '正文', content: '改好的正文' })
+        if (polls === 5) submitGroupTaskDelivery({ workKey, step: '终审', content: '过' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const pushed: GroupTaskFinish[] = []
+    const logs: string[] = []
+    // settled 不主动给 redo，验证运行时按 redoPending 优先退回（finish 仍会读到旧 failed 上报）。
+    const ledger: GroupTaskLedger = {
+      ...redoLedgerOf({ settledGivesRedo: false }),
+      finish: (run) => {
+        const reported = reportedFinishOf(run.workKey)
+        return reported === undefined
+          ? undefined
+          : { status: reported.status, detail: reported.detail, push: { title: '', body: reported.detail } }
+      }
+    }
+    const result = await runGroupTask({
+      workflow: redoWorkflow(),
+      ledger,
+      deps: {
+        rooms: client, onWorkKey: (key) => { workKey = key },
+        record: (_run, revision) => { revisions.push(revision) }, push: (finish) => { pushed.push(finish.finish) },
+        log: (event) => { logs.push(event) },
+        now: time.now, sleep: time.sleep, pollMs: 100
+      }
+    })
+    expect(logs).toContain('group-task-finish-ignored-redo-pending')
+    expect(reportedFinishOf(workKey)).toBeUndefined()
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.data)).toEqual(['能', '改好的正文', '过'])
+    expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
+    expect(pushed).toHaveLength(0)
+  })
+
+  it('平台终态阻塞优先于 redoPending：真实 submit_delivery 未接线自动 failed，不被待改稿盖住', async () => {
+    setSubmitDeliveryPorts(null)
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    const submitTool = createSubmitDeliveryTool({ now: () => 0 })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) await submitTool.call({ order: workKey, step: '初判', content: '能' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: redoWorkflow(),
+      ledger: { ...ledger, redoPending: () => ({ stepIndex: 1, stepName: '正文', reason: '等改稿' }), settled: () => ({ settled: false, reason: '等改稿' }) },
+      deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('卡在初判：平台提交通道未接线（不可重试）')
+  })
+
+  it('终审退回改稿 3 轮后仍不过才终局 failed 并推一次失败；前两轮不推失败', async () => {
+    forgetReportedFinishesForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '正文', content: '正文 v1' })
+        if (polls === 3) submitGroupTaskDelivery({ workKey, step: '终审', content: '不过：改正文第 1 处' })
+        if (polls === 4) submitGroupTaskDelivery({ workKey, step: '正文', content: '正文 v2' })
+        if (polls === 5) submitGroupTaskDelivery({ workKey, step: '终审', content: '不过：改正文第 2 处' })
+        if (polls === 6) submitGroupTaskDelivery({ workKey, step: '正文', content: '正文 v3' })
+        if (polls === 7) submitGroupTaskDelivery({ workKey, step: '终审', content: '不过：改正文第 3 处' })
+        if (polls === 8) submitGroupTaskDelivery({ workKey, step: '正文', content: '正文 v4' })
+        if (polls === 9) submitGroupTaskDelivery({ workKey, step: '终审', content: '不过：改正文第 3 处' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const pushed: GroupTaskFinish[] = []
+    const result = await runGroupTask({
+      workflow: redoWorkflow(),
+      ledger: redoLedgerOf({ settledGivesRedo: true, terminalFinishFailed: true }),
+      deps: {
+        rooms: client, onWorkKey: (key) => { workKey = key },
+        record: (_run, revision) => { revisions.push(revision) }, push: (finish) => { pushed.push(finish.finish) },
+        now: time.now, sleep: time.sleep, pollMs: 100
+      }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('3 轮')
+    expect(revisions.filter((revision) => revision.status === 'failed')).toHaveLength(1)
+    expect(pushed).toHaveLength(1)
+    expect(pushed[0]?.status).toBe('failed')
+  })
+
+  it('终审「不发」按成功收口：不 failed、不推失败', async () => {
+    forgetReportedFinishesForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls === 1) submitGroupTaskDelivery({ workKey, step: '初判', content: '能' })
+        if (polls === 2) submitGroupTaskDelivery({ workKey, step: '正文', content: '第一版正文' })
+        if (polls === 3) submitGroupTaskDelivery({ workKey, step: '终审', content: '不发：今天不跟' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow: redoWorkflow(),
+      ledger: redoLedgerOf({ settledGivesRedo: true }),
+      deps: {
+        rooms: client, onWorkKey: (key) => { workKey = key },
+        record: (_run, revision) => { revisions.push(revision) },
+        now: time.now, sleep: time.sleep, pollMs: 100
+      }
+    })
+    expect(result.ok).toBe(true)
+    expect(revisions.filter((revision) => revision.status === 'failed')).toHaveLength(0)
+  })
+
+  it.each([
+    [8, 6, ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '终审']],
+    [9, 7, ['初判', '素材单', '三候选', '选观点', '开工卡', '逻辑大纲', '正文', '标题', '终审']]
+  ] as const)('旧 %i 棒形状兼容：终审不过退回目标步 %i、重交后复审过', async (stepCount, targetIndex, names) => {
+    forgetReportedFinishesForTest()
+    const base = makeRooms({ replies: () => 0, rows: () => [] })
+    const steps: GroupTaskWorkflow = {
+      ...workflow,
+      each: undefined,
+      steps: names.map((name) => ({ actor: lead, deliverable: `${name}：交付`, minChars: 1 }))
+    }
+    const finalIndex = stepCount - 1
+    const friendlyWorkflow = steps
+    const review = (run: GroupTaskRun): string => run.steps.find((step) => step.index === finalIndex)?.data ?? ''
+    const count = (run: GroupTaskRun): number => (run.redoSteps ?? []).filter((index) => index === targetIndex).length
+    const longLedger: GroupTaskLedger = {
+      ...ledger,
+      redoPending: (run) => review(run).includes('不过') && count(run) < 3 ? { stepIndex: targetIndex, stepName: names[targetIndex], reason: '审稿打回' } : undefined,
+      settled: (run) => {
+        if (review(run).includes('不过')) return count(run) < 3 ? { settled: false, redo: targetIndex, reason: '审稿打回' } : { settled: false, reason: '3 轮仍不过' }
+        if (review(run).includes('过')) return { settled: true }
+        return { settled: false, reason: '还没交齐' }
+      }
+    }
+    let workKey = ''
+    let polls = 0
+    const client: HostRoomClient = {
+      ...base.client,
+      progress: async (roomId) => {
+        polls += 1
+        if (polls <= stepCount - 1) submitGroupTaskDelivery({ workKey, step: names[polls - 1]!, content: `初交-${String(polls)}` })
+        else if (polls === stepCount) submitGroupTaskDelivery({ workKey, step: names[finalIndex]!, content: '不过：改正文' })
+        else if (polls === stepCount + 1) submitGroupTaskDelivery({ workKey, step: names[targetIndex]!, content: `改好的${names[targetIndex]}` })
+        else if (polls === stepCount + 2) submitGroupTaskDelivery({ workKey, step: names[finalIndex]!, content: '过' })
+        return await base.client.progress(roomId)
+      }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: friendlyWorkflow,
+      ledger: longLedger,
+      deps: { rooms: client, onWorkKey: (key) => { workKey = key }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(true)
+    expect(result.steps).toHaveLength(stepCount)
+    expect(result.steps.at(-2)?.data).toBe(`改好的${names[targetIndex]}`)
+    expect(result.steps.at(-1)?.data).toBe('过')
   })
 })
